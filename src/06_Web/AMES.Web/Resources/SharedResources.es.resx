@@ -14454,4 +14454,31 @@ Tardío = no enviado y con fecha vencida
   </data>
   <data name="SCM.Label.WidthInches" xml:space="preserve"><value>Ancho (pulg.)</value></data>
   <data name="SCM.Label.HeightInches" xml:space="preserve"><value>Alto (pulg.)</value></data>
+  <data name="RPT.Dashboard.Title" xml:space="preserve"><value>Panel de informes</value></data>
+  <data name="RPT.Dashboard.EditLayout" xml:space="preserve"><value>Editar diseño</value></data>
+  <data name="RPT.Dashboard.Move" xml:space="preserve"><value>Mover panel</value></data>
+  <data name="RPT.Dashboard.Resize" xml:space="preserve"><value>Cambiar tamaño</value></data>
+  <data name="RPT.Dashboard.ResetLayout" xml:space="preserve"><value>Diseño inicial</value></data>
+  <data name="RPT.Dashboard.LayoutHint" xml:space="preserve"><value>Arrastre el asa para mover y la esquina inferior para cambiar el tamaño. Use las flechas para mover y Mayús + flechas para cambiar el tamaño.</value></data>
+  <data name="RPT.Dashboard.StorageError" xml:space="preserve"><value>No se pudo guardar el diseño en este navegador.</value></data>
+  <data name="RPT.Dashboard.LayoutError" xml:space="preserve"><value>No se puede editar el diseño. Actualice e inténtelo de nuevo.</value></data>
+  <data name="RPT.Dashboard.Loading" xml:space="preserve"><value>Cargando…</value></data>
+  <data name="RPT.Dashboard.LoadError" xml:space="preserve"><value>No se pudo cargar el informe. Actualice e inténtelo de nuevo.</value></data>
+  <data name="RPT.Dashboard.NoAccess" xml:space="preserve"><value>No tiene acceso a este panel.</value></data>
+  <data name="RPT.Dashboard.Empty" xml:space="preserve"><value>No hay datos para mostrar.</value></data>
+  <data name="RPT.Dashboard.Days" xml:space="preserve"><value>Últimos {0} días</value></data>
+  <data name="RPT.Dashboard.MonthlyRange" xml:space="preserve"><value>Últimos 6 meses</value></data>
+  <data name="RPT.Dashboard.StockAt" xml:space="preserve"><value>Existencias al {0}</value></data>
+  <data name="RPT.Dashboard.Good" xml:space="preserve"><value>Cantidad buena</value></data>
+  <data name="RPT.Dashboard.Defects" xml:space="preserve"><value>Defectos</value></data>
+  <data name="RPT.Dashboard.Shipments" xml:space="preserve"><value>Envíos</value></data>
+  <data name="RPT.Dashboard.Planned" xml:space="preserve"><value>Planificado</value></data>
+  <data name="RPT.Dashboard.Actual" xml:space="preserve"><value>Real</value></data>
+  <data name="RPT.Dashboard.Shipped" xml:space="preserve"><value>Enviado</value></data>
+  <data name="RPT.Dashboard.Late" xml:space="preserve"><value>Atrasado</value></data>
+  <data name="RPT.Dashboard.Open" xml:space="preserve"><value>Abierto</value></data>
+  <data name="RPT.Dashboard.Unassigned" xml:space="preserve"><value>Sin asignar</value></data>
+  <data name="RPT.Dashboard.Other" xml:space="preserve"><value>Otros</value></data>
+  <data name="RPT.Dashboard.ViewReport" xml:space="preserve"><value>Ver informe</value></data>
+  <data name="RPT.Dashboard.Period" xml:space="preserve"><value>Período</value></data>
 </root>

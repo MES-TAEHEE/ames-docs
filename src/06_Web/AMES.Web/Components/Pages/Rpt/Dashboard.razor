@@ -1,0 +1,122 @@
+@page "/rpt/dashboard"
+@rendermode AmesRender.Server
+@using Microsoft.AspNetCore.Authorization
+@using static AMES.Web.Services.ReportDashboardData
+@using DashboardPoint = AMES.Web.Services.ReportDashboardData.Point
+@attribute [Authorize]
+@implements IAsyncDisposable
+@inject RptRepository Rpt
+@inject PpRepository Pp
+@inject MntRepository Mnt
+@inject PermissionService Permissions
+@inject AuthenticationStateProvider Authentication
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@inject ILogger<Dashboard> Logger
+@inject IStringLocalizer<SharedResources> L
+
+<PageTitle>RPT-001 @L["RPT.Dashboard.Title"] · AMES</PageTitle>
+<AmesPageHeader Code="RPT-001" TitleKey="RPT.Dashboard.Title" />
+
+<section class="ames-card rpt-dashboard-toolbar">
+    <div class="master-list-toolbar">
+        <div><strong>@L["RPT.Dashboard.Title"]</strong><span class="dim">@_from.ToString(DateFmt.Date) ~ @_to.ToString(DateFmt.Date)</span></div>
+        <RadzenStack Orientation="Orientation.Horizontal" Gap=".5rem" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap">
+            <RadzenDropDown TValue="int" Value="_days" Change="ChangePeriod" Data="PeriodOptions" TextProperty="Text" ValueProperty="Value" Disabled="_loading" InputSize="InputSize.Small" class="ames-rz-input" Style="width:140px" aria-label="@L["RPT.Dashboard.Period"]" />
+            <RadzenButton Text="@L["Btn.Refresh"]" Icon="refresh" Click="Reload" Disabled="_loading" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
+            @if (_editing)
+            {
+                <RadzenButton Text="@L["RPT.Dashboard.ResetLayout"]" Icon="restart_alt" Click="ResetLayout" Disabled="_loading" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
+            }
+            <RadzenButton Text="@L[_editing ? "WH.LocMap.Btn.Done" : "RPT.Dashboard.EditLayout"]" Icon="@(_editing ? "done" : "dashboard_customize")" Click="ToggleEditing" Disabled="@(_loading || !_layoutInitialized)" ButtonStyle="@(_editing ? ButtonStyle.Primary : ButtonStyle.Base)" Size="ButtonSize.Small" class="ames-rz-btn" />
+        </RadzenStack>
+    </div>
+    @if (_editing) { <p class="dim rpt-dashboard-hint">@L["RPT.Dashboard.LayoutHint"]</p> }
+</section>
+@if (_warning is not null) { <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat">@_warning</RadzenAlert> }
+@if (!_loading && _widgets.Count == 0)
+{
+    <RadzenAlert AlertStyle="AlertStyle.Info" Variant="Variant.Flat">@L[_authorized ? "RPT.Dashboard.Empty" : "RPT.Dashboard.NoAccess"]</RadzenAlert>
+}
+<div class="rpt-dashboard" @ref="_grid" aria-label="@L["RPT.Dashboard.Title"]">
+    @foreach (var widget in _widgets)
+    {
+        var definition = widget.Definition;
+        var data = widget.Data;
+        <section @key="definition.Id" class="ames-card rpt-dashboard-widget rpt-widget-@definition.Id" data-widget="@definition.Id" aria-label="@L[definition.TitleKey]">
+            <header class="rpt-widget-header">
+                <RadzenButton Icon="drag_indicator" class="ames-rz-btn rpt-drag" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" title="@L["RPT.Dashboard.Move"]" aria-label="@L["RPT.Dashboard.Move"]" />
+                <RadzenIcon Icon="@definition.Icon" class="rpt-widget-icon" />
+                <strong>@L[definition.TitleKey]</strong>
+                <RadzenButton Icon="arrow_forward" Click="@(() => OpenReport(definition.Path))" Disabled="_editing" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" title="@L["RPT.Dashboard.ViewReport"]" aria-label="@L["RPT.Dashboard.ViewReport"]" />
+            </header>
+            @if (widget.Loading)
+            {
+                <div class="rpt-widget-empty" role="status"><RadzenProgressBarCircular Mode="ProgressBarMode.Indeterminate" ShowValue="false" Style="width:30px;height:30px" /><span>@L["RPT.Dashboard.Loading"]</span></div>
+            }
+            else if (widget.Failed)
+            {
+                <div class="rpt-widget-empty"><RadzenIcon Icon="error_outline" /><span>@L["RPT.Dashboard.LoadError"]</span></div>
+            }
+            else
+            {
+                <div class="rpt-widget-summary"><div class="rpt-metric"><strong>@(data is { Records: > 0 } ? Summary(data) : "—")</strong>@if (data is { Records: > 0 } && data.UnitKey != "%") { <span>@L[data.UnitKey]</span> }</div><span class="dim">@Caption(definition.Id)</span></div>
+                @if (data is null || data.Records == 0)
+                {
+                    <div class="rpt-widget-empty"><div class="rpt-empty-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span>@L["RPT.Dashboard.Empty"]</span></div>
+                }
+                else if (definition.Id is "defects" or "oee")
+                {
+                    var points = Points(data.Series[0]);
+                    var maximum = definition.Id == "oee" ? 100 : points.Max(p => p.Value);
+                    <div class="rpt-distribution" role="link" tabindex="@(_editing ? -1 : 0)" @onclick="@(() => OpenReport(definition.Path))" @onkeydown="@(e => OpenWithKey(e, definition.Path))" aria-label="@L["RPT.Dashboard.ViewReport"]">
+                        @foreach (var point in points)
+                        {
+                            <div class="rpt-distribution-row"><div><span title="@point.Label">@point.Label</span><strong>@point.Value.ToString(definition.Id == "oee" ? "N1" : "N0")@(definition.Id == "oee" ? "%" : "")</strong></div><div class="rpt-meter"><i style="width:@BarWidth(point.Value, maximum)"></i></div></div>
+                        }
+                    </div>
+                }
+                else if (definition.Id == "on-time")
+                {
+                    <div class="rpt-ontime-detail" role="link" tabindex="@(_editing ? -1 : 0)" @onclick="@(() => OpenReport(definition.Path))" @onkeydown="@(e => OpenWithKey(e, definition.Path))" aria-label="@L["RPT.Dashboard.ViewReport"]">
+                        <div class="rpt-meter"><i style="width:@BarWidth(data.Value ?? 0, 100)"></i></div>
+                        <div class="rpt-mini-legend">@foreach (var point in Points(data.Series[0])) { <span>@point.Label <b>@point.Value.ToString("N0")</b></span> }</div>
+                    </div>
+                }
+                else
+                {
+                <div class="rpt-widget-chart" role="link" tabindex="@(_editing ? -1 : 0)" aria-label="@($"{L[definition.TitleKey]} · {L["RPT.Dashboard.ViewReport"]}")" @onclick="@(() => OpenReport(definition.Path))" @onkeydown="@(e => OpenWithKey(e, definition.Path))">
+                    <RadzenChart @key="ChartKey(definition.Id)" Style="width:100%;height:100%">
+                        <RadzenLegend Visible="@(data.Series.Count > 1 || definition.Chart == "donut")" Position="LegendPosition.Bottom" />
+                        @if (definition.Chart == "donut")
+                        {
+                            <RadzenDonutSeries TItem="DashboardPoint" Data="@Points(data.Series[0])" CategoryProperty="Label" ValueProperty="Value" Fills="Palette" />
+                        }
+                        else
+                        {
+                            @foreach (var series in data.Series)
+                            {
+                                @if (definition.Chart == "line" || definition.Id == "shipments")
+                                {
+                                    <RadzenLineSeries @key="series.TitleKey" TItem="DashboardPoint" Data="@Points(series)" CategoryProperty="Label" ValueProperty="Value" Stroke="@series.Color" Title="@L[series.TitleKey]" />
+                                }
+                                else if (definition.Chart == "bar")
+                                {
+                                    <RadzenBarSeries @key="series.TitleKey" TItem="DashboardPoint" Data="@Points(series)" CategoryProperty="Label" ValueProperty="Value" Fill="@series.Color" Title="@L[series.TitleKey]" />
+                                }
+                                else
+                                {
+                                    <RadzenColumnSeries @key="series.TitleKey" TItem="DashboardPoint" Data="@Points(series)" CategoryProperty="Label" ValueProperty="Value" Fill="@series.Color" Title="@L[series.TitleKey]" />
+                                }
+                            }
+                            <RadzenCategoryAxis Visible="@(definition.Id != "shipments")" />
+                            <RadzenValueAxis Visible="@(definition.Id != "shipments")" Formatter="FormatAxis"><RadzenGridLines Visible="true" /></RadzenValueAxis>
+                        }
+                    </RadzenChart>
+                </div>
+                }
+            }
+            <RadzenButton Icon="open_in_full" class="ames-rz-btn rpt-resize" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" title="@L["RPT.Dashboard.Resize"]" aria-label="@L["RPT.Dashboard.Resize"]" />
+        </section>
+    }
+</div>

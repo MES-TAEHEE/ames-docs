@@ -63,16 +63,16 @@ GO
 
 -- ── 4. Seed: RPT · 보고서 ────────────────────────────────────────────
 INSERT INTO dbo.SYS_Screen (ScreenCode, ModuleCode, ProcessCode, ScreenName, ScreenNameEn, HRef, LidLabel, SortOrder, IsVisible, CreatedBy) VALUES
-  ('RPT-01', 'WEB','RPT', N'일별 생산 실적', N'Daily Production',   'rpt/daily-production',   'RPT-01',  1, 1, 'admin'),
-  ('RPT-02', 'WEB','RPT', N'불량 파레토',   N'Defect Pareto',      'rpt/defect-pareto',      'RPT-02',  2, 1, 'admin'),
-  ('RPT-03', 'WEB','RPT', N'일별 출하 현황',N'Daily Shipment',     'rpt/daily-shipment',     'RPT-03',  3, 1, 'admin'),
-  ('RPT-04', 'WEB','RPT', N'납기 준수율',   N'On-Time Delivery',   'rpt/on-time',            'RPT-04',  4, 1, 'admin'),
-  ('RPT-05', 'WEB','RPT', N'재고 현황',     N'Inventory Status',   'rpt/inventory',          'RPT-05',  5, 1, 'admin'),
-  ('RPT-06', 'WEB','RPT', N'설비 OEE',      N'Equipment OEE',      'rpt/equipment-oee',      'RPT-06',  6, 1, 'admin'),
-  ('RPT-07', 'WEB','RPT', N'월간 KPI',      N'Monthly KPI',        'rpt/monthly-kpi',        'RPT-07',  7, 1, 'admin'),
-  ('RPT-08', 'WEB','RPT', N'계획 준수율',   N'Schedule Adherence', 'rpt/schedule-adherence', 'RPT-08',  8, 1, 'admin'),
-  ('RPT-09', 'WEB','RPT', N'리포트 센터',   N'Report Center',      'rpt/report-center',      'RPT-09',  9, 1, 'admin'),
-  ('RPT-10', 'WEB','RPT', N'리포트 빌더',   N'Report Builder',     'rpt/report-builder',     'RPT-10', 10, 1, 'admin');
+  ('RPT-01', 'WEB','RPT', N'일별 생산 실적', N'Daily Production',   'rpt/daily-production',   'RPT-002',  1, 1, 'admin'),
+  ('RPT-02', 'WEB','RPT', N'불량 파레토',   N'Defect Pareto',      'rpt/defect-pareto',      'RPT-003',  2, 1, 'admin'),
+  ('RPT-03', 'WEB','RPT', N'일별 출하 현황',N'Daily Shipment',     'rpt/daily-shipment',     'RPT-004',  3, 1, 'admin'),
+  ('RPT-04', 'WEB','RPT', N'납기 준수율',   N'On-Time Delivery',   'rpt/on-time',            'RPT-005',  4, 1, 'admin'),
+  ('RPT-05', 'WEB','RPT', N'재고 현황',     N'Inventory Status',   'rpt/inventory',          'RPT-006',  5, 1, 'admin'),
+  ('RPT-06', 'WEB','RPT', N'설비 OEE',      N'Equipment OEE',      'rpt/equipment-oee',      'RPT-007',  6, 1, 'admin'),
+  ('RPT-07', 'WEB','RPT', N'월간 KPI',      N'Monthly KPI',        'rpt/monthly-kpi',        'RPT-008',  7, 1, 'admin'),
+  ('RPT-08', 'WEB','RPT', N'계획 준수율',   N'Schedule Adherence', 'rpt/schedule-adherence', 'RPT-009',  8, 1, 'admin'),
+  ('RPT-09', 'WEB','RPT', N'대시보드',   N'Dashboard',      'rpt/dashboard',      'RPT-001',  0, 1, 'admin'),
+  ('RPT-10', 'WEB','RPT', N'리포트 빌더',   N'Report Builder',     'rpt/report-builder',     'RPT-10', 10, 0, 'admin');
 GO
 
 -- ── 5. Seed: MD · 마스터데이터 ───────────────────────────────────────

@@ -159,7 +159,7 @@ public sealed class PermissionService
         }
     }
 
-    private static string Key(string href) => href.Trim().Trim('/').ToLowerInvariant();
+    private static string Key(string href) => MenuCatalog.CanonicalPath(href);
 
     /// 저장된 값에서 유효 문자(R/E/A)만 추출, REA 순 정렬
     private static string Normalize(string? level)
