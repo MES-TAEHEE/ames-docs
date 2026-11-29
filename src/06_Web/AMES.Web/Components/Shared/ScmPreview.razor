@@ -559,7 +559,18 @@
 {
     <ExcelImportModal Title='@L["SCM.Import.Title"]' Parse="ParsePurchaseLines" Apply="ApplyPurchaseLines" OnClose="changed=>_showImport=false" />
 }
+@if(_showPurchasePlan && CanEdit && !IsPortal)
+{
+    <PurchasePlanEditor Created="PurchasePlanCreated" Closed="()=>_showPurchasePlan=false" Manual="ManualOrder" />
+}
 @code {
+    bool _showPurchasePlan;
+    async Task PurchasePlanCreated(string number)
+    {
+        _showPurchasePlan=false;
+        if(await ReloadOrdersAsync(number))_message=L["Scm.Text.OrderIssued"];
+        else _message=L["Scm.Text.SavedButReloadFailedRefreshTheList"];
+    }
     bool _showImport;
     ScmPreviewStore.Order? _importEditor;
     string _importVendor="";
@@ -1043,7 +1054,8 @@
         }
         return true;
     }
-    async Task NewOrder() { if (!CanEdit || IsPortal || _orderBusy) return; _edit = new() { Vendor = "" }; _materials.Clear(); _error=L["Scm.Text.SelectAVendorFirst"]; await Task.Run(LoadVendors); }
+    void NewOrder() { if (!CanEdit || IsPortal || _orderBusy) return; _selected=null;_showPurchasePlan=true; }
+    async Task ManualOrder() { if (!CanEdit || IsPortal || _orderBusy) return; _showPurchasePlan=false;_edit = new() { Vendor = "" }; _materials.Clear(); _error=L["Scm.Text.SelectAVendorFirst"]; await Task.Run(LoadVendors); }
     async Task EditOrder() { if (!CanEdit || IsPortal || _selected?.Status != "Draft" || _selected.DataIssue is not null || _orderBusy) return; _edit = _selected.Copy(); _error=""; await LoadEditorMaterials(); }
     async Task ChangeVendor()
     {
@@ -1102,12 +1114,27 @@
         {
             var isNew = string.IsNullOrEmpty(_edit.Number);
             var draft=ToDatabase(_edit); var versions=new Dictionary<int,string>(_edit.Versions);
-            number = await Task.Run(()=>Scm.SavePurchaseOrder(draft, versions, _actor));
+            var warnings=await Task.Run(()=>Scm.GetPurchaseMinimumWarnings(draft.Lines));
+            var approvals=new Dictionary<string,decimal>(StringComparer.OrdinalIgnoreCase);
+            if(warnings.Count>0)
+            {
+                var choice=await Dialog.OpenAsync<PurchaseMinimumDialog>(L["SCM.Plan.MinimumTitle"],new(){{"Items",warnings}},new DialogOptions{Width="850px",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
+                if(choice is not string action)return;
+                if(action=="keep")foreach(var w in warnings)approvals[w.ItemNo]=w.Minimum;
+                else if(action=="minimum")
+                {
+                    foreach(var w in warnings)_edit.Lines.First(l=>l.Item==w.ItemNo).Quantity+=w.Minimum-w.Quantity;
+                    draft=ToDatabase(_edit);
+                }
+                else return;
+            }
+            number = await Task.Run(()=>Scm.SavePurchaseOrder(draft, versions, _actor,approvals));
             _edit.Number = number;
             _edit.Status = "Open";
             if (isNew) Audit.Created(ScreenCode, "WH_PurchaseOrder", number, ToDatabase(_edit));
             else Audit.Updated(ScreenCode, "WH_PurchaseOrder", number, previous, ToDatabase(_edit));
         }
+        catch (ScmRepository.PurchaseMinimumException){_error=L["SCM.Plan.SettingsChanged"];return;}
         catch (Exception ex)
         {
             Logger.LogError(ex, "Purchase order save failed");

@@ -61,6 +61,20 @@ public sealed class ScmPurchaseOrderSaveTests
             Assert.Equal(10,Count($"SELECT OrderQty FROM WH_PurchaseOrder WHERE PoNumber='{number}' AND PoLineNo=1"));
             repository.SavePurchaseOrder(saved,Versions(number),"tester");
             Assert.Equal(2,Count($"SELECT COUNT(*) FROM WH_PurchaseOrder WHERE PoNumber='{number}' AND Status='Open'"));
+            var root=new DirectoryInfo(AppContext.BaseDirectory);while(root is not null&&!File.Exists(Path.Combine(root.FullName,"dist","migrate_scm_purchase_policy.sql")))root=root.Parent;
+            Assert.NotNull(root);Sql(File.ReadAllText(Path.Combine(root.FullName,"dist","migrate_scm_purchase_policy.sql")));
+            var policyVersion=repository.SavePurchasePolicy(new("PART-1",3,100),"tester");
+            var originalCount=Count("SELECT COUNT(*) FROM WH_PurchaseOrder");
+            var minimum=Assert.Throws<ScmRepository.PurchaseMinimumException>(()=>repository.SavePurchaseOrder(order,new Dictionary<int,string>(),"tester"));
+            Assert.Equal(100m,Assert.Single(minimum.Items).Minimum);
+            Assert.Equal(originalCount,Count("SELECT COUNT(*) FROM WH_PurchaseOrder"));
+            repository.SavePurchaseOrder(order,new Dictionary<int,string>(),"tester",new Dictionary<string,decimal>{{"PART-1",100}});
+            Assert.Equal(originalCount+2,Count("SELECT COUNT(*) FROM WH_PurchaseOrder"));
+            repository.SavePurchasePolicy(new("PART-1",3,110,policyVersion),"tester");
+            Assert.Throws<ScmRepository.PurchaseMinimumException>(()=>repository.SavePurchaseOrder(order,new Dictionary<int,string>(),"tester",new Dictionary<string,decimal>{{"PART-1",100}}));
+            var atMinimum=order with{Lines=[order.Lines[0] with{Quantity=110},order.Lines[1]]};
+            repository.SavePurchaseOrder(atMinimum,new Dictionary<int,string>(),"tester");
+            Assert.Equal(1,Count("SELECT COUNT(*) FROM WH_PurchaseOrder WHERE ItemNo='PART-1' AND OrderQty=110"));
         }
         finally
         {

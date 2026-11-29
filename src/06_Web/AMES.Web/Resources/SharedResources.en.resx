@@ -14485,4 +14485,36 @@ Late = not shipped and past the requested date
   <data name="SCM.Filter.All" xml:space="preserve"><value>All</value></data>
   <data name="SCM.Search.OrderHint" xml:space="preserve"><value>Search: PO number, supplier code or name, part number or name</value></data>
   <data name="SCM.Search.DeliveryHint" xml:space="preserve"><value>Search: delivery note, PO number, supplier code or name, part number or name</value></data>
+  <data name="SCM.Plan.Title" xml:space="preserve"><value>Purchase Order from Supply Plan</value></data>
+  <data name="SCM.Plan.Materials" xml:space="preserve"><value>Purchase Materials</value></data>
+  <data name="SCM.Plan.PeriodSettings" xml:space="preserve"><value>Product Periods</value></data>
+  <data name="SCM.Plan.Weeks" xml:space="preserve"><value>Coverage (weeks)</value></data>
+  <data name="SCM.Plan.PlannedQty" xml:space="preserve"><value>Planned Qty</value></data>
+  <data name="SCM.Plan.Through" xml:space="preserve"><value>Plan Through</value></data>
+  <data name="SCM.Plan.Required" xml:space="preserve"><value>Required Qty</value></data>
+  <data name="SCM.Plan.Stock" xml:space="preserve"><value>Current Stock</value></data>
+  <data name="SCM.Plan.Minimum" xml:space="preserve"><value>Minimum Order Qty</value></data>
+  <data name="SCM.Plan.OrderQty" xml:space="preserve"><value>Order Qty</value></data>
+  <data name="SCM.Plan.Settings" xml:space="preserve"><value>Purchase Settings</value></data>
+  <data name="SCM.Plan.Manual" xml:space="preserve"><value>Manual Entry</value></data>
+  <data name="SCM.Plan.MissingBom" xml:space="preserve"><value>Excluded because no effective approved BOM is available:</value></data>
+  <data name="SCM.Plan.LoadFailed" xml:space="preserve"><value>Unable to calculate the supply plan. Refresh and retry.</value></data>
+  <data name="SCM.Plan.CheckItem" xml:space="preserve"><value>Check item</value></data>
+  <data name="SCM.Plan.NotPurchasable" xml:space="preserve"><value>Check that an active purchase material and quantity unit are registered.</value></data>
+  <data name="SCM.Plan.SettingsSaveFailed" xml:space="preserve"><value>Unable to save settings. Check the values and item status, then refresh.</value></data>
+  <data name="SCM.Plan.SettingsChanged" xml:space="preserve"><value>Minimum order settings changed. Review the quantities and save again.</value></data>
+  <data name="SCM.Plan.MinimumTitle" xml:space="preserve"><value>Confirm Minimum Order Quantity</value></data>
+  <data name="SCM.Plan.MinimumPrompt" xml:space="preserve"><value>Some quantities are below the minimum. Continue with the entered quantities or apply the minimum order quantities.</value></data>
+  <data name="SCM.Plan.KeepQuantity" xml:space="preserve"><value>Keep Entered Quantities</value></data>
+  <data name="SCM.Plan.UseMinimum" xml:space="preserve"><value>Apply Minimum Quantities</value></data>
+  <data name="SCM.Plan.ShortageOnly" xml:space="preserve"><value>Shortage only</value></data>
+  <data name="SCM.Plan.CurrentQty" xml:space="preserve"><value>Current Qty</value></data>
+  <data name="SCM.Plan.MinimumQty" xml:space="preserve"><value>Minimum Qty</value></data>
+  <data name="SCM.Plan.Price" xml:space="preserve"><value>Price</value></data>
+  <data name="SCM.Plan.AllCustomers" xml:space="preserve"><value>All</value></data>
+  <data name="SCM.Plan.ShortageQty" xml:space="preserve"><value>Shortage Qty</value></data>
+  <data name="SCM.Plan.PlanRequired" xml:space="preserve"><value>Plan Required Qty</value></data>
+  <data name="SCM.Plan.RequiredHelp" xml:space="preserve"><value>Total material demand calculated from the supply plan and BOM.</value></data>
+  <data name="SCM.Plan.ShortageHelp" xml:space="preserve"><value>Plan required quantity minus current stock, with a minimum of zero.</value></data>
+  <data name="SCM.Plan.SupplyPlan" xml:space="preserve"><value>Product Supply Plan</value></data>
 </root>

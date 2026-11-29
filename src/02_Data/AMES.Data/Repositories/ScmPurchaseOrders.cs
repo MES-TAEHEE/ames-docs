@@ -69,7 +69,9 @@ public sealed partial class ScmRepository
                       AND (@To IS NULL OR q.DueDate<DATEADD(day,1,@To))))
               AND (@Search='' OR CHARINDEX(@Search,p.PoNumber)>0 OR EXISTS (
                   SELECT 1 FROM dbo.WH_PurchaseOrder q LEFT JOIN dbo.MD_Item qi ON qi.ItemNo=q.ItemNo
-                  WHERE q.PoNumber=p.PoNumber AND (CHARINDEX(@Search,q.ItemNo)>0 OR CHARINDEX(@Search,qi.ItemName)>0)))
+                  LEFT JOIN dbo.MD_Vendor qv ON qv.VendorID=q.VendorID
+                  WHERE q.PoNumber=p.PoNumber AND (CHARINDEX(@Search,q.ItemNo)>0 OR CHARINDEX(@Search,qi.ItemName)>0
+                      OR CHARINDEX(@Search,q.VendorID)>0 OR CHARINDEX(@Search,qv.VendorName)>0)))
               AND (@ConfirmedOnly=0 OR (p.Status IN ('Open','Partial','Complete','Received')
                   AND NOT EXISTS (SELECT 1 FROM dbo.WH_PurchaseOrder d WHERE d.PoNumber=p.PoNumber
                       AND (d.Status IS NULL OR d.Status NOT IN ('Open','Partial','Complete','Received')))))
@@ -126,7 +128,8 @@ public sealed partial class ScmRepository
         return orders.Values.ToList();
     }
 
-    public string SavePurchaseOrder(PurchaseOrder order, IReadOnlyDictionary<int,string> expectedVersions, string actor)
+    public string SavePurchaseOrder(PurchaseOrder order, IReadOnlyDictionary<int,string> expectedVersions, string actor,
+        IReadOnlyDictionary<string,decimal>? minimumApprovals=null)
     {
         ValidateOrderValues(order);
         var number = string.IsNullOrEmpty(order.Number) ? ReservePurchaseOrderNumber() : order.Number;
@@ -137,6 +140,9 @@ public sealed partial class ScmRepository
             throw new InvalidOperationException("Only unreceived drafts may be edited.");
         if (existing.Count > 0) EnsureNoInboundReferences(conn, tx, number);
         ValidateOrderMasters(conn, tx, order);
+        var minimums=ReadPurchaseMinimums(conn,tx,order.Lines)
+            .Where(w=>minimumApprovals is null || !minimumApprovals.TryGetValue(w.ItemNo,out var approved) || approved!=w.Minimum).ToList();
+        if(minimums.Count>0)throw new PurchaseMinimumException(minimums);
         foreach (var line in order.Lines)
         {
             using var cmd = new SqlCommand("""

@@ -1,0 +1,75 @@
+@inject ScmRepository Scm
+@inject AuthenticationStateProvider Authentication
+@inject PermissionService Permissions
+@inject AuditLogger Audit
+@inject DialogService Dialog
+@inject IStringLocalizer<SharedResources> L
+@inject ILogger<PurchasePolicyDialog> Logger
+<p><strong class="code">@ItemNo</strong> · @ItemName</p>
+@if(_loading)
+{
+    <RadzenProgressBarCircular Mode="ProgressBarMode.Indeterminate" ShowValue="false" Size="ProgressBarCircularSize.Small" />
+}
+else
+{
+    <RadzenRow Gap="12px">
+        @if(EditWeeks)
+        {
+            <RadzenColumn Size="12">
+                <RadzenLabel Text='@L["SCM.Plan.Weeks"]' Component="PurchaseWeeks" />
+                <RadzenNumeric TValue="int" Name="PurchaseWeeks" @bind-Value="_weeks" Min="1" Max="52" Disabled="_saving" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" />
+            </RadzenColumn>
+        }
+        @if(EditMinimum)
+        {
+            <RadzenColumn Size="12">
+                <RadzenLabel Text='@L["SCM.Plan.Minimum"]' Component="PurchaseMinimum" />
+                <RadzenNumeric TValue="decimal" Name="PurchaseMinimum" @bind-Value="_minimum" Min="0" Max="999999999.999m" Step="0.001" Format="#,##0.###" Disabled="_saving" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" />
+            </RadzenColumn>
+        }
+    </RadzenRow>
+}
+@if(_error.Length>0){<RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@_error</RadzenAlert>}
+<RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.5rem" class="ames-modal-footer">
+    <RadzenButton Text='@L["Btn.Save"]' Icon="save" Click="Save" Disabled="@(_loading||_saving)" Size="ButtonSize.Small" class="ames-rz-btn" />
+    <RadzenButton Text='@L["Btn.Close"]' Click="()=>Dialog.Close(false)" Disabled="_saving" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
+</RadzenStack>
+@code {
+    [Parameter] public string ItemNo {get;set;}="";
+    [Parameter] public string ItemName {get;set;}="";
+    [Parameter] public string AccessHref {get;set;}="scm/purchase-orders";
+    [Parameter] public bool EditWeeks {get;set;}
+    [Parameter] public bool EditMinimum {get;set;}
+    bool _loading=true,_saving;
+    int _weeks=3;
+    decimal _minimum;
+    string _error="";
+    ScmRepository.PurchasePolicy? _original;
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            if(!await Permissions.RecheckEditAsync(Authentication,AccessHref)){_error=L["WH.Picking.Err.NoPermission"];return;}
+            _original=await Task.Run(()=>Scm.ListPurchasePolicies().FirstOrDefault(p=>p.ItemNo==ItemNo));
+            if(_original is not null){_weeks=_original.CoverageWeeks;_minimum=_original.MinimumOrderQty;}
+        }
+        catch(Exception ex){Logger.LogError(ex,"Purchase settings load failed");_error=L["Scm.Text.UnableToLoadPleaseRetry"];}
+        finally{_loading=false;}
+    }
+    async Task Save()
+    {
+        if(_saving||_loading)return;
+        _saving=true;_error="";
+        try
+        {
+            if(!await Permissions.RecheckEditAsync(Authentication,AccessHref)){_error=L["WH.Picking.Err.NoPermission"];return;}
+            var actor=ActorCode.Of((await Authentication.GetAuthenticationStateAsync()).User);
+            var policy=new ScmRepository.PurchasePolicy(ItemNo,_weeks,_minimum,_original?.Version??"");
+            var version=await Task.Run(()=>Scm.SavePurchasePolicy(policy,actor));
+            Audit.Updated("SCM-001","SCM_PurchasePolicy",ItemNo,_original,policy with{Version=version});
+            Dialog.Close(true);
+        }
+        catch(Exception ex){Logger.LogError(ex,"Purchase settings save failed");_error=L["SCM.Plan.SettingsSaveFailed"];}
+        finally{_saving=false;}
+    }
+}

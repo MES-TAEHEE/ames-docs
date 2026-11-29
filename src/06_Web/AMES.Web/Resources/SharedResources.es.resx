@@ -14485,4 +14485,36 @@ Tardío = no enviado y con fecha vencida
   <data name="SCM.Filter.All" xml:space="preserve"><value>All</value></data>
   <data name="SCM.Search.OrderHint" xml:space="preserve"><value>Buscar: pedido, código o nombre del proveedor, número o nombre de pieza</value></data>
   <data name="SCM.Search.DeliveryHint" xml:space="preserve"><value>Buscar: nota de entrega, pedido, código o nombre del proveedor, número o nombre de pieza</value></data>
+  <data name="SCM.Plan.Title" xml:space="preserve"><value>Orden de compra del plan de suministro</value></data>
+  <data name="SCM.Plan.Materials" xml:space="preserve"><value>Materiales de compra</value></data>
+  <data name="SCM.Plan.PeriodSettings" xml:space="preserve"><value>Períodos por producto</value></data>
+  <data name="SCM.Plan.Weeks" xml:space="preserve"><value>Cobertura (semanas)</value></data>
+  <data name="SCM.Plan.PlannedQty" xml:space="preserve"><value>Cantidad planificada</value></data>
+  <data name="SCM.Plan.Through" xml:space="preserve"><value>Fin del plan</value></data>
+  <data name="SCM.Plan.Required" xml:space="preserve"><value>Cantidad necesaria</value></data>
+  <data name="SCM.Plan.Stock" xml:space="preserve"><value>Existencias actuales</value></data>
+  <data name="SCM.Plan.Minimum" xml:space="preserve"><value>Pedido mínimo</value></data>
+  <data name="SCM.Plan.OrderQty" xml:space="preserve"><value>Cantidad a pedir</value></data>
+  <data name="SCM.Plan.Settings" xml:space="preserve"><value>Configuración de compra</value></data>
+  <data name="SCM.Plan.Manual" xml:space="preserve"><value>Entrada manual</value></data>
+  <data name="SCM.Plan.MissingBom" xml:space="preserve"><value>Excluidos por no tener una BOM aprobada vigente:</value></data>
+  <data name="SCM.Plan.LoadFailed" xml:space="preserve"><value>No se pudo calcular el plan. Actualice e inténtelo de nuevo.</value></data>
+  <data name="SCM.Plan.CheckItem" xml:space="preserve"><value>Revisar artículo</value></data>
+  <data name="SCM.Plan.NotPurchasable" xml:space="preserve"><value>Compruebe el material de compra activo y su unidad.</value></data>
+  <data name="SCM.Plan.SettingsSaveFailed" xml:space="preserve"><value>No se guardó la configuración. Revise los valores y el artículo y actualice.</value></data>
+  <data name="SCM.Plan.SettingsChanged" xml:space="preserve"><value>Cambió el pedido mínimo. Revise las cantidades y vuelva a guardar.</value></data>
+  <data name="SCM.Plan.MinimumTitle" xml:space="preserve"><value>Confirmar pedido mínimo</value></data>
+  <data name="SCM.Plan.MinimumPrompt" xml:space="preserve"><value>Algunas cantidades son inferiores al mínimo. Continúe con lo introducido o aplique las cantidades mínimas.</value></data>
+  <data name="SCM.Plan.KeepQuantity" xml:space="preserve"><value>Mantener cantidades</value></data>
+  <data name="SCM.Plan.UseMinimum" xml:space="preserve"><value>Aplicar mínimos</value></data>
+  <data name="SCM.Plan.ShortageOnly" xml:space="preserve"><value>Solo faltantes</value></data>
+  <data name="SCM.Plan.CurrentQty" xml:space="preserve"><value>Cantidad actual</value></data>
+  <data name="SCM.Plan.MinimumQty" xml:space="preserve"><value>Cantidad mínima</value></data>
+  <data name="SCM.Plan.Price" xml:space="preserve"><value>Precio</value></data>
+  <data name="SCM.Plan.AllCustomers" xml:space="preserve"><value>Todos</value></data>
+  <data name="SCM.Plan.ShortageQty" xml:space="preserve"><value>Cantidad faltante</value></data>
+  <data name="SCM.Plan.PlanRequired" xml:space="preserve"><value>Cantidad requerida del plan</value></data>
+  <data name="SCM.Plan.RequiredHelp" xml:space="preserve"><value>Demanda total de material calculada con el plan de suministro y la BOM.</value></data>
+  <data name="SCM.Plan.ShortageHelp" xml:space="preserve"><value>Cantidad requerida del plan menos existencias actuales, con un mínimo de cero.</value></data>
+  <data name="SCM.Plan.SupplyPlan" xml:space="preserve"><value>Plan de suministro de productos</value></data>
 </root>

@@ -1,0 +1,15 @@
+.purchase-plan-modal { width:min(1500px,96vw); max-width:96vw; height:min(850px,92dvh); max-height:92dvh; display:flex; flex-direction:column; overflow:hidden; }
+.purchase-plan-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-shrink:0; }
+.purchase-plan-body { flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column; gap:10px; }
+.purchase-plan-body > ::deep .rz-row { flex-shrink:0; }
+.purchase-plan-body ::deep .purchase-plan-warning { max-height:70px; overflow:auto; flex-shrink:0; }
+.purchase-plan-body ::deep .purchase-plan-filters { margin-top:4px; margin-bottom:14px; flex-shrink:0; }
+.purchase-plan-body ::deep .ames-tabstrip { flex-shrink:0; }
+.purchase-plan-body ::deep .purchase-plan-tabpanel { display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden; gap:10px; }
+.purchase-plan-body ::deep .purchase-plan-materials, .purchase-plan-body ::deep .purchase-plan-settings { flex:1; min-height:0; }
+.purchase-plan-body ::deep .rz-column-title { white-space:normal !important; overflow:visible !important; line-height:1.3; letter-spacing:.3px; }
+.purchase-plan-body ::deep .purchase-plan-shortage { color:var(--ames-tx-red-300); font-weight:700; }
+.purchase-plan-name { display:block; max-width:230px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.purchase-plan-loading { display:flex; align-items:center; justify-content:center; min-height:240px; }
+.purchase-plan-modal > ::deep .ames-modal-footer { flex-shrink:0; }
+@media(max-height:650px) { .purchase-plan-modal { height:96dvh; max-height:96dvh; } .purchase-plan-body { gap:6px; } }
