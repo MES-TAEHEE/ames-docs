@@ -17,6 +17,12 @@
 - **DB**: `dist/migrate_portal.sql`(`PROCESS/PORTAL` 코드, 구 출하 계획 화면 정리) → SCM 마이그레이션들(`migrate_scm_portal_screens.sql` 등, `rebuild_db.sh` 순서) → **`dist/migrate_scm_portal_user_login.sql`** → `dist/migrate_portal_legacy_cleanup.sql`(구 역할·계정·포탈 RBAC 정리)(09-25, `SCM_PortalVendorUser` 를 로그인 구조로 — 구 구조(AspNetUsers FK)에 행이 있으면 중단, 포탈 RBAC 행 삭제, SCM-004 화면·Admin REA, 재실행 안전) → `dist/seed_portal_dev.sql`(개발 전용 `adminext@ames.local` → V1007, 비밀번호는 admin 과 동일 — 해시 복사). 구 `migrate_scm_portal_vendor_user.sql` 은 새 구조면 PK 를 건드리지 않게 가드했다. **이 마이그레이션 없이 신 Web 을 올리면 포탈 로그인·SCM-004 가 예외**이고, 마이그레이션만 먼저 적용하면 구 Web 의 포탈 화면은 RBAC 행이 없어져 막힌다 — Web 과 함께 반영한다.
 - 포탈 화면은 SCM 발주 화면과 같은 공용 컴포넌트 `Components/Shared/ScmPreview.razor`(`IsPortal=true`)다: PORTAL-001 발주 조회·수주 확인 · 002 납기별 · 003 납품서 등록 · 004 납품서 조회·수정 · 005 입고·검수. 납품서·검수는 아직 회로 메모리의 미리보기(`ScmPreviewStore`)라 DB 에 저장되지 않는다. 외부 로그인 후 첫 화면은 포탈 홈 `/portal`(`PortalAuth.HomePath`). 09-25 SCM·포탈 화면 디자인을 표준 화면과 맞췄다 — 카드 헤더 필터(Radzen)·No. 열·25행 고정 페이저·행 클릭 상세 모달(정보 타일)·발주 작성 모달, 섹션 클래스 `ames-sec-scm`·`ames-sec-portal`. **포탈 납품서 상태는 입고 수량으로 판정한다**(10-29 SCM 결과서 FAIL 조치 — `SCM_Delivery.Status` 는 전량 입고 때만 `Received` 가 되고 부분 입고는 `Shipped` 로 남는다): `ScmRepository.DeliveryNoteStatus`(취소 제외 납품이 모두 Received = 입고 완료, 입고 수량이 있으면 부분 입고), 상태 열·KPI·상태 필터가 같은 값이다. 구매발주 작성은 업체가 비면 「협력업체를 먼저 선택하세요.」에서 멈추고, Shipping Unit 추가의 발주 선택 표 상태는 PTL003 과 같은 「확인 완료」. 정본 테스트 `ScmFailFixes1029Tests`.
 
+## Portal 라벨 출력 (11-25)
+
+- 납품서·SHU·전체 인쇄는 일반 프린터만 사용하며, 박스(Unit Item) 인쇄에서만 Zebra/ZPL을 선택한다.
+- 박스 ZPL은 기본 가로 5인치 × 세로 3인치다. 가로·세로 인치를 바꾸면 공통 `CompactQrLabelLayout` 기준으로 QR·텍스트 배치와 프리뷰·실제 ZPL이 함께 변경된다. DPI와 크기는 브라우저에 저장하고 박스당 2장 출력은 유지한다.
+- 세로 항목 간격은 글자 배율을 기준으로 유지하며, 라벨 높이가 늘면 내용 전체를 세로 중앙에 배치한다.
+
 ## 데모 화면참조 문서 — `AMES_Office_Web_화면참조.md` (참고용)
 
 리포 루트의 `AMES_Office_Web_화면참조.md` 는 데모 사이트(https://mes-taehee.github.io/ames-docs/DEMO_Office_Web.html, `DEMO_*.html`, 상세 설계 `VOLxx_*.html`)에서 추출한 Office Web 74화면 정의다(PP 13 · MNT 9 · RPT 10 · SYS 8 · MD 29 + MD L3 설계서 5). 화면마다 개요·필터·KPI·그리드 컬럼·버튼·모달 입력 필드가 정리돼 있다.

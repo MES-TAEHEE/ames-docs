@@ -14452,4 +14452,6 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="PP.SupplyPlanImport.Api.Err.TooManyRows" xml:space="preserve">
     <value>원격 결과가 1,000행을 넘었습니다 — 하루 단위로 나눠도 넘어서 고객사 확인이 필요합니다.</value>
   </data>
+  <data name="SCM.Label.WidthInches" xml:space="preserve"><value>가로 (인치)</value></data>
+  <data name="SCM.Label.HeightInches" xml:space="preserve"><value>세로 (인치)</value></data>
 </root>

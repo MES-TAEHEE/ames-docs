@@ -11,7 +11,7 @@
 <div class="label-tools portal-print-toolbar">
     <a href="/portal/deliveries">@L["Portal.Text.BackToDeliveryManagement"]</a>
     @if(_boxes.Count>0){
-        <ShippingLabelPrint LoadLabels="ReloadLabels" BrowserPrint="PrintBrowser" />
+        <ShippingLabelPrint LoadLabels="ReloadLabels" BrowserPrint="PrintBrowser" AllowZebra="true" />
     }
     @if(_message.Length>0){<p role="alert">@_message</p>}
 </div>

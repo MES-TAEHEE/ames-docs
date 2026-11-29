@@ -14452,4 +14452,6 @@ Tardío = no enviado y con fecha vencida
   <data name="PP.SupplyPlanImport.Api.Err.TooManyRows" xml:space="preserve">
     <value>El resultado remoto superó 1,000 filas incluso para un solo día; consulte con el cliente.</value>
   </data>
+  <data name="SCM.Label.WidthInches" xml:space="preserve"><value>Ancho (pulg.)</value></data>
+  <data name="SCM.Label.HeightInches" xml:space="preserve"><value>Alto (pulg.)</value></data>
 </root>
