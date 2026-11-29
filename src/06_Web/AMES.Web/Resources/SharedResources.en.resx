@@ -14517,4 +14517,10 @@ Late = not shipped and past the requested date
   <data name="SCM.Plan.RequiredHelp" xml:space="preserve"><value>Total material demand calculated from the supply plan and BOM.</value></data>
   <data name="SCM.Plan.ShortageHelp" xml:space="preserve"><value>Plan required quantity minus current stock, with a minimum of zero.</value></data>
   <data name="SCM.Plan.SupplyPlan" xml:space="preserve"><value>Product Supply Plan</value></data>
+  <data name="SCM.Plan.TotalRequired" xml:space="preserve"><value>Total required qty</value></data>
+  <data name="SCM.Plan.DateView" xml:space="preserve"><value>View by date</value></data>
+  <data name="SCM.Plan.CoverageQty" xml:space="preserve"><value>Stock + Order Qty</value></data>
+  <data name="SCM.Plan.MaterialCoverage" xml:space="preserve"><value>Material Coverage</value></data>
+  <data name="SCM.Plan.CoveredOfRequired" xml:space="preserve"><value>Covered / Required - Current stock + Order Qty</value></data>
+  <data name="SCM.Plan.CoveredThrough" xml:space="preserve"><value>Covered Until</value></data>
 </root>

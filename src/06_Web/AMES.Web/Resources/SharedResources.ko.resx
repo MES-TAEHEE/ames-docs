@@ -14517,4 +14517,10 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.Plan.RequiredHelp" xml:space="preserve"><value>공급계획을 BOM으로 환산한 전체 자재 수량</value></data>
   <data name="SCM.Plan.ShortageHelp" xml:space="preserve"><value>계획 소요량 - 현재 재고 (최소 0)</value></data>
   <data name="SCM.Plan.SupplyPlan" xml:space="preserve"><value>제품 공급계획</value></data>
+  <data name="SCM.Plan.TotalRequired" xml:space="preserve"><value>전체 필요 수량</value></data>
+  <data name="SCM.Plan.DateView" xml:space="preserve"><value>날짜별 보기</value></data>
+  <data name="SCM.Plan.CoverageQty" xml:space="preserve"><value>재고 + 발주 수량</value></data>
+  <data name="SCM.Plan.MaterialCoverage" xml:space="preserve"><value>자재 충당 현황</value></data>
+  <data name="SCM.Plan.CoveredOfRequired" xml:space="preserve"><value>충당량 / 소요량 · 재고 + 발주 수량 기준</value></data>
+  <data name="SCM.Plan.CoveredThrough" xml:space="preserve"><value>충당 가능일</value></data>
 </root>

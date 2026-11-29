@@ -49,6 +49,7 @@
                         <RadzenCheckBox TValue="bool" @bind-Value="_shortageOnly" @bind-Value:after="ApplyFilter" Name="PurchaseShortageOnly" Disabled="_busy" />
                         <RadzenLabel Text='@L["SCM.Plan.ShortageOnly"]' Component="PurchaseShortageOnly" />
                     </RadzenStack>
+                        <RadzenButton Text='@L["SCM.Plan.DateView"]' Icon="calendar_month" Click="OpenCoverage" Disabled="@(_busy||_loading||_visibleLines.Count==0)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
                     }
                 </RadzenStack>
                 <AmesTabs PanelClass="purchase-plan-tabpanel" ActiveIndexChanged="@(i=>_activeTab=i)">
@@ -138,6 +139,17 @@
         if(_activeTab==1 && _settingsGrid is not null)await _settingsGrid.FirstPage();
     }
     async Task ChangeCustomer(){if(!_busy&&!_loading){await Load();await ApplyFilter();}}
+    async Task OpenCoverage()
+    {
+        if(_busy||_loading||_plan is null||_visibleLines.Count==0)return;
+        var materialIds=_visibleLines.Select(r=>r.ItemNo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var products=_plan.Products.Where(p=>p.Materials.Any(m=>materialIds.Contains(m.ItemNo))).ToList();
+        await Dialog.OpenAsync<PurchaseCoverageDialog>(L["SCM.Plan.DateView"],new()
+        {
+            {"Items",_visibleLines.Select(r=>new MaterialLine(r.Data,r.Quantity??0){Quantity=r.Quantity,Price=r.Price,Coverage=r.Coverage}).ToList()},
+            {"From",_plan.From},{"Through",products.Select(p=>p.Through).DefaultIfEmpty(_plan.From.AddDays(20)).Max()}
+        },new DialogOptions{Width="96vw",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
+    }
     protected override async Task OnInitializedAsync()
     {
         await Permissions.EnsureAsync(Authentication);
