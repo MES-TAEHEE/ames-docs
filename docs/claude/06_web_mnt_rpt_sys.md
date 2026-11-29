@@ -6,10 +6,13 @@
 `Dashboard` / `EquipmentCard` / `WorkOrder` / `EquipPmSchedule`(MNT-005, PM_CLASS=EQUIP) / `MaintPmSchedule`(MNT-010, PM_CLASS=MAINT — 둘 다 `PmScheduleBoard` 공유, 테이블 `MNT_PMSchedule` 공용) / `Downtime`
 `Failure` / `Mold` / `OeeAnalysis` / `SpareParts`
 
-#### RPT (보고서) — 10화면
-`DailyProduction` / `DailyShipment` / `DefectPareto` / `EquipmentOee`
-`Inventory` / `MonthlyKpi` / `OnTime` / `ScheduleAdherence`
-`ReportBuilder` / `ReportCenter`
+#### RPT (보고서) — 9화면
+`Dashboard` / `DailyProduction` / `DefectPareto` / `DailyShipment` / `OnTime`
+`Inventory` / `EquipmentOee` / `MonthlyKpi` / `ScheduleAdherence`
+
+`rpt/dashboard`는 기존 보고서 8종의 조회 메서드를 재사용하며, 해당 보고서의 읽기 권한이 있는 위젯만 조회·표시한다. 큰 추이 차트·작은 KPI·세로 분포 목록을 혼합 배치하며, 그래프 또는 오른쪽 화살표로 상세 보고서에 이동한다. 배치 편집 시 카드는 커서를 연속적으로 따라가고 놓을 위치는 12열 격자에 별도로 표시한다. 충돌 밀어내기·최소 크기·키보드 조절·Esc 취소를 지원하며 배치는 현재 브라우저의 계정별 `localStorage`에 저장한다. 작은 화면은 세로 목록으로 표시하며 데스크톱 배치를 덮어쓰지 않는다.
+
+대시보드는 기존 Report Center의 ScreenID·ScreenCode(`RPT-009`)·역할 권한을 유지한다. `migrate_rpt_dashboard.sql`은 경로·이름·메뉴 순서·표시 번호만 변경하고 Report Builder 메뉴를 숨긴다. 화면 표시 번호는 대시보드부터 RPT-001~009이며 권한 식별자와 구분한다. 이전 `report-center`·`report-builder` 주소는 대시보드로 이동한다. 수량 단위가 섞이지 않도록 출하는 건수, 재고 분포는 LOT 수로 요약한다.
 
 #### SYS (시스템) — 8화면
 `Users` / `Rbac` / `Audit` / `Health` / `Notifications`

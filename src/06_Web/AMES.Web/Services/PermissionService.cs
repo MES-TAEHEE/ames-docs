@@ -159,7 +159,7 @@ public sealed class PermissionService
         }
     }
 
-    private static string Key(string href) => href.Trim().Trim('/').ToLowerInvariant();
+    private static string Key(string href) => MenuCatalog.CanonicalPath(href);
 
     /// 저장된 값에서 유효 문자(R/E/A)만 추출, REA 순 정렬
     private static string Normalize(string? level)
@@ -189,7 +189,8 @@ public sealed class PermissionService
     }
 
     /// 메뉴/화면 표시 여부 — R 포함 시 표시
-    public bool IsVisible(string href) => GetLevel(href).Contains('R');
+    public bool IsVisible(string href) => GetLevel(href).Contains('R')
+        || Key(href)=="scm/purchase-orders" && GetLevel("scm/order-progress").Contains('R');
 
     /// 등록·수정·삭제 버튼 활성화 — E 포함 시 활성
     public bool CanEdit(string href) => GetLevel(href).Contains('E');

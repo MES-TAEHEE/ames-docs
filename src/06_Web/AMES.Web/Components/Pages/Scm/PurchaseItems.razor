@@ -10,10 +10,11 @@
 @inject AuditLogger Audit
 @inject ILogger<PurchaseItems> Logger
 @inject IStringLocalizer<SharedResources> L
+@inject DialogService Dialog
 @using System.Globalization
 
-<PageTitle>SCM-004 @Title · AMES</PageTitle>
-<AmesPageHeader Code="SCM-004" Title="@Title" />
+<PageTitle>SCM-003 @Title · AMES</PageTitle>
+<AmesPageHeader Code="SCM-003" Title="@Title" />
 @if (_ready)
 {
     <div class="ames-kpis">
@@ -38,7 +39,7 @@
         </div>
         <RadzenDataGrid AllowColumnResize="true" @ref="_grid" TItem="MasterDataRepository.ItemRow" Data="@_rows" AllowPaging="true" PageSize="25" PagerHorizontalAlign="HorizontalAlign.Center" AllowSorting="true"
                         PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="true" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]"
-                        EmptyText="@L["Scm.Text.NoItemsFound"]" PageSizeChanged="@(s => _pageRows = s)" Style="@($"--ames-page-rows:{_pageRows};--purchase-items-min-width:{(CanEdit?1250:1090)}px")" Class="ames-rz-grid ames-grid-fixed purchase-items-grid">
+                        EmptyText="@L["Scm.Text.NoItemsFound"]" PageSizeChanged="@(s => _pageRows = s)" Style="@($"--ames-page-rows:{_pageRows};--purchase-items-min-width:{(CanEdit?1400:1190)}px")" Class="ames-rz-grid ames-grid-fixed purchase-items-grid">
             <Columns>
                 <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" Title="@L["Col.RowNo"]" Width="50px" MinWidth="50px" TextAlign="TextAlign.Center" Sortable="false" Filterable="false">
                     <Template Context="row"><span class="dim">@GridRowNo.Of(_grid, row)</span></Template>
@@ -61,6 +62,9 @@
                         </span>
                     </Template>
                 </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" MinWidth="100px" Title='@L["SCM.Plan.Minimum"]' Width="110px" TextAlign="TextAlign.Right" Sortable="false">
+                    <Template Context="row">@((_policies.GetValueOrDefault(row.ItemNo)?.MinimumOrderQty??0).ToString("#,##0.###"))</Template>
+                </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" MinWidth="100px" Property="UnitCost" Title="@L["Scm.Text.UnitCost"]" Width="115px" TextAlign="TextAlign.Right">
                     <Template Context="row">@((row.UnitCost ?? 0).ToString("#,##0.00##"))</Template>
                 </RadzenDataGridColumn>
@@ -69,8 +73,11 @@
                 </RadzenDataGridColumn>
                 @if (CanEdit)
                 {
-                    <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" MinWidth="160px" Title="" Width="160px" TextAlign="TextAlign.Center" Sortable="false" Frozen="true" FrozenPosition="FrozenColumnPosition.Right">
-                        <Template Context="row"><RadzenButton Text="@L["Scm.Text.LinkVendors"]" Icon="link" Click="@(() => Open(row))" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.ExtraSmall" class="ames-rz-btn" /></Template>
+                    <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" MinWidth="210px" Title="" Width="210px" TextAlign="TextAlign.Center" Sortable="false" Frozen="true" FrozenPosition="FrozenColumnPosition.Right">
+                        <Template Context="row">
+                            <RadzenButton Text="@L["Scm.Text.LinkVendors"]" Icon="link" Click="@(() => Open(row))" Disabled="_busy" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.ExtraSmall" class="ames-rz-btn" />
+                            <RadzenButton Icon="settings" Click="()=>EditPolicy(row)" Disabled="_busy" title='@L["SCM.Plan.Settings"]' ButtonStyle="ButtonStyle.Base" Size="ButtonSize.ExtraSmall" class="ames-rz-btn" />
+                        </Template>
                     </RadzenDataGridColumn>
                 }
             </Columns>
@@ -138,6 +145,7 @@
     List<MasterDataRepository.ItemRow> _all = new(), _rows = new();
     List<MasterDataRepository.VendorRow> _vendors = new();
     List<ScmRepository.ItemVendorRow> _links = new();
+    Dictionary<string,ScmRepository.PurchasePolicy> _policies=new(StringComparer.OrdinalIgnoreCase);
     MasterDataRepository.ItemRow? _edit;
     readonly HashSet<string> _selectedVendors = new(StringComparer.OrdinalIgnoreCase);
     string _search = "", _message = "", _editError = "", _actor = "";
@@ -165,9 +173,10 @@
         var revision=++_reloadRevision;
         try
         {
-            var data=await Task.Run(()=>(Items:MD.ListItems(itemType:"MATERIAL"),Vendors:MD.ListVendors(),Links:Scm.ListItemVendors()));
+            var data=await Task.Run(()=>(Items:MD.ListItems(itemType:"MATERIAL"),Vendors:MD.ListVendors(),Links:Scm.ListItemVendors(),Policies:Scm.ListPurchasePolicies()));
             if(revision!=_reloadRevision)return;
             _all=data.Items;_vendors=data.Vendors;_links=data.Links;
+            _policies=data.Policies.ToDictionary(p=>p.ItemNo,StringComparer.OrdinalIgnoreCase);
             _linksByItem=_links.ToLookup(x=>x.ItemNo,StringComparer.OrdinalIgnoreCase);
             await ApplySearch();
             _error=false;_message="";
@@ -189,6 +198,17 @@
     {
         if(!CanEdit || _busy)return;
         _edit=row;_selectedVendors.Clear();_editError="";
+    }
+    async Task EditPolicy(MasterDataRepository.ItemRow row)
+    {
+        if(!CanEdit||_busy)return;
+        _busy=true;
+        try
+        {
+            var changed=await Dialog.OpenAsync<PurchasePolicyDialog>(L["SCM.Plan.Settings"],new(){{"ItemNo",row.ItemNo},{"ItemName",row.ItemName},{"EditMinimum",true},{"AccessHref",Href}},new DialogOptions{Width="440px",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
+            if(changed is true)await Reload();
+        }
+        finally{_busy=false;}
     }
     void ToggleVendor(string vendorId, bool selected)
     {

@@ -51,6 +51,7 @@
                  : string.IsNullOrWhiteSpace(screen.ScreenNameEn) ? screen.ScreenName : screen.ScreenNameEn;
         if (!string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(Suffix)) name = $"{name} {Suffix}";
         var href = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0];
+        if (MenuCatalog.CanonicalPath(href) == "rpt/dashboard") name = L["RPT.Dashboard.Title"];
         State.Set(MenuCatalog.DisplayCode(href) ?? screen?.LidLabel ?? screen?.ScreenCode ?? Code, name);
     }
 

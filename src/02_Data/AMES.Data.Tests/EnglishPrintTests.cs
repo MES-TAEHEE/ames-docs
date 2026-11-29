@@ -49,11 +49,11 @@ public sealed class EnglishPrintTests
         Assert.Equal(new[]{"V-1","Warehouse","11/16/2026"},CompactQrLabelLayout.Fields(bundle.AllLabels[0]).Select(f=>f.Value));
         Assert.Equal(new[]{"DLN-1","1"},CompactQrLabelLayout.Fields(bundle.UnitLabels[0]).Select(f=>f.Value));
         Assert.Equal(new[]{"PART NO.","QUANTITY","LOT NO.","FIFO / PRODUCTION DATE"},CompactQrLabelLayout.Fields(bundle.ItemLabels[0]).Select(f=>f.Caption));
-        var zpl=string.Concat(bundle.AllLabels.Select(l=>ShippingLabelZpl.Build(l)));
-        Assert.Equal(2,zpl.Split("^PQ1").Length-1);
+        var zpl=string.Concat(bundle.ItemLabels.Select(l=>ShippingLabelZpl.Build(l)));
+        Assert.DoesNotContain("^PQ1",zpl);
         Assert.Equal(2,zpl.Split("^PQ2").Length-1);
         Assert.Equal(6,bundle.AllLabels.Sum(label=>label.Copies));
-        Assert.Equal(4,zpl.Split("^XZ").Length-1);
+        Assert.Equal(2,zpl.Split("^XZ").Length-1);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class EnglishPrintTests
     }
 
     [Fact]
-    public void Individual_previews_have_one_print_action_for_both_printer_types()
+    public void Individual_previews_have_one_print_action_and_only_boxes_offer_Zebra()
     {
         foreach(var name in new[]{"DeliveryNote","CaseLabel","BoxLabels"})
         {
@@ -80,6 +80,8 @@ public sealed class EnglishPrintTests
             Assert.Equal(1,System.Text.RegularExpressions.Regex.Matches(page,"<ShippingLabelPrint\\b").Count);
             Assert.DoesNotContain("SCM.Print.All",page);
             Assert.DoesNotContain("Click=\"PrintNote\"",page);
+            if(name=="BoxLabels")Assert.Contains("AllowZebra=\"true\"",page);
+            else Assert.DoesNotContain("AllowZebra=\"true\"",page);
         }
         var note=Read("src/06_Web/AMES.Web/Components/Pages/Portal/DeliveryNote.razor");
         Assert.Contains("LoadLabels=\"ReloadNoteLabels\" BrowserPrint=\"PrintNote\"",note);
@@ -87,12 +89,13 @@ public sealed class EnglishPrintTests
     }
 
     [Fact]
-    public void Portal_print_menu_asks_for_output_method_before_connecting_a_printer()
+    public void Box_print_menu_asks_for_output_method_while_complete_documents_use_browser_printing()
     {
         var page=Read("src/06_Web/AMES.Web/Components/Shared/ScmPreview.razor");
         Assert.Contains("SCM.Print.All",page);
         Assert.Contains("BrowserPrint=\"()=>OpenPrintPacket(documentNumber)\"",page);
         Assert.Contains("LoadLabels=\"ReloadPrintingLabels\"",page);
+        Assert.DoesNotContain("AllowZebra=\"true\"",page);
         var packet=Read("src/06_Web/AMES.Web/Components/Pages/Portal/DeliveryPrint.razor");
         Assert.Contains("PortalAuth.IsPortalUser",packet);
         Assert.Contains("DeliveryPrintBundle.Load",packet);
@@ -100,6 +103,7 @@ public sealed class EnglishPrintTests
         Assert.Contains("Labels=\"bundle.UnitLabels\"",packet);
         Assert.Contains("<BoxLabelSheet Boxes=\"bundle.UnitItems\"",packet);
         Assert.Contains("await ReloadLabels(); _printRequested=true",packet);
+        Assert.DoesNotContain("AllowZebra=\"true\"",packet);
         var chooser=Read("src/06_Web/AMES.Web/Components/Shared/ShippingLabelPrint.razor");
         Assert.Contains("Click=\"OpenChoice\"",chooser);
         Assert.Contains("Print.ZebraPrinter",chooser);

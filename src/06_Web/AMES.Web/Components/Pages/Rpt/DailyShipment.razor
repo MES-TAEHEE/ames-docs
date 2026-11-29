@@ -9,8 +9,8 @@
 @inject ILogger<DailyShipment> Logger
 @inject IStringLocalizer<SharedResources> L
 
-<PageTitle>RPT-003 @L["RPT.DailyShipment.Title"] · AMES</PageTitle>
-<AmesPageHeader Code="RPT-003" TitleKey="RPT.DailyShipment.Title" />
+<PageTitle>RPT-004 @L["RPT.DailyShipment.Title"] · AMES</PageTitle>
+<AmesPageHeader Code="RPT-004" TitleKey="RPT.DailyShipment.Title" />
 <div class="ames-kpis">
     <div class="ames-kpi"><div class="ames-kpi-l">@L["RPT.DailyShipment.Kpi.Shipments"]</div><div class="ames-kpi-v">@_rows.Select(r=>r.ShipmentId).Distinct().Count()</div></div>
     <div class="ames-kpi ok"><div class="ames-kpi-l">@L["RPT.DailyShipment.Kpi.ShippedQty"]</div><div class="ames-kpi-v" style="font-size:1.2rem;overflow-wrap:anywhere">@QuantityTotal(_rows)</div></div>

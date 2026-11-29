@@ -1,0 +1,32 @@
+﻿@inject DialogService Dialog
+@inject IStringLocalizer<SharedResources> L
+@inject UomFormat UomFmt
+<div class="purchase-order-confirm">
+    <p>@L["SCM.Plan.ConfirmPrompt"]</p>
+    <RadzenRow Gap="12px">
+        <RadzenColumn Size="5"><span class="dim">@L["Scm.Text.Supplier"]</span><div><strong>@Order.Vendor</strong> @VendorName</div></RadzenColumn>
+        <RadzenColumn Size="3"><span class="dim">@L["Scm.Text.DueDate"]</span><div>@Order.Due.ToString(DateFmt.Date)</div></RadzenColumn>
+        <RadzenColumn Size="4"><span class="dim">@L["Scm.Text.Destination"]</span><div>@Order.Destination</div></RadzenColumn>
+    </RadzenRow>
+    <RadzenDataGrid TItem="ScmRepository.PurchaseLine" Data="Order.Lines" AllowColumnResize="true" AllowPaging="true" PageSize="10" ShowPagingSummary="true" PagingSummaryFormat='@L["Pager.Summary"]' PagerHorizontalAlign="HorizontalAlign.Center" Class="ames-rz-grid purchase-order-confirm-grid" Density="Density.Compact">
+        <Columns>
+            <RadzenDataGridColumn TItem="ScmRepository.PurchaseLine" Property="Item" Title='@L["Col.ItemNo"]' Width="165px" MinWidth="130px" />
+            <RadzenDataGridColumn TItem="ScmRepository.PurchaseLine" Property="Name" Title='@L["Col.ItemName"]' MinWidth="160px" />
+            <RadzenDataGridColumn TItem="ScmRepository.PurchaseLine" Title='@L["Scm.Text.Unit"]' Width="65px" MinWidth="60px" TextAlign="TextAlign.Center"><Template Context="r">@UomFmt.Sym(r.Unit)</Template></RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="ScmRepository.PurchaseLine" Property="Quantity" Title='@L["SCM.Plan.OrderQty"]' Width="125px" MinWidth="105px" TextAlign="TextAlign.Right" FormatString="{0:#,##0.###}" />
+            <RadzenDataGridColumn TItem="ScmRepository.PurchaseLine" Property="Price" Title='@L["Scm.Text.UnitPrice"]' Width="120px" MinWidth="100px" TextAlign="TextAlign.Right" FormatString="{0:#,##0.00##}" />
+            <RadzenDataGridColumn TItem="ScmRepository.PurchaseLine" Title='@L["SCM.Plan.Price"]' Width="120px" MinWidth="100px" TextAlign="TextAlign.Right"><Template Context="r">@((r.Quantity*r.Price).ToString("N2"))</Template></RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="8px" class="ames-modal-footer">
+        <strong>@L["Scm.Text.TotalUSD"] @Order.Lines.Sum(r=>r.Quantity*r.Price).ToString("N2")</strong>
+        <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
+            <RadzenButton Text='@L["SCM.Plan.ConfirmSave"]' Icon="check" Click="()=>Dialog.Close(true)" Size="ButtonSize.Small" class="ames-rz-btn" />
+            <RadzenButton Text='@L["Btn.Cancel"]' Click="()=>Dialog.Close(false)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
+        </RadzenStack>
+    </RadzenStack>
+</div>
+@code {
+    [Parameter,EditorRequired] public ScmRepository.PurchaseOrder Order {get;set;}=default!;
+    [Parameter] public string VendorName {get;set;}="";
+}

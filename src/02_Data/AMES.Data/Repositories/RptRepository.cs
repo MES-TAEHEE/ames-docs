@@ -961,8 +961,7 @@ public sealed partial class RptRepository
         new("RPT-006", "Equipment OEE",      "rpt/equipment-oee",      "Maintenance","설비별 A·P·Q·OEE"),
         new("RPT-007", "Monthly KPI",        "rpt/monthly-kpi",        "Executive",  "월간 통합 지표"),
         new("RPT-008", "Schedule Adherence", "rpt/schedule-adherence", "Production", "계획 vs 실생산"),
-        new("RPT-009", "Report Center",      "rpt/report-center",      "Hub",        "전체 리포트 카탈로그"),
-        new("RPT-010", "Report Builder",     "rpt/report-builder",     "Advanced",   "Ad-hoc 쿼리 빌더 (미리보기)")
+        new("RPT-009", "Dashboard",          "rpt/dashboard",          "Hub",        "보고서 차트 대시보드")
     };
 
     // ── helpers ──────────────────────────────────────────────────────────

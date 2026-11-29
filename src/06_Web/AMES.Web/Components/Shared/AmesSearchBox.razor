@@ -2,7 +2,8 @@
 
 <span class="ames-live-search" data-no-busy>
     <RadzenIcon Icon="search" class="ames-search-icon" aria-hidden="true" />
-    <RadzenTextBox Name="@Name" Value="@Value" ValueChanged="Changed" Immediate="true" Placeholder="@Placeholder" aria-label="@Placeholder" InputSize="InputSize.Small" class="ames-rz-input" AutoComplete="false" Disabled="Disabled" @onkeydown="KeyDown" />
+    <RadzenTextBox Name="@Name" Value="@Value" ValueChanged="Changed" Immediate="true" Placeholder="@Placeholder" aria-label="@Placeholder" aria-describedby="@(Hint.Length>0 ? _hintId : null)" InputSize="InputSize.Small" class="ames-rz-input" AutoComplete="false" Disabled="Disabled" @onkeydown="KeyDown" />
+    @if(Hint.Length>0){<span class="ames-search-hint" id="@_hintId" role="note">@Hint</span>}
 </span>
 
 @code {
@@ -10,6 +11,8 @@
     [Parameter] public EventCallback<string> ValueChanged {get;set;}
     [Parameter] public EventCallback Search {get;set;}
     [Parameter] public string Placeholder {get;set;}="";
+    [Parameter] public string Hint {get;set;}="";
+    readonly string _hintId="search-hint-"+Guid.NewGuid().ToString("N");
     [Parameter] public string? Name {get;set;}
     [Parameter] public bool Disabled {get;set;}
     LiveSearch _live=null!;

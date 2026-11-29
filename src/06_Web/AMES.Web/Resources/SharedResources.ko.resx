@@ -14452,4 +14452,78 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="PP.SupplyPlanImport.Api.Err.TooManyRows" xml:space="preserve">
     <value>원격 결과가 1,000행을 넘었습니다 — 하루 단위로 나눠도 넘어서 고객사 확인이 필요합니다.</value>
   </data>
+  <data name="SCM.Label.WidthInches" xml:space="preserve"><value>가로 (인치)</value></data>
+  <data name="SCM.Label.HeightInches" xml:space="preserve"><value>세로 (인치)</value></data>
+  <data name="RPT.Dashboard.Title" xml:space="preserve"><value>대시보드</value></data>
+  <data name="RPT.Dashboard.EditLayout" xml:space="preserve"><value>배치 편집</value></data>
+  <data name="RPT.Dashboard.Move" xml:space="preserve"><value>위젯 이동</value></data>
+  <data name="RPT.Dashboard.Resize" xml:space="preserve"><value>위젯 크기 조절</value></data>
+  <data name="RPT.Dashboard.ResetLayout" xml:space="preserve"><value>기본 배치</value></data>
+  <data name="RPT.Dashboard.LayoutHint" xml:space="preserve"><value>손잡이를 끌어 이동하고 오른쪽 아래 모서리로 크기를 조절하세요. 방향키로 이동, Shift + 방향키로 크기를 조절할 수 있습니다.</value></data>
+  <data name="RPT.Dashboard.StorageError" xml:space="preserve"><value>이 브라우저에 배치를 저장하지 못했습니다.</value></data>
+  <data name="RPT.Dashboard.LayoutError" xml:space="preserve"><value>배치 편집을 사용할 수 없습니다. 새로고침해 주세요.</value></data>
+  <data name="RPT.Dashboard.Loading" xml:space="preserve"><value>불러오는 중…</value></data>
+  <data name="RPT.Dashboard.LoadError" xml:space="preserve"><value>보고서를 불러오지 못했습니다. 새로고침해 주세요.</value></data>
+  <data name="RPT.Dashboard.NoAccess" xml:space="preserve"><value>대시보드 조회 권한이 없습니다.</value></data>
+  <data name="RPT.Dashboard.Empty" xml:space="preserve"><value>표시할 보고서 데이터가 없습니다.</value></data>
+  <data name="RPT.Dashboard.Days" xml:space="preserve"><value>최근 {0}일</value></data>
+  <data name="RPT.Dashboard.MonthlyRange" xml:space="preserve"><value>최근 6개월</value></data>
+  <data name="RPT.Dashboard.StockAt" xml:space="preserve"><value>{0} 기준 재고</value></data>
+  <data name="RPT.Dashboard.Good" xml:space="preserve"><value>양품 수량</value></data>
+  <data name="RPT.Dashboard.Defects" xml:space="preserve"><value>불량 수량</value></data>
+  <data name="RPT.Dashboard.Shipments" xml:space="preserve"><value>출하 건수</value></data>
+  <data name="RPT.Dashboard.Planned" xml:space="preserve"><value>계획</value></data>
+  <data name="RPT.Dashboard.Actual" xml:space="preserve"><value>실적</value></data>
+  <data name="RPT.Dashboard.Shipped" xml:space="preserve"><value>출하 완료</value></data>
+  <data name="RPT.Dashboard.Late" xml:space="preserve"><value>납기 초과</value></data>
+  <data name="RPT.Dashboard.Open" xml:space="preserve"><value>진행 중</value></data>
+  <data name="RPT.Dashboard.Unassigned" xml:space="preserve"><value>미지정</value></data>
+  <data name="RPT.Dashboard.Other" xml:space="preserve"><value>기타</value></data>
+  <data name="RPT.Dashboard.ViewReport" xml:space="preserve"><value>상세 보고서</value></data>
+  <data name="RPT.Dashboard.Period" xml:space="preserve"><value>기간</value></data>
+  <data name="SCM.Progress.ReceivedAt" xml:space="preserve"><value>입고 완료 일시</value></data>
+  <data name="SCM.Filter.All" xml:space="preserve"><value>All</value></data>
+  <data name="SCM.Search.OrderHint" xml:space="preserve"><value>검색: PO 번호, 공급사 코드·이름, 품번·품명</value></data>
+  <data name="SCM.Search.DeliveryHint" xml:space="preserve"><value>검색: 납품서 번호, PO 번호, 공급사 코드·이름, 품번·품명</value></data>
+  <data name="SCM.Plan.Title" xml:space="preserve"><value>공급계획 기준 구매발주</value></data>
+  <data name="SCM.Plan.Materials" xml:space="preserve"><value>발주 자재</value></data>
+  <data name="SCM.Plan.PeriodSettings" xml:space="preserve"><value>제품별 기간 설정</value></data>
+  <data name="SCM.Plan.Weeks" xml:space="preserve"><value>계획 기간 (주)</value></data>
+  <data name="SCM.Plan.PlannedQty" xml:space="preserve"><value>기간 내 계획 수량</value></data>
+  <data name="SCM.Plan.Through" xml:space="preserve"><value>계획 종료일</value></data>
+  <data name="SCM.Plan.Required" xml:space="preserve"><value>자재 소요량</value></data>
+  <data name="SCM.Plan.Stock" xml:space="preserve"><value>현재 재고</value></data>
+  <data name="SCM.Plan.Minimum" xml:space="preserve"><value>최소 주문수량</value></data>
+  <data name="SCM.Plan.OrderQty" xml:space="preserve"><value>발주 수량</value></data>
+  <data name="SCM.Plan.Settings" xml:space="preserve"><value>구매 설정</value></data>
+  <data name="SCM.Plan.Manual" xml:space="preserve"><value>직접 입력</value></data>
+  <data name="SCM.Plan.MissingBom" xml:space="preserve"><value>유효한 승인 BOM이 없어 계산에서 제외된 품목:</value></data>
+  <data name="SCM.Plan.LoadFailed" xml:space="preserve"><value>공급계획을 계산하지 못했습니다. 새로고침 후 다시 확인해 주세요.</value></data>
+  <data name="SCM.Plan.CheckItem" xml:space="preserve"><value>품목 확인</value></data>
+  <data name="SCM.Plan.NotPurchasable" xml:space="preserve"><value>활성 구매자재와 주문 단위가 등록되어 있는지 확인해 주세요.</value></data>
+  <data name="SCM.Plan.SettingsSaveFailed" xml:space="preserve"><value>설정을 저장하지 못했습니다. 입력값과 품목 상태를 확인하고 새로고침해 주세요.</value></data>
+  <data name="SCM.Plan.SettingsChanged" xml:space="preserve"><value>최소 주문수량 설정이 변경되었습니다. 수량을 확인하고 다시 저장해 주세요.</value></data>
+  <data name="SCM.Plan.MinimumTitle" xml:space="preserve"><value>최소 주문수량 확인</value></data>
+  <data name="SCM.Plan.MinimumPrompt" xml:space="preserve"><value>최소 주문수량보다 적은 품목이 있습니다. 입력한 수량으로 진행하거나 최소 주문수량으로 변경할 수 있습니다.</value></data>
+  <data name="SCM.Plan.KeepQuantity" xml:space="preserve"><value>입력 수량으로 진행</value></data>
+  <data name="SCM.Plan.UseMinimum" xml:space="preserve"><value>최소 주문수량 적용</value></data>
+  <data name="SCM.Plan.ShortageOnly" xml:space="preserve"><value>부족 자재만 보기</value></data>
+  <data name="SCM.Plan.CurrentQty" xml:space="preserve"><value>현재 수량</value></data>
+  <data name="SCM.Plan.MinimumQty" xml:space="preserve"><value>최소 주문 수량</value></data>
+  <data name="SCM.Plan.Price" xml:space="preserve"><value>금액</value></data>
+  <data name="SCM.Plan.AllCustomers" xml:space="preserve"><value>전체</value></data>
+  <data name="SCM.Plan.ShortageQty" xml:space="preserve"><value>재고 부족량</value></data>
+  <data name="SCM.Plan.PlanRequired" xml:space="preserve"><value>계획 소요량</value></data>
+  <data name="SCM.Plan.RequiredHelp" xml:space="preserve"><value>공급계획을 BOM으로 환산한 전체 자재 수량</value></data>
+  <data name="SCM.Plan.ShortageHelp" xml:space="preserve"><value>계획 소요량 - 현재 재고 (최소 0)</value></data>
+  <data name="SCM.Plan.SupplyPlan" xml:space="preserve"><value>제품 공급계획</value></data>
+  <data name="SCM.Plan.TotalRequired" xml:space="preserve"><value>전체 필요 수량</value></data>
+  <data name="SCM.Plan.DateView" xml:space="preserve"><value>날짜별 보기</value></data>
+  <data name="SCM.Plan.CoverageQty" xml:space="preserve"><value>재고 + 발주 수량</value></data>
+  <data name="SCM.Plan.MaterialCoverage" xml:space="preserve"><value>자재 충당 현황</value></data>
+  <data name="SCM.Plan.CoveredOfRequired" xml:space="preserve"><value>충당량 / 소요량 · 재고 + 발주 수량 기준</value></data>
+  <data name="SCM.Plan.CoveredThrough" xml:space="preserve"><value>충당 가능일</value></data>
+  <data name="SCM.Plan.ConfirmTitle" xml:space="preserve"><value>발주 내용 확인</value></data>
+  <data name="SCM.Plan.ConfirmPrompt" xml:space="preserve"><value>아래 품목과 수량으로 발주를 등록할까요?</value></data>
+  <data name="SCM.Plan.ConfirmSave" xml:space="preserve"><value>확인 후 저장</value></data>
 </root>

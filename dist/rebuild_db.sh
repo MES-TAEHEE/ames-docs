@@ -178,6 +178,8 @@ FILES=(
   migrate_retire_packaging_uom.sql    # Retire packaging UOMs; remove obsolete BOX contents columns
   migrate_restore_sheet_uom.sql      # SH remains an individual quantity unit
   migrate_scm_delivery_progress_screen.sql # SCM-003 delivery receipts; retain grants on renumbered SCM-004/005
+  migrate_scm_purchase_progress_merge.sql # Purchase and progress in one screen; preserve permission identifiers
+  migrate_scm_purchase_policy.sql # Per-item planning horizon and minimum order quantity
   # Fresh schema includes the actual-shipment customer-return contract.
   migrate_wh_fg_scm_column_lengths.sql # WH/FG/SCM keys and 20-byte actor codes
   migrate_fg_location_type.sql # FG-area locations use the explicit FG location type
@@ -201,6 +203,7 @@ FILES=(
   migrate_fg_lot_defect_permission.sql # Separate Warehouse inventory defect permission
   migrate_fg_defect_photo.sql # PDA FG defect photos and idempotent registration
   migrate_rpt_inventory_target.sql # Category/unit stock targets for Inventory Status
+  migrate_rpt_dashboard.sql # Reports dashboard navigation; preserve existing screen/permission identities
   migrate_wh_pda_test_permission.sql # Hidden Web receipt test in the existing Permission Matrix
   migrate_wh_fg_history_screens.sql # Current WH/FG labels and order; unified history, preserve permission identities
   migrate_wh_picking_refresh_permission.sql # Expose picking recalculation Edit in the Permission Matrix; no new grants

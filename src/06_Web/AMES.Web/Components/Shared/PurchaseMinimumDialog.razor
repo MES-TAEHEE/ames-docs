@@ -1,0 +1,19 @@
+@inject DialogService Dialog
+@inject IStringLocalizer<SharedResources> L
+<p>@L["SCM.Plan.MinimumPrompt"]</p>
+<RadzenDataGrid TItem="ScmRepository.PurchaseMinimumWarning" Data="Items" AllowPaging="false" AllowColumnResize="true" Class="ames-rz-grid" Style="max-height:300px;overflow:auto">
+    <Columns>
+        <RadzenDataGridColumn TItem="ScmRepository.PurchaseMinimumWarning" Property="ItemNo" Title='@L["Col.ItemNo"]' Width="160px" />
+        <RadzenDataGridColumn TItem="ScmRepository.PurchaseMinimumWarning" Property="ItemName" Title='@L["Col.ItemName"]' />
+        <RadzenDataGridColumn TItem="ScmRepository.PurchaseMinimumWarning" Property="Quantity" Title='@L["SCM.Plan.OrderQty"]' FormatString="{0:#,##0.###}" TextAlign="TextAlign.Right" Width="120px" />
+        <RadzenDataGridColumn TItem="ScmRepository.PurchaseMinimumWarning" Property="Minimum" Title='@L["SCM.Plan.Minimum"]' FormatString="{0:#,##0.###}" TextAlign="TextAlign.Right" Width="120px" />
+    </Columns>
+</RadzenDataGrid>
+<RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Wrap="FlexWrap.Wrap" Gap="0.5rem" class="ames-modal-footer">
+    <RadzenButton Text='@L["SCM.Plan.KeepQuantity"]' Click='()=>Dialog.Close("keep")' Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
+    <RadzenButton Text='@L["SCM.Plan.UseMinimum"]' Click='()=>Dialog.Close("minimum")' Size="ButtonSize.Small" class="ames-rz-btn" />
+    <RadzenButton Text='@L["Btn.Cancel"]' Click="()=>Dialog.Close(null)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
+</RadzenStack>
+@code {
+    [Parameter] public IReadOnlyList<ScmRepository.PurchaseMinimumWarning> Items {get;set;}=[];
+}

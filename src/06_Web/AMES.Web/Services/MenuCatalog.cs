@@ -48,10 +48,9 @@ public sealed class MenuCatalog
     static readonly Item[] FallbackItems =
     {
         new("scm", "scm/purchase-orders", "SCM-001", "구매발주 관리", "Purchase Orders"),
-        new("scm", "scm/order-progress", "SCM-002", "발주 진행 현황", "Order Progress"),
-        new("scm", "scm/delivery-progress", "SCM-003", "납품 진행 현황", "Delivery Progress"),
-        new("scm", "scm/purchase-items", "SCM-004", "발주품목 관리", "Purchase Items"),
-        new("scm", "scm/portal-users", "SCM-005", "외부 사용자 관리", "Portal Users"),
+        new("scm", "scm/delivery-progress", "SCM-002", "납품 진행 현황", "Delivery Progress"),
+        new("scm", "scm/purchase-items", "SCM-003", "발주품목 관리", "Purchase Items"),
+        new("scm", "scm/portal-users", "SCM-004", "외부 사용자 관리", "Portal Users"),
         new("portal", "portal/orders", "PORTAL-001", "발주 조회", "Orders"),
         new("portal", "portal/due-orders", "PORTAL-002", "납품 생성", "Delivery Creation"),
         new("portal", "portal/deliveries", "PORTAL-002", "납품서 관리", "Delivery Management"),
@@ -97,16 +96,15 @@ public sealed class MenuCatalog
         new("mnt", "mnt/maint-pm-schedule", "MNT-010", "보전 PM 일정", "Maintenance PM Schedule"),
 
         // ── RPT ──
-        new("rpt", "rpt/daily-production",   "RPT-001", "일별 생산 실적", "Daily Production"),
-        new("rpt", "rpt/defect-pareto",      "RPT-002", "불량 파레토",    "Defect Pareto"),
-        new("rpt", "rpt/daily-shipment",     "RPT-003", "일별 출하 현황", "Daily Shipment"),
-        new("rpt", "rpt/on-time",            "RPT-004", "납기 준수율",    "On-Time Delivery"),
-        new("rpt", "rpt/inventory",          "RPT-005", "재고 현황",      "Inventory Status"),
-        new("rpt", "rpt/equipment-oee",      "RPT-006", "설비 OEE",      "Equipment OEE"),
-        new("rpt", "rpt/monthly-kpi",        "RPT-007", "월간 KPI",      "Monthly KPI"),
-        new("rpt", "rpt/schedule-adherence", "RPT-008", "계획 준수율",    "Schedule Adherence"),
-        new("rpt", "rpt/report-center",      "RPT-009", "리포트 센터",    "Report Center"),
-        new("rpt", "rpt/report-builder",     "RPT-010", "리포트 빌더",    "Report Builder"),
+        new("rpt", "rpt/dashboard",          "RPT-001", "대시보드",      "Dashboard"),
+        new("rpt", "rpt/daily-production",   "RPT-002", "일별 생산 실적", "Daily Production"),
+        new("rpt", "rpt/defect-pareto",      "RPT-003", "불량 파레토",    "Defect Pareto"),
+        new("rpt", "rpt/daily-shipment",     "RPT-004", "일별 출하 현황", "Daily Shipment"),
+        new("rpt", "rpt/on-time",            "RPT-005", "납기 준수율",    "On-Time Delivery"),
+        new("rpt", "rpt/inventory",          "RPT-006", "재고 현황",      "Inventory Status"),
+        new("rpt", "rpt/equipment-oee",      "RPT-007", "설비 OEE",      "Equipment OEE"),
+        new("rpt", "rpt/monthly-kpi",        "RPT-008", "월간 KPI",      "Monthly KPI"),
+        new("rpt", "rpt/schedule-adherence", "RPT-009", "계획 준수율",    "Schedule Adherence"),
 
         // ── MD (Rp/Fd/Re/Rm/Ql 서브폴더 이동 경로 반영) ──
         new("md", "md/rp/line",                "MD-001", "공장/라인 기준정보 관리", "Factory / Line Master"),
@@ -169,10 +167,16 @@ public sealed class MenuCatalog
         "fg/location-map",
         "fg/shipment-plan",
         "fg/history",
+        "rpt/report-center",
+        "rpt/report-builder",
     };
 
     public static string? DisplayCode(string href) => href.Trim('/').ToLowerInvariant() switch
     {
+        "scm/purchase-orders" or "scm/order-progress" => "SCM-001",
+        "scm/delivery-progress" => "SCM-002",
+        "scm/purchase-items" => "SCM-003",
+        "scm/portal-users" => "SCM-004",
         "wh/inventory" => "WH-01",
         "wh/picking-orders" => "WH-02",
         "wh/log-history" => "WH-03",
@@ -183,19 +187,36 @@ public sealed class MenuCatalog
         "portal/orders" or "portal/due-orders" => "PORTAL-001",
         "portal/deliveries" => "PORTAL-002",
         "portal/packing-quantities" => "PORTAL-003",
+        "rpt/dashboard" or "rpt/report-center" => "RPT-001",
+        "rpt/daily-production" => "RPT-002",
+        "rpt/defect-pareto" => "RPT-003",
+        "rpt/daily-shipment" => "RPT-004",
+        "rpt/on-time" => "RPT-005",
+        "rpt/inventory" => "RPT-006",
+        "rpt/equipment-oee" => "RPT-007",
+        "rpt/monthly-kpi" => "RPT-008",
+        "rpt/schedule-adherence" => "RPT-009",
         _ => null
     };
 
     public static bool IsHidden(string href) => HiddenItems.Contains(href.TrimStart('/'));
 
+    public static string CanonicalPath(string href) => href.Trim().Trim('/').ToLowerInvariant() switch
+    {
+        "rpt/report-center" => "rpt/dashboard",
+        var path => path
+    };
+
     public static bool IsRemovedMenu(string href)
     {
         var path = href.Trim('/');
         return path.Equals("wh/inventory-setting", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("scm/order-progress", StringComparison.OrdinalIgnoreCase)
             || path.Equals("wh/picking-requests", StringComparison.OrdinalIgnoreCase)
             || path.Equals("fg/history", StringComparison.OrdinalIgnoreCase)
             || path.Equals("fg/location-map", StringComparison.OrdinalIgnoreCase)
             || path.Equals("fg/locations", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("rpt/report-builder", StringComparison.OrdinalIgnoreCase)
             || path.Equals("portal/shipment-plan", StringComparison.OrdinalIgnoreCase);
     }
 
@@ -231,11 +252,12 @@ public sealed class MenuCatalog
                 .OrderBy(s => s.SortOrder ?? 999).ThenBy(s => s.ScreenCode)
                 .Select(s => new Item(
                     s.ProcessCode!.ToLowerInvariant(),
-                    s.HRef!.TrimStart('/'),
+                    CanonicalPath(s.HRef!),
                     DisplayCode(s.HRef!) ?? s.LidLabel ?? s.ScreenCode,
-                    s.HRef!.TrimStart('/') == "portal/orders" ? "발주 조회" : s.ScreenName,
-                    s.HRef!.TrimStart('/') == "portal/orders" ? "Orders" : s.ScreenNameEn ?? s.ScreenName,
+                    CanonicalPath(s.HRef!) == "rpt/dashboard" ? "대시보드" : s.HRef!.TrimStart('/') == "portal/orders" ? "발주 조회" : s.ScreenName,
+                    CanonicalPath(s.HRef!) == "rpt/dashboard" ? "Dashboard" : s.HRef!.TrimStart('/') == "portal/orders" ? "Orders" : s.ScreenNameEn ?? s.ScreenName,
                     s.SubProcessCode))
+                .OrderBy(item => item.Href == "rpt/dashboard" ? 0 : 1)
                 .ToList();
 
             if (rows.Count > 0)
@@ -344,6 +366,7 @@ public sealed class MenuCatalog
         ["mnt/dashboard"] = "Panel",
         // RPT
         ["rpt/daily-production"] = "Producción Diaria",
+        ["rpt/dashboard"] = "Panel de informes",
         ["rpt/defect-pareto"] = "Pareto de Defectos",
         ["rpt/daily-shipment"] = "Envíos Diarios",
         ["rpt/on-time"] = "Entrega a Tiempo",

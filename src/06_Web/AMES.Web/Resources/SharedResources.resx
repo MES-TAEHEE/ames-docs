@@ -14452,4 +14452,78 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="PP.SupplyPlanImport.Api.Err.TooManyRows" xml:space="preserve">
     <value>원격 결과가 1,000행을 넘었습니다 — 하루 단위로 나눠도 넘어서 고객사 확인이 필요합니다.</value>
   </data>
+  <data name="SCM.Label.WidthInches" xml:space="preserve"><value>Width (in)</value></data>
+  <data name="SCM.Label.HeightInches" xml:space="preserve"><value>Height (in)</value></data>
+  <data name="RPT.Dashboard.Title" xml:space="preserve"><value>Dashboard</value></data>
+  <data name="RPT.Dashboard.EditLayout" xml:space="preserve"><value>Edit layout</value></data>
+  <data name="RPT.Dashboard.Move" xml:space="preserve"><value>Move widget</value></data>
+  <data name="RPT.Dashboard.Resize" xml:space="preserve"><value>Resize widget</value></data>
+  <data name="RPT.Dashboard.ResetLayout" xml:space="preserve"><value>Reset layout</value></data>
+  <data name="RPT.Dashboard.LayoutHint" xml:space="preserve"><value>Drag a handle to move. Drag the lower corner to resize. Arrow keys move; Shift + arrows resize.</value></data>
+  <data name="RPT.Dashboard.StorageError" xml:space="preserve"><value>The layout could not be saved in this browser.</value></data>
+  <data name="RPT.Dashboard.LayoutError" xml:space="preserve"><value>Layout editing is unavailable. Refresh and retry.</value></data>
+  <data name="RPT.Dashboard.Loading" xml:space="preserve"><value>Loading…</value></data>
+  <data name="RPT.Dashboard.LoadError" xml:space="preserve"><value>Unable to load this report. Refresh and retry.</value></data>
+  <data name="RPT.Dashboard.NoAccess" xml:space="preserve"><value>You do not have access to this dashboard.</value></data>
+  <data name="RPT.Dashboard.Empty" xml:space="preserve"><value>No report data to display.</value></data>
+  <data name="RPT.Dashboard.Days" xml:space="preserve"><value>Last {0} days</value></data>
+  <data name="RPT.Dashboard.MonthlyRange" xml:space="preserve"><value>Last 6 months</value></data>
+  <data name="RPT.Dashboard.StockAt" xml:space="preserve"><value>Stock as of {0}</value></data>
+  <data name="RPT.Dashboard.Good" xml:space="preserve"><value>Good quantity</value></data>
+  <data name="RPT.Dashboard.Defects" xml:space="preserve"><value>Defects</value></data>
+  <data name="RPT.Dashboard.Shipments" xml:space="preserve"><value>Shipments</value></data>
+  <data name="RPT.Dashboard.Planned" xml:space="preserve"><value>Planned</value></data>
+  <data name="RPT.Dashboard.Actual" xml:space="preserve"><value>Actual</value></data>
+  <data name="RPT.Dashboard.Shipped" xml:space="preserve"><value>Shipped</value></data>
+  <data name="RPT.Dashboard.Late" xml:space="preserve"><value>Late</value></data>
+  <data name="RPT.Dashboard.Open" xml:space="preserve"><value>Open</value></data>
+  <data name="RPT.Dashboard.Unassigned" xml:space="preserve"><value>Unassigned</value></data>
+  <data name="RPT.Dashboard.Other" xml:space="preserve"><value>Other</value></data>
+  <data name="RPT.Dashboard.ViewReport" xml:space="preserve"><value>View report</value></data>
+  <data name="RPT.Dashboard.Period" xml:space="preserve"><value>Period</value></data>
+  <data name="SCM.Progress.ReceivedAt" xml:space="preserve"><value>입고 완료 일시</value></data>
+  <data name="SCM.Filter.All" xml:space="preserve"><value>All</value></data>
+  <data name="SCM.Search.OrderHint" xml:space="preserve"><value>검색: PO 번호, 공급사 코드·이름, 품번·품명</value></data>
+  <data name="SCM.Search.DeliveryHint" xml:space="preserve"><value>검색: 납품서 번호, PO 번호, 공급사 코드·이름, 품번·품명</value></data>
+  <data name="SCM.Plan.Title" xml:space="preserve"><value>Purchase Order from Supply Plan</value></data>
+  <data name="SCM.Plan.Materials" xml:space="preserve"><value>Purchase Materials</value></data>
+  <data name="SCM.Plan.PeriodSettings" xml:space="preserve"><value>Product Periods</value></data>
+  <data name="SCM.Plan.Weeks" xml:space="preserve"><value>Coverage (weeks)</value></data>
+  <data name="SCM.Plan.PlannedQty" xml:space="preserve"><value>Planned Qty</value></data>
+  <data name="SCM.Plan.Through" xml:space="preserve"><value>Plan Through</value></data>
+  <data name="SCM.Plan.Required" xml:space="preserve"><value>Required Qty</value></data>
+  <data name="SCM.Plan.Stock" xml:space="preserve"><value>Current Stock</value></data>
+  <data name="SCM.Plan.Minimum" xml:space="preserve"><value>Minimum Order Qty</value></data>
+  <data name="SCM.Plan.OrderQty" xml:space="preserve"><value>Order Qty</value></data>
+  <data name="SCM.Plan.Settings" xml:space="preserve"><value>Purchase Settings</value></data>
+  <data name="SCM.Plan.Manual" xml:space="preserve"><value>Manual Entry</value></data>
+  <data name="SCM.Plan.MissingBom" xml:space="preserve"><value>Excluded because no effective approved BOM is available:</value></data>
+  <data name="SCM.Plan.LoadFailed" xml:space="preserve"><value>Unable to calculate the supply plan. Refresh and retry.</value></data>
+  <data name="SCM.Plan.CheckItem" xml:space="preserve"><value>Check item</value></data>
+  <data name="SCM.Plan.NotPurchasable" xml:space="preserve"><value>Check that an active purchase material and quantity unit are registered.</value></data>
+  <data name="SCM.Plan.SettingsSaveFailed" xml:space="preserve"><value>Unable to save settings. Check the values and item status, then refresh.</value></data>
+  <data name="SCM.Plan.SettingsChanged" xml:space="preserve"><value>Minimum order settings changed. Review the quantities and save again.</value></data>
+  <data name="SCM.Plan.MinimumTitle" xml:space="preserve"><value>Confirm Minimum Order Quantity</value></data>
+  <data name="SCM.Plan.MinimumPrompt" xml:space="preserve"><value>Some quantities are below the minimum. Continue with the entered quantities or apply the minimum order quantities.</value></data>
+  <data name="SCM.Plan.KeepQuantity" xml:space="preserve"><value>Keep Entered Quantities</value></data>
+  <data name="SCM.Plan.UseMinimum" xml:space="preserve"><value>Apply Minimum Quantities</value></data>
+  <data name="SCM.Plan.ShortageOnly" xml:space="preserve"><value>Shortage only</value></data>
+  <data name="SCM.Plan.CurrentQty" xml:space="preserve"><value>Current Qty</value></data>
+  <data name="SCM.Plan.MinimumQty" xml:space="preserve"><value>Minimum Qty</value></data>
+  <data name="SCM.Plan.Price" xml:space="preserve"><value>Price</value></data>
+  <data name="SCM.Plan.AllCustomers" xml:space="preserve"><value>All</value></data>
+  <data name="SCM.Plan.ShortageQty" xml:space="preserve"><value>Shortage Qty</value></data>
+  <data name="SCM.Plan.PlanRequired" xml:space="preserve"><value>Plan Required Qty</value></data>
+  <data name="SCM.Plan.RequiredHelp" xml:space="preserve"><value>Total material demand calculated from the supply plan and BOM.</value></data>
+  <data name="SCM.Plan.ShortageHelp" xml:space="preserve"><value>Plan required quantity minus current stock, with a minimum of zero.</value></data>
+  <data name="SCM.Plan.SupplyPlan" xml:space="preserve"><value>Product Supply Plan</value></data>
+  <data name="SCM.Plan.TotalRequired" xml:space="preserve"><value>Total required qty</value></data>
+  <data name="SCM.Plan.DateView" xml:space="preserve"><value>View by date</value></data>
+  <data name="SCM.Plan.CoverageQty" xml:space="preserve"><value>Stock + Order Qty</value></data>
+  <data name="SCM.Plan.MaterialCoverage" xml:space="preserve"><value>Material Coverage</value></data>
+  <data name="SCM.Plan.CoveredOfRequired" xml:space="preserve"><value>Covered / Required - Current stock + Order Qty</value></data>
+  <data name="SCM.Plan.CoveredThrough" xml:space="preserve"><value>Covered Until</value></data>
+  <data name="SCM.Plan.ConfirmTitle" xml:space="preserve"><value>Confirm Purchase Order</value></data>
+  <data name="SCM.Plan.ConfirmPrompt" xml:space="preserve"><value>Create a purchase order with the following items?</value></data>
+  <data name="SCM.Plan.ConfirmSave" xml:space="preserve"><value>Confirm &amp; Save</value></data>
 </root>

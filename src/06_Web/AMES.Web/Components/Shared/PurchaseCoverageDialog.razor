@@ -1,0 +1,60 @@
+﻿@using AMES.Data.Services
+@inject DialogService Dialog
+@inject IStringLocalizer<SharedResources> L
+@inject UomFormat UomFmt
+<div class="purchase-coverage">
+    <div class="purchase-coverage-heading">@L["SCM.Plan.MaterialCoverage"] <span class="dim">@L["SCM.Plan.CoveredOfRequired"]</span></div>
+    <RadzenDataGrid TItem="PurchasePlanEditor.MaterialLine" Data="Items" AllowColumnResize="true" AllowPaging="true" PageSize="10" AllowSorting="true" ShowPagingSummary="true" PagingSummaryFormat='@L["Pager.Summary"]' PagerHorizontalAlign="HorizontalAlign.Center" Class="ames-rz-grid purchase-coverage-materials" Density="Density.Compact" EmptyText='@L["Grid.Empty"]'>
+        <Columns>
+            <RadzenDataGridColumn TItem="PurchasePlanEditor.MaterialLine" Property="ItemNo" Title='@L["Col.ItemNo"]' Width="170px" Frozen="true" />
+            <RadzenDataGridColumn TItem="PurchasePlanEditor.MaterialLine" Property="ItemName" Title='@L["Col.ItemName"]' Width="200px"><Template Context="r"><span class="purchase-coverage-name" title="@r.ItemName">@r.ItemName</span></Template></RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="PurchasePlanEditor.MaterialLine" Title='@L["Scm.Text.Unit"]' Width="65px" TextAlign="TextAlign.Center"><Template Context="r">@UomFmt.Sym(r.Data.Unit)</Template></RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="PurchasePlanEditor.MaterialLine" Property="Stock" Title='@L["SCM.Plan.CurrentQty"]' Width="110px" TextAlign="TextAlign.Right" FormatString="{0:#,##0.###}" />
+            <RadzenDataGridColumn TItem="PurchasePlanEditor.MaterialLine" Property="Quantity" Title='@L["SCM.Plan.OrderQty"]' Width="135px" TextAlign="TextAlign.Right" FormatString="{0:#,##0.###}" />
+            <RadzenDataGridColumn TItem="PurchasePlanEditor.MaterialLine" Title='@L["SCM.Plan.CoveredThrough"]' Width="140px"><Template Context="r"><span class="purchase-coverage-until">@CoveredThrough(r)</span></Template></RadzenDataGridColumn>
+            @foreach(var day in _dates)
+            {
+                var date=day;
+                <RadzenDataGridColumn @key="date" TItem="PurchasePlanEditor.MaterialLine" Title='@date.ToString("M/d")' Width="105px" MinWidth="90px" Sortable="false" TextAlign="TextAlign.Right">
+                    <Template Context="r"><span class="@DayClass(r,date)" title="@DayTitle(r,date)">@DayText(r,date)</span></Template>
+                </RadzenDataGridColumn>
+            }
+        </Columns>
+    </RadzenDataGrid>
+    <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" class="ames-modal-footer">
+        <RadzenButton Text='@L["Btn.Close"]' Click="()=>Dialog.Close()" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
+    </RadzenStack>
+</div>
+@code {
+    [Parameter] public List<PurchasePlanEditor.MaterialLine> Items {get;set;}=[];
+    [Parameter] public DateTime Through {get;set;}=DbClock.Today.AddDays(20);
+    [Parameter] public DateTime From {get;set;}
+    List<DateTime> _dates=[];
+    protected override void OnInitialized()
+    {
+        _dates=Enumerable.Range(0,Math.Max(0,(Through.Date-From.Date).Days+1)).Select(i=>From.Date.AddDays(i)).ToList();
+    }
+    string DayClass(PurchasePlanEditor.MaterialLine row,DateTime date)
+    {
+        if(row.Required<=0||!row.Coverage.TryGetValue(date,out var day))return "purchase-coverage-day";
+        if(day.IsCovered(row.Stock,row.Quantity??0))return "purchase-coverage-day purchase-coverage-covered";
+        return day.CoveredQty(row.Stock,row.Quantity??0)>0?"purchase-coverage-day purchase-coverage-partial":"purchase-coverage-day purchase-coverage-uncovered";
+    }
+    string DayText(PurchasePlanEditor.MaterialLine row,DateTime date)
+    {
+        if(!row.Coverage.TryGetValue(date,out var day)||day.RequiredQty<=0)return "0";
+        return $"{day.CoveredQty(row.Stock,row.Quantity??0):#,##0.###} / {day.RequiredQty:#,##0.###}";
+    }
+    string DayTitle(PurchasePlanEditor.MaterialLine row,DateTime date)
+    {
+        var total=row.Coverage.GetValueOrDefault(date)?.CumulativeQty??0;
+        return $"{L["SCM.Plan.TotalRequired"]}: {total:#,##0.###} / {L["SCM.Plan.CoverageQty"]}: {row.Stock+(row.Quantity??0):#,##0.###}";
+    }
+    string CoveredThrough(PurchasePlanEditor.MaterialLine row)
+    {
+        var days=_dates.Where(row.Coverage.ContainsKey).Select(d=>row.Coverage[d]).ToList();
+        if(!days.Any(d=>d.RequiredQty>0 && d.IsCovered(row.Stock,row.Quantity??0)))return "\u2014";
+        var covered=days.TakeWhile(d=>d.IsCovered(row.Stock,row.Quantity??0)).LastOrDefault();
+        return covered?.Date.ToString(DateFmt.Date)??"\u2014";
+    }
+}
