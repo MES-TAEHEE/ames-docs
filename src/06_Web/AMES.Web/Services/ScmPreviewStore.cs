@@ -20,6 +20,7 @@ public sealed class ScmPreviewStore
         public decimal Quantity { get; set; } = 1;
         public decimal Price { get; set; }
         public decimal Received { get; set; }
+        public DateTime? ReceivedAt { get; set; }
         public bool ItemExists { get; set; } = true;
         public bool ItemActive { get; set; } = true;
         public string? MasterUnit { get; set; }
@@ -67,6 +68,7 @@ public sealed class ScmPreviewStore
         public DateTime ProductionDate { get; set; }
         public DateTime? ShipDate { get; set; }
         public DateTime? ShippedAt { get; set; }
+        public DateTime? LastReceivedAt { get; set; }
         public string? ShippedBy { get; set; }
         public int PoID { get; set; }
         public string Item { get; set; } = "";

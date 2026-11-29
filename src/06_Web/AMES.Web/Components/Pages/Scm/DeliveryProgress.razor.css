@@ -22,3 +22,7 @@
     gap:5px;
 }
 .scm-delivery-progress ::deep .receipt-status .rzi { font-size:17px; }
+.ames-modal.delivery-progress-detail { width:min(1700px,96vw); max-width:96vw; min-width:0; box-sizing:border-box; max-height:92vh; }
+.scm-delivery-progress ::deep tr.scm-cancelled-row > td { background:rgba(239,68,68,.13)!important; color:var(--ames-tx-red-400)!important; }
+.scm-delivery-progress ::deep tr.scm-cancelled-row > td:first-child { box-shadow:inset 3px 0 var(--ames-tx-red-400); }
+.delivery-part-name { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

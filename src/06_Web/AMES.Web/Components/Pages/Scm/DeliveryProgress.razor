@@ -3,7 +3,6 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using AMES.Contracts.Dto
 @inject ScmRepository Scm
-@inject MasterDataRepository Master
 @inject UomFormat Uom
 @inject PermissionService Permissions
 @inject AuthenticationStateProvider Authentication
@@ -11,66 +10,64 @@
 @inject ILogger<DeliveryProgress> Logger
 @implements IAsyncDisposable
 
-<PageTitle>SCM-003 @L["SCM.DeliveryProgress.Title"] · AMES</PageTitle>
-<AmesPageHeader Code="SCM-003" TitleKey="SCM.DeliveryProgress.Title" />
+<PageTitle>SCM-002 @L["SCM.DeliveryProgress.Title"] · AMES</PageTitle>
+<AmesPageHeader Code="SCM-002" TitleKey="SCM.DeliveryProgress.Title" />
 <div class="ames-kpis">
     <div class="ames-kpi"><div class="ames-kpi-l">@L["Scm.Text.DeliveryNotes"]</div><div class="ames-kpi-v">@_rows.Count</div></div>
-    <div class="ames-kpi info"><div class="ames-kpi-l">@L["SCM.DeliveryProgress.OnTheWay"]</div><div class="ames-kpi-v">@_rows.Count(d=>d.Status=="OnTheWay")</div></div>
-    <div class="ames-kpi warn"><div class="ames-kpi-l">@L["SCM.DeliveryProgress.Partial"]</div><div class="ames-kpi-v">@_rows.Count(d=>d.Status=="PartiallyReceived")</div></div>
-    <div class="ames-kpi bad"><div class="ames-kpi-l">@L["SCM.DeliveryProgress.Overdue"]</div><div class="ames-kpi-v">@_rows.Count(d=>!d.Complete && d.DeliveryDate.Date<DbClock.Today)</div></div>
+    <div class="ames-kpi info"><div class="ames-kpi-l">@Status("Shipped")</div><div class="ames-kpi-v">@_rows.Count(d=>d.Status is "OnTheWay" or "Registered")</div></div>
+    <div class="ames-kpi warn"><div class="ames-kpi-l">@Status("PartiallyReceived")</div><div class="ames-kpi-v">@_rows.Count(d=>d.Status=="PartiallyReceived")</div></div>
+    <div class="ames-kpi bad"><div class="ames-kpi-l">@L["SCM.DeliveryProgress.Overdue"]</div><div class="ames-kpi-v">@_rows.Count(d=>!d.Cancelled && !d.Complete && d.DeliveryDate.Date<DbClock.Today)</div></div>
 </div>
 @if(_error.Length>0){<RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@_error</RadzenAlert>}
 <div class="ames-card scm-delivery-progress">
     <div class="ames-card-h master-list-toolbar">
         <span>▼ @L["SCM.DeliveryProgress.Title"] · @MainItems.Count() @L["Lbl.Items"]</span>
         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
-            <AmesSearchBox @bind-Value="_search" Placeholder='@L["SCM.DeliveryProgress.Search"]' Search="Reload" />
-                <RadzenDropDown TValue="string" @bind-Value="_vendor" @bind-Value:after="Reload" Data="_vendors" TextProperty="VendorID" ValueProperty="VendorID" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Placeholder='@L["SCM.Supplier.Code"]' InputSize="InputSize.Small" class="ames-rz-input" Style="width:200px" />
-            <RadzenDropDown TValue="string" @bind-Value="_vendor" @bind-Value:after="Reload" Data="_vendors" TextProperty="VendorName" ValueProperty="VendorID" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Placeholder='@L["SCM.Supplier.Name"]' InputSize="InputSize.Small" class="ames-rz-input" Style="width:200px" />
+            <AmesSearchBox @bind-Value="_search" Placeholder='@L["Btn.Search"]' Hint='@L["SCM.Search.DeliveryHint"]' Search="Reload" />
+            <RadzenLabel Text='@L["Col.Status"]' Component="DeliveryStatus" />
+            <RadzenDropDown TValue="string" Name="DeliveryStatus" @bind-Value="_status" @bind-Value:after="FirstPage" Data="StatusOptions" TextProperty="Text" ValueProperty="Value" InputSize="InputSize.Small" class="ames-rz-input" Style="width:190px" />
             <div class="delivery-progress-filter-group">
-                <RadzenLabel Text='@L["SCM.DeliveryProgress.ShipDate"]' Component="DeliveryShipDateFrom" />
-                <RadzenDatePicker TValue="DateTime?" Name="DeliveryShipDateFrom" @bind-Value="_from" @bind-Value:after="Reload" AllowClear="true" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" NavigationMode="DatePickerNavigationMode.DropDown" class="ames-rz-input" Style="width:145px" />
+                <RadzenLabel Text='@L["Scm.Text.DeliveryDate"]' Component="DeliveryDateFrom" />
+                <RadzenDatePicker TValue="DateTime?" Name="DeliveryDateFrom" @bind-Value="_from" @bind-Value:after="Reload" AllowClear="true" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" NavigationMode="DatePickerNavigationMode.DropDown" class="ames-rz-input" Style="width:145px" />
                 <span>~</span><RadzenDatePicker TValue="DateTime?" @bind-Value="_to" @bind-Value:after="Reload" AllowClear="true" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" NavigationMode="DatePickerNavigationMode.DropDown" class="ames-rz-input" Style="width:145px" />
             </div>
-            <div class="delivery-progress-filter-group">
-                <RadzenCheckBox TValue="bool" @bind-Value="_includeReceived" @bind-Value:after="Reload" Name="IncludeReceived" /><RadzenLabel Text='@L["SCM.Preview.Lbl.IncludeReceived"]' Component="IncludeReceived" style="cursor:pointer" />
-            </div>
-
-                <RadzenButton Text='@L["Btn.Refresh"]' Icon="refresh" Click="Reload" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
+            <RadzenButton Text='@L["Btn.Refresh"]' Icon="refresh" Click="Reload" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
         </RadzenStack>
     </div>
     <RadzenDataGrid AllowColumnResize="true" @ref="_grid" TItem="DeliveryItemRow" Data="@MainItems" IsLoading="_busy" AllowSorting="true" AllowPaging="true" PageSize="_pageSize" PageSizeOptions="@_pageSizes" PageSizeChanged="s=>_pageSize=s"
         ShowPagingSummary="true" PagingSummaryFormat='@L["Pager.Summary"]' PageSizeText='@L["Pager.PageSize"]' PagerHorizontalAlign="HorizontalAlign.Center" RowClick="e=>{if(e.Data is {} row)_selected=row.Note;}" RowRender="RenderProgressItem"
         Class="ames-rz-grid ames-grid-fixed" Style="@($"--ames-page-rows:{_pageSize}")" EmptyText='@L["Scm.Text.NoResults"]'>
         <Columns>
-            <RadzenDataGridColumn TItem="DeliveryItemRow" Title='@L["Col.RowNo"]' Width="60px" Sortable="false"><Template Context="r">@GridRowNo.Of(_grid,r)</Template></RadzenDataGridColumn>
-            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Note.Number" Title='@L["Scm.Text.DeliveryNote"]' Width="190px" />
-            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Note.VendorName" Title='@L["Col.Supplier"]' MinWidth="170px"><Template Context="r">@r.Note.VendorName<div class="dim">@r.Note.VendorId</div></Template></RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="DeliveryItemRow" Title='@L["Col.RowNo"]' Width="55px" Sortable="false"><Template Context="r">@GridRowNo.Of(_grid,r)</Template></RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Note.Number" Title='@L["Scm.Text.DeliveryNote"]' Width="185px" />
+            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Note.VendorName" Title='@L["Col.Supplier"]' Width="180px"><Template Context="r">@r.Note.VendorName<div class="dim">@r.Note.VendorId</div></Template></RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Line.OrderNumber" Title='@L["SCM.Preview.Col.PoNo"]' Width="160px" />
-            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Line.PartNo" Title='@L["Col.ItemNo"]' Width="170px" />
-            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Line.PartName" Title='@L["Col.ItemName"]' MinWidth="240px" />
-            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Item.Barcode" Title='@L["SCM.Preview.Print.BoxBarcode"]' Width="230px" />
-            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Item.Quantity" Title='@L["Col.Quantity"]' Width="130px" TextAlign="TextAlign.Right"><Template Context="r">@Uom.QtyUnit(r.Item.Quantity,r.Line.Unit)</Template></RadzenDataGridColumn>
-            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Note.ShipDate" Title='@L["SCM.DeliveryProgress.ShipDate"]' Width="145px"><Template Context="r">@r.Note.ShipDate?.ToString(DateFmt.Date)</Template></RadzenDataGridColumn>
-            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Note.DeliveryDate" Title='@L["Scm.Text.DeliveryDate"]' Width="145px"><Template Context="r">@r.Note.DeliveryDate.ToString(DateFmt.Date)</Template></RadzenDataGridColumn>
-            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Item.Received" Title='@L["Col.Status"]' Width="160px"><Template Context="r"><span class="pill receipt-status @(r.Item.Received ? "ok" : "warn")"><RadzenIcon Icon="@(r.Item.Received ? "check_circle" : "schedule")" />@(r.Item.Received ? L["Scm.Text.Received"] : L["SCM.DeliveryProgress.NotReceived"])</span></Template></RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Line.PartNo" Title='@L["Col.ItemNo"]' Width="155px" />
+            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Line.PartName" Title='@L["Col.ItemName"]' MinWidth="180px"><Template Context="r"><span class="delivery-part-name" title="@r.Line.PartName">@r.Line.PartName</span></Template></RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Item.Quantity" Title='@L["Col.Quantity"]' Width="115px" TextAlign="TextAlign.Right"><Template Context="r">@Uom.QtyUnit(r.Item.Quantity,r.Line.Unit)</Template></RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Note.ShipDate" Title='@L["SCM.DeliveryProgress.ShipDate"]' Width="115px"><Template Context="r">@r.Note.ShipDate?.ToString(DateFmt.Date)</Template></RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Note.DeliveryDate" Title='@L["Scm.Text.DeliveryDate"]' Width="120px"><Template Context="r">@r.Note.DeliveryDate.ToString(DateFmt.Date)</Template></RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Item.ReceivedAt" Title='@L["SCM.Progress.ReceivedAt"]' Width="190px"><Template Context="r">@(r.Item.ReceivedAt?.ToString(DateFmt.DateTimeSec) ?? "—")</Template></RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Status" Title='@L["Col.Status"]' Width="185px"><Template Context="r"><span class="pill receipt-status @Badge(r.Status)">@Status(r.Status)</span></Template></RadzenDataGridColumn>
         </Columns>
     </RadzenDataGrid>
 </div>
 @if(_selected is {} selected)
 {
     <div class="ames-modal-bg" @onclick="()=>_selected=null">
-        <div class="ames-modal ames-modal-wide" role="dialog" aria-modal="true" aria-label="@selected.Number" @onclick:stopPropagation="true" style="width:min(1300px,96vw);max-height:92vh;overflow:auto">
+        <div class="ames-modal ames-modal-wide delivery-progress-detail" role="dialog" aria-modal="true" aria-label="@selected.Number" @onclick:stopPropagation="true">
             <div class="ames-modal-h" style="display:flex;justify-content:space-between;align-items:center"><strong>@selected.Number · @selected.VendorName</strong><RadzenButton Icon="close" Click="()=>_selected=null" Size="ButtonSize.Small" class="ames-rz-btn" aria-label='@L["Btn.Close"]' /></div>
+            @if(selected.ReceivedAt is {} receivedAt){<div>@L["SCM.Progress.ReceivedAt"]: @receivedAt.ToString(DateFmt.DateTimeSec)</div>}
             <div class="ames-modal-body scm-delivery-progress" style="max-height:65vh;overflow:auto">
-                <RadzenDataGrid AllowColumnResize="true" TItem="UnitItemRow" Data="@UnitItems(selected)" Class="ames-rz-grid" AllowPaging="false" AllowSorting="true" RowRender="RenderItemRow" EmptyText='@L["Scm.Text.NoResults"]'>
+                <RadzenDataGrid AllowColumnResize="true" TItem="UnitItemRow" Data="@UnitItems(selected)" Class="ames-rz-grid" AllowPaging="false" AllowSorting="true" RowRender="args=>RenderItemRow(args,selected)" EmptyText='@L["Scm.Text.NoResults"]'>
                     <Columns>
-                        <RadzenDataGridColumn TItem="UnitItemRow" Property="Item.Barcode" Title='@L["SCM.Preview.Print.BoxBarcode"]' Width="230px" MinWidth="230px" />
-                        <RadzenDataGridColumn TItem="UnitItemRow" Property="Line.PartNo" Title='@L["SCM.Preview.Col.PartNoName"]' MinWidth="200px"><Template Context="row">@row.Line.PartNo<div class="dim">@row.Line.PartName</div></Template></RadzenDataGridColumn>
-                        <RadzenDataGridColumn TItem="UnitItemRow" Property="Item.Quantity" Title='@L["Col.Quantity"]' Width="120px" MinWidth="120px" TextAlign="TextAlign.Right"><Template Context="row">@Uom.QtyUnit(row.Item.Quantity,row.Line.Unit)</Template></RadzenDataGridColumn>
-                        <RadzenDataGridColumn TItem="UnitItemRow" Property="Item.Received" Title='@L["Col.Status"]' Width="160px" MinWidth="160px"><Template Context="row"><span class="pill receipt-status @(row.Item.Received?"ok":"warn")"><RadzenIcon Icon="@(row.Item.Received?"check_circle":"schedule")" />@(row.Item.Received?L["Scm.Text.Received"]:L["SCM.DeliveryProgress.NotReceived"])</span></Template></RadzenDataGridColumn>
-                        <RadzenDataGridColumn TItem="UnitItemRow" Property="Line.OrderNumber" Title='@L["SCM.Preview.Col.PoNo"]' Width="170px" MinWidth="170px" />
-                        <RadzenDataGridColumn TItem="UnitItemRow" Property="Item.ShippingUnitNo" Title='@L["SCM.Preview.Col.CaseNo"]' Width="190px" MinWidth="190px" />
+                        <RadzenDataGridColumn TItem="UnitItemRow" Property="Line.PartNo" Title='@L["Col.ItemNo"]' Width="170px" />
+                        <RadzenDataGridColumn TItem="UnitItemRow" Property="Line.PartName" Title='@L["Col.ItemName"]' MinWidth="220px" />
+                        <RadzenDataGridColumn TItem="UnitItemRow" Property="Item.Quantity" Title='@L["Col.Quantity"]' Width="120px" TextAlign="TextAlign.Right"><Template Context="row">@Uom.QtyUnit(row.Item.Quantity,row.Line.Unit)</Template></RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="UnitItemRow" Property="Item.Received" Title='@L["Col.Status"]' Width="185px"><Template Context="row"><span class="pill receipt-status @Badge(ItemStatus(selected,row.Item,row.Line.Cancelled))">@Status(ItemStatus(selected,row.Item,row.Line.Cancelled))</span></Template></RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="UnitItemRow" Property="Item.ReceivedAt" Title='@L["SCM.Progress.ReceivedAt"]' Width="200px"><Template Context="row">@(row.Item.ReceivedAt?.ToString(DateFmt.DateTimeSec) ?? "—")</Template></RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="UnitItemRow" Property="Line.OrderNumber" Title='@L["SCM.Preview.Col.PoNo"]' Width="175px" />
+                        <RadzenDataGridColumn TItem="UnitItemRow" Property="Item.ShippingUnitNo" Title='@L["SCM.Preview.Col.CaseNo"]' Width="210px" />
                     </Columns>
                 </RadzenDataGrid>
             </div>
@@ -82,21 +79,23 @@
 @code {
     RadzenDataGrid<DeliveryItemRow>? _grid;
     List<SupplierDeliveryProgressDto> _rows=[];
-    List<MasterDataRepository.VendorRow> _vendors=[];
     SupplierDeliveryProgressDto? _selected;
-    public sealed record DeliveryItemRow(SupplierDeliveryProgressDto Note,SupplierDeliveryLineDto Line,SupplierDeliveryItemDto Item);
-    IEnumerable<DeliveryItemRow> MainItems => _rows.SelectMany(note=>UnitItems(note).Select(r=>new DeliveryItemRow(note,r.Line,r.Item)));
+    sealed record StatusOption(string Value,string Text);
+    IEnumerable<StatusOption> StatusOptions => new[]{"","Shipped","PartiallyReceived","Received","Cancelled"}.Select(s=>new StatusOption(s,s.Length==0?L["SCM.Filter.All"]:Status(s)));
+    public sealed record DeliveryItemRow(SupplierDeliveryProgressDto Note,SupplierDeliveryLineDto Line,SupplierDeliveryItemDto Item)
+    { public string Status=>ItemStatus(Note,Item,Line.Cancelled); }
+    IEnumerable<DeliveryItemRow> MainItems => _rows.SelectMany(note=>UnitItems(note).Select(r=>new DeliveryItemRow(note,r.Line,r.Item))).Where(r=>_status.Length==0 || r.Status==_status);
+    static string ItemStatus(SupplierDeliveryProgressDto note,SupplierDeliveryItemDto item,bool cancelled=false)=>note.Cancelled || cancelled?"Cancelled":item.Received?"Received":note.Status=="PartiallyReceived"?"PartiallyReceived":"Shipped";
     static void RenderProgressItem(RowRenderEventArgs<DeliveryItemRow> args)
-    { if(args.Data?.Item.Received==true) args.Attributes["class"]="ames-row-link scm-received-row"; else args.Attributes["class"]="ames-row-link"; }
+    { if(args.Data is {} row)args.Attributes["class"]="ames-row-link "+(row.Status=="Cancelled"?"scm-cancelled-row":row.Item.Received?"scm-received-row":""); }
     sealed record UnitItemRow(SupplierDeliveryLineDto Line,SupplierDeliveryItemDto Item);
     static List<UnitItemRow> UnitItems(SupplierDeliveryProgressDto note)=>note.Lines
-        .SelectMany(line=>line.Items.Select(item=>new UnitItemRow(line,item))).ToList();
-    static void RenderItemRow(RowRenderEventArgs<UnitItemRow> args)
-    {if(args.Data?.Item.Received==true)args.Attributes["class"]="scm-received-row";}
-    DateTime? _from=DbClock.Today.AddMonths(-1),_to=DbClock.Today.AddMonths(1);
-    string? _vendor;
-    string _search="",_error="";
-    bool _busy,_allowed,_includeReceived;
+        .SelectMany(line=>(line.Items.Count>0?line.Items:[new SupplierDeliveryItemDto("",null,line.Quantity,line.Received>=line.Quantity)]).Select(item=>new UnitItemRow(line,item))).ToList();
+    static void RenderItemRow(RowRenderEventArgs<UnitItemRow> args,SupplierDeliveryProgressDto note)
+    {if(args.Data is {} row)args.Attributes["class"]=note.Cancelled || row.Line.Cancelled?"scm-cancelled-row":row.Item.Received?"scm-received-row":"";}
+    DateTime? _from=DbClock.Today.AddDays(-1),_to=DbClock.Today.AddDays(1);
+    string _search="",_error="",_status="";
+    bool _busy,_allowed;
     int _pageSize=25;
     readonly IEnumerable<int> _pageSizes=[25,50,100];
     readonly CancellationTokenSource _stop=new();
@@ -105,9 +104,7 @@
     {
         await Permissions.EnsureAsync(Authentication);
         _allowed=Permissions.IsVisible("scm/delivery-progress");
-        if(!_allowed)return;
-        try{_vendors=await Task.Run(()=>Master.ListVendors());}catch(Exception ex){Logger.LogWarning(ex,"Supplier filter load failed");}
-        await Reload();
+        if(_allowed)await Reload();
     }
     protected override Task OnAfterRenderAsync(bool firstRender)
     {if(firstRender && _allowed)_refresh=AutoRefresh();return Task.CompletedTask;}
@@ -118,16 +115,16 @@
         catch(OperationCanceledException){}
     }
     int _reloadRequest;
+    async Task FirstPage(){if(_grid is not null)await _grid.GoToPage(0);}
     async Task Reload()
     {
         if(!_allowed || _stop.IsCancellationRequested)return;
         if(_from>_to){_error=L["Scm.Text.EndDateMustFollowStartDate"];return;}
-        var request=++_reloadRequest;
-        _busy=true;
+        var request=++_reloadRequest;_busy=true;
         try
         {
-            var (from,to,search,vendor,include)=(_from,_to,_search,_vendor,_includeReceived);
-            var rows=await Task.Run(()=>Scm.ListSupplierDeliveryProgress(from,to,search,vendor,include));
+            var (from,to,search)=(_from,_to,_search);
+            var rows=await Task.Run(()=>Scm.ListSupplierDeliveryProgress(from,to,search,includeReceived:true,shippedOnly:true,includeCancelled:true));
             if(request!=_reloadRequest)return;
             _rows=rows;
             if(_selected is not null)_selected=_rows.Find(d=>d.Number==_selected.Number);
@@ -136,6 +133,7 @@
         catch(Exception ex){Logger.LogError(ex,"Delivery progress load failed");if(request==_reloadRequest)_error=L["SCM.DeliveryProgress.LoadError"];}
         finally{if(request==_reloadRequest)_busy=false;}
     }
-    string Status(string status)=>status switch{"OnTheWay"=>L["SCM.DeliveryProgress.OnTheWay"],"PartiallyReceived"=>L["SCM.DeliveryProgress.Partial"],"Received"=>L["Scm.Text.Received"],_=>L["Portal.Text.Registered"]};
+    static string Badge(string status)=>status=="Cancelled"?"bad":status=="Received"?"ok":status=="PartiallyReceived"?"warn":"info";
+    string Status(string status)=>status switch{"PartiallyReceived"=>L["Scm.Text.PartiallyReceived"],"Received"=>L["Scm.Text.Received"],"Cancelled"=>L["Scm.Text.Cancelled.7cc538"],_=>L["Scm.Text.Shipped.b0d543"]};
     public async ValueTask DisposeAsync(){_stop.Cancel();if(_refresh is not null)await _refresh;_stop.Dispose();}
 }

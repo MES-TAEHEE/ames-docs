@@ -1,3 +1,5 @@
 .ames-live-search { display:inline-flex;position:relative;align-items:center;width:250px;max-width:100%;min-width:170px; }
 .ames-live-search ::deep .ames-search-icon { position:absolute;left:10px;z-index:1;pointer-events:none;font-size:18px;color:var(--rz-text-secondary-color); }
 .ames-live-search ::deep input.ames-rz-input { width:100%;padding-left:34px!important; }
+.ames-search-hint { display:none; position:absolute; top:calc(100% + 6px); left:0; z-index:30; width:320px; max-width:calc(100vw - 40px); padding:9px 12px; border:1px solid var(--ames-bd-white-a18); border-radius:8px; background:var(--ames-sf-0d1b2e); color:var(--ames-tx-slate-50); font:12px/1.6 var(--ames-font-sans); letter-spacing:normal; text-transform:none; white-space:normal; box-shadow:0 5px 18px #0002; }
+.ames-live-search:focus-within .ames-search-hint { display:block; }

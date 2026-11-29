@@ -9548,7 +9548,7 @@
     <value>Received</value>
   </data>
   <data name="Scm.Text.PartiallyReceived" xml:space="preserve">
-    <value>Partially received</value>
+    <value>Partially Received</value>
   </data>
   <data name="Scm.Text.Shipped.b0d543" xml:space="preserve">
     <value>Shipped</value>
@@ -14481,4 +14481,8 @@ Late = not shipped and past the requested date
   <data name="RPT.Dashboard.Other" xml:space="preserve"><value>Other</value></data>
   <data name="RPT.Dashboard.ViewReport" xml:space="preserve"><value>View report</value></data>
   <data name="RPT.Dashboard.Period" xml:space="preserve"><value>Period</value></data>
+  <data name="SCM.Progress.ReceivedAt" xml:space="preserve"><value>Received At</value></data>
+  <data name="SCM.Filter.All" xml:space="preserve"><value>All</value></data>
+  <data name="SCM.Search.OrderHint" xml:space="preserve"><value>Search: PO number, supplier code or name, part number or name</value></data>
+  <data name="SCM.Search.DeliveryHint" xml:space="preserve"><value>Search: delivery note, PO number, supplier code or name, part number or name</value></data>
 </root>

@@ -14481,4 +14481,8 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="RPT.Dashboard.Other" xml:space="preserve"><value>기타</value></data>
   <data name="RPT.Dashboard.ViewReport" xml:space="preserve"><value>상세 보고서</value></data>
   <data name="RPT.Dashboard.Period" xml:space="preserve"><value>기간</value></data>
+  <data name="SCM.Progress.ReceivedAt" xml:space="preserve"><value>입고 완료 일시</value></data>
+  <data name="SCM.Filter.All" xml:space="preserve"><value>All</value></data>
+  <data name="SCM.Search.OrderHint" xml:space="preserve"><value>검색: PO 번호, 공급사 코드·이름, 품번·품명</value></data>
+  <data name="SCM.Search.DeliveryHint" xml:space="preserve"><value>검색: 납품서 번호, PO 번호, 공급사 코드·이름, 품번·품명</value></data>
 </root>

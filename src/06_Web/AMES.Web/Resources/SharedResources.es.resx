@@ -14481,4 +14481,8 @@ Tardío = no enviado y con fecha vencida
   <data name="RPT.Dashboard.Other" xml:space="preserve"><value>Otros</value></data>
   <data name="RPT.Dashboard.ViewReport" xml:space="preserve"><value>Ver informe</value></data>
   <data name="RPT.Dashboard.Period" xml:space="preserve"><value>Período</value></data>
+  <data name="SCM.Progress.ReceivedAt" xml:space="preserve"><value>Fecha de recepción</value></data>
+  <data name="SCM.Filter.All" xml:space="preserve"><value>All</value></data>
+  <data name="SCM.Search.OrderHint" xml:space="preserve"><value>Buscar: pedido, código o nombre del proveedor, número o nombre de pieza</value></data>
+  <data name="SCM.Search.DeliveryHint" xml:space="preserve"><value>Buscar: nota de entrega, pedido, código o nombre del proveedor, número o nombre de pieza</value></data>
 </root>

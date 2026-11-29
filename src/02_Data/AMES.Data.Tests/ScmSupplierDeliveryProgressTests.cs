@@ -51,17 +51,46 @@ public sealed class ScmSupplierDeliveryProgressTests
     {
         var page=Read("src/06_Web/AMES.Web/Components/Pages/Scm/DeliveryProgress.razor");
         Assert.Contains("TItem=\"UnitItemRow\" Data=\"@UnitItems(selected)\"",page);
-        Assert.Contains(".SelectMany(line=>line.Items.Select(item=>new UnitItemRow(line,item)))",page);
         Assert.DoesNotContain("Data=\"selected.Lines\"",page);
         Assert.DoesNotContain("<Template Context=\"line\">",page);
-        Assert.Contains("if(args.Data?.Item.Received==true)args.Attributes[\"class\"]=\"scm-received-row\"",page);
-        Assert.Contains("row.Item.Received?\"check_circle\":\"schedule\"",page);
+        Assert.Contains("row.Item.Received?\"scm-received-row\"",page);
         Assert.Contains("row.Item.Quantity,row.Line.Unit",page);
-        Assert.Contains("if(args.Data?.Item.Received==true) args.Attributes[\"class\"]=\"ames-row-link scm-received-row\"",page);
+        Assert.DoesNotContain("Property=\"Item.Barcode\"",page);
+        Assert.Contains("row.Item.ReceivedAt?.ToString(DateFmt.DateTimeSec)",page);
+        Assert.Contains("r.Item.ReceivedAt?.ToString(DateFmt.DateTimeSec)",page);
+        Assert.Contains("scm-cancelled-row",page);
         var css=Read("src/06_Web/AMES.Web/Components/Pages/Scm/DeliveryProgress.razor.css");
         Assert.Contains("tr.scm-received-row > td",css);
         Assert.Contains("var(--ames-tx-green-300)",css);
         Assert.Contains("background:rgba(34,197,94,.16)",css);
+    }
+
+    [Fact]
+    public void Receipt_completion_uses_the_latest_received_barcode_timestamp_and_cancelled_notes_are_not_complete()
+    {
+        var line=Line(1,2,2);
+        var first=new DateTime(2026,11,25,9,12,34);var last=first.AddSeconds(21);
+        line.Items.AddRange([new("UIT-1","SHU-1",1,true,first),new("UIT-2","SHU-1",1,true,last)]);
+        Assert.Equal(last,Document(line).ReceivedAt);
+        Assert.Null(Document(line with { Received=1 }).ReceivedAt);
+        var cancelled=Document(line with { Cancelled=true });
+        Assert.Equal("Cancelled",cancelled.Status);Assert.False(cancelled.Complete);Assert.Null(cancelled.ReceivedAt);
+        Assert.Null(Document(Line(2,1,1)).ReceivedAt);
+    }
+
+    [SkippableFact]
+    public void Supplier_codes_find_purchase_orders_and_delivery_progress_without_writes()
+    {
+        var connection=Environment.GetEnvironmentVariable("AMES_TEST_CONN");
+        Skip.If(string.IsNullOrWhiteSpace(connection),"Set AMES_TEST_CONN for read-only verification.");
+        var repo=new ScmRepository(new AmesConnectionFactory(connection!));
+        var orders=repo.ListPurchaseOrders();
+        foreach(var order in orders.DistinctBy(o=>o.Vendor).Take(5))
+            Assert.Contains(repo.ListPurchaseOrders(filter:new(Search:order.Vendor)),o=>o.Number==order.Number);
+        var notes=repo.ListSupplierDeliveryProgress(includeReceived:true,includeCancelled:true);
+        foreach(var note in notes.DistinctBy(d=>d.VendorId).Take(5))
+            Assert.Contains(repo.ListSupplierDeliveryProgress(search:note.VendorId,includeReceived:true,includeCancelled:true),d=>d.Number==note.Number);
+        Assert.DoesNotContain(repo.ListSupplierDeliveryProgress(includeReceived:true),d=>d.Cancelled);
     }
 
     [Fact]
@@ -116,6 +145,46 @@ public sealed class ScmSupplierDeliveryProgressTests
             checkedDocuments++;
         }
         Assert.True(checkedDocuments>0 || documents.All(d=>d.UnitItems==0));
+    }
+
+    [SkippableFact]
+    public void Delivery_date_filter_and_last_receipt_times_match_source_records_without_writes()
+    {
+        var connection=Environment.GetEnvironmentVariable("AMES_TEST_CONN");
+        Skip.If(string.IsNullOrWhiteSpace(connection),"Set AMES_TEST_CONN for read-only verification.");
+        var factory=new AmesConnectionFactory(connection!);
+        var repo=new ScmRepository(factory);
+        using var c=factory.OpenConnection();
+        var documents=repo.ListSupplierDeliveryProgress(includeReceived:true);
+        foreach(var day in documents.Where(d=>d.ShipDate?.Date!=d.DeliveryDate.Date).Select(d=>d.DeliveryDate.Date).Distinct().Take(5))
+        {
+            using var expected=new SqlCommand("""
+                SELECT DISTINCT COALESCE(note.NoteNumber,d.DeliveryNumber)
+                FROM dbo.SCM_Delivery d
+                OUTER APPLY(SELECT TOP(1) n.NoteNumber FROM dbo.SCM_DeliveryNoteDelivery x
+                    JOIN dbo.SCM_DeliveryNote n ON n.NoteID=x.NoteID
+                    WHERE x.DeliveryID=d.DeliveryID ORDER BY n.NoteID DESC) note
+                WHERE d.Status<>'Cancelled' AND d.DeliveryDate>=@Day AND d.DeliveryDate<DATEADD(day,1,@Day)
+                  AND EXISTS(SELECT 1 FROM dbo.SCM_DeliveryLine l JOIN dbo.WH_PurchaseOrder p ON p.PoID=l.PoID AND p.VendorID=d.VendorID WHERE l.DeliveryID=d.DeliveryID);
+                """,c);
+            expected.Parameters.Add("@Day",SqlDbType.Date).Value=day;
+            var numbers=new List<string>();
+            using(var r=expected.ExecuteReader())while(r.Read())numbers.Add(r.GetString(0));
+            Assert.Equal(numbers.Order(),repo.ListSupplierDeliveryProgress(day,day,includeReceived:true).Select(d=>d.Number).Order());
+        }
+        foreach(var delivery in repo.ListSupplierDeliveries(false,null).Take(100))
+        {
+            using var expected=new SqlCommand("""
+                SELECT MAX(t.CreatedTS) FROM dbo.WH_InventoryTransaction t
+                JOIN dbo.SCM_DeliveryLine l ON l.DeliveryLineID=t.SourceID
+                JOIN dbo.SCM_Delivery d ON d.DeliveryID=l.DeliveryID
+                WHERE t.SourceType='SCM_DeliveryLine' AND t.TransactionType='IN' AND d.DeliveryNumber=@Number AND l.PoID=@Po;
+                """,c);
+            expected.Parameters.Add("@Number",SqlDbType.VarChar,50).Value=delivery.Number;
+            expected.Parameters.Add("@Po",SqlDbType.Int).Value=delivery.PoID;
+            var actual=expected.ExecuteScalar();
+            Assert.Equal(actual is DateTime received ? received : (DateTime?)null,delivery.LastReceivedAt);
+        }
     }
 
     static string Read(string relative,[System.Runtime.CompilerServices.CallerFilePath]string file="")
