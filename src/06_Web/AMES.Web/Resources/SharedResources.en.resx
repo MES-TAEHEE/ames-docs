@@ -14523,4 +14523,7 @@ Late = not shipped and past the requested date
   <data name="SCM.Plan.MaterialCoverage" xml:space="preserve"><value>Material Coverage</value></data>
   <data name="SCM.Plan.CoveredOfRequired" xml:space="preserve"><value>Covered / Required - Current stock + Order Qty</value></data>
   <data name="SCM.Plan.CoveredThrough" xml:space="preserve"><value>Covered Until</value></data>
+  <data name="SCM.Plan.ConfirmTitle" xml:space="preserve"><value>Confirm Purchase Order</value></data>
+  <data name="SCM.Plan.ConfirmPrompt" xml:space="preserve"><value>Create a purchase order with the following items?</value></data>
+  <data name="SCM.Plan.ConfirmSave" xml:space="preserve"><value>Confirm &amp; Save</value></data>
 </root>

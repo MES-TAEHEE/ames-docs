@@ -14523,4 +14523,7 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.Plan.MaterialCoverage" xml:space="preserve"><value>자재 충당 현황</value></data>
   <data name="SCM.Plan.CoveredOfRequired" xml:space="preserve"><value>충당량 / 소요량 · 재고 + 발주 수량 기준</value></data>
   <data name="SCM.Plan.CoveredThrough" xml:space="preserve"><value>충당 가능일</value></data>
+  <data name="SCM.Plan.ConfirmTitle" xml:space="preserve"><value>발주 내용 확인</value></data>
+  <data name="SCM.Plan.ConfirmPrompt" xml:space="preserve"><value>아래 품목과 수량으로 발주를 등록할까요?</value></data>
+  <data name="SCM.Plan.ConfirmSave" xml:space="preserve"><value>확인 후 저장</value></data>
 </root>

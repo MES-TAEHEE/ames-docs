@@ -242,6 +242,12 @@
                 }
                 else return;
             }
+            var confirmed=await Dialog.OpenAsync<PurchaseOrderConfirmDialog>(L["SCM.Plan.ConfirmTitle"],new()
+            {
+                {"Order",order},{"VendorName",_vendors.FirstOrDefault(v=>v.VendorID==order.Vendor)?.VendorName??order.Vendor}
+            },new DialogOptions{Width="min(1050px,95vw)",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
+            if(confirmed is not true)return;
+            if(!await Permissions.RecheckEditAsync(Authentication,AccessHref)){_error=L["WH.Picking.Err.NoPermission"];return;}
             var number=await Task.Run(()=>Scm.SavePurchaseOrder(order,new Dictionary<int,string>(),_actor,approvals));
             Audit.Created("SCM-001","WH_PurchaseOrder",number,order with{Number=number});
             await Created.InvokeAsync(number);

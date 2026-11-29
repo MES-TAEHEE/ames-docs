@@ -14523,4 +14523,7 @@ Tardío = no enviado y con fecha vencida
   <data name="SCM.Plan.MaterialCoverage" xml:space="preserve"><value>Cobertura de materiales</value></data>
   <data name="SCM.Plan.CoveredOfRequired" xml:space="preserve"><value>Cubierto / Requerido - Existencias + Pedido</value></data>
   <data name="SCM.Plan.CoveredThrough" xml:space="preserve"><value>Cubierto hasta</value></data>
+  <data name="SCM.Plan.ConfirmTitle" xml:space="preserve"><value>Confirmar orden de compra</value></data>
+  <data name="SCM.Plan.ConfirmPrompt" xml:space="preserve"><value>¿Crear una orden de compra con los siguientes artículos?</value></data>
+  <data name="SCM.Plan.ConfirmSave" xml:space="preserve"><value>Confirmar y guardar</value></data>
 </root>
