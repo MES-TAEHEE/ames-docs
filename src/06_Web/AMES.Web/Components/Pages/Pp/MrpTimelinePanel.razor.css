@@ -1,0 +1,62 @@
+/* PP-005 MRP 기간별 현황 — 품번 ▸ 월 ▸ 주 ▸ 일 행 펼치기, 왼쪽 재고·필요·부족 강조(11-27). */
+
+.mrp-runbar { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--ames-tx-blue-300); }
+
+.mrptl-bar { display: flex; align-items: center; gap: 6px; padding: 0 0 6px; font-size: calc(11px + var(--ames-fs-bump)); flex-wrap: wrap; }
+.mrptl-chip {
+    padding: 2px 12px; border-radius: 999px; cursor: pointer; font-size: inherit;
+    color: var(--ames-tx-93a4bd); background: rgba(255,255,255,.03); border: 1px solid var(--ames-bd-white-a08);
+}
+.mrptl-chip:hover { color: var(--ames-tx-e5edf7); }
+.mrptl-chip.on { color: var(--ames-tx-white); border-color: var(--ames-tx-blue-300); box-shadow: inset 0 -2px 0 var(--ames-tx-blue-300); }
+
+.mrptl-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid var(--ames-bd-white-a08); border-radius: 8px; }
+/* 고정 머리글·왼쪽 칸 배경 — --ames-frozen-bg 는 app.css 에서 Radzen 그리드 안에만 정의돼 있어 이 표에서는 비어 있었다(머리글이 투명해 목록이 비침, 11-30). 카드 안 그리드와 같은 값 */
+.mrptl-scroll { --ames-frozen-bg: #0c182b; }
+html[data-theme="light"] .mrptl-scroll { --ames-frozen-bg: var(--ames-surface); }
+
+.mrptl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: calc(11px + var(--ames-fs-bump)); font-variant-numeric: tabular-nums; }
+.mrptl th, .mrptl td { padding: 4px 10px; border-bottom: 1px solid var(--ames-bd-white-a06); white-space: nowrap; }
+.mrptl thead th {
+    position: sticky; top: 0; z-index: 2;
+    background: var(--ames-frozen-bg); color: var(--ames-tx-slate-400);
+    font-weight: 700; letter-spacing: .02em; border-bottom: 1px solid var(--ames-bd-white-a08);
+}
+
+.mrptl .mrptl-item { min-width: 320px; white-space: normal; }
+.mrptl-name { font-size: .92em; }
+.mrptl-meta { display: flex; gap: 10px; flex-wrap: wrap; font-size: .9em; margin: 2px 0 0 22px; color: var(--ames-tx-slate-400); }
+.mrptl-meta .warn { color: var(--ames-tx-amber-400); }
+.mrptl-period { font-family: var(--ames-font-code); }
+
+.mrptl-tg {
+    width: 18px; height: 18px; margin-right: 4px; padding: 0; line-height: 16px; text-align: center; cursor: pointer;
+    color: var(--ames-tx-blue-300); background: transparent; border: 1px solid var(--ames-bd-white-a08); border-radius: 4px; font-size: 11px;
+}
+.mrptl-tg:hover { border-color: var(--ames-tx-blue-300); }
+.mrptl-tg-sp { display: inline-block; width: 22px; }
+
+.mrptl-num { text-align: right; min-width: 96px; }
+/* 맨 왼쪽 세 수치(재고·필요·부족)를 한 덩어리로 강조 */
+.mrptl th.key { color: var(--ames-tx-e5edf7); }
+.mrptl td.key { font-weight: 700; background: rgba(255,255,255,.025); }
+.mrptl td.key + td:not(.key), .mrptl th.key + th:not(.key) { border-left: 1px dashed var(--ames-bd-white-a08); }
+.mrptl td.neg { color: var(--ames-tx-red-300); font-weight: 800; }
+
+/* 단계별 행 — 품번(합계) 행이 가장 진하고, 아래로 갈수록 옅게 */
+.mrptl tr.lv0 td { border-top: 2px solid var(--ames-bd-white-a08); background-color: rgba(255,255,255,.035); }
+.mrptl tr.lv0 td.mrptl-item { font-weight: 600; }
+.mrptl tr.lv2 td, .mrptl tr.lv3 td { font-size: .95em; }
+.mrptl tr.lv3 td { color: var(--ames-tx-slate-400); }
+.mrptl tr.short td.mrptl-item { box-shadow: inset 3px 0 0 var(--ames-tx-red-300); }
+
+/* 기간 — 지난 기간은 흐리게(입고 실적만), 오늘이 든 기간 강조 */
+.mrptl tr.past td { opacity: .55; }
+.mrptl tr.today td { background: rgba(147, 197, 253, .07); }
+.mrptl tr.today td.mrptl-item .mrptl-period { color: var(--ames-tx-blue-300); font-weight: 700; }
+
+.mrptl td.inc  { color: var(--ames-tx-blue-300); }
+.mrptl td.rcv  { color: var(--ames-tx-green-300); }
+.mrptl td.proj { font-weight: 700; }
+
+.mrp-neg { color: var(--ames-tx-red-300); font-weight: 800; }

@@ -11,7 +11,7 @@
 <div class="ames-modal-bg purchase-plan-backdrop" data-no-busy>
     <div class="ames-modal purchase-plan-modal" role="dialog" aria-modal="true" aria-label='@L["SCM.Plan.Title"]'>
         <div class="ames-modal-h purchase-plan-heading">
-            <span>@L["SCM.Plan.Title"]</span>
+            <span>@L["SCM.Plan.Title"]@TitleSuffix</span>
             <RadzenButton Text='@L["Btn.Refresh"]' Icon="refresh" Click="Refresh" Disabled="@(_busy||_loading)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
         </div>
         <div class="purchase-plan-body">
@@ -111,6 +111,8 @@
     [Parameter] public EventCallback<string> Created {get;set;}
     [Parameter] public EventCallback Closed {get;set;}
     [Parameter] public EventCallback Manual {get;set;}
+    /// <summary>제목 뒤에 붙는 표시(비교용 — PP-005 에서 「 (Young)」). 기본은 없음.</summary>
+    [Parameter] public string? TitleSuffix {get;set;}
     const string AccessHref="scm/purchase-orders";
     readonly int[] _pageSizes=[25,50,100];
     RadzenDataGrid<ScmRepository.PurchasePlanProduct>? _settingsGrid;

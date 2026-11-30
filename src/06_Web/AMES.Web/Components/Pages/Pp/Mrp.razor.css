@@ -56,3 +56,7 @@
 .mrp-pr-col { width: 96px; flex: none; text-align: right; }
 .mrp-pr-col.wide { width: 150px; }
 .mrp-hint.warn { color: var(--ames-tx-amber-400); }
+
+/* 발주중 내역·PO 팝업(11-27) — 입고는 초록, 작성중(Draft) PO 는 발주중에 안 들어가 흐리게 */
+::deep .mrp-rcv { color: var(--ames-tx-green-300); }
+.mrp-po-draft { opacity: .55; }

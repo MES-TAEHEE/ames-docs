@@ -1216,7 +1216,8 @@ public sealed partial class PpRepository
     /// <summary>실행 스냅샷 한 행. PR 이 연결된 행은 부족이 발주중으로 옮겨져 <see cref="IsShort"/> 가 아니다.</summary>
     public sealed record MrpMaterialRow(int MrpRunId, string ItemNo, string? ItemName, string? Uom,
         decimal Required, decimal Stock, decimal OnOrder, decimal Shortage, int? LeadTimeDays, DateTime? OrderDue,
-        int? PrId, string? PrNumber, IReadOnlyList<MrpWoRef> Wos)
+        int? PrId, string? PrNumber, IReadOnlyList<MrpWoRef> Wos,
+        MrpOnOrderBreak? OnOrderBreak = null)
     {
         public bool IsShort => Shortage > 0 && PrId is null;
     }
@@ -1242,7 +1243,28 @@ public sealed partial class PpRepository
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var today = DbClock.Today;
+        var (demands, bom, supply, onOrderBreak) = LoadMrpInputs(today);
 
+        MrpCalculator.Result result;
+        try { result = MrpCalculator.Explode(demands, bom, supply, today); }
+        catch (MrpCalculator.MrpCycleException)
+        {
+            InsertMrpLog(null, null, runBy, today, today, 0, 0, (int)sw.ElapsedMilliseconds, "Failed");
+            throw;
+        }
+        return SaveMrpRun(runBy, today, sw, demands, result, onOrderBreak);
+    }
+
+    /// <summary>발주중의 내역 — 발주중 = (PoOrder − PoReceived) + PrOpen. PO 는 Open·Partial 이고 미입고가 남은 라인만.</summary>
+    public sealed record MrpOnOrderBreak(decimal PoOrder, decimal PoReceived, decimal PrOpen)
+    {
+        public decimal PoOpen => PoOrder - PoReceived;
+    }
+
+    /// <summary>MRP 입력 — 열린 WO 잔량·유효 BOM·재고/발주중. 실행(<see cref="RunMrp"/>)과 기간별 현황(<see cref="GetMrpTimeline"/>)이 공유한다.</summary>
+    (List<MrpCalculator.Demand> Demands, List<MrpCalculator.BomLine> Bom,
+     Dictionary<string, MrpCalculator.Supply> Supply, Dictionary<string, MrpOnOrderBreak> OnOrderBreak) LoadMrpInputs(DateTime today)
+    {
         var demands = Query($"""
             SELECT w.WoID, w.ItemNo, ISNULL(w.OrderQty,0) - ISNULL(w.CompletedQty,0) AS Qty, w.DueDate
             FROM   dbo.PP_WorkOrder w
@@ -1257,36 +1279,41 @@ public sealed partial class PpRepository
 
         // 재고 = 통합재고 양수 수량, 위치 무관(PP-APS·PP-003 과 같은 기준 — 10-27: 입고만 하고 적치 전·라인으로 불출된 자재도 재고).
         // 백플러시 음수 자리표시(BF-)는 양수 조건에 걸려 빠진다
-        var supply = Query("""
+        // 발주중 = 열린 PO(Open·Partial, 미입고 남음)의 발주 − 입고 + PO 미전환 PR. 내역(발주·입고·PR)은 결과 스냅샷에 따로 남긴다(11-27).
+        var rows = Query($"""
             SELECT i.ItemNo, i.LeadTimeDays,
                    (SELECT ISNULL(SUM(ISNULL(x.Qty,0)),0)
                     FROM dbo.WH_Inventory x
                     WHERE x.PartNo COLLATE DATABASE_DEFAULT = i.ItemNo COLLATE DATABASE_DEFAULT
                       AND x.Qty>0
                       AND NOT EXISTS(SELECT 1 FROM dbo.FG_CustomerReturn R WHERE R.LotNo=x.LotNo AND R.Status IN('Open','Inspecting'))) AS Stock,
-                   (SELECT ISNULL(SUM(ISNULL(p.OrderQty,0) - ISNULL(p.ReceivedQty,0)),0)
-                    FROM dbo.WH_PurchaseOrder p
-                    WHERE p.ItemNo = i.ItemNo AND p.Status IN ('Open','Partial')
-                      AND ISNULL(p.OrderQty,0) > ISNULL(p.ReceivedQty,0))
-                 + (SELECT ISNULL(SUM(ISNULL(q.RequiredQty,0)),0)
+                   ISNULL(po.OrderQty,0) AS PoOrder, ISNULL(po.ReceivedQty,0) AS PoReceived,
+                   (SELECT ISNULL(SUM(ISNULL(q.RequiredQty,0)),0)
                     FROM dbo.PP_PurchaseRequest q
                     WHERE q.ItemNo = i.ItemNo AND q.SapPoNumber IS NULL
-                      AND q.Status IN ('Draft','Sent','Approved')) AS OnOrder
+                      AND q.Status IN ('Draft','Sent','Approved')) AS PrOpen
             FROM   dbo.MD_Item i
+            OUTER APPLY (SELECT SUM(ISNULL(p.OrderQty,0)) AS OrderQty, SUM(ISNULL(p.ReceivedQty,0)) AS ReceivedQty
+                         FROM dbo.WH_PurchaseOrder p
+                         WHERE p.ItemNo = i.ItemNo AND {MrpOpenPoWhere}) po
             WHERE  EXISTS (SELECT 1 FROM dbo.MD_Bom b WHERE b.CompItemNo = i.ItemNo);
-            """, r => new MrpCalculator.Supply((string)r["ItemNo"],
-                r.GetDecimal(r.GetOrdinal("Stock")), r.GetDecimal(r.GetOrdinal("OnOrder")),
-                r["LeadTimeDays"] as int?))
-            .ToDictionary(s => s.ItemNo, StringComparer.OrdinalIgnoreCase);
+            """, r => (ItemNo: (string)r["ItemNo"], LeadTime: r["LeadTimeDays"] as int?,
+                Stock: r.GetDecimal(r.GetOrdinal("Stock")),
+                Break: new MrpOnOrderBreak(r.GetDecimal(r.GetOrdinal("PoOrder")), r.GetDecimal(r.GetOrdinal("PoReceived")),
+                                           r.GetDecimal(r.GetOrdinal("PrOpen")))));
 
-        MrpCalculator.Result result;
-        try { result = MrpCalculator.Explode(demands, bom, supply, today); }
-        catch (MrpCalculator.MrpCycleException)
-        {
-            InsertMrpLog(null, null, runBy, today, today, 0, 0, (int)sw.ElapsedMilliseconds, "Failed");
-            throw;
-        }
+        var supply = rows.ToDictionary(x => x.ItemNo,
+            x => new MrpCalculator.Supply(x.ItemNo, x.Stock, x.Break.PoOpen + x.Break.PrOpen, x.LeadTime), StringComparer.OrdinalIgnoreCase);
+        var breaks = rows.ToDictionary(x => x.ItemNo, x => x.Break, StringComparer.OrdinalIgnoreCase);
+        return (demands, bom, supply, breaks);
+    }
 
+    /// <summary>MRP 가 발주중으로 세는 PO 라인(별칭 p) — Open·Partial 이고 미입고가 남은 것. SCM-001 작성중(Draft)은 안 센다.</summary>
+    const string MrpOpenPoWhere = "p.Status IN ('Open','Partial') AND ISNULL(p.OrderQty,0) > ISNULL(p.ReceivedQty,0)";
+
+    int SaveMrpRun(string runBy, DateTime today, System.Diagnostics.Stopwatch sw, List<MrpCalculator.Demand> demands,
+        MrpCalculator.Result result, Dictionary<string, MrpOnOrderBreak> breaks)
+    {
         var horizonEnd = demands.Where(d => d.Qty > 0).Select(d => d.DueDate).Max() ?? today;
         var shortCount = result.Materials.Count(m => m.IsShort);
 
@@ -1297,9 +1324,14 @@ public sealed partial class PpRepository
 
         using var ins = new SqlCommand("""
             INSERT INTO dbo.PP_MRPResult
-                (MrpRunID, ItemNo, RequiredQty, StockQty, OnOrderQty, ShortageQty, LeadTimeDays, OrderDue, CreatedBy)
-            VALUES (@R, @I, @Req, @Stock, @OnOrder, @Short, @Lt, @Due, @By);
+                (MrpRunID, ItemNo, RequiredQty, StockQty, OnOrderQty, ShortageQty, LeadTimeDays, OrderDue,
+                 PoOrderQty, PoReceivedQty, PoOpenQty, PrOpenQty, CreatedBy)
+            VALUES (@R, @I, @Req, @Stock, @OnOrder, @Short, @Lt, @Due, @PoOrd, @PoRcv, @PoOpen, @PrOpen, @By);
             """, conn, tx);
+        foreach (var n in new[] { "@PoOrd", "@PoRcv", "@PoOpen", "@PrOpen" })
+        {
+            ins.Parameters.Add(n, SqlDbType.Decimal).Precision = 14; ins.Parameters[n].Scale = 3;
+        }
         ins.Parameters.Add("@R",       SqlDbType.Int).Value = runId;
         ins.Parameters.Add("@I",       SqlDbType.VarChar, 20);
         ins.Parameters.Add("@Req",     SqlDbType.Decimal).Precision = 14; ins.Parameters["@Req"].Scale = 3;
@@ -1327,6 +1359,11 @@ public sealed partial class PpRepository
             ins.Parameters["@Short"].Value   = m.Shortage;
             ins.Parameters["@Lt"].Value      = (object?)m.LeadTimeDays ?? DBNull.Value;
             ins.Parameters["@Due"].Value     = (object?)m.OrderDue ?? DBNull.Value;
+            var b = breaks.GetValueOrDefault(m.ItemNo) ?? new MrpOnOrderBreak(0, 0, 0);
+            ins.Parameters["@PoOrd"].Value   = b.PoOrder;
+            ins.Parameters["@PoRcv"].Value   = b.PoReceived;
+            ins.Parameters["@PoOpen"].Value  = b.PoOpen;
+            ins.Parameters["@PrOpen"].Value  = b.PrOpen;
             ins.ExecuteNonQuery();
             foreach (var w in m.Wos)
             {
@@ -1394,7 +1431,8 @@ public sealed partial class PpRepository
 
         var materials = Query("""
             SELECT r.ItemNo, i.ItemName, i.DefaultUOM, r.RequiredQty, r.StockQty, r.OnOrderQty, r.ShortageQty,
-                   r.LeadTimeDays, r.OrderDue, r.PrID, p.PrNumber
+                   r.LeadTimeDays, r.OrderDue, r.PrID, p.PrNumber,
+                   r.PoOrderQty, r.PoReceivedQty, r.PrOpenQty
             FROM   dbo.PP_MRPResult r
             LEFT JOIN dbo.MD_Item i ON i.ItemNo = r.ItemNo
             LEFT JOIN dbo.PP_PurchaseRequest p ON p.PrID = r.PrID
@@ -1408,7 +1446,10 @@ public sealed partial class PpRepository
                     r.GetDecimal(r.GetOrdinal("OnOrderQty")), r.GetDecimal(r.GetOrdinal("ShortageQty")),
                     r["LeadTimeDays"] as int?, r["OrderDue"] as DateTime?,
                     r["PrID"] as int?, r["PrNumber"] as string,
-                    wos.TryGetValue(itemNo, out var w) ? w : Array.Empty<MrpWoRef>());
+                    wos.TryGetValue(itemNo, out var w) ? w : Array.Empty<MrpWoRef>(),
+                    // 11-27 전 실행은 내역 컬럼이 NULL — 화면은 「—」
+                    r["PoOrderQty"] is decimal po && r["PoReceivedQty"] is decimal pr && r["PrOpenQty"] is decimal pq
+                        ? new MrpOnOrderBreak(po, pr, pq) : null);
             }, ("@R", "PP_MRPResult.MrpRunID", run.MrpRunId));
 
         return new MrpSnapshot(run, materials);

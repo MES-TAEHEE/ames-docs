@@ -19,7 +19,43 @@
 <AmesPageHeader Code="PP-005" TitleKey="PP.Mrp.Title" />
 
 <div class="ames-page-fill">
-@if (!string.IsNullOrEmpty(_msg))
+@* 보기 전환 — 자재 현황(실행 스냅샷) / 기간별 현황(지금 데이터로 일·주·월, 11-27) *@
+<div class="ames-tabstrip">
+    <button type="button" class="ames-tab @(_viewMode == "items" ? "on" : "")" @onclick='() => _viewMode = "items"'>@L["PP.Mrp.View.Items"]</button>
+    <button type="button" class="ames-tab @(_viewMode == "pivot" ? "on" : "")" @onclick='() => _viewMode = "pivot"'>@L["PP.Mrp.View.PeriodCols"] (Jin)</button>
+    <button type="button" class="ames-tab @(_viewMode == "order" ? "on" : "")" @onclick='() => _viewMode = "order"'>@L["PP.Mrp.View.PeriodOrder"] (Jin)</button>
+    @* 비교용(11-29) — Young 의 SCM 구매계획(SCM-001 「신규 발주」 팝업)을 같은 화면에서 탭으로 연다. 결정 뒤 정리 *@
+    <button type="button" class="ames-tab @(_viewMode == "young" ? "on" : "")" @onclick="OpenYoungPlan">@L["SCM.Plan.Title"] (Young)</button>
+</div>
+
+@* 「기간별 현황 (행)」 탭은 11-30 사용자 요청으로 뺐다(MrpTimelinePanel 컴포넌트는 남겨 둠) *@
+@if (_viewMode == "pivot")
+{
+    <MrpTimelinePivotPanel />
+}
+else if (_viewMode == "order")
+{
+    <MrpTimelinePivotPanel OrderMode="true" />
+}
+else if (_viewMode == "young")
+{
+    if (!string.IsNullOrEmpty(_msg))
+    {
+        <RadzenAlert AlertStyle="@(_isErr ? AlertStyle.Danger : AlertStyle.Success)" Variant="Variant.Flat" AllowClose="false">@_msg</RadzenAlert>
+    }
+    <div class="ames-card ames-card-fill">
+        <div class="ames-card-h">▼ @L["SCM.Plan.Title"] (Young)</div>
+        <div class="dim" style="padding:8px 0;">SCM-001 발주 관리 「신규 발주」의 구매계획 화면을 그대로 띄웁니다. 여기서 저장하면 실제로 발주가 만들어집니다.</div>
+        <div><RadzenButton Text="@($"{L["SCM.Plan.Title"]} (Young)")" Icon="open_in_new" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" class="ames-rz-btn" Click="() => _showYoung = true" /></div>
+    </div>
+    @if (_showYoung)
+    {
+        <PurchasePlanEditor TitleSuffix=" (Young)" Created="YoungPlanCreated" Closed="() => _showYoung = false" Manual="() => _showYoung = false" />
+    }
+}
+else
+{
+if (!string.IsNullOrEmpty(_msg))
 {
     <RadzenAlert AlertStyle="@(_isErr ? AlertStyle.Danger : AlertStyle.Success)" Variant="Variant.Flat" AllowClose="false">@_msg</RadzenAlert>
 }
@@ -51,8 +87,11 @@
             @if (_canEdit)
             {
                 <RadzenButton Text="@L["PP.Mrp.Btn.Run"].Value" Icon="play_arrow" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" class="ames-rz-btn" Click="RunMrp" Disabled="@_running" />
-                <RadzenButton Text="@string.Format(L["PP.Mrp.Btn.CreatePrs"].Value, _selected.Count)" Icon="add_shopping_cart"
-                              ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small" class="ames-rz-btn" Disabled="@(_running || _selected.Count == 0)" Click="OpenBulk" />
+                @if (PrCreateEnabled)
+                {
+                    <RadzenButton Text="@string.Format(L["PP.Mrp.Btn.CreatePrs"].Value, _selected.Count)" Icon="add_shopping_cart"
+                                  ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small" class="ames-rz-btn" Disabled="@(_running || _selected.Count == 0)" Click="OpenBulk" />
+                }
             }
         </RadzenStack>
     </div>
@@ -78,8 +117,8 @@ else
                     RowRender="@RowRender" class="ames-rz-grid">
         <Columns>
 <RadzenDataGridColumn TItem="PpRepository.MrpMaterialRow" MinWidth="56px" Width="56px" Sortable="false" Filterable="false" TextAlign="TextAlign.Center" Frozen="true" Title="@L["Col.RowNo"].Value"><Template Context="rowNoCtx"><span class="dim">@AMES.Web.GridRowNo.Of(_rnGrid1, rowNoCtx)</span></Template></RadzenDataGridColumn>
-            @* 선택은 PR 생성에만 쓰이므로 E 권한이 없으면 열 자체를 내린다 *@
-            <RadzenDataGridColumn TItem="PpRepository.MrpMaterialRow" MinWidth="46px" Width="46px" Sortable="false" Visible="@_canEdit"
+            @* 선택은 PR 생성에만 쓰이므로 E 권한이 없거나 PR 생성을 숨기면 열 자체를 내린다 *@
+            <RadzenDataGridColumn TItem="PpRepository.MrpMaterialRow" MinWidth="46px" Width="46px" Sortable="false" Visible="@(_canEdit && PrCreateEnabled)"
                                   Filterable="false" TextAlign="TextAlign.Center" Frozen="true">
                 <HeaderTemplate>
                     <input type="checkbox" class="mrp-ck" checked="@AllSelected"
@@ -105,6 +144,21 @@ else
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="PpRepository.MrpMaterialRow" MinWidth="110px" Property="OnOrder" Title="@L["PP.Mrp.Col.OnOrder"].Value" TextAlign="TextAlign.Right" Width="110px">
                 <Template Context="r">@(r.OnOrder == 0 ? "—" : Q(r.OnOrder, r.Uom))</Template>
+            </RadzenDataGridColumn>
+            @* 발주중 내역(11-27) — 발주중 = 미입고 + PR 요청. 11-27 전 실행은 내역이 없어 「—」 *@
+            <RadzenDataGridColumn TItem="PpRepository.MrpMaterialRow" MinWidth="100px" Title="@L["PP.Mrp.Col.PoOrder"].Value" TextAlign="TextAlign.Right" Width="100px" Sortable="false">
+                <HeaderTemplate><span title="@L["PP.Mrp.Hint.OnOrder"]">@L["PP.Mrp.Col.PoOrder"]</span></HeaderTemplate>
+                <Template Context="r"><span class="dim">@BreakQ(r, b => b.PoOrder)</span></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="PpRepository.MrpMaterialRow" MinWidth="100px" Title="@L["PP.Mrp.Col.PoReceived"].Value" TextAlign="TextAlign.Right" Width="100px" Sortable="false">
+                <HeaderTemplate><span title="@L["PP.Mrp.Hint.OnOrder"]">@L["PP.Mrp.Col.PoReceived"]</span></HeaderTemplate>
+                <Template Context="r"><span class="mrp-rcv">@BreakQ(r, b => b.PoReceived)</span></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="PpRepository.MrpMaterialRow" MinWidth="100px" Title="@L["PP.Mrp.Col.PoOpen"].Value" TextAlign="TextAlign.Right" Width="100px" Sortable="false">
+                <Template Context="r">@BreakQ(r, b => b.PoOpen)</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="PpRepository.MrpMaterialRow" MinWidth="100px" Title="@L["PP.Mrp.Col.PrOpen"].Value" TextAlign="TextAlign.Right" Width="100px" Sortable="false">
+                <Template Context="r">@BreakQ(r, b => b.PrOpen)</Template>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="PpRepository.MrpMaterialRow" MinWidth="190px" Property="Shortage" Title="@L["PP.Mrp.Col.Shortage"].Value" TextAlign="TextAlign.Right" Width="190px">
                 <Template Context="r">
@@ -143,6 +197,7 @@ else
 }
 </div>
 </div>
+}
 </div>
 
 @* ── Detail modal ───────────────────────────────────────────────── *@
@@ -173,6 +228,80 @@ else
             else if (_sel.PrId is not null)
             {
                 <div class="mrp-hint info">✓ @string.Format(L["PP.Mrp.Detail.HintPr"].Value, _sel.PrNumber ?? $"PR#{_sel.PrId}")</div>
+            }
+
+            @if (_sel.OnOrderBreak is { } bk)
+            {
+                <div class="mrp-dgrid" style="margin-top:10px;">
+                    <div class="mrp-dt"><div class="mrp-dl">@L["PP.Mrp.Col.PoOrder"]</div><div class="mrp-dv">@Q(bk.PoOrder, _sel.Uom)</div></div>
+                    <div class="mrp-dt"><div class="mrp-dl">@L["PP.Mrp.Col.PoReceived"]</div><div class="mrp-dv pos">@Q(bk.PoReceived, _sel.Uom)</div></div>
+                    <div class="mrp-dt"><div class="mrp-dl">@L["PP.Mrp.Col.PoOpen"]</div><div class="mrp-dv">@Q(bk.PoOpen, _sel.Uom)</div></div>
+                    <div class="mrp-dt"><div class="mrp-dl">@L["PP.Mrp.Col.PrOpen"]</div><div class="mrp-dv">@Q(bk.PrOpen, _sel.Uom)</div></div>
+                </div>
+            }
+
+            @* 진행 중 PO — 지금 기준(실행 시점 아님). 실제 발주는 SCM 에서 *@
+            <div class="mrp-dsub" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;">
+                <span>@L["PP.Mrp.Detail.Pos"] · @_selPos.Count(p => p.Counted)</span>
+                <a class="mrp-prlink" href="scm/purchase-orders">@L["PP.Mrp.Detail.OpenScm"] →</a>
+            </div>
+            @if (_selPos.Count == 0) { <span class="dim" style="font-size:calc(11px + var(--ames-fs-bump));">@L["PP.Mrp.Detail.NoPos"]</span> }
+            else
+            {
+                <div class="mrp-bulk-list">
+                    <div class="mrp-bulk-item mrp-bulk-head">
+                        <span>@L["PP.Mrp.Po.Col.PoNo"] · @L["Col.Vendor"]</span>
+                        <span class="mrp-pr-col">@L["PP.Mrp.Po.Col.Due"]</span>
+                        <span class="mrp-pr-col">@L["PP.Mrp.Po.Col.Order"]</span>
+                        <span class="mrp-pr-col">@L["PP.Mrp.Po.Col.Received"]</span>
+                        <span class="mrp-pr-col">@L["PP.Mrp.Po.Col.Open"]</span>
+                        <span class="mrp-pr-col">@L["Col.Status"]</span>
+                    </div>
+                    @foreach (var p in _selPos)
+                    {
+                        var overdue = p.Counted && p.DueDate is { } dd && dd.Date < DbClock.Today;
+                        <div class="mrp-bulk-item @(p.Counted ? "" : "mrp-po-draft") @(overdue ? "bad" : "")">
+                            <span>
+                                <span class="code">@(p.PoNumber ?? $"PO#{p.PoId}")@(p.PoLineNo is { } ln ? $"-{ln}" : "")</span>
+                                <span class="pill @(p.FromSap ? "info" : "mute")" style="margin-left:4px;">@(p.FromSap ? L["PP.Mrp.Po.Src.Sap"] : L["PP.Mrp.Po.Src.Mes"])</span>
+                                <span class="dim"> · @(p.VendorName ?? p.VendorId ?? "—")</span>
+                                @if (p.SupplierConfirmedAt is not null) { <span class="dim" title="@p.SupplierConfirmedAt?.ToString(DateFmt.DateTime)"> · ✓ @L["PP.Mrp.Po.Confirmed"]</span> }
+                            </span>
+                            <span class="mrp-pr-col @(overdue ? "mrp-neg" : "dim")" title="@(overdue ? L["PP.Mrp.Po.Overdue"].Value : "")">@(p.DueDate?.ToString(DateFmt.Date) ?? "—")</span>
+                            <span class="mrp-pr-col code">@Q(p.OrderQty, _sel.Uom)</span>
+                            <span class="mrp-pr-col code mrp-rcv">@Q(p.ReceivedQty, _sel.Uom)</span>
+                            <span class="mrp-pr-col code">@Q(p.OpenQty, _sel.Uom)</span>
+                            <span class="mrp-pr-col"><span class="pill @(p.Counted ? "warn" : "mute")">@p.Status</span></span>
+                        </div>
+                    }
+                </div>
+                <div class="dim" style="font-size:calc(10px + var(--ames-fs-bump));margin-top:4px;">@L["PP.Mrp.Detail.PoNote"]</div>
+            }
+
+            @* 최근 입고 — PDA 입고 스캔·입고 취소 *@
+            <div class="mrp-dsub" style="margin-top:12px;">@L["PP.Mrp.Detail.Receipts"] · @_selRcv.Count</div>
+            @if (_selRcv.Count == 0) { <span class="dim" style="font-size:calc(11px + var(--ames-fs-bump));">@L["PP.Mrp.Detail.NoReceipts"]</span> }
+            else
+            {
+                <div class="mrp-bulk-list" style="max-height:200px;">
+                    <div class="mrp-bulk-item mrp-bulk-head">
+                        <span>@L["Col.DateTime"] · @L["PP.Mrp.Po.Col.PoNo"]</span>
+                        <span class="mrp-pr-col">@L["Col.Qty"]</span>
+                        <span class="mrp-pr-col wide">@L["Col.LotNo"]</span>
+                        <span class="mrp-pr-col">@L["Col.Location"]</span>
+                        <span class="mrp-pr-col">@L["Col.Worker"]</span>
+                    </div>
+                    @foreach (var t in _selRcv)
+                    {
+                        <div class="mrp-bulk-item @(t.Cancel ? "warn" : "")">
+                            <span><span class="dim">@t.At.ToString(DateFmt.DateTime)</span> · <span class="code">@(t.PoNumber ?? "—")</span>@if (t.Cancel) { <span class="dim"> · @L["PP.Mrp.Rcv.Cancel"]</span> }</span>
+                            <span class="mrp-pr-col code @(t.Cancel ? "mrp-neg" : "mrp-rcv")">@Signed(t.Qty, _sel.Uom)</span>
+                            <span class="mrp-pr-col wide code" style="overflow:hidden;text-overflow:ellipsis;" title="@t.LotNo">@(t.LotNo ?? "—")</span>
+                            <span class="mrp-pr-col dim">@(t.LocationNo ?? "—")</span>
+                            <span class="mrp-pr-col dim">@(t.Operator ?? "—")</span>
+                        </div>
+                    }
+                </div>
             }
 
             <div class="mrp-dsub" style="margin-top:12px;">@L["PP.Mrp.Detail.OpenPrs"] · @_selPrs.Count</div>
@@ -365,14 +494,30 @@ else
     }
 
     List<PpRepository.PrRow> _selPrs = new();
+    List<PpRepository.MrpPoLine> _selPos = new();
+    List<PpRepository.MrpReceipt> _selRcv = new();
+    string _viewMode = "items";
+    bool _showYoung;
+
+    void OpenYoungPlan() { _viewMode = "young"; _showYoung = true; }
+
+    void YoungPlanCreated(string number) { _showYoung = false; ShowMsg($"PO {number}", false); }
 
     void OpenDetail(PpRepository.MrpMaterialRow r)
     {
         _sel = r;
-        try { _selPrs = Pp.ListOpenPrsForItem(r.ItemNo); }
-        catch (Exception ex) { _selPrs = new(); ShowMsg(string.Format(L["Err.LoadFailed"].Value, ex.Message), true); }
+        try
+        {
+            _selPrs = Pp.ListOpenPrsForItem(r.ItemNo);
+            _selPos = Pp.ListMrpPoLines(r.ItemNo);
+            _selRcv = Pp.ListMrpReceipts(r.ItemNo);
+        }
+        catch (Exception ex) { _selPrs = new(); _selPos = new(); _selRcv = new(); ShowMsg(string.Format(L["Err.LoadFailed"].Value, ex.Message), true); }
         _modal = "detail";
     }
+
+    string BreakQ(PpRepository.MrpMaterialRow r, Func<PpRepository.MrpOnOrderBreak, decimal> pick)
+        => r.OnOrderBreak is { } b ? (pick(b) is var v && v == 0 ? "—" : Q(v, r.Uom)) : "—";
 
     // PP-006 과 같은 상태 색
     static string PrStCls(string? s) => AMES.Data.Services.PrStatusRules.Normalize(s) switch
@@ -387,9 +532,15 @@ else
     readonly Dictionary<string, decimal> _prQty = new(StringComparer.OrdinalIgnoreCase);
     bool QtyValid => SelectedRows.Count > 0 && SelectedRows.All(r => _prQty.GetValueOrDefault(r.ItemNo) > 0);
 
+    /// <summary>
+    /// PR 생성(부족 자재 → PP-006 구매요청). 11-27 사용자 결정 — 담당자는 MRP 에서 현황만 보고 실제 구매는 SCM 에서 하므로 숨긴다.
+    /// 코드는 남겨 두어 다시 쓰기로 하면 true 로 바꾸면 된다.
+    /// </summary>
+    static readonly bool PrCreateEnabled = false;   // const 면 숨긴 분기가 「접근할 수 없는 코드」 경고(CS0162)
+
     void OpenBulk()
     {
-        if (!_canEdit) return;
+        if (!_canEdit || !PrCreateEnabled) return;
         if (SelectedRows.Count == 0) { ShowMsg(L["PP.Mrp.Err.NoneSelected"], true); return; }
         _prQty.Clear();
         foreach (var r in SelectedRows) _prQty[r.ItemNo] = r.Shortage;
@@ -398,7 +549,7 @@ else
 
     void DoBulk()
     {
-        if (!_canEdit) return;
+        if (!_canEdit || !PrCreateEnabled) return;
         if (_snap is null) return;
         if (!QtyValid) { ShowMsg(L["PP.Mrp.Err.Qty"], true); return; }
         try
@@ -439,12 +590,16 @@ else
         var headers = new[]
         {
             L["Col.ItemNo"].Value, L["Col.ItemName"].Value, L["PP.Mrp.Col.Required"].Value, L["PP.Mrp.Col.Stock"].Value,
-            L["PP.Mrp.Col.OnOrder"].Value, L["PP.Mrp.Col.Shortage"].Value, L["Col.Uom"].Value, L["PP.Mrp.Col.LeadTime"].Value,
+            L["PP.Mrp.Col.OnOrder"].Value, L["PP.Mrp.Col.PoOrder"].Value, L["PP.Mrp.Col.PoReceived"].Value,
+            L["PP.Mrp.Col.PoOpen"].Value, L["PP.Mrp.Col.PrOpen"].Value,
+            L["PP.Mrp.Col.Shortage"].Value, L["Col.Uom"].Value, L["PP.Mrp.Col.LeadTime"].Value,
             L["PP.Mrp.Col.OrderDue"].Value, L["Col.Status"].Value, L["Col.PrNo"].Value, L["Col.WoNo"].Value,
         };
         var data = _rows.Select(r => (IReadOnlyList<object?>)new object?[]
         {
-            r.ItemNo, r.ItemName, r.Required, r.Stock, r.OnOrder, -r.Shortage, r.Uom, r.LeadTimeDays,
+            r.ItemNo, r.ItemName, r.Required, r.Stock, r.OnOrder,
+            r.OnOrderBreak?.PoOrder, r.OnOrderBreak?.PoReceived, r.OnOrderBreak?.PoOpen, r.OnOrderBreak?.PrOpen,
+            -r.Shortage, r.Uom, r.LeadTimeDays,
             r.OrderDue?.ToString(DateFmt.Date), StText(r), r.PrNumber,
             string.Join(", ", r.Wos.Select(w => w.WoNumber ?? $"WO#{w.WoId}")),
         });

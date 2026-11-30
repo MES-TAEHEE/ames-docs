@@ -14526,4 +14526,220 @@ Late = not shipped and past the requested date
   <data name="SCM.Plan.ConfirmTitle" xml:space="preserve"><value>Confirm Purchase Order</value></data>
   <data name="SCM.Plan.ConfirmPrompt" xml:space="preserve"><value>Create a purchase order with the following items?</value></data>
   <data name="SCM.Plan.ConfirmSave" xml:space="preserve"><value>Confirm &amp; Save</value></data>
+  <data name="PP.Mrp.View.Items" xml:space="preserve">
+    <value>Material status</value>
+  </data>
+  <data name="PP.Mrp.View.Period" xml:space="preserve">
+    <value>By period</value>
+  </data>
+  <data name="PP.Mrp.Col.PoOrder" xml:space="preserve">
+    <value>PO ordered</value>
+  </data>
+  <data name="PP.Mrp.Col.PoReceived" xml:space="preserve">
+    <value>Received</value>
+  </data>
+  <data name="PP.Mrp.Col.PoOpen" xml:space="preserve">
+    <value>Not received</value>
+  </data>
+  <data name="PP.Mrp.Col.PrOpen" xml:space="preserve">
+    <value>Open PR</value>
+  </data>
+  <data name="PP.Mrp.Hint.OnOrder" xml:space="preserve">
+    <value>On order = not received + open PR. PO ordered/received only sum the PO lines counted as on order (Open/Partial with quantity outstanding) — fully received POs are already in stock.</value>
+  </data>
+  <data name="PP.Mrp.Detail.Pos" xml:space="preserve">
+    <value>Open POs</value>
+  </data>
+  <data name="PP.Mrp.Detail.NoPos" xml:space="preserve">
+    <value>No open purchase orders.</value>
+  </data>
+  <data name="PP.Mrp.Detail.PoNote" xml:space="preserve">
+    <value>Dimmed rows (Draft) are not counted as on order. Purchasing is done in SCM-001. Values are current, not as of the run.</value>
+  </data>
+  <data name="PP.Mrp.Detail.Receipts" xml:space="preserve">
+    <value>Recent receipts</value>
+  </data>
+  <data name="PP.Mrp.Detail.NoReceipts" xml:space="preserve">
+    <value>No receipts.</value>
+  </data>
+  <data name="PP.Mrp.Detail.OpenScm" xml:space="preserve">
+    <value>SCM-001 Purchase orders</value>
+  </data>
+  <data name="PP.Mrp.Po.Col.PoNo" xml:space="preserve">
+    <value>PO No.</value>
+  </data>
+  <data name="PP.Mrp.Po.Col.Due" xml:space="preserve">
+    <value>Due</value>
+  </data>
+  <data name="PP.Mrp.Po.Col.Order" xml:space="preserve">
+    <value>Ordered</value>
+  </data>
+  <data name="PP.Mrp.Po.Col.Received" xml:space="preserve">
+    <value>Received</value>
+  </data>
+  <data name="PP.Mrp.Po.Col.Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="PP.Mrp.Po.Src.Sap" xml:space="preserve">
+    <value>SAP</value>
+  </data>
+  <data name="PP.Mrp.Po.Src.Mes" xml:space="preserve">
+    <value>MES</value>
+  </data>
+  <data name="PP.Mrp.Po.Overdue" xml:space="preserve">
+    <value>Overdue</value>
+  </data>
+  <data name="PP.Mrp.Po.Confirmed" xml:space="preserve">
+    <value>Confirmed</value>
+  </data>
+  <data name="PP.Mrp.Rcv.Cancel" xml:space="preserve">
+    <value>Receipt cancelled</value>
+  </data>
+  <data name="PP.Mrp.Tl.Day" xml:space="preserve">
+    <value>Day</value>
+  </data>
+  <data name="PP.Mrp.Tl.Week" xml:space="preserve">
+    <value>Week</value>
+  </data>
+  <data name="PP.Mrp.Tl.Month" xml:space="preserve">
+    <value>Month</value>
+  </data>
+  <data name="PP.Mrp.Tl.From" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="PP.Mrp.Tl.Scope.All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="PP.Mrp.Tl.Scope.Short" xml:space="preserve">
+    <value>Shortage expected</value>
+  </data>
+  <data name="PP.Mrp.Tl.Scope.Rcv" xml:space="preserve">
+    <value>With receipts</value>
+  </data>
+  <data name="PP.Mrp.Tl.Row.Incoming" xml:space="preserve">
+    <value>Incoming</value>
+  </data>
+  <data name="PP.Mrp.Tl.Row.Received" xml:space="preserve">
+    <value>Received</value>
+  </data>
+  <data name="PP.Mrp.Tl.Hint" xml:space="preserve">
+    <value>Click ▸ to expand item → month → week → day. Calculated from current data (not saved, independent of MRP runs). Stock = stock at period start, Required = material need of open WO remainders (WO due date), Shortage = quantity missing at the lowest projected stock in the period, Incoming = PO quantity not yet received (PO due date), Received = receipts − cancellations (receipt date). Overdue need and incoming count today; past periods show receipts only. PRs are not counted as incoming.</value>
+  </data>
+  <data name="PP.Mrp.Tl.ShortFrom" xml:space="preserve">
+    <value>Short from {0}</value>
+  </data>
+  <data name="PP.Mrp.Tl.Overdue" xml:space="preserve">
+    <value>Overdue — required {0} · incoming {1} (in today's period)</value>
+  </data>
+  <data name="PP.Mrp.Tl.Empty" xml:space="preserve">
+    <value>No materials to show.</value>
+  </data>
+  <data name="PP.Mrp.Tl.More" xml:space="preserve">
+    <value>Show more ({0} / {1})</value>
+  </data>
+  <data name="PP.Mrp.Tl.Wos" xml:space="preserve">
+    <value>{0} WO</value>
+  </data>
+  <data name="PP.Mrp.Tl.AsOf" xml:space="preserve">
+    <value>As of</value>
+  </data>
+  <data name="PP.Mrp.Tl.To" xml:space="preserve">
+    <value>To</value>
+  </data>
+  <data name="PP.Mrp.Tl.ExpandTo" xml:space="preserve">
+    <value>Expand to</value>
+  </data>
+  <data name="PP.Mrp.Tl.CollapseAll" xml:space="preserve">
+    <value>Collapse all</value>
+  </data>
+  <data name="PP.Mrp.Tl.Expand" xml:space="preserve">
+    <value>Expand</value>
+  </data>
+  <data name="PP.Mrp.Tl.Collapse" xml:space="preserve">
+    <value>Collapse</value>
+  </data>
+  <data name="PP.Mrp.Tl.Col.Period" xml:space="preserve">
+    <value>Material / Period</value>
+  </data>
+  <data name="PP.Mrp.Tl.Col.Stock" xml:space="preserve">
+    <value>Stock</value>
+  </data>
+  <data name="PP.Mrp.Tl.Col.Need" xml:space="preserve">
+    <value>Required</value>
+  </data>
+  <data name="PP.Mrp.Tl.Col.Short" xml:space="preserve">
+    <value>Shortage</value>
+  </data>
+  <data name="PP.Mrp.Tl.Col.Closing" xml:space="preserve">
+    <value>Projected end stock</value>
+  </data>
+  <data name="PP.Mrp.Tl.Col.Level" xml:space="preserve">
+    <value>Level</value>
+  </data>
+  <data name="PP.Mrp.Tl.Lv.Total" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="PP.Mrp.Tl.Tip.Stock" xml:space="preserve">
+    <value>Stock at period start — current stock for the period containing today and for the item total</value>
+  </data>
+  <data name="PP.Mrp.Tl.Tip.Need" xml:space="preserve">
+    <value>Requirement within the period (overdue requirement counts today)</value>
+  </data>
+  <data name="PP.Mrp.Tl.Tip.Short" xml:space="preserve">
+    <value>Quantity missing at the lowest projected stock within the period</value>
+  </data>
+  <data name="PP.Mrp.Tl.Tip.Closing" xml:space="preserve">
+    <value>Projected stock at period end = stock − required + incoming (cumulative)</value>
+  </data>
+  <data name="PP.Mrp.Tl.After" xml:space="preserve">
+    <value>After the range — required {0} · incoming {1}</value>
+  </data>
+  <data name="PP.Mrp.Tl.Err.Range" xml:space="preserve">
+    <value>The range can be at most {0} days.</value>
+  </data>
+  <data name="PP.Mrp.View.PeriodRows" xml:space="preserve">
+    <value>By period (rows)</value>
+  </data>
+  <data name="PP.Mrp.View.PeriodCols" xml:space="preserve">
+    <value>By period (columns)</value>
+  </data>
+  <data name="PP.Mrp.Pv.Total" xml:space="preserve">
+    <value>Range total</value>
+  </data>
+  <data name="PP.Mrp.Pv.Hint" xml:space="preserve">
+    <value>Click ▸ on a period header to expand month → week → day columns (◂ collapses; applies to all items). Per column: Stock = stock at period start, Required = need within the period, Shortage = quantity missing at the lowest projected stock. Hover a cell for incoming, received and projected end stock. Same rules as "By period (rows)".</value>
+  </data>
+  <data name="PP.Mrp.View.PeriodOrder" xml:space="preserve">
+    <value>Order by period</value>
+  </data>
+  <data name="PP.Mrp.Po.Qty" xml:space="preserve">
+    <value>Order qty</value>
+  </data>
+  <data name="PP.Mrp.Po.Price" xml:space="preserve">
+    <value>Unit price</value>
+  </data>
+  <data name="PP.Mrp.Po.Fill" xml:space="preserve">
+    <value>Fill with shortage</value>
+  </data>
+  <data name="PP.Mrp.Po.Hint" xml:space="preserve">
+    <value>Tick a month/week/day header to fill order quantities with the shortage up to that date (earlier periods included). Pick a supplier to keep only its items; one PO is created (same save as SCM-001).</value>
+  </data>
+  <data name="PP.Mrp.Po.NotMaterial" xml:space="preserve">
+    <value>Not a purchasable material (active MATERIAL with a quantity unit)</value>
+  </data>
+  <data name="PP.Mrp.Po.NoVendorLink" xml:space="preserve">
+    <value>Item not linked to the selected supplier</value>
+  </data>
+  <data name="PP.Mrp.Po.Done" xml:space="preserve">
+    <value>Purchase order {0} created ({1} lines). Recalculated with it as incoming.</value>
+  </data>
+  <data name="PP.Mrp.Po.Through" xml:space="preserve">
+    <value>Shortage through {0}</value>
+  </data>
+  <data name="PP.Mrp.Po.Lines" xml:space="preserve">
+    <value>lines</value>
+  </data>
+  <data name="PP.Mrp.Po.Place" xml:space="preserve">
+    <value>Order</value>
+  </data>
 </root>

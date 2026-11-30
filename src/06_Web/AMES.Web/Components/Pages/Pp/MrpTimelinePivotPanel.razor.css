@@ -1,0 +1,123 @@
+/* PP-005 MRP 기간별 현황(열) — 월 ▸ 주 ▸ 일 열 펼치기, 왼쪽 품번·합계(재고·필요·부족) 고정(11-28). */
+
+.mrp-runbar { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--ames-tx-blue-300); }
+
+.mrppv-bar { display: flex; align-items: center; gap: 6px; padding: 0 0 6px; font-size: calc(11px + var(--ames-fs-bump)); flex-wrap: wrap; }
+.mrppv-chip {
+    padding: 2px 12px; border-radius: 999px; cursor: pointer; font-size: inherit;
+    color: var(--ames-tx-93a4bd); background: rgba(255,255,255,.03); border: 1px solid var(--ames-bd-white-a08);
+}
+.mrppv-chip:hover { color: var(--ames-tx-e5edf7); }
+.mrppv-chip.on { color: var(--ames-tx-white); border-color: var(--ames-tx-blue-300); box-shadow: inset 0 -2px 0 var(--ames-tx-blue-300); }
+
+.mrppv-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid var(--ames-bd-white-a08); border-radius: 8px; }
+/* 고정 머리글·왼쪽 칸 배경 — --ames-frozen-bg 는 app.css 에서 Radzen 그리드 안에만 정의돼 있어 이 표에서는 비어 있었다(머리글이 투명해 목록이 비침, 11-30). 카드 안 그리드와 같은 값 */
+.mrppv-scroll { --ames-frozen-bg: #0c182b; }
+html[data-theme="light"] .mrppv-scroll { --ames-frozen-bg: var(--ames-surface); }
+
+.mrppv { border-collapse: separate; border-spacing: 0; font-size: calc(11px + var(--ames-fs-bump)); font-variant-numeric: tabular-nums; }
+.mrppv th, .mrppv td { padding: 4px 8px; border-bottom: 1px solid var(--ames-bd-white-a06); white-space: nowrap; }
+/* 고정 칸은 뒤 칸이 비치지 않게 불투명 배경 */
+.mrppv .fix, .mrppv .fix-t, .mrppv .fix-t1, .mrppv .fix-t2, .mrppv .fix-t3 { background-color: var(--ames-frozen-bg); }
+.mrppv thead { position: sticky; top: 0; z-index: 3; }
+.mrppv thead th {
+    background: var(--ames-frozen-bg); color: var(--ames-tx-slate-400);
+    font-weight: 700; letter-spacing: .02em; border-bottom: 1px solid var(--ames-bd-white-a08);
+}
+.mrppv th.mrppv-grp { text-align: center; border-left: 1px solid var(--ames-bd-white-a08); }
+.mrppv tr.sub th { font-weight: 600; font-size: .92em; }
+
+/* 왼쪽 고정 — 품번 220 + 합계 3칸(각 86) */
+.mrppv .fix    { position: sticky; left: 0;     z-index: 2; width: 220px; min-width: 220px; max-width: 220px; white-space: normal; }
+.mrppv .fix-t  { position: sticky; left: 220px; z-index: 2; }
+.mrppv .fix-t1 { position: sticky; left: 220px; z-index: 2; }
+.mrppv .fix-t2 { position: sticky; left: 306px; z-index: 2; }
+.mrppv .fix-t3 { position: sticky; left: 392px; z-index: 2; box-shadow: 4px 0 6px -4px rgba(0,0,0,.6); }
+.mrppv thead .fix, .mrppv thead .fix-t, .mrppv thead .fix-t1, .mrppv thead .fix-t2, .mrppv thead .fix-t3 { z-index: 4; }
+.mrppv .mrppv-item { text-align: left; vertical-align: top; }
+.mrppv-name { font-size: .9em; margin-top: 1px; }
+.mrppv-period { font-family: var(--ames-font-code); }
+
+.mrppv-num { text-align: right; min-width: 86px; width: 86px; }
+.mrppv .edge { border-right: 1px solid var(--ames-bd-white-a08); }
+.mrppv td.tot { font-weight: 700; color: var(--ames-tx-e5edf7); }
+.mrppv th.tot { color: var(--ames-tx-e5edf7); }
+.mrppv td.neg { color: var(--ames-tx-red-300); font-weight: 800; }
+
+.mrppv-tg {
+    width: 18px; height: 18px; margin-right: 4px; padding: 0; line-height: 16px; text-align: center; cursor: pointer;
+    color: var(--ames-tx-blue-300); background: transparent; border: 1px solid var(--ames-bd-white-a08); border-radius: 4px; font-size: 11px;
+}
+.mrppv-tg:hover { border-color: var(--ames-tx-blue-300); }
+
+/* 단계별 열 — 월이 가장 진하고 일이 가장 옅게 */
+.mrppv th.lv1 { color: var(--ames-tx-e5edf7); }
+.mrppv td.lv3 { color: var(--ames-tx-slate-400); }
+
+/* 기간 — 지난 열은 흐리게, 오늘이 든 열 강조 */
+.mrppv td.past { opacity: .55; }
+.mrppv th.today { color: var(--ames-tx-blue-300); }
+.mrppv td.today { background-color: rgba(147, 197, 253, .07); }
+
+.mrppv tbody tr { border-top: 1px solid var(--ames-bd-white-a06); }
+.mrppv tbody tr.short td.fix { box-shadow: inset 3px 0 0 var(--ames-tx-red-300); }
+.mrppv tbody tr:hover td { background-image: linear-gradient(rgba(255,255,255,.03), rgba(255,255,255,.03)); }
+
+.mrp-neg { color: var(--ames-tx-red-300); font-weight: 800; }
+
+/* 발주 모드(기간별 발주 Jin, 11-30) — 합계 뒤에 발주 수량·단가 칸을 고정 */
+.mrppv-order {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap;
+    padding: 10px 12px; margin: 0 0 8px; border-radius: 10px;
+    border: 1px solid rgba(147, 197, 253, .22); border-left: 3px solid var(--ames-tx-blue-300);
+    background: linear-gradient(90deg, rgba(147, 197, 253, .09), rgba(147, 197, 253, .02));
+}
+.mrppv-order .po-fields { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+.mrppv-order .po-f { display: flex; flex-direction: column; gap: 3px; }
+.mrppv-order .po-lb { font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--ames-tx-slate-400); }
+.mrppv-order .po-date { display: flex; align-items: center; gap: 2px; }
+.mrppv-order .po-step {
+    width: 24px; height: 28px; padding: 0; font-size: 16px; line-height: 1; cursor: pointer;
+    color: var(--ames-tx-e5edf7); background: rgba(255,255,255,.05); border: 1px solid var(--ames-bd-white-a08); border-radius: 6px;
+}
+.mrppv-order .po-step:hover:not(:disabled) { border-color: var(--ames-tx-blue-300); color: var(--ames-tx-blue-300); }
+.mrppv-order .po-step:disabled { opacity: .35; cursor: default; }
+.mrppv-order .po-chip {
+    display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 6px 0 10px; border-radius: 14px;
+    font-weight: 600; white-space: nowrap; color: var(--ames-tx-blue-300);
+    background: rgba(147, 197, 253, .14); border: 1px solid rgba(147, 197, 253, .35);
+}
+.mrppv-order .po-chip .rzi { font-size: 16px; }
+.mrppv-order .po-chip button {
+    width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; font-size: 11px;
+    color: inherit; background: rgba(147, 197, 253, .2);
+}
+.mrppv-order .po-chip button:hover { background: rgba(147, 197, 253, .4); }
+.mrppv-order .po-act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.mrppv-order .po-sum {
+    display: inline-flex; align-items: baseline; gap: 4px; padding: 4px 12px; border-radius: 8px;
+    background: rgba(0,0,0,.18); border: 1px solid var(--ames-bd-white-a08);
+}
+.mrppv-order .po-sum-n { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ames-tx-e5edf7); }
+.mrppv-order .po-sum-u { font-size: 11px; color: var(--ames-tx-slate-400); }
+.mrppv-order .po-sum-sep { width: 1px; height: 14px; margin: 0 6px; align-self: center; background: var(--ames-bd-white-a08); }
+.mrppv-order .po-hint { flex-basis: 100%; font-size: var(--ames-fs-hint); color: var(--ames-tx-slate-400); }
+html[data-theme="light"] .mrppv-order .po-sum { background: var(--ames-surface); }
+.mrppv .fix-o1 { position: sticky; left: 478px; z-index: 2; width: 110px; min-width: 110px; background-color: var(--ames-frozen-bg); }
+.mrppv .fix-o2 { position: sticky; left: 588px; z-index: 2; width: 90px;  min-width: 90px;  background-color: var(--ames-frozen-bg); box-shadow: 4px 0 6px -4px rgba(0,0,0,.6); }
+.mrppv thead .fix-o1, .mrppv thead .fix-o2 { z-index: 4; }
+.mrppv.order .fix-t3 { box-shadow: none; }
+.mrppv th.po { color: var(--ames-tx-blue-300); }
+.mrppv-in {
+    width: 100%; box-sizing: border-box; text-align: right; padding: 2px 4px; font: inherit;
+    color: var(--ames-tx-e5edf7); background: rgba(255,255,255,.04); border: 1px solid var(--ames-bd-white-a08); border-radius: 4px;
+}
+.mrppv-in:focus { outline: none; border-color: var(--ames-tx-blue-300); }
+.mrppv-in:disabled { opacity: .35; }
+.mrppv-in.has { font-weight: 700; color: var(--ames-tx-blue-300); border-color: rgba(147, 197, 253, .45); background: rgba(147, 197, 253, .1); }
+.mrppv-in { font-variant-numeric: tabular-nums; }
+.mrppv-in.price { color: var(--ames-tx-slate-400); }
+
+/* 발주 기준일 체크박스 — 체크한 기간까지(앞 기간 포함) 머리글을 강조 */
+.mrppv-ck { width: 13px; height: 13px; margin: 0 5px 0 2px; vertical-align: -2px; cursor: pointer; accent-color: var(--ames-tx-blue-300); }
+.mrppv th.incut { box-shadow: inset 0 -3px 0 var(--ames-tx-blue-300); color: var(--ames-tx-blue-300); background-image: linear-gradient(rgba(147,197,253,.10), rgba(147,197,253,.10)); }

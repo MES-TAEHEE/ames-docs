@@ -14526,4 +14526,220 @@ Tardío = no enviado y con fecha vencida
   <data name="SCM.Plan.ConfirmTitle" xml:space="preserve"><value>Confirmar orden de compra</value></data>
   <data name="SCM.Plan.ConfirmPrompt" xml:space="preserve"><value>¿Crear una orden de compra con los siguientes artículos?</value></data>
   <data name="SCM.Plan.ConfirmSave" xml:space="preserve"><value>Confirmar y guardar</value></data>
+  <data name="PP.Mrp.View.Items" xml:space="preserve">
+    <value>Estado de materiales</value>
+  </data>
+  <data name="PP.Mrp.View.Period" xml:space="preserve">
+    <value>Por período</value>
+  </data>
+  <data name="PP.Mrp.Col.PoOrder" xml:space="preserve">
+    <value>Pedido OC</value>
+  </data>
+  <data name="PP.Mrp.Col.PoReceived" xml:space="preserve">
+    <value>Recibido</value>
+  </data>
+  <data name="PP.Mrp.Col.PoOpen" xml:space="preserve">
+    <value>Pendiente</value>
+  </data>
+  <data name="PP.Mrp.Col.PrOpen" xml:space="preserve">
+    <value>SC abierta</value>
+  </data>
+  <data name="PP.Mrp.Hint.OnOrder" xml:space="preserve">
+    <value>En pedido = pendiente + SC abierta. Pedido/recibido solo suman las líneas OC contadas como en pedido (Open/Partial con pendiente); las OC ya recibidas están en inventario.</value>
+  </data>
+  <data name="PP.Mrp.Detail.Pos" xml:space="preserve">
+    <value>OC abiertas</value>
+  </data>
+  <data name="PP.Mrp.Detail.NoPos" xml:space="preserve">
+    <value>Sin órdenes de compra abiertas.</value>
+  </data>
+  <data name="PP.Mrp.Detail.PoNote" xml:space="preserve">
+    <value>Las filas atenuadas (borrador) no cuentan como en pedido. Las compras se hacen en SCM-001. Valores actuales, no del momento de la ejecución.</value>
+  </data>
+  <data name="PP.Mrp.Detail.Receipts" xml:space="preserve">
+    <value>Recepciones recientes</value>
+  </data>
+  <data name="PP.Mrp.Detail.NoReceipts" xml:space="preserve">
+    <value>Sin recepciones.</value>
+  </data>
+  <data name="PP.Mrp.Detail.OpenScm" xml:space="preserve">
+    <value>SCM-001 Órdenes de compra</value>
+  </data>
+  <data name="PP.Mrp.Po.Col.PoNo" xml:space="preserve">
+    <value>N.º OC</value>
+  </data>
+  <data name="PP.Mrp.Po.Col.Due" xml:space="preserve">
+    <value>Entrega</value>
+  </data>
+  <data name="PP.Mrp.Po.Col.Order" xml:space="preserve">
+    <value>Pedido</value>
+  </data>
+  <data name="PP.Mrp.Po.Col.Received" xml:space="preserve">
+    <value>Recibido</value>
+  </data>
+  <data name="PP.Mrp.Po.Col.Open" xml:space="preserve">
+    <value>Pendiente</value>
+  </data>
+  <data name="PP.Mrp.Po.Src.Sap" xml:space="preserve">
+    <value>SAP</value>
+  </data>
+  <data name="PP.Mrp.Po.Src.Mes" xml:space="preserve">
+    <value>MES</value>
+  </data>
+  <data name="PP.Mrp.Po.Overdue" xml:space="preserve">
+    <value>Vencida</value>
+  </data>
+  <data name="PP.Mrp.Po.Confirmed" xml:space="preserve">
+    <value>Confirmada</value>
+  </data>
+  <data name="PP.Mrp.Rcv.Cancel" xml:space="preserve">
+    <value>Recepción anulada</value>
+  </data>
+  <data name="PP.Mrp.Tl.Day" xml:space="preserve">
+    <value>Día</value>
+  </data>
+  <data name="PP.Mrp.Tl.Week" xml:space="preserve">
+    <value>Semana</value>
+  </data>
+  <data name="PP.Mrp.Tl.Month" xml:space="preserve">
+    <value>Mes</value>
+  </data>
+  <data name="PP.Mrp.Tl.From" xml:space="preserve">
+    <value>Desde</value>
+  </data>
+  <data name="PP.Mrp.Tl.Scope.All" xml:space="preserve">
+    <value>Todos</value>
+  </data>
+  <data name="PP.Mrp.Tl.Scope.Short" xml:space="preserve">
+    <value>Faltante previsto</value>
+  </data>
+  <data name="PP.Mrp.Tl.Scope.Rcv" xml:space="preserve">
+    <value>Con recepciones</value>
+  </data>
+  <data name="PP.Mrp.Tl.Row.Incoming" xml:space="preserve">
+    <value>Por recibir</value>
+  </data>
+  <data name="PP.Mrp.Tl.Row.Received" xml:space="preserve">
+    <value>Recibido</value>
+  </data>
+  <data name="PP.Mrp.Tl.Hint" xml:space="preserve">
+    <value>Pulse ▸ para expandir artículo → mes → semana → día. Calculado con datos actuales (no se guarda, independiente de la ejecución MRP). Inventario = inventario al inicio, Requerido = necesidad de material de OT abiertas (fecha de la OT), Faltante = cantidad faltante en el punto más bajo del periodo, Por recibir = OC pendientes (fecha de la OC), Recibido = recepciones − anulaciones (fecha de recepción). Lo vencido cuenta hoy; los periodos pasados solo muestran recepciones. Las SC no cuentan como por recibir.</value>
+  </data>
+  <data name="PP.Mrp.Tl.ShortFrom" xml:space="preserve">
+    <value>Faltante desde {0}</value>
+  </data>
+  <data name="PP.Mrp.Tl.Overdue" xml:space="preserve">
+    <value>Vencido — requerido {0} · por recibir {1} (en el periodo de hoy)</value>
+  </data>
+  <data name="PP.Mrp.Tl.Empty" xml:space="preserve">
+    <value>No hay materiales para mostrar.</value>
+  </data>
+  <data name="PP.Mrp.Tl.More" xml:space="preserve">
+    <value>Mostrar más ({0} / {1})</value>
+  </data>
+  <data name="PP.Mrp.Tl.Wos" xml:space="preserve">
+    <value>{0} OT</value>
+  </data>
+  <data name="PP.Mrp.Tl.AsOf" xml:space="preserve">
+    <value>A las</value>
+  </data>
+  <data name="PP.Mrp.Tl.To" xml:space="preserve">
+    <value>Hasta</value>
+  </data>
+  <data name="PP.Mrp.Tl.ExpandTo" xml:space="preserve">
+    <value>Expandir a</value>
+  </data>
+  <data name="PP.Mrp.Tl.CollapseAll" xml:space="preserve">
+    <value>Contraer todo</value>
+  </data>
+  <data name="PP.Mrp.Tl.Expand" xml:space="preserve">
+    <value>Expandir</value>
+  </data>
+  <data name="PP.Mrp.Tl.Collapse" xml:space="preserve">
+    <value>Contraer</value>
+  </data>
+  <data name="PP.Mrp.Tl.Col.Period" xml:space="preserve">
+    <value>Material / Periodo</value>
+  </data>
+  <data name="PP.Mrp.Tl.Col.Stock" xml:space="preserve">
+    <value>Inventario</value>
+  </data>
+  <data name="PP.Mrp.Tl.Col.Need" xml:space="preserve">
+    <value>Requerido</value>
+  </data>
+  <data name="PP.Mrp.Tl.Col.Short" xml:space="preserve">
+    <value>Faltante</value>
+  </data>
+  <data name="PP.Mrp.Tl.Col.Closing" xml:space="preserve">
+    <value>Inventario final previsto</value>
+  </data>
+  <data name="PP.Mrp.Tl.Col.Level" xml:space="preserve">
+    <value>Nivel</value>
+  </data>
+  <data name="PP.Mrp.Tl.Lv.Total" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="PP.Mrp.Tl.Tip.Stock" xml:space="preserve">
+    <value>Inventario al inicio del periodo — inventario actual para el periodo de hoy y el total</value>
+  </data>
+  <data name="PP.Mrp.Tl.Tip.Need" xml:space="preserve">
+    <value>Requerimiento del periodo (lo vencido cuenta hoy)</value>
+  </data>
+  <data name="PP.Mrp.Tl.Tip.Short" xml:space="preserve">
+    <value>Cantidad faltante en el punto más bajo del inventario previsto del periodo</value>
+  </data>
+  <data name="PP.Mrp.Tl.Tip.Closing" xml:space="preserve">
+    <value>Inventario previsto al final = inventario − requerido + por recibir (acumulado)</value>
+  </data>
+  <data name="PP.Mrp.Tl.After" xml:space="preserve">
+    <value>Después del rango — requerido {0} · por recibir {1}</value>
+  </data>
+  <data name="PP.Mrp.Tl.Err.Range" xml:space="preserve">
+    <value>El rango puede ser de {0} días como máximo.</value>
+  </data>
+  <data name="PP.Mrp.View.PeriodRows" xml:space="preserve">
+    <value>Por periodo (filas)</value>
+  </data>
+  <data name="PP.Mrp.View.PeriodCols" xml:space="preserve">
+    <value>Por periodo (columnas)</value>
+  </data>
+  <data name="PP.Mrp.Pv.Total" xml:space="preserve">
+    <value>Total del rango</value>
+  </data>
+  <data name="PP.Mrp.Pv.Hint" xml:space="preserve">
+    <value>Pulse ▸ en el encabezado para expandir mes → semana → día (◂ contrae; aplica a todos los artículos). Por columna: Inventario = al inicio, Requerido = necesidad del periodo, Faltante = cantidad faltante en el punto más bajo. Pase el ratón sobre una celda para ver por recibir, recibido e inventario final previsto. Mismas reglas que "Por periodo (filas)".</value>
+  </data>
+  <data name="PP.Mrp.View.PeriodOrder" xml:space="preserve">
+    <value>Pedido por periodo</value>
+  </data>
+  <data name="PP.Mrp.Po.Qty" xml:space="preserve">
+    <value>Cant. pedido</value>
+  </data>
+  <data name="PP.Mrp.Po.Price" xml:space="preserve">
+    <value>Precio unit.</value>
+  </data>
+  <data name="PP.Mrp.Po.Fill" xml:space="preserve">
+    <value>Rellenar con faltante</value>
+  </data>
+  <data name="PP.Mrp.Po.Hint" xml:space="preserve">
+    <value>Marque un encabezado de mes/semana/día para rellenar con el faltante hasta esa fecha (incluye periodos anteriores). Elija proveedor para ver solo sus artículos; se crea una OC (igual que SCM-001).</value>
+  </data>
+  <data name="PP.Mrp.Po.NotMaterial" xml:space="preserve">
+    <value>No es material comprable (MATERIAL activo con unidad de cantidad)</value>
+  </data>
+  <data name="PP.Mrp.Po.NoVendorLink" xml:space="preserve">
+    <value>Artículo no vinculado al proveedor</value>
+  </data>
+  <data name="PP.Mrp.Po.Done" xml:space="preserve">
+    <value>OC {0} creada ({1} líneas). Recalculado como por recibir.</value>
+  </data>
+  <data name="PP.Mrp.Po.Through" xml:space="preserve">
+    <value>Faltante hasta {0}</value>
+  </data>
+  <data name="PP.Mrp.Po.Lines" xml:space="preserve">
+    <value>líneas</value>
+  </data>
+  <data name="PP.Mrp.Po.Place" xml:space="preserve">
+    <value>Pedir</value>
+  </data>
 </root>
