@@ -1,9 +1,53 @@
-/* PP-005 MRP 기간별 현황(열) — 월 ▸ 주 ▸ 일 열 펼치기, 왼쪽 품번·합계(재고·필요·부족) 고정(11-28). */
+/* PP-005 MRP 기간별 현황(열) — 월 ▸ 주 ▸ 일 열 펼치기, 왼쪽 품번·차종·합계(재고·필요·부족) 고정(11-28).
+   11-30: 고정 열 위치·너비는 표의 CSS 변수(--pv-item·--pv-car·--pv-num·--pv-kinds)로 — 머리글 경계를 끌어 조정, 보일 열 선택. */
 
 .mrp-runbar { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--ames-tx-blue-300); }
 
 /* 펼치기 단계(월·주·일) — 세그먼트 버튼, 고른 단계는 채운 파란 칸(11-30 가독성 개선) */
-.mrppv-bar { display: flex; align-items: center; gap: 10px; padding: 2px 0 8px; flex-wrap: wrap; }
+.mrppv-bar {
+    display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap;
+    padding: 6px 10px; margin: 0 0 6px; border-radius: 10px;
+    background: rgba(255,255,255,.025); border: 1px solid var(--ames-bd-white-a08);
+}
+.mrppv-grp-b { display: inline-flex; align-items: center; gap: 8px; }
+.mrppv-vsep { width: 1px; height: 22px; background: var(--ames-bd-white-a08); }
+html[data-theme="light"] .mrppv-bar { background: var(--ames-surface); border-color: rgba(0,0,0,.1); }
+html[data-theme="light"] .mrppv-vsep { background: rgba(0,0,0,.12); }
+
+/* 보일 열 토글 — 점 색 = 표 머리글 색(재고 청록·필요 파랑·부족 빨강·차종 보라) */
+.mrppv-tgls { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.mrppv-tgl {
+    position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; margin: 0;
+    border-radius: 14px; cursor: pointer; user-select: none; white-space: nowrap;
+    font-size: calc(12px + var(--ames-fs-bump)); font-weight: 600; color: var(--ames-tx-slate-400);
+    background: transparent; border: 1px solid var(--ames-bd-white-a12); transition: background-color .15s, color .15s, border-color .15s;
+}
+.mrppv-tgl input { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
+.mrppv-tgl .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; background: transparent; }
+.mrppv-tgl .rzi { font-size: 16px; }
+.mrppv-tgl:hover { border-color: var(--ames-tx-slate-300); color: var(--ames-tx-e5edf7); }
+.mrppv-tgl:focus-within { outline: 2px solid var(--ames-tx-blue-300); outline-offset: 1px; }
+.mrppv-tgl.on { color: var(--ames-tx-e5edf7); background: rgba(255,255,255,.06); border-color: var(--kc, var(--ames-tx-blue-300)); }
+.mrppv-tgl.on .dot { background: var(--kc, var(--ames-tx-blue-300)); border-color: var(--kc, var(--ames-tx-blue-300)); }
+.mrppv-tgl.on.plain { color: var(--ames-tx-blue-300); background: rgba(147, 197, 253, .1); }
+.mrppv-tgl.lock { cursor: not-allowed; opacity: .75; }
+.mrppv-tgl.k-stock, .mrppv .kd.k-stock { --kc: var(--ames-tx-teal-300); }
+.mrppv-tgl.k-need,  .mrppv .kd.k-need  { --kc: var(--ames-tx-blue-300); }
+.mrppv-tgl.k-short, .mrppv .kd.k-short { --kc: var(--ames-tx-red-300); }
+.mrppv-tgl.car { --kc: var(--ames-tx-violet-300); }
+.mrppv-ghost {
+    display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; cursor: pointer;
+    font-size: calc(12px + var(--ames-fs-bump)); font-weight: 600; color: var(--ames-tx-slate-400);
+    background: transparent; border: 1px dashed var(--ames-bd-white-a12); border-radius: 14px;
+}
+.mrppv-ghost .rzi { font-size: 16px; }
+.mrppv-ghost:hover { color: var(--ames-tx-blue-300); border-color: var(--ames-tx-blue-300); }
+html[data-theme="light"] .mrppv-tgl { color: #475569; border-color: rgba(0,0,0,.15); }
+html[data-theme="light"] .mrppv-tgl.on { color: #0f172a; background: #fff; }
+html[data-theme="light"] .mrppv-tgl.k-stock, html[data-theme="light"] .mrppv .kd.k-stock { --kc: #0d9488; }
+html[data-theme="light"] .mrppv-tgl.k-need,  html[data-theme="light"] .mrppv .kd.k-need  { --kc: #2563eb; }
+html[data-theme="light"] .mrppv-tgl.k-short, html[data-theme="light"] .mrppv .kd.k-short { --kc: #dc2626; }
+html[data-theme="light"] .mrppv-tgl.car { --kc: #7c3aed; }
 .mrppv-bar-lb { display: inline-flex; align-items: center; gap: 4px; font-size: calc(12px + var(--ames-fs-bump)); font-weight: 600; color: var(--ames-tx-slate-400); }
 .mrppv-bar-lb .rzi { font-size: 16px; }
 .mrppv-seg {
@@ -35,9 +79,12 @@ html[data-theme="light"] .mrppv-chip.on { color: #fff; background: #2563eb; box-
 html[data-theme="light"] .mrppv-scroll { --ames-frozen-bg: var(--ames-surface); }
 
 .mrppv { border-collapse: separate; border-spacing: 0; font-size: calc(11px + var(--ames-fs-bump)); font-variant-numeric: tabular-nums; }
-.mrppv th, .mrppv td { padding: 4px 8px; border-bottom: 1px solid var(--ames-bd-white-a06); white-space: nowrap; }
+.mrppv th, .mrppv td { padding: 5px 8px; border-bottom: 1px solid var(--ames-bd-white-a06); white-space: nowrap; }
+.mrppv.dense th, .mrppv.dense td { padding: 2px 6px; }
+.mrppv.dense .mrppv-name { font-size: .85em; margin-top: 0; }
+.mrppv.resizing { user-select: none; }
 /* 고정 칸은 뒤 칸이 비치지 않게 불투명 배경 */
-.mrppv .fix, .mrppv .fix-t, .mrppv .fix-t1, .mrppv .fix-t2, .mrppv .fix-t3 { background-color: var(--ames-frozen-bg); }
+.mrppv .fix, .mrppv .fix-c, .mrppv .fix-k { position: sticky; z-index: 2; background-color: var(--ames-frozen-bg); }
 .mrppv thead { position: sticky; top: 0; z-index: 3; }
 .mrppv thead th {
     background: var(--ames-frozen-bg); color: var(--ames-tx-slate-400);
@@ -46,18 +93,37 @@ html[data-theme="light"] .mrppv-scroll { --ames-frozen-bg: var(--ames-surface); 
 .mrppv th.mrppv-grp { text-align: center; border-left: 1px solid var(--ames-bd-white-a08); }
 .mrppv tr.sub th { font-weight: 600; font-size: .92em; }
 
-/* 왼쪽 고정 — 품번 220 + 합계 3칸(각 86) */
-.mrppv .fix    { position: sticky; left: 0;     z-index: 2; width: 220px; min-width: 220px; max-width: 220px; white-space: normal; }
-.mrppv .fix-t  { position: sticky; left: 220px; z-index: 2; }
-.mrppv .fix-t1 { position: sticky; left: 220px; z-index: 2; }
-.mrppv .fix-t2 { position: sticky; left: 306px; z-index: 2; }
-.mrppv .fix-t3 { position: sticky; left: 392px; z-index: 2; box-shadow: 4px 0 6px -4px rgba(0,0,0,.6); }
-.mrppv thead .fix, .mrppv thead .fix-t, .mrppv thead .fix-t1, .mrppv thead .fix-t2, .mrppv thead .fix-t3 { z-index: 4; }
+/* 왼쪽 고정 — 품번(--pv-item) + 차종(--pv-car, 숨기면 0) + 합계 칸(--pv-num × 보이는 칸 수). 합계 칸 left 는 칸마다 inline */
+.mrppv .fix   { left: 0; width: var(--pv-item); min-width: var(--pv-item); max-width: var(--pv-item); white-space: normal; }
+.mrppv .fix-c { left: var(--pv-item); width: var(--pv-car); min-width: var(--pv-car); max-width: var(--pv-car); overflow: hidden; text-overflow: ellipsis; }
+.mrppv .lastfix { box-shadow: 4px 0 6px -4px rgba(0,0,0,.6); }
+.mrppv thead .fix, .mrppv thead .fix-c, .mrppv thead .fix-k { z-index: 4; }
+.mrppv thead th { position: relative; }
+.mrppv thead th.fix, .mrppv thead th.fix-c, .mrppv thead th.fix-k, .mrppv thead th.fix-o1, .mrppv thead th.fix-o2, .mrppv thead th.fix-o3 { position: sticky; }
+
+/* 열 너비 손잡이 — 머리글 오른쪽 경계. 끌면 같은 종류 열(품번·차종·숫자 전체)이 함께 바뀐다 */
+.mrppv-grip { position: absolute; top: 0; right: -4px; width: 8px; height: 100%; cursor: col-resize; z-index: 5; touch-action: none; }
+.mrppv-grip::after { content: ""; position: absolute; top: 25%; bottom: 25%; left: 3px; width: 2px; border-radius: 1px; background: transparent; transition: background-color .12s; }
+.mrppv th:hover > .mrppv-grip::after { background: var(--ames-bd-white-a12); }
+.mrppv-grip:hover::after, .mrppv-grip.active::after { background: var(--ames-tx-blue-300) !important; top: 0; bottom: 0; }
+
+/* 차종 */
+.mrppv .mrppv-car { text-align: center; vertical-align: top; }
+.mrppv-cartag {
+    display: inline-block; max-width: 100%; padding: 0 7px; border-radius: 9px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
+    font-size: .92em; font-weight: 600; line-height: 18px; color: var(--ames-tx-violet-300);
+    background: rgba(196, 181, 253, .1); border: 1px solid rgba(196, 181, 253, .3);
+}
+html[data-theme="light"] .mrppv-cartag { color: #6d28d9; background: #f5f3ff; border-color: #c4b5fd; }
+
+/* 재고·필요·부족 머리글 — 점 색으로 구분 */
+.mrppv .kd { display: inline-flex; align-items: center; gap: 4px; }
+.mrppv .kd::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--kc); }
 .mrppv .mrppv-item { text-align: left; vertical-align: top; }
 .mrppv-name { font-size: .9em; margin-top: 1px; }
 .mrppv-period { font-family: var(--ames-font-code); }
 
-.mrppv-num { text-align: right; min-width: 86px; width: 86px; }
+.mrppv-num { text-align: right; width: var(--pv-num); min-width: var(--pv-num); max-width: var(--pv-num); overflow: hidden; text-overflow: ellipsis; }
 .mrppv .edge { border-right: 1px solid var(--ames-bd-white-a08); }
 .mrppv td.tot { font-weight: 700; color: var(--ames-tx-e5edf7); }
 .mrppv th.tot { color: var(--ames-tx-e5edf7); }
@@ -80,7 +146,12 @@ html[data-theme="light"] .mrppv-scroll { --ames-frozen-bg: var(--ames-surface); 
 
 .mrppv tbody tr { border-top: 1px solid var(--ames-bd-white-a06); }
 .mrppv tbody tr.short td.fix { box-shadow: inset 3px 0 0 var(--ames-tx-red-300); }
-.mrppv tbody tr:hover td { background-image: linear-gradient(rgba(255,255,255,.03), rgba(255,255,255,.03)); }
+.mrppv tbody tr:nth-child(even) td { background-image: linear-gradient(rgba(255,255,255,.018), rgba(255,255,255,.018)); }
+.mrppv tbody tr:hover td { background-image: linear-gradient(rgba(147,197,253,.07), rgba(147,197,253,.07)); }
+html[data-theme="light"] .mrppv tbody tr:nth-child(even) td { background-image: linear-gradient(rgba(15,23,42,.025), rgba(15,23,42,.025)); }
+html[data-theme="light"] .mrppv tbody tr:hover td { background-image: linear-gradient(rgba(37,99,235,.06), rgba(37,99,235,.06)); }
+/* 월 머리글을 조금 더 진하게 — 기간 묶음이 한눈에 */
+.mrppv thead th.mrppv-grp.lv1 { background-image: linear-gradient(rgba(147,197,253,.06), rgba(147,197,253,.06)); }
 
 .mrp-neg { color: var(--ames-tx-red-300); font-weight: 800; }
 
@@ -128,11 +199,11 @@ html[data-theme="light"] .mrppv-scroll { --ames-frozen-bg: var(--ames-surface); 
 html[data-theme="light"] .mrppv-order .po-warn { color: #92400e; background: #fef3c7; border-color: #f59e0b; }
 .mrppv-order .po-hint { flex-basis: 100%; font-size: var(--ames-fs-hint); color: var(--ames-tx-slate-400); }
 html[data-theme="light"] .mrppv-order .po-sum { background: var(--ames-surface); }
-.mrppv .fix-o1 { position: sticky; left: 478px; z-index: 2; width: 110px; min-width: 110px; background-color: var(--ames-frozen-bg); }
-.mrppv .fix-o2 { position: sticky; left: 588px; z-index: 2; width: 90px;  min-width: 90px;  background-color: var(--ames-frozen-bg); }
-.mrppv .fix-o3 { position: sticky; left: 678px; z-index: 2; width: 170px; min-width: 170px; max-width: 170px; background-color: var(--ames-frozen-bg); box-shadow: 4px 0 6px -4px rgba(0,0,0,.6); }
+.mrppv { --pv-ord: calc(var(--pv-item) + var(--pv-car) + var(--pv-kinds) * var(--pv-num)); }
+.mrppv .fix-o1 { position: sticky; left: var(--pv-ord);                  z-index: 2; width: 110px; min-width: 110px; max-width: 110px; background-color: var(--ames-frozen-bg); }
+.mrppv .fix-o2 { position: sticky; left: calc(var(--pv-ord) + 110px);   z-index: 2; width: 90px;  min-width: 90px;  max-width: 90px;  background-color: var(--ames-frozen-bg); }
+.mrppv .fix-o3 { position: sticky; left: calc(var(--pv-ord) + 200px);   z-index: 2; width: 170px; min-width: 170px; max-width: 170px; background-color: var(--ames-frozen-bg); overflow: visible; }
 .mrppv thead .fix-o1, .mrppv thead .fix-o2, .mrppv thead .fix-o3 { z-index: 4; }
-.mrppv.order .fix-t3 { box-shadow: none; }
 .mrppv th.po { color: var(--ames-tx-blue-300); }
 .mrppv-in {
     width: 100%; box-sizing: border-box; text-align: right; padding: 2px 4px; font: inherit;
@@ -187,3 +258,10 @@ html[data-theme="light"] .mrppv-sel option { color: #1e293b; background: #fff; }
     color: var(--ames-tx-slate-400); background: transparent;
 }
 .mrppv-lk .x:hover:not(:disabled) { color: #fff; background: var(--ames-tx-red-300); }
+/* 품목 추가 줄 — 작업자가 고른 원자재(MRP 소요 없음) */
+.mrppv tbody tr.extra td { background-image: linear-gradient(rgba(250, 204, 21, .07), rgba(250, 204, 21, .07)); }
+.mrppv-add { display: inline-block; margin-right: 4px; padding: 0 5px; border-radius: 3px; font-size: 10px; font-weight: 700; line-height: 16px;
+    color: #1f2937; background: var(--ames-tx-amber-300); vertical-align: middle; }
+.mrppv-rm { margin-left: 4px; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 3px; font-size: 11px; line-height: 1; cursor: pointer;
+    color: var(--ames-tx-slate-400); background: transparent; vertical-align: middle; }
+.mrppv-rm:hover:not(:disabled) { color: #fff; background: var(--ames-tx-red-300); }

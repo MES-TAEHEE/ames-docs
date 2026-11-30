@@ -14722,7 +14722,7 @@ Late = not shipped and past the requested date
     <value>Fill with shortage</value>
   </data>
   <data name="PP.Mrp.Po.Hint" xml:space="preserve">
-    <value>Tick a month/week/day header to fill with the shortage up to that date (earlier periods included). Supplier per line — automatic when one is linked, choose when several, “+ Link” when none. Ordering creates one PO per supplier (same save as SCM-001).</value>
+    <value>Tick a month/week/day header to fill with the shortage up to that date (earlier periods included). Use “Add item” to order materials that are not in the table. Supplier per line — automatic when one is linked, choose when several, “+ Link” when none. Ordering creates one PO per supplier (same save as SCM-001).</value>
   </data>
   <data name="PP.Mrp.Po.NotMaterial" xml:space="preserve">
     <value>Not a purchasable material (active MATERIAL with a quantity unit)</value>
@@ -14783,6 +14783,45 @@ Late = not shipped and past the requested date
   </data>
   <data name="PP.Mrp.Po.Unlinked" xml:space="preserve">
     <value>Unlinked {0} from {1}.</value>
+  </data>
+  <data name="PP.Mrp.Po.AddItem" xml:space="preserve">
+    <value>Add item</value>
+  </data>
+  <data name="PP.Mrp.Po.AddPick" xml:space="preserve">
+    <value>Search material to add…</value>
+  </data>
+  <data name="PP.Mrp.Po.Added" xml:space="preserve">
+    <value>Added</value>
+  </data>
+  <data name="PP.Mrp.Po.AddedMsg" xml:space="preserve">
+    <value>Added {0} to the top of the order list — enter a quantity.</value>
+  </data>
+  <data name="PP.Mrp.Po.InTable" xml:space="preserve">
+    <value>{0} is already in the table — filtered to that row.</value>
+  </data>
+  <data name="PP.Mrp.Po.RemoveExtra" xml:space="preserve">
+    <value>Remove from order list</value>
+  </data>
+  <data name="PP.Mrp.Po.ExtraTip" xml:space="preserve">
+    <value>Material added manually — no MRP demand, so period cells are empty.</value>
+  </data>
+  <data name="PP.Mrp.Pv.ShowCols" xml:space="preserve">
+    <value>Columns</value>
+  </data>
+  <data name="PP.Mrp.Pv.KeepOne" xml:space="preserve">
+    <value>Keep at least one of Stock / Need / Short.</value>
+  </data>
+  <data name="PP.Mrp.Pv.Dense" xml:space="preserve">
+    <value>Compact</value>
+  </data>
+  <data name="PP.Mrp.Pv.DenseTip" xml:space="preserve">
+    <value>Tighter rows to see more items at once.</value>
+  </data>
+  <data name="PP.Mrp.Pv.ResetView" xml:space="preserve">
+    <value>Reset view</value>
+  </data>
+  <data name="PP.Mrp.Pv.WidthTip" xml:space="preserve">
+    <value>Drag the header edge to resize · double-click = default width (Reset view = all defaults)</value>
   </data>
 </root>
   <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">

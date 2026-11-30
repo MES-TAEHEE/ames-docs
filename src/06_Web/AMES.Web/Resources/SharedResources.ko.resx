@@ -14722,7 +14722,7 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
     <value>부족 수량으로 채우기</value>
   </data>
   <data name="PP.Mrp.Po.Hint" xml:space="preserve">
-    <value>월·주·일 머리글 체크박스로 기준일을 고르면 그날까지(앞 기간 포함) 부족 수량으로 채워집니다. 공급사는 줄마다 — 연결 1곳이면 자동, 여러 곳이면 고르고, 없으면 「+ 연결」. 발주하면 공급사별로 PO 가 만들어집니다(SCM-001 과 같은 저장).</value>
+    <value>월·주·일 머리글 체크박스로 기준일을 고르면 그날까지(앞 기간 포함) 부족 수량으로 채워집니다. 표에 없는 원자재는 「품목 추가」로 넣어 같이 발주할 수 있습니다. 공급사는 줄마다 — 연결 1곳이면 자동, 여러 곳이면 고르고, 없으면 「+ 연결」. 발주하면 공급사별로 PO 가 만들어집니다(SCM-001 과 같은 저장).</value>
   </data>
   <data name="PP.Mrp.Po.NotMaterial" xml:space="preserve">
     <value>발주 대상 자재가 아님(MATERIAL·사용 중·수량 단위)</value>
@@ -14783,6 +14783,45 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   </data>
   <data name="PP.Mrp.Po.Unlinked" xml:space="preserve">
     <value>{0} 과(와) {1} 의 연결을 해제했습니다.</value>
+  </data>
+  <data name="PP.Mrp.Po.AddItem" xml:space="preserve">
+    <value>품목 추가</value>
+  </data>
+  <data name="PP.Mrp.Po.AddPick" xml:space="preserve">
+    <value>원자재 검색해서 추가…</value>
+  </data>
+  <data name="PP.Mrp.Po.Added" xml:space="preserve">
+    <value>추가</value>
+  </data>
+  <data name="PP.Mrp.Po.AddedMsg" xml:space="preserve">
+    <value>{0} 을(를) 발주 목록 맨 위에 추가했습니다 — 수량을 입력하세요.</value>
+  </data>
+  <data name="PP.Mrp.Po.InTable" xml:space="preserve">
+    <value>{0} 은(는) 이미 표에 있습니다 — 검색어로 그 줄만 보여 줍니다.</value>
+  </data>
+  <data name="PP.Mrp.Po.RemoveExtra" xml:space="preserve">
+    <value>발주 목록에서 빼기</value>
+  </data>
+  <data name="PP.Mrp.Po.ExtraTip" xml:space="preserve">
+    <value>작업자가 추가한 원자재 — MRP 소요가 없어 기간 칸은 비어 있습니다.</value>
+  </data>
+  <data name="PP.Mrp.Pv.ShowCols" xml:space="preserve">
+    <value>표시 열</value>
+  </data>
+  <data name="PP.Mrp.Pv.KeepOne" xml:space="preserve">
+    <value>재고·필요·부족 중 하나는 보여야 합니다.</value>
+  </data>
+  <data name="PP.Mrp.Pv.Dense" xml:space="preserve">
+    <value>촘촘히</value>
+  </data>
+  <data name="PP.Mrp.Pv.DenseTip" xml:space="preserve">
+    <value>줄 간격을 좁혀 한 화면에 더 많은 품번을 봅니다.</value>
+  </data>
+  <data name="PP.Mrp.Pv.ResetView" xml:space="preserve">
+    <value>보기 초기화</value>
+  </data>
+  <data name="PP.Mrp.Pv.WidthTip" xml:space="preserve">
+    <value>머리글 경계를 끌어 열 너비 조정 · 더블클릭 = 기본 너비 (보기 초기화 = 모두 기본)</value>
   </data>
 </root>
   <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">

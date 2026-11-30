@@ -14722,7 +14722,7 @@ Tardío = no enviado y con fecha vencida
     <value>Rellenar con faltante</value>
   </data>
   <data name="PP.Mrp.Po.Hint" xml:space="preserve">
-    <value>Marque un encabezado de mes/semana/día para rellenar con el faltante hasta esa fecha. Proveedor por línea — automático si hay uno, elegir si hay varios, «+ Vincular» si no hay. Se crea una OC por proveedor (igual que SCM-001).</value>
+    <value>Marque un encabezado de mes/semana/día para rellenar con el faltante hasta esa fecha. Use «Agregar artículo» para pedir materiales que no están en la tabla. Proveedor por línea — automático si hay uno, elegir si hay varios, «+ Vincular» si no hay. Se crea una OC por proveedor (igual que SCM-001).</value>
   </data>
   <data name="PP.Mrp.Po.NotMaterial" xml:space="preserve">
     <value>No es material comprable (MATERIAL activo con unidad de cantidad)</value>
@@ -14783,6 +14783,45 @@ Tardío = no enviado y con fecha vencida
   </data>
   <data name="PP.Mrp.Po.Unlinked" xml:space="preserve">
     <value>{0} desvinculado de {1}.</value>
+  </data>
+  <data name="PP.Mrp.Po.AddItem" xml:space="preserve">
+    <value>Agregar artículo</value>
+  </data>
+  <data name="PP.Mrp.Po.AddPick" xml:space="preserve">
+    <value>Buscar material para agregar…</value>
+  </data>
+  <data name="PP.Mrp.Po.Added" xml:space="preserve">
+    <value>Agregado</value>
+  </data>
+  <data name="PP.Mrp.Po.AddedMsg" xml:space="preserve">
+    <value>{0} agregado al inicio de la lista — ingrese la cantidad.</value>
+  </data>
+  <data name="PP.Mrp.Po.InTable" xml:space="preserve">
+    <value>{0} ya está en la tabla — se muestra solo esa fila.</value>
+  </data>
+  <data name="PP.Mrp.Po.RemoveExtra" xml:space="preserve">
+    <value>Quitar de la lista</value>
+  </data>
+  <data name="PP.Mrp.Po.ExtraTip" xml:space="preserve">
+    <value>Material agregado manualmente — sin demanda MRP, las celdas de período están vacías.</value>
+  </data>
+  <data name="PP.Mrp.Pv.ShowCols" xml:space="preserve">
+    <value>Columnas</value>
+  </data>
+  <data name="PP.Mrp.Pv.KeepOne" xml:space="preserve">
+    <value>Mantenga al menos uno: Stock / Necesidad / Faltante.</value>
+  </data>
+  <data name="PP.Mrp.Pv.Dense" xml:space="preserve">
+    <value>Compacto</value>
+  </data>
+  <data name="PP.Mrp.Pv.DenseTip" xml:space="preserve">
+    <value>Filas más compactas para ver más artículos.</value>
+  </data>
+  <data name="PP.Mrp.Pv.ResetView" xml:space="preserve">
+    <value>Restablecer vista</value>
+  </data>
+  <data name="PP.Mrp.Pv.WidthTip" xml:space="preserve">
+    <value>Arrastre el borde del encabezado para ajustar · doble clic = ancho predeterminado</value>
   </data>
 </root>
   <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">
