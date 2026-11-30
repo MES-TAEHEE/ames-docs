@@ -11,7 +11,7 @@ public sealed class ScmPurchasePolicyTests
     [InlineData(0,1)]
     [InlineData(53,1)]
     [InlineData(3,-1)]
-    [InlineData(3,1.0001)]
+    [InlineData(3,1.0000001)]
     [InlineData(3,1000000000)]
     public void Invalid_settings_are_rejected_before_opening_a_connection(int weeks,decimal minimum)
     {
@@ -44,12 +44,14 @@ public sealed class ScmPurchasePolicyTests
             var rows=repo.ListPurchasePolicies();
             Assert.Equal(a with{Version=first},rows.Single(p=>p.ItemNo=="A"));
             Assert.Equal(1,rows.Single(p=>p.ItemNo=="B").CoverageWeeks);
-            var second=repo.SavePurchasePolicy(a with{CoverageWeeks=4,Version=first},"ADMIN");
+            var through=new DateTime(2026,12,10);
+            var second=repo.SavePurchasePolicy(a with{CoverageWeeks=4,CoverageThrough=through,Version=first},"ADMIN");
             Assert.NotEqual(first,second);
             Assert.Throws<SqlException>(()=>repo.SavePurchasePolicy(a with{Version=first},"ADMIN"));
             Assert.Throws<SqlException>(()=>repo.SavePurchasePolicy(a,"ADMIN"));
             Assert.Throws<SqlException>(()=>repo.SavePurchasePolicy(a with{ItemNo="INACTIVE"},"ADMIN"));
             Assert.Equal(4,repo.ListPurchasePolicies().Single(p=>p.ItemNo=="A").CoverageWeeks);
+            Assert.Equal(through,repo.ListPurchasePolicies().Single(p=>p.ItemNo=="A").CoverageThrough);
         }
         finally
         {

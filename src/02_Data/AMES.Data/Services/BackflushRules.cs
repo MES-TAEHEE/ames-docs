@@ -55,7 +55,7 @@ public static class BackflushRules
         // 반올림은 합산 뒤 한 번 — 행마다 반올림하면 소수 4자리 QtyPer 두 행이 0 으로 사라진다.
         // 품번순 고정 — 같은 라인의 두 확정이 같은 자재를 다른 순서로 잠그면 교착한다
         return order.OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
-                    .Select(p => new BackflushRequirement(p, Round3(sum[p].Qty), sum[p].Uom)).ToList();
+                    .Select(p => new BackflushRequirement(p, RoundQuantity(sum[p].Qty,sum[p].Uom), sum[p].Uom)).ToList();
     }
 
     public static BackflushAllocation Allocate(decimal required, IReadOnlyList<BackflushLot> fifo, decimal placeholderQty)
@@ -127,5 +127,7 @@ public static class BackflushRules
         return result;
     }
 
-    static decimal Round3(decimal v) => Math.Round(v, 3, MidpointRounding.AwayFromZero);
+    // Six kg decimals preserve the existing three-decimal gram consumption precision.
+    static decimal RoundQuantity(decimal v,string? unit) => Math.Round(v,
+        string.Equals(unit,"KG",StringComparison.OrdinalIgnoreCase)?6:3,MidpointRounding.AwayFromZero);
 }

@@ -1,0 +1,84 @@
+@inject ScmRepository Scm
+@inject PermissionService Permissions
+@inject AuthenticationStateProvider Authentication
+@inject IStringLocalizer<SharedResources> L
+@inject UomFormat Uom
+@inject ILogger<SupplierPurchaseOrders> Logger
+
+<div class="ames-card supplier-orders">
+    <div class="ames-card-h master-list-toolbar">
+        <span>@L["SCM.SupplierOrders.Title"] · @Rows.Count() @L["Lbl.Items"]</span>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+            <AmesSearchBox @bind-Value="_search" Search="ApplyFilter" Placeholder='@L["Btn.Search"]' Hint='@L["SCM.SupplierOrders.SearchHint"]' />
+            <RadzenButton Text='@L["Btn.Refresh"]' Icon="refresh" Click="Load" Disabled="_loading" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
+        </RadzenStack>
+    </div>
+    @if(_error.Length>0){<RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@_error</RadzenAlert>}
+        <RadzenDataGrid @ref="_grid" TItem="ScmRepository.SupplierPendingOrder" Data="Rows" Groups="_groups" AllowGrouping="true" HideGroupedColumn="true" AllGroupsExpanded="true" IsLoading="_loading" AllowColumnResize="true" AllowSorting="true" AllowPaging="true" PageSize="25" ShowPagingSummary="true" PagingSummaryFormat='@L["Pager.Summary"]' PagerHorizontalAlign="HorizontalAlign.Center" Class="ames-rz-grid supplier-orders-grid" Density="Density.Compact" EmptyText='@L["Grid.Empty"]' RowClick="e=>_selected=e.Data">
+            <GroupHeaderTemplate Context="group"><strong>@group.Data.Key</strong></GroupHeaderTemplate>
+            <Columns>
+                <RadzenDataGridColumn TItem="ScmRepository.SupplierPendingOrder" Property="Supplier" Title='@L["Col.Supplier"]' />
+                <RadzenDataGridColumn TItem="ScmRepository.SupplierPendingOrder" Property="Number" Title='@L["SCM.Preview.Col.PoNo"]' Width="165px" />
+                <RadzenDataGridColumn TItem="ScmRepository.SupplierPendingOrder" Property="Line" Title='@L["Col.No"]' Width="55px" />
+                <RadzenDataGridColumn TItem="ScmRepository.SupplierPendingOrder" Property="PartNo" Title='@L["Col.ItemNo"]' Width="160px" />
+                <RadzenDataGridColumn TItem="ScmRepository.SupplierPendingOrder" Property="PartName" Title='@L["Col.ItemName"]' Width="170px"><Template Context="p"><span class="supplier-order-name" title="@p.PartName">@p.PartName</span></Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScmRepository.SupplierPendingOrder" Property="Due" Title='@L["Scm.Text.DueDate"]' Width="115px"><Template Context="p">@(p.Due?.ToString(DateFmt.Date)??"—")</Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScmRepository.SupplierPendingOrder" Property="Ordered" Title='@L["Scm.Text.Ordered"]' Width="110px" TextAlign="TextAlign.Right"><Template Context="p">@Quantity(p,p.Ordered)</Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScmRepository.SupplierPendingOrder" Property="Unshipped" Title='@L["SCM.Plan.NotShipped"]' Width="110px" TextAlign="TextAlign.Right"><Template Context="p"><span class="supplier-order-pending">@Quantity(p,p.Unshipped)</span></Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScmRepository.SupplierPendingOrder" Property="InTransit" Title='@L["SCM.Plan.InTransit"]' Width="110px" TextAlign="TextAlign.Right"><Template Context="p"><span class="supplier-order-transit">@Quantity(p,p.InTransit)</span></Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScmRepository.SupplierPendingOrder" Property="Received" Title='@L["SCM.Plan.Received"]' Width="110px" TextAlign="TextAlign.Right"><Template Context="p"><span class="supplier-order-received">@Quantity(p,p.Received)</span></Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScmRepository.SupplierPendingOrder" Title='@L["Scm.Text.DeliveryNotes"]' Width="210px" Sortable="false"><Template Context="p"><span class="supplier-order-name" title="@DeliveryNumbers(p)">@DeliveryNumbers(p)</span></Template></RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+</div>
+@if(_selected is {} selected)
+{
+    <div class="ames-modal-bg" @onclick="()=>_selected=null">
+        <div class="ames-modal ames-modal-wide supplier-order-detail" role="dialog" aria-modal="true" aria-label="@selected.Number" @onclick:stopPropagation="true">
+            <div class="ames-modal-h supplier-order-heading"><strong>@selected.Number · @selected.Balance.VendorName</strong><RadzenButton Icon="close" Click="()=>_selected=null" Size="ButtonSize.Small" class="ames-rz-btn" aria-label='@L["Btn.Close"]' /></div>
+            <div class="ames-modal-body">
+                <p><strong>@selected.PartNo</strong> · @selected.PartName</p>
+                <RadzenDataGrid TItem="ScmRepository.SupplierOrderDelivery" Data="selected.Deliveries" AllowColumnResize="true" AllowSorting="true" AllowPaging="false" Class="ames-rz-grid" Density="Density.Compact" EmptyText='@L["SCM.SupplierOrders.NoDeliveries"]'>
+                    <Columns>
+                        <RadzenDataGridColumn TItem="ScmRepository.SupplierOrderDelivery" Property="Number" Title='@L["Scm.Text.DeliveryNote"]' Width="230px" />
+                        <RadzenDataGridColumn TItem="ScmRepository.SupplierOrderDelivery" Property="Date" Title='@L["Scm.Text.DeliveryDate"]' Width="140px"><Template Context="d">@d.Date.ToString(DateFmt.Date)</Template></RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="ScmRepository.SupplierOrderDelivery" Property="Status" Title='@L["Col.Status"]' Width="180px"><Template Context="d"><span class="pill @Badge(d.Status)">@Status(d.Status)</span></Template></RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="ScmRepository.SupplierOrderDelivery" Property="Quantity" Title='@L["Col.Quantity"]' Width="145px" TextAlign="TextAlign.Right"><Template Context="d">@Quantity(selected,d.Quantity)</Template></RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="ScmRepository.SupplierOrderDelivery" Property="Received" Title='@L["SCM.Plan.Received"]' Width="145px" TextAlign="TextAlign.Right"><Template Context="d">@Quantity(selected,d.Received)</Template></RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </div>
+        </div>
+    </div>
+}
+@code {
+    List<ScmRepository.SupplierPendingOrder> _orders=[];
+    RadzenDataGrid<ScmRepository.SupplierPendingOrder>? _grid;
+    ScmRepository.SupplierPendingOrder? _selected;
+    bool _loading=true;
+    string _search="",_error="";
+    readonly System.Collections.ObjectModel.ObservableCollection<GroupDescriptor> _groups=[new(){Property=nameof(ScmRepository.SupplierPendingOrder.Supplier),SortOrder=SortOrder.Ascending}];
+    IEnumerable<ScmRepository.SupplierPendingOrder> Rows=>_orders.Where(p=>string.IsNullOrWhiteSpace(_search)
+        ||new[]{p.Number,p.PartNo,p.PartName,p.Balance.Vendor,p.Balance.VendorName}.Any(v=>v.Contains(_search.Trim(),StringComparison.OrdinalIgnoreCase))
+        ||p.Deliveries.Any(d=>d.Number.Contains(_search.Trim(),StringComparison.OrdinalIgnoreCase)));
+    protected override async Task OnInitializedAsync()=>await Load();
+    async Task Load()
+    {
+        _loading=true;_error="";_selected=null;
+        try
+        {
+            await Permissions.EnsureAsync(Authentication);
+            if(!Permissions.CanOpen("scm/purchase-orders")){_orders=[];_error=L["WH.Picking.Err.NoPermission"];return;}
+            _orders=await Task.Run(Scm.ListSupplierPendingOrders);
+            await ApplyFilter();
+        }
+        catch(Exception ex){Logger.LogError(ex,"Supplier pending orders load failed");_error=L["SCM.Plan.LoadFailed"];}
+        finally{_loading=false;}
+    }
+    async Task ApplyFilter(){if(_grid is not null)await _grid.FirstPage();}
+    string Quantity(ScmRepository.SupplierPendingOrder order,decimal value)=>order.IsResin&&order.Balance.Unit.Equals("KG",StringComparison.OrdinalIgnoreCase)
+        ?$"{decimal.Truncate(value):#,##0} {Uom.Sym(order.Balance.Unit)}":Uom.QtyUnit(value,order.Balance.Unit);
+    static string DeliveryNumbers(ScmRepository.SupplierPendingOrder p)=>p.Deliveries.Count==0?"—":string.Join(", ",p.Deliveries.Select(d=>d.Number));
+    string Status(string status)=>status switch{"Received"=>L["Scm.Text.Received"],"PartiallyReceived"=>L["Scm.Text.PartiallyReceived"],"Cancelled"=>L["Scm.Text.Cancelled.7cc538"],"Shipped"=>L["Scm.Text.Shipped.b0d543"],_=>L["SCM.SupplierOrders.Registered"]};
+    static string Badge(string status)=>status switch{"Received"=>"ok","Cancelled"=>"bad","PartiallyReceived"=>"warn",_=>"info"};
+}

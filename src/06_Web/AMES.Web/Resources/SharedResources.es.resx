@@ -17,16 +17,7 @@
     <resheader name="version">2.0</resheader>
     <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
     <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
-    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
-    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
-    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
-        <value>[base64 mime encoded serialized .NET Framework object]</value>
-    </data>
-    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
-        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
-        <comment>This is a comment</comment>
-    </data>
-                
+
     There are any number of "resheader" rows that contain simple 
     name/value pairs.
     
@@ -13919,19 +13910,14 @@
   <data name="SCM.Label.Printer" xml:space="preserve"><value>Impresora Zebra</value></data>
   <data name="SCM.Label.ZebraPrint" xml:space="preserve"><value>Imprimir ZPL</value></data>
   <data name="SCM.Label.OneCopy" xml:space="preserve"><value>1 copia por etiqueta</value></data>
-  <data name="SCM.Label.PrinterUnavailable" xml:space="preserve"><value>Impresora no disponible.</value></data>
   <data name="SCM.Label.PrintFailed" xml:space="preserve"><value>Error de impresión. Compruebe la impresora antes de reintentar.</value></data>
   <data name="SCM.Print.All" xml:space="preserve"><value>Imprimir todo</value></data>
   <data name="SCM.Print.ZebraLabels" xml:space="preserve"><value>Etiquetas Zebra</value></data>
   <data name="Print.SelectPrinter" xml:space="preserve"><value>Seleccionar tipo de impresora</value></data>
-  <data name="Print.ZebraPrinter" xml:space="preserve"><value>Impresora Zebra</value></data>
-  <data name="Print.GeneralPrinter" xml:space="preserve"><value>Impresora general</value></data>
   <data name="SCM.Label.Previous" xml:space="preserve"><value>Etiqueta anterior</value></data>
   <data name="SCM.Label.Next" xml:space="preserve"><value>Etiqueta siguiente</value></data>
   <data name="SCM.Label.PreviewChanged" xml:space="preserve"><value>Las etiquetas cambiaron. Revise la vista previa actualizada y vuelva a imprimir.</value></data>
   <data name="SCM.Label.DefaultPrinter" xml:space="preserve"><value>Impresora predeterminada</value></data>
-  <data name="SCM.Label.FindZebra" xml:space="preserve"><value>Find Zebra</value></data>
-  <data name="SCM.Label.BluetoothHelp" xml:space="preserve"><value>Empareje la impresora en Bluetooth del PC; luego pulse Find Zebra y selecciónela. No requiere Browser Print.</value></data>
   <data name="Portal.Create.Err.UnitCount" xml:space="preserve"><value>Introduzca una cantidad entera de unidades que no supere el saldo del pedido.</value></data>
   <data name="Portal.Create.SelectionDone" xml:space="preserve"><value>Crear nota de entrega</value></data>
   <data name="Portal.Create.SelectPurchaseOrders" xml:space="preserve"><value>Seleccione los pedidos.</value></data>
@@ -14722,7 +14708,7 @@ Tardío = no enviado y con fecha vencida
     <value>Rellenar con faltante</value>
   </data>
   <data name="PP.Mrp.Po.Hint" xml:space="preserve">
-    <value>Marque un encabezado de mes/semana/día para rellenar con el faltante hasta esa fecha. Proveedor por línea — automático si hay uno, elegir si hay varios, «+ Vincular» si no hay. Se crea una OC por proveedor (igual que SCM-001).</value>
+    <value>Marque un encabezado de mes/semana/día para rellenar con el faltante hasta esa fecha. Use «Agregar artículo» para pedir materiales que no están en la tabla. Proveedor por línea — automático si hay uno, elegir si hay varios, «+ Vincular» si no hay. Se crea una OC por proveedor (igual que SCM-001).</value>
   </data>
   <data name="PP.Mrp.Po.NotMaterial" xml:space="preserve">
     <value>No es material comprable (MATERIAL activo con unidad de cantidad)</value>
@@ -14784,29 +14770,42 @@ Tardío = no enviado y con fecha vencida
   <data name="PP.Mrp.Po.Unlinked" xml:space="preserve">
     <value>{0} desvinculado de {1}.</value>
   </data>
-  <data name="SCM.Label.Connection" xml:space="preserve"><value>Conexión</value></data>
-  <data name="SCM.Label.BluetoothConnection" xml:space="preserve"><value>Bluetooth</value></data>
-  <data name="SCM.Label.BrowserPrintHelp" xml:space="preserve"><value>Las conexiones USB, Network y Driver requieren Zebra Browser Print en este PC.</value></data>
-  <data name="SCM.Label.BluetoothUnsupported" xml:space="preserve"><value>Bluetooth requiere Chrome/Edge de escritorio en HTTPS o localhost.</value></data>
-  <data name="SCM.Label.BluetoothSelect" xml:space="preserve"><value>Pulse Find Zebra y seleccione la impresora emparejada.</value></data>
-  <data name="SCM.Label.BluetoothPermission" xml:space="preserve"><value>Permita el acceso de este sitio a puertos serie y seleccione la impresora Bluetooth emparejada.</value></data>
-  <data name="SCM.Label.BluetoothOpenFailed" xml:space="preserve"><value>No se puede abrir Bluetooth. Revise encendido y emparejamiento; cierre otras apps o pestañas que usen la impresora y reconecte.</value></data>
-  <data name="SCM.Label.BluetoothWriteFailed" xml:space="preserve"><value>La impresión Bluetooth se interrumpió. Compruebe si se imprimieron etiquetas antes de reintentar.</value></data>
-  <data name="SCM.Label.BrowserPrintUnavailable" xml:space="preserve"><value>No se puede acceder a Zebra Browser Print. Inícielo para USB/red o seleccione Bluetooth.</value></data>
-  <data name="SCM.Label.SelectedPrinterUnavailable" xml:space="preserve"><value>La impresora seleccionada ya no aparece en la lista. Actualice la lista y vuelva a seleccionarla.</value></data>
-  <data name="SCM.Label.UsbConnection" xml:space="preserve"><value>USB</value></data>
-  <data name="SCM.Label.NetworkConnection" xml:space="preserve"><value>Network</value></data>
-  <data name="SCM.Label.DriverConnection" xml:space="preserve"><value>Driver (Windows)</value></data>
-  <data name="SCM.Label.NoPrinters" xml:space="preserve"><value>No se encontraron impresoras para este tipo de conexion.</value></data>
-  <data name="SCM.Plan.IncomingQty" xml:space="preserve"><value>Cantidad pendiente</value></data>
-  <data name="SCM.Plan.IncomingOrders" xml:space="preserve"><value>Ordenes de compra pendientes</value></data>
-  <data name="SCM.Plan.RequirementBreakdown" xml:space="preserve"><value>Detalle de necesidades</value></data>
-  <data name="SCM.Plan.PlanPeriod" xml:space="preserve"><value>Periodo del plan</value></data>
-  <data name="SCM.Plan.MaterialPerUnit" xml:space="preserve"><value>Material / Producto</value></data>
-  <data name="SCM.Plan.SupplyPlanQty" xml:space="preserve"><value>Saldo del plan</value></data>
-  <data name="SCM.Plan.BomPerUnitHelp" xml:space="preserve"><value>Consumo BOM aprobado por producto, incluyendo merma y componentes anidados.</value></data>
-
-
+  <data name="PP.Mrp.Po.AddItem" xml:space="preserve">
+    <value>Agregar artículo</value>
+  </data>
+  <data name="PP.Mrp.Po.AddPick" xml:space="preserve">
+    <value>Buscar material para agregar…</value>
+  </data>
+  <data name="PP.Mrp.Po.Added" xml:space="preserve">
+    <value>Agregado</value>
+  </data>
+  <data name="PP.Mrp.Po.AddedMsg" xml:space="preserve">
+    <value>{0} agregado al inicio de la lista — ingrese la cantidad.</value>
+  </data>
+  <data name="PP.Mrp.Po.InTable" xml:space="preserve">
+    <value>{0} ya está en la tabla — se muestra solo esa fila.</value>
+  </data>
+  <data name="PP.Mrp.Po.RemoveExtra" xml:space="preserve">
+    <value>Quitar de la lista</value>
+  </data>
+  <data name="PP.Mrp.Po.ExtraTip" xml:space="preserve">
+    <value>Material agregado manualmente — sin demanda MRP, las celdas de período están vacías.</value>
+  </data>
+  <data name="PP.Mrp.Pv.ShowCols" xml:space="preserve">
+    <value>Columnas</value>
+  </data>
+  <data name="PP.Mrp.Pv.KeepOne" xml:space="preserve">
+    <value>Mantenga al menos uno: Stock / Necesidad / Faltante.</value>
+  </data>
+  <data name="PP.Mrp.Pv.WidthTip" xml:space="preserve">
+    <value>Arrastre el borde del encabezado para ajustar · doble clic = ancho predeterminado</value>
+  </data>
+  <data name="PP.Mrp.Pv.HideEmpty" xml:space="preserve">
+    <value>Ocultar fechas vacías</value>
+  </data>
+  <data name="PP.Mrp.Pv.HideEmptyTip" xml:space="preserve">
+    <value>Oculta columnas de fecha (semana/mes) sin necesidad, entradas previstas ni recibidas en los artículos visibles.</value>
+  </data>
   <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">
     <value>Confirmar pedidos por proveedor</value>
   </data>
@@ -14821,5 +14820,56 @@ Tardío = no enviado y con fecha vencida
   </data>
   <data name="PP.Mrp.Po.BatchFailed" xml:space="preserve">
     <value>Fallido: {0}</value>
+  </data>
+  <data name="PP.Mrp.Pv.AllCars" xml:space="preserve">
+    <value>Todos los modelos</value>
+  </data>
+  <data name="MD.Items.PoMinStock" xml:space="preserve">
+    <value>PO MIN STOCK</value>
+  </data>
+  <data name="Print.GeneralPrinter" xml:space="preserve"><value>Impresora general</value></data>
+  <data name="Print.ZebraPrinter" xml:space="preserve"><value>Impresora Zebra</value></data>
+  <data name="SCM.Label.BluetoothConnection" xml:space="preserve"><value>Bluetooth</value></data>
+  <data name="SCM.Label.BluetoothHelp" xml:space="preserve"><value>Empareje la impresora en Bluetooth del PC; luego pulse Find Zebra y selecciónela. No requiere Browser Print.</value></data>
+  <data name="SCM.Label.BluetoothOpenFailed" xml:space="preserve"><value>No se puede abrir Bluetooth. Revise encendido y emparejamiento; cierre otras apps o pestañas que usen la impresora y reconecte.</value></data>
+  <data name="SCM.Label.BluetoothPermission" xml:space="preserve"><value>Permita el acceso de este sitio a puertos serie y seleccione la impresora Bluetooth emparejada.</value></data>
+  <data name="SCM.Label.BluetoothSelect" xml:space="preserve"><value>Pulse Find Zebra y seleccione la impresora emparejada.</value></data>
+  <data name="SCM.Label.BluetoothUnsupported" xml:space="preserve"><value>Bluetooth requiere Chrome/Edge de escritorio en HTTPS o localhost.</value></data>
+  <data name="SCM.Label.BluetoothWriteFailed" xml:space="preserve"><value>La impresión Bluetooth se interrumpió. Compruebe si se imprimieron etiquetas antes de reintentar.</value></data>
+  <data name="SCM.Label.BrowserPrintHelp" xml:space="preserve"><value>Las conexiones USB, Network y Driver requieren Zebra Browser Print en este PC.</value></data>
+  <data name="SCM.Label.BrowserPrintUnavailable" xml:space="preserve"><value>No se puede acceder a Zebra Browser Print. Inícielo para USB/red o seleccione Bluetooth.</value></data>
+  <data name="SCM.Label.Connection" xml:space="preserve"><value>Conexión</value></data>
+  <data name="SCM.Label.DriverConnection" xml:space="preserve"><value>Driver (Windows)</value></data>
+  <data name="SCM.Label.FindZebra" xml:space="preserve"><value>Find Zebra</value></data>
+  <data name="SCM.Label.NetworkConnection" xml:space="preserve"><value>Network</value></data>
+  <data name="SCM.Label.NoPrinters" xml:space="preserve"><value>No se encontraron impresoras para este tipo de conexion.</value></data>
+  <data name="SCM.Label.PrinterUnavailable" xml:space="preserve"><value>Impresora no disponible.</value></data>
+  <data name="SCM.Label.SelectedPrinterUnavailable" xml:space="preserve"><value>La impresora seleccionada ya no aparece en la lista. Actualice la lista y vuelva a seleccionarla.</value></data>
+  <data name="SCM.Label.UsbConnection" xml:space="preserve"><value>USB</value></data>
+  <data name="SCM.Plan.BomPerUnitHelp" xml:space="preserve"><value>Consumo BOM aprobado por producto, incluyendo merma y componentes anidados.</value></data>
+  <data name="SCM.Plan.CoverageDateRange" xml:space="preserve"><value>Seleccione una fecha dentro de las próximas 52 semanas.</value></data>
+  <data name="SCM.Plan.CoveragePeriods" xml:space="preserve"><value>Product Coverage Periods</value></data>
+  <data name="SCM.Plan.CoveredQuantity" xml:space="preserve"><value>Cantidad cubierta</value></data>
+  <data name="SCM.Plan.InTransit" xml:space="preserve"><value>Enviado</value></data>
+  <data name="SCM.Plan.IncomingOrders" xml:space="preserve"><value>Ordenes de compra pendientes</value></data>
+  <data name="SCM.Plan.IncomingQty" xml:space="preserve"><value>Cantidad pendiente</value></data>
+  <data name="SCM.Plan.MaterialPerUnit" xml:space="preserve"><value>Material / Producto</value></data>
+  <data name="SCM.Plan.NotShipped" xml:space="preserve"><value>Sin enviar</value></data>
+  <data name="SCM.Plan.PlanPeriod" xml:space="preserve"><value>Periodo del plan</value></data>
+  <data name="SCM.Plan.Received" xml:space="preserve"><value>Recibido</value></data>
+  <data name="SCM.Plan.RequirementBreakdown" xml:space="preserve"><value>Detalle de necesidades</value></data>
+  <data name="SCM.Plan.SupplyPlanQty" xml:space="preserve"><value>Saldo del plan</value></data>
+  <data name="SCM.Plan.UseCalculatedQty" xml:space="preserve"><value>Usar cantidad calculada</value></data>
+  <data name="SCM.SupplierOrders.NoDeliveries" xml:space="preserve">
+    <value>No hay notas de entrega vinculadas.</value>
+  </data>
+  <data name="SCM.SupplierOrders.Registered" xml:space="preserve">
+    <value>Registrado</value>
+  </data>
+  <data name="SCM.SupplierOrders.SearchHint" xml:space="preserve">
+    <value>Código / nombre del proveedor · PO · Nº / nombre de pieza · DLN</value>
+  </data>
+  <data name="SCM.SupplierOrders.Title" xml:space="preserve">
+    <value>Pedidos por proveedor</value>
   </data>
 </root>

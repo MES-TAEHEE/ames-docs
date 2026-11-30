@@ -1392,11 +1392,11 @@ public sealed partial class WarehouseRepository
                 B.LineCode AS LINECD,
                 B.LineName AS LINENM,
                 CAST(NULL AS nvarchar(50)) AS LOC_01,
-                CAST(0 AS decimal(14,3)) AS LOC_01_QTY,
+                CAST(0 AS decimal(17,6)) AS LOC_01_QTY,
                 CAST(NULL AS nvarchar(50)) AS LOC_02,
-                CAST(0 AS decimal(14,3)) AS LOC_02_QTY,
+                CAST(0 AS decimal(17,6)) AS LOC_02_QTY,
                 CAST(NULL AS nvarchar(50)) AS LOC_03,
-                CAST(0 AS decimal(14,3)) AS LOC_03_QTY,
+                CAST(0 AS decimal(17,6)) AS LOC_03_QTY,
                 CASE
                     WHEN UPPER(COALESCE(B.Status, 'OPEN')) IN ('CLOSED', 'CANCELED') THEN N'Closed'
                     WHEN B.DemandQty > 0 AND B.PickedQty >= B.DemandQty THEN N'Picked'

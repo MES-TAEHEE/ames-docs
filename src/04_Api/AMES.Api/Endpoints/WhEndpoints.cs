@@ -803,8 +803,8 @@ public static class WhEndpoints
             try
             {
                 using var cmd = new SqlCommand("""
-                    DECLARE @Current decimal(18,3);
-                    DECLARE @Next decimal(18,3);
+                    DECLARE @Current decimal(21,6);
+                    DECLARE @Next decimal(21,6);
 
                     SELECT @Current=Qty FROM dbo.WH_Inventory WITH(UPDLOCK,HOLDLOCK)
                     WHERE LotNo=@LotNo AND LocationNo=N'B0-09-D2';
@@ -1739,9 +1739,9 @@ public static class WhEndpoints
         using var cmd = new SqlCommand("""
             SELECT CAST(ROW_NUMBER() OVER (ORDER BY P.SparePartNo) AS int) AS InventoryID,
                    P.PartNo AS ItemNo, P.SparePartNo AS LotNo, P.PartName AS ItemName, L.LocationID,
-                   CAST(P.OnHandQty AS decimal(18,3)) AS OnHandQty, COALESCE(P.UOM, 'EA') AS Unit,
-                   CAST(P.SafetyStock AS decimal(18,3)) AS MinQty,
-                   CAST(NULL AS decimal(18,3)) AS MaxQty,
+                   CAST(P.OnHandQty AS decimal(21,6)) AS OnHandQty, COALESCE(P.UOM, 'EA') AS Unit,
+                   CAST(P.SafetyStock AS decimal(21,6)) AS MinQty,
+                   CAST(NULL AS decimal(21,6)) AS MaxQty,
                    CASE WHEN P.SafetyStock IS NOT NULL AND P.OnHandQty < P.SafetyStock THEN 'BELOW_MIN'
                         ELSE 'NORMAL' END AS StockStatus,
                    COALESCE(P.ModifiedTS,P.CreatedTS) AS LastChangedAt,
@@ -1894,7 +1894,7 @@ public static class WhEndpoints
                    CAST(NULL AS varchar(20)) AS AreaCode, CAST(NULL AS nvarchar(120)) AS AreaName,
                    CAST(NULL AS varchar(10)) AS Aisle, CAST(NULL AS varchar(10)) AS Bay, M.Slot,
                    CAST(NULL AS varchar(20)) AS PlantCode, CAST('SPARE_PART' AS varchar(20)) AS LocationType,
-                   CAST(NULL AS decimal(18,3)) AS Capacity,
+                   CAST(NULL AS decimal(21,6)) AS Capacity,
                    COUNT(DISTINCT M.SparePartNo) AS LineCount,
                    SUM(M.OnHandQty) AS TotalQty,
                    CAST('EA' AS varchar(10)) AS Unit
@@ -2338,7 +2338,7 @@ public static class WhEndpoints
                            AND (RS.PickSlipNo=@Slip OR NULLIF(RS.PickSlipNo,N'') IS NULL AND CONCAT(N'RS-',RS.PickSlipID)=@Slip)
                            AND COALESCE(RS.Status,'Open') NOT IN ('Released','Closed','Cancelled','Canceled')
                            AND COALESCE(RS.PickedQty,0)+COALESCE((SELECT CASE WHEN RS.CreatedBy IN('WH-AUTO','WH-REQUEST') THEN SUM(A.Qty) ELSE COUNT(*) END
-                               FROM OPENJSON(@BatchAllocations) WITH(PickSlipID int '$.PickSlipId',Qty decimal(18,3) '$.Qty') A
+                               FROM OPENJSON(@BatchAllocations) WITH(PickSlipID int '$.PickSlipId',Qty decimal(21,6) '$.Qty') A
                                WHERE A.PickSlipID=RS.PickSlipID),0)<COALESCE(RS.DemandQty,0)
                     WHERE W.LotNo=@LotNo
                     ORDER BY RS.PickSlipID;
@@ -2851,7 +2851,7 @@ public static class WhEndpoints
             cmd.Parameters.Add("@ScanText", SqlDbType.NVarChar, 100).Value = body.Barcode.Trim();
             cmd.Parameters.Add("@DeltaQty", SqlDbType.Decimal).Value = body.DeltaQty;
             cmd.Parameters["@DeltaQty"].Precision = 18;
-            cmd.Parameters["@DeltaQty"].Scale = 3;
+            cmd.Parameters["@DeltaQty"].Scale = 6;
             cmd.Parameters.Add("@ReasonCode", SqlDbType.NVarChar, 30).Value = body.ReasonCode.Trim();
             cmd.Parameters.Add("@ReasonNote", SqlDbType.NVarChar, 500).Value =
                 string.IsNullOrWhiteSpace(body.ReasonNote) ? DBNull.Value : body.ReasonNote.Trim();
@@ -2896,7 +2896,7 @@ public static class WhEndpoints
         var zoneName = "CAST(NULL AS nvarchar(80)) AS ZoneName";
         var stockJoin = "";
         var lineCount = "CAST(0 AS int) AS LineCount";
-        var totalQty = "CAST(0 AS decimal(18,3)) AS TotalQty";
+        var totalQty = "CAST(0 AS decimal(21,6)) AS TotalQty";
         var groupNames = "";
 
         if (hasWarehouseMaster)
@@ -2964,7 +2964,7 @@ public static class WhEndpoints
                 L.RACK_Z AS Slot,
                 CAST(NULL AS nvarchar(20)) AS PlantCode,
                 CAST(N'SIS' AS nvarchar(20)) AS LocationType,
-                CAST(NULL AS decimal(18,3)) AS Capacity,
+                CAST(NULL AS decimal(21,6)) AS Capacity,
                 {lineCount},
                 {totalQty}
             FROM SIS_TEST.WMS1040 L
@@ -3058,7 +3058,7 @@ public static class WhEndpoints
                 CAST(NULL AS varchar(20)) AS Slot,
                 L.PlantCode,
                 N'PRODUCTION_LINE' AS LocationType,
-                CAST(NULL AS decimal(18,3)) AS Capacity,
+                CAST(NULL AS decimal(21,6)) AS Capacity,
                 COUNT(I.LotNo) AS LineCount,
                 COALESCE(SUM(I.Qty),0) AS TotalQty
             FROM dbo.MD_Line L

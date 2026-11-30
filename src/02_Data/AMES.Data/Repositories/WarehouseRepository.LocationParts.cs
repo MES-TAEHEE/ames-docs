@@ -49,7 +49,7 @@ public sealed partial class WarehouseRepository
                 JOIN dbo.MD_Location C ON C.LocationID=S.LocationID
                 WHERE NULLIF(C.LineID,'') IS NULL OR S.MinimumQty>0
                 UNION ALL
-                SELECT L.LocationID,P.PartNo,CONVERT(decimal(18,3),0) MinimumQty
+                SELECT L.LocationID,P.PartNo,CONVERT(decimal(21,6),0) MinimumQty
                 FROM dbo.MD_Location L JOIN ({LineMaterialPartsSql}) P ON P.LineID=L.LineID
                 WHERE L.LocationLevel=2 AND COALESCE(L.ActiveFlag,1)=1
             ) A GROUP BY A.LocationID,A.PartNo
@@ -116,9 +116,9 @@ public sealed partial class WarehouseRepository
             IF NOT EXISTS(SELECT 1 FROM dbo.MD_Location WITH(UPDLOCK,HOLDLOCK)
                 WHERE LocationID=@Location AND LocationLevel=2 AND COALESCE(ActiveFlag,1)=1)
                 THROW 52077,'Assign parts only to an active detail location.',1;
-            DECLARE @Selected TABLE(PartNo varchar(20) COLLATE DATABASE_DEFAULT PRIMARY KEY,MinimumQty decimal(18,3));
+            DECLARE @Selected TABLE(PartNo varchar(20) COLLATE DATABASE_DEFAULT PRIMARY KEY,MinimumQty decimal(21,6));
             INSERT @Selected SELECT PartNo,MinimumQty FROM OPENJSON(@Parts)
-                WITH(PartNo varchar(20) '$.PartNo',MinimumQty decimal(18,3) '$.MinimumQty');
+                WITH(PartNo varchar(20) '$.PartNo',MinimumQty decimal(21,6) '$.MinimumQty');
             IF EXISTS(SELECT 1 FROM @Selected S LEFT JOIN dbo.MD_Item I WITH(HOLDLOCK) ON I.ItemNo=S.PartNo
                 WHERE I.ItemNo IS NULL OR COALESCE(I.ActiveFlag,1)<>1)
                 THROW 51050,'Select active Item Master parts.',1;

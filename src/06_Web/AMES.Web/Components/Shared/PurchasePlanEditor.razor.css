@@ -4,9 +4,7 @@
 .purchase-plan-body > ::deep .rz-row { flex-shrink:0; }
 .purchase-plan-body ::deep .purchase-plan-warning { max-height:70px; overflow:auto; flex-shrink:0; }
 .purchase-plan-body ::deep .purchase-plan-filters { margin-top:4px; margin-bottom:14px; flex-shrink:0; }
-.purchase-plan-body ::deep .ames-tabstrip { flex-shrink:0; }
-.purchase-plan-body ::deep .purchase-plan-tabpanel { display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden; gap:10px; }
-.purchase-plan-body ::deep .purchase-plan-materials, .purchase-plan-body ::deep .purchase-plan-settings { flex:1; min-height:0; }
+.purchase-plan-body ::deep .purchase-plan-materials { flex:1; min-height:0; }
 .purchase-plan-body ::deep .rz-column-title { white-space:normal !important; overflow:visible !important; line-height:1.3; letter-spacing:.3px; }
 .purchase-plan-body ::deep thead .rz-column-title-content { white-space:normal !important; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; line-height:1.3; overflow-wrap:anywhere; }
 .purchase-plan-body ::deep .purchase-plan-shortage { color:var(--ames-tx-red-300); font-weight:700; }
@@ -15,3 +13,8 @@
 .purchase-plan-modal > ::deep .ames-modal-footer { flex-shrink:0; }
 @media(max-height:650px) { .purchase-plan-modal { height:96dvh; max-height:96dvh; } .purchase-plan-body { gap:6px; } }
 @media(max-width:1000px) { .purchase-plan-modal { width:96vw; } }
+
+.purchase-plan-body ::deep .purchase-incoming-pending { color:var(--ames-tx-red-300); }
+.purchase-plan-body ::deep .purchase-incoming-transit { color:var(--ames-tx-blue-300); }
+.purchase-plan-body ::deep .purchase-incoming-received { color:var(--ames-tx-green-300); }
+.purchase-plan-body ::deep .purchase-incoming-summary { white-space:nowrap; }

@@ -53,7 +53,7 @@ public sealed partial class ScmRepository
 
     public bool CreatePortalPackingQuantity(string userId, string itemNo, string vendorId, decimal quantity)
     {
-        if (quantity <= 0 || quantity > 999999999999999.999m || decimal.Round(quantity,3)!=quantity)
+        if (quantity <= 0 || quantity > 999999999999999.999m || decimal.Round(quantity,6)!=quantity)
             throw new ArgumentOutOfRangeException(nameof(quantity));
         using var c = factory.OpenConnection();
         using var tx = c.BeginTransaction();
@@ -78,7 +78,7 @@ public sealed partial class ScmRepository
             """;
         Add(cmd, ("@Actor", "SCM_ItemVendor.ModifiedBy", PortalActor(userId)));
         var p = cmd.Parameters.Add("@Qty",System.Data.SqlDbType.Decimal);
-        p.Precision=18;p.Scale=3;p.Value=quantity;
+        p.Precision=21;p.Scale=6;p.Value=quantity;
         var created=(bool)cmd.ExecuteScalar()!;
         tx.Commit();
         return created;
@@ -87,7 +87,7 @@ public sealed partial class ScmRepository
     public bool SavePortalPackingQuantity(string userId, string itemNo, string vendorId,
         decimal? quantity, decimal? originalQuantity)
     {
-        if (quantity is null or <= 0 or > 999999999999999.999m || decimal.Round(quantity.Value,3)!=quantity.Value)
+        if (quantity is null or <= 0 or > 999999999999999.999m || decimal.Round(quantity.Value,6)!=quantity.Value)
             throw new ArgumentOutOfRangeException(nameof(quantity));
         using var c = factory.OpenConnection();
         using var cmd = new SqlCommand($"""
@@ -107,7 +107,7 @@ public sealed partial class ScmRepository
         foreach (var (name, value) in new[] { ("@Qty", quantity), ("@Original", originalQuantity) })
         {
             var p = cmd.Parameters.Add(name, System.Data.SqlDbType.Decimal);
-            p.Precision = 18; p.Scale = 3; p.Value = (object?)value ?? DBNull.Value;
+            p.Precision=21; p.Scale=6; p.Value = (object?)value ?? DBNull.Value;
         }
         return cmd.ExecuteNonQuery() == 1;
     }

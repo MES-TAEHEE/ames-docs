@@ -8,7 +8,9 @@ BEGIN
     CREATE TABLE dbo.SCM_PurchasePolicy(
         ItemNo varchar(20) NOT NULL CONSTRAINT PK_SCM_PurchasePolicy PRIMARY KEY,
         CoverageWeeks int NOT NULL,
-        MinimumOrderQty decimal(18,3) NOT NULL CONSTRAINT DF_SCM_PurchasePolicy_Minimum DEFAULT(0),
+        CoverageThrough date NULL,
+        CoverageQuantity decimal(18,3) NULL,
+        MinimumOrderQty decimal(21,6) NOT NULL CONSTRAINT DF_SCM_PurchasePolicy_Minimum DEFAULT(0),
         RowVersion rowversion NOT NULL,
         CreatedBy varchar(20) NOT NULL,
         CreatedTS datetime2 NOT NULL CONSTRAINT DF_SCM_PurchasePolicy_Created DEFAULT(SYSDATETIME()),

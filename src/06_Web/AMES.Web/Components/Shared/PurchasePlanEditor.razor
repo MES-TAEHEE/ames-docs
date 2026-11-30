@@ -43,39 +43,31 @@
                     <AmesSearchBox @bind-Value="_search" Search="ApplyFilter" Placeholder='@L["Btn.Search"]' />
                     <RadzenLabel Text='@L["Col.Customer"]' Component="PlanCustomer" />
                     <RadzenDropDown TValue="string" Name="PlanCustomer" @bind-Value="_customer" @bind-Value:after="ChangeCustomer" Data="_customers" TextProperty="Name" ValueProperty="Id" AllowFiltering="true" AllowClear="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Placeholder='@L["SCM.Plan.AllCustomers"]' Disabled="@(_busy||_loading)" InputSize="InputSize.Small" class="ames-rz-input" Style="width:220px" />
-                    @if(_activeTab==0)
-                    {
                     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="6px">
                         <RadzenCheckBox TValue="bool" @bind-Value="_shortageOnly" @bind-Value:after="ApplyFilter" Name="PurchaseShortageOnly" Disabled="_busy" />
                         <RadzenLabel Text='@L["SCM.Plan.ShortageOnly"]' Component="PurchaseShortageOnly" />
                     </RadzenStack>
-                        <RadzenButton Text='@L["SCM.Plan.DateView"]' Icon="calendar_month" Click="OpenCoverage" Disabled="@(_busy||_loading||_visibleLines.Count==0)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
-                    }
                 </RadzenStack>
-                <AmesTabs PanelClass="purchase-plan-tabpanel" ActiveIndexChanged="@(i=>_activeTab=i)">
-                    <AmesTab Title='@L["SCM.Plan.Materials"]'>
                         <RadzenDataGrid @ref="_materialGrid" TItem="MaterialLine" Data="_visibleLines" AllowColumnResize="true" AllowPaging="true" PageSize="25" AllowSorting="true" PagerHorizontalAlign="HorizontalAlign.Center" ShowPagingSummary="true" PagingSummaryFormat='@L["Pager.Summary"]' PageSizeOptions="_pageSizes" PageSizeText='@L["Pager.PageSize"]' Class="ames-rz-grid purchase-plan-materials" Density="Density.Compact" EmptyText='@L["Grid.Empty"]'>
                             <Columns>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="ItemNo" Title='@L["Col.ItemNo"]' Width="165px" MinWidth="130px"><Template Context="r"><span class="code">@r.ItemNo</span></Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="ItemName" Title='@L["Col.ItemName"]' MinWidth="160px"><Template Context="r"><span class="purchase-plan-name" title="@r.ItemName">@r.ItemName</span></Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Title='@L["Scm.Text.Unit"]' Width="65px" MinWidth="60px" TextAlign="TextAlign.Center"><Template Context="r">@UomFmt.Sym(r.Data.Unit)</Template></RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="MaterialLine" Property="Required" Title='@L["SCM.Plan.PlanRequired"]' Width="125px" MinWidth="105px" TextAlign="TextAlign.Right"><HeaderTemplate><span title='@L["SCM.Plan.RequiredHelp"]'>@L["SCM.Plan.PlanRequired"]</span></HeaderTemplate><Template Context="r"><RadzenButton Text='@r.Required.ToString("#,##0.###")' Click="()=>OpenRequirement(r)" Disabled="@(_busy||_loading)" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.ExtraSmall" class="ames-rz-btn" /></Template></RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="MaterialLine" Property="Stock" Title='@L["SCM.Plan.CurrentQty"]' Width="110px" MinWidth="100px" TextAlign="TextAlign.Right" FormatString="{0:#,##0.###}" />
-                                <RadzenDataGridColumn TItem="MaterialLine" Title='@L["SCM.Plan.IncomingQty"]' Width="145px" MinWidth="120px" TextAlign="TextAlign.Right" Sortable="false"><Template Context="r">
-                                    @if(r.Data.IncomingOrders.Count>0)
-                                    {
-                                        <RadzenButton Text="@IncomingText(r)" Icon="local_shipping" Click="()=>OpenIncoming(r)" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.ExtraSmall" class="ames-rz-btn" />
-                                    }
-                                    else{<span>0</span>}
+                                <RadzenDataGridColumn TItem="MaterialLine" Property="Required" Title='@L["SCM.Plan.PlanRequired"]' Width="125px" MinWidth="105px" TextAlign="TextAlign.Right"><HeaderTemplate><span title='@L["SCM.Plan.RequiredHelp"]'>@L["SCM.Plan.PlanRequired"]</span></HeaderTemplate><Template Context="r"><RadzenButton Text='@r.QuantityText(r.Required)' Click="()=>OpenRequirement(r)" Disabled="@(_busy||_loading)" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.ExtraSmall" class="ames-rz-btn" /></Template></RadzenDataGridColumn>
+                                <RadzenDataGridColumn TItem="MaterialLine" Property="Stock" Title='@L["SCM.Plan.CurrentQty"]' Width="110px" MinWidth="100px" TextAlign="TextAlign.Right"><Template Context="r">@r.QuantityText(r.Stock)</Template></RadzenDataGridColumn>
+                                <RadzenDataGridColumn TItem="MaterialLine" Title='@L["SCM.Plan.IncomingQty"]' Width="190px" MinWidth="170px" TextAlign="TextAlign.Right" Sortable="false"><Template Context="r">
+                                    <RadzenButton Click="()=>OpenIncoming(r)" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.ExtraSmall" class="ames-rz-btn purchase-incoming-summary">
+                                        <span class="purchase-incoming-pending" title='@L["SCM.Plan.NotShipped"]'>@IncomingQuantity(r,0)</span><span> / </span><span class="purchase-incoming-transit" title='@L["SCM.Plan.InTransit"]'>@IncomingQuantity(r,1)</span><span> / </span><span class="purchase-incoming-received" title='@L["SCM.Plan.Received"]'>@IncomingQuantity(r,2)</span>
+                                    </RadzenButton>
                                 </Template></RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="MaterialLine" Property="Shortage" Title='@L["SCM.Plan.ShortageQty"]' Width="120px" MinWidth="105px" TextAlign="TextAlign.Right"><HeaderTemplate><span title='@L["SCM.Plan.ShortageHelp"]'>@L["SCM.Plan.ShortageQty"]</span></HeaderTemplate><Template Context="r"><span class="@(r.Shortage>0?"purchase-plan-shortage":"")">@r.Shortage.ToString("#,##0.###")</span></Template></RadzenDataGridColumn>
+                                <RadzenDataGridColumn TItem="MaterialLine" Property="Shortage" Title='@L["SCM.Plan.ShortageQty"]' Width="120px" MinWidth="105px" TextAlign="TextAlign.Right"><HeaderTemplate><span title='@L["SCM.Plan.ShortageHelp"]'>@L["SCM.Plan.ShortageQty"]</span></HeaderTemplate><Template Context="r"><span class="@(r.Shortage>0?"purchase-plan-shortage":"")">@r.QuantityText(r.Shortage)</span></Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="Minimum" Title='@L["SCM.Plan.MinimumQty"]' Width="125px" MinWidth="110px" TextAlign="TextAlign.Right"><Template Context="r">
-                                    <RadzenNumeric @key='@($"Minimum-{r.ItemNo}")' TValue="decimal" Value="r.Minimum" Change="@(v=>SavePolicy(r.ItemNo,null,v))" Min="0" Max="999999999.999m" Step="0.001" Format="#,##0.###" Disabled="@(_busy||_loading)" aria-label='@($"{L["SCM.Plan.MinimumQty"]} {r.ItemNo}")' InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" />
+                                    <RadzenNumeric @key='@($"Minimum-{r.ItemNo}")' TValue="decimal" Value="@(r.WholeQuantity?decimal.Truncate(r.Minimum):r.Minimum)" Change="@(v=>SaveMinimum(r,v))" Min="0" Max="999999999.999m" Step="0.001" Format="@r.QuantityFormat" Disabled="@(_busy||_loading)" aria-label='@($"{L["SCM.Plan.MinimumQty"]} {r.ItemNo}")' InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" />
                                 </Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Title='@L["SCM.Plan.OrderQty"]' Width="125px" MinWidth="110px" TextAlign="TextAlign.Right"><Template Context="r">
                                     @if(r.Data.Purchasable)
                                     {
-                                        <RadzenNumeric @key='@($"Order-{r.ItemNo}")' TValue="decimal?" Name='@($"Order-{r.ItemNo}")' @bind-Value="r.Quantity" Min="0" Max="999999999.999m" Step="1" Format="0.###" Immediate="true" Disabled="@(_busy||_loading)" aria-label='@($"{L["SCM.Plan.OrderQty"]} {r.ItemNo}")' InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" />
+                                        <RadzenNumeric @key='@($"Order-{r.ItemNo}")' TValue="decimal?" Name='@($"Order-{r.ItemNo}")' @bind-Value="r.EnteredQuantity" Min="0" Max="999999999.999m" Step="1" Format="@r.QuantityFormat" Immediate="true" Disabled="@(_busy||_loading)" aria-label='@($"{L["SCM.Plan.OrderQty"]} {r.ItemNo}")' InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" />
                                     }
                                     else{<span class="pill bad" title='@L["SCM.Plan.NotPurchasable"]'>@L["SCM.Plan.CheckItem"]</span>}
                                 </Template></RadzenDataGridColumn>
@@ -85,22 +77,6 @@
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="Amount" Title='@L["SCM.Plan.Price"]' Width="100px" MinWidth="90px" TextAlign="TextAlign.Right" FormatString="{0:N2}" />
                             </Columns>
                         </RadzenDataGrid>
-                    </AmesTab>
-                    <AmesTab Title='@L["SCM.Plan.PeriodSettings"]'>
-                        <RadzenDataGrid @ref="_settingsGrid" TItem="ScmRepository.PurchasePlanProduct" Data="SettingsRows" AllowColumnResize="true" AllowPaging="true" PageSize="25" AllowSorting="true" PagerHorizontalAlign="HorizontalAlign.Center" ShowPagingSummary="true" PagingSummaryFormat='@L["Pager.Summary"]' PageSizeOptions="_pageSizes" PageSizeText='@L["Pager.PageSize"]' Class="ames-rz-grid purchase-plan-settings" Density="Density.Compact" EmptyText='@L["Grid.Empty"]'>
-                            <Columns>
-                                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Property="ItemNo" Title='@L["Col.ItemNo"]' Width="180px" MinWidth="150px" />
-                                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Property="ItemName" Title='@L["Col.ItemName"]' MinWidth="180px" />
-                                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Title='@L["Col.Customer"]' Width="180px" MinWidth="130px"><Template Context="p">@string.Join(", ",p.Customers)</Template></RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Property="CoverageWeeks" Title='@L["SCM.Plan.Weeks"]' Width="140px" MinWidth="125px" TextAlign="TextAlign.Right"><Template Context="p">
-                                    <RadzenNumeric TValue="int" Name='@($"Weeks-{p.ItemNo}")' Value="p.CoverageWeeks" Change="@(v=>SavePolicy(p.ItemNo,v,null))" Min="1" Max="52" Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" />
-                                </Template></RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Property="Through" Title='@L["SCM.Plan.Through"]' Width="135px" MinWidth="120px"><Template Context="p">@p.Through.ToString(DateFmt.Date)</Template></RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Property="PlannedQty" Title='@L["SCM.Plan.PlannedQty"]' Width="140px" MinWidth="125px" TextAlign="TextAlign.Right" FormatString="{0:#,##0.###}" />
-                            </Columns>
-                        </RadzenDataGrid>
-                    </AmesTab>
-                </AmesTabs>
             }
             @if(_error.Length>0){<RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@_error</RadzenAlert>}
         </div>
@@ -122,13 +98,10 @@
     [Parameter] public string? TitleSuffix {get;set;}
     const string AccessHref="scm/purchase-orders";
     readonly int[] _pageSizes=[25,50,100];
-    RadzenDataGrid<ScmRepository.PurchasePlanProduct>? _settingsGrid;
-    int _activeTab;
     List<CustomerOption> _customers=[];
     RadzenDataGrid<MaterialLine>? _materialGrid;
     List<MaterialLine> _visibleLines=[];
     HashSet<string> _linkedItems=new(StringComparer.OrdinalIgnoreCase);
-    Dictionary<string,ScmRepository.PurchasePolicy> _policies=new(StringComparer.OrdinalIgnoreCase);
     bool _loading=true,_busy,_shortageOnly;
     string _customer="",_vendor="",_search="",_error="",_actor="",_destination="EOS · WH-01";
     DateTime _due=DbClock.Today.AddDays(7);
@@ -140,12 +113,10 @@
     IEnumerable<MaterialLine> Rows=>VendorLines.Where(r=>string.IsNullOrEmpty(_customer)||_linkedItems.Contains(r.ItemNo))
         .Where(r=>!_shortageOnly||r.Shortage>0)
         .Where(r=>string.IsNullOrWhiteSpace(_search)||r.ItemNo.Contains(_search.Trim(),StringComparison.OrdinalIgnoreCase)||r.ItemName.Contains(_search.Trim(),StringComparison.OrdinalIgnoreCase));
-    IEnumerable<ScmRepository.PurchasePlanProduct> SettingsRows=>(_plan?.Products??[]).Where(p=>string.IsNullOrWhiteSpace(_search)||p.ItemNo.Contains(_search.Trim(),StringComparison.OrdinalIgnoreCase)||p.ItemName.Contains(_search.Trim(),StringComparison.OrdinalIgnoreCase));
     async Task ApplyFilter()
     {
         _visibleLines=Rows.ToList();
-        if(_activeTab==0 && _materialGrid is not null)await _materialGrid.FirstPage();
-        if(_activeTab==1 && _settingsGrid is not null)await _settingsGrid.FirstPage();
+        if(_materialGrid is not null)await _materialGrid.FirstPage();
     }
     async Task ChangeCustomer(){if(!_busy&&!_loading){await Load();await ApplyFilter();}}
     async Task OpenRequirement(MaterialLine row)
@@ -157,25 +128,15 @@
             {"Products",_plan.Products.Where(p=>p.Materials.Any(m=>string.Equals(m.ItemNo,row.ItemNo,StringComparison.OrdinalIgnoreCase))).ToList()}
         },new DialogOptions{Width="96vw",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
     }
-    string IncomingText(MaterialLine row)=>string.Join(" · ",row.Data.IncomingOrders.GroupBy(p=>p.Unit,StringComparer.OrdinalIgnoreCase)
-        .Select(g=>UomFmt.QtyUnit(g.Sum(p=>p.Remaining),g.Key)));
+    string IncomingQuantity(MaterialLine row,int stage)=>string.Join(" / ",row.Data.IncomingOrders.GroupBy(p=>p.Unit,StringComparer.OrdinalIgnoreCase)
+        .Select(g=>row.QuantityText(g.Sum(p=>stage==0?p.Unshipped:stage==1?p.InTransit:p.ReceivedQuantity))
+            +(string.Equals(g.Key,row.Data.Unit,StringComparison.OrdinalIgnoreCase)?"":$" {UomFmt.Sym(g.Key)}")).DefaultIfEmpty("0"));
     async Task OpenIncoming(MaterialLine row)
     {
         await Dialog.OpenAsync<PurchaseIncomingDialog>(L["SCM.Plan.IncomingOrders"],new()
         {
-            {"ItemNo",row.ItemNo},{"ItemName",row.ItemName},{"Orders",row.Data.IncomingOrders}
-        },new DialogOptions{Width="min(1100px,92vw)",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
-    }
-    async Task OpenCoverage()
-    {
-        if(_busy||_loading||_plan is null||_visibleLines.Count==0)return;
-        var materialIds=_visibleLines.Select(r=>r.ItemNo).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var products=_plan.Products.Where(p=>p.Materials.Any(m=>materialIds.Contains(m.ItemNo))).ToList();
-        await Dialog.OpenAsync<PurchaseCoverageDialog>(L["SCM.Plan.DateView"],new()
-        {
-            {"Items",_visibleLines.Select(r=>new MaterialLine(r.Data,r.Quantity??0){Quantity=r.Quantity,Price=r.Price,Coverage=r.Coverage}).ToList()},
-            {"From",_plan.From},{"Through",products.Select(p=>p.Through).DefaultIfEmpty(_plan.From.AddDays(20)).Max()}
-        },new DialogOptions{Width="96vw",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
+            {"ItemNo",row.ItemNo},{"ItemName",row.ItemName},{"Orders",row.Data.IncomingOrders},{"WholeQuantity",row.WholeQuantity}
+        },new DialogOptions{Width="min(1200px,94vw)",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
     }
     protected override async Task OnInitializedAsync()
     {
@@ -190,8 +151,7 @@
         _loading=true;_error="";
         try
         {
-            var data=await Task.Run(()=>(Policies:Scm.ListPurchasePolicies(),Plan:Scm.GetPurchasePlan(DbClock.Today,_customer),Vendors:MD.ListVendors(),Links:Scm.ListItemVendors(),Customers:MD.ListCustomers()));
-            _policies=data.Policies.ToDictionary(p=>p.ItemNo,StringComparer.OrdinalIgnoreCase);
+            var data=await Task.Run(()=>(Plan:Scm.GetPurchasePlan(DbClock.Today,_customer),Vendors:MD.ListVendors(),Links:Scm.ListItemVendors(),Customers:MD.ListCustomers()));
             _plan=data.Plan;
             _customers=[new("",L["SCM.Plan.AllCustomers"]),.._plan.Customers.Select(id=>
             {
@@ -205,7 +165,7 @@
             var through=_plan.Products.Select(p=>p.Through).DefaultIfEmpty(_plan.From.AddDays(20)).Max();
             _lines=_plan.Materials.Select(m=>
             {
-                var row=new MaterialLine(m,RoundQty(Math.Max(0,m.ShortageQty),m.Unit))
+                var row=new MaterialLine(m,RoundQty(Math.Max(0,m.ShortageQty),m.Unit,m.IsResin&&string.Equals(m.Unit,"KG",StringComparison.OrdinalIgnoreCase)))
                 {
                     Coverage=PurchasePlanCalculator.Coverage(m.Daily,_plan.From,through).ToDictionary(d=>d.Date)
                 };
@@ -218,28 +178,27 @@
         catch(Exception ex){Logger.LogError(ex,"Supply-plan purchase preview failed");_plan=null;_lines=[];_visibleLines=[];_error=L["SCM.Plan.LoadFailed"];}
         finally{_loading=false;}
     }
-    decimal RoundQty(decimal qty,string unit)
+    decimal RoundQty(decimal qty,string unit,bool preserveKg=false)
     {
-        var digits=Math.Clamp(UomFmt.Digits(unit)??3,0,3);var factor=(decimal)Math.Pow(10,digits);
+        var digits=preserveKg?6:Math.Clamp(UomFmt.Digits(unit)??3,0,3);var factor=(decimal)Math.Pow(10,digits);
         return decimal.Ceiling(qty*factor)/factor;
     }
-    async Task SavePolicy(string item,int? weeks,decimal? minimum)
+    async Task Close(){if(!_busy)await Closed.InvokeAsync();}
+    async Task SaveMinimum(MaterialLine row,decimal minimum)
     {
-        if(_busy||_loading)return;
+        if(_busy||_loading||minimum==row.Minimum)return;
         _busy=true;_error="";
         try
         {
             if(!await Permissions.RecheckEditAsync(Authentication,AccessHref)){_error=L["WH.Picking.Err.NoPermission"];return;}
-            _policies.TryGetValue(item,out var original);
-            var policy=new ScmRepository.PurchasePolicy(item,weeks??original?.CoverageWeeks??3,minimum??original?.MinimumOrderQty??0,original?.Version??"");
-            var version=await Task.Run(()=>Scm.SavePurchasePolicy(policy,_actor));
-            Audit.Updated("SCM-001","SCM_PurchasePolicy",item,original,policy with{Version=version});
-            await Load(preserveQuantities:weeks is null);
+            var saved=await Task.Run(()=>MD.UpdateItemPoMinStock(row.ItemNo,minimum,row.Minimum,_actor));
+            if(!saved){_error=L["SCM.Plan.SettingsChanged"];return;}
+            Audit.Updated("SCM-001","MD_Item",row.ItemNo,new{PoMinStock=row.Minimum},new{PoMinStock=minimum});
+            await Load(preserveQuantities:true);
         }
-        catch(Exception ex){Logger.LogError(ex,"Purchase settings save failed");_error=L["SCM.Plan.SettingsSaveFailed"];}
+        catch(Exception ex){Logger.LogError(ex,"Purchase minimum save failed");_error=L["SCM.Plan.SettingsSaveFailed"];}
         finally{_busy=false;}
     }
-    async Task Close(){if(!_busy)await Closed.InvokeAsync();}
     async Task Save()
     {
         if(_busy||_loading||_plan is null)return;
@@ -263,7 +222,7 @@
                 {
                     foreach(var w in warnings)
                     {
-                        var row=selected.First(r=>r.ItemNo==w.ItemNo);row.Quantity=RoundQty(w.Minimum,row.Data.Unit);
+                        var row=selected.First(r=>r.ItemNo==w.ItemNo);row.Quantity=RoundQty(w.Minimum,row.Data.Unit,row.WholeQuantity);
                     }
                     order=order with{Lines=selected.Select((r,i)=>new ScmRepository.PurchaseLine(i+1,r.ItemNo,r.ItemName,r.Data.Unit,r.Quantity!.Value,r.Price,0)).ToList()};
                 }
@@ -288,6 +247,10 @@
     {
         public ScmRepository.PurchasePlanMaterial Data {get;}=data;
         public Dictionary<DateTime,PurchasePlanCalculator.CoverageDay> Coverage {get;init;}=[];
+        public bool WholeQuantity=>Data.IsResin&&string.Equals(Data.Unit,"KG",StringComparison.OrdinalIgnoreCase);
+        public string QuantityFormat=>WholeQuantity?"#,##0":"#,##0.###";
+        public string QuantityText(decimal qty)=>(WholeQuantity?decimal.Truncate(qty):qty).ToString(QuantityFormat);
+        public decimal? EnteredQuantity {get=>WholeQuantity&&Quantity.HasValue?decimal.Truncate(Quantity.Value):Quantity;set=>Quantity=value;}
         public string ItemNo=>Data.ItemNo;
         public string ItemName=>Data.ItemName;
         public decimal Required=>Data.RequiredQty;

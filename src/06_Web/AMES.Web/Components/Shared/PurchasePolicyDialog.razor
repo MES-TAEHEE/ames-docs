@@ -41,7 +41,7 @@ else
     [Parameter] public bool EditWeeks {get;set;}
     [Parameter] public bool EditMinimum {get;set;}
     bool _loading=true,_saving;
-    int _weeks=3;
+    int _weeks=1;
     decimal _minimum;
     string _error="";
     ScmRepository.PurchasePolicy? _original;
@@ -64,7 +64,7 @@ else
         {
             if(!await Permissions.RecheckEditAsync(Authentication,AccessHref)){_error=L["WH.Picking.Err.NoPermission"];return;}
             var actor=ActorCode.Of((await Authentication.GetAuthenticationStateAsync()).User);
-            var policy=new ScmRepository.PurchasePolicy(ItemNo,_weeks,_minimum,_original?.Version??"");
+            var policy=new ScmRepository.PurchasePolicy(ItemNo,_weeks,_minimum,_original?.Version??"",_original?.CoverageThrough,_original?.CoverageQuantity);
             var version=await Task.Run(()=>Scm.SavePurchasePolicy(policy,actor));
             Audit.Updated("SCM-001","SCM_PurchasePolicy",ItemNo,_original,policy with{Version=version});
             Dialog.Close(true);

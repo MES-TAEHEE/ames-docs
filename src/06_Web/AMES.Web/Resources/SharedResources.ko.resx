@@ -17,16 +17,7 @@
     <resheader name="version">2.0</resheader>
     <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
     <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
-    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
-    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
-    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
-        <value>[base64 mime encoded serialized .NET Framework object]</value>
-    </data>
-    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
-        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
-        <comment>This is a comment</comment>
-    </data>
-                
+
     There are any number of "resheader" rows that contain simple 
     name/value pairs.
     
@@ -13919,19 +13910,15 @@
   <data name="SCM.Label.Printer" xml:space="preserve"><value>Zebra 프린터</value></data>
   <data name="SCM.Label.ZebraPrint" xml:space="preserve"><value>ZPL 출력</value></data>
   <data name="SCM.Label.OneCopy" xml:space="preserve"><value>라벨당 1매</value></data>
-  <data name="SCM.Label.PrinterUnavailable" xml:space="preserve"><value>프린터에 연결할 수 없습니다.</value></data>
   <data name="SCM.Label.PrintFailed" xml:space="preserve"><value>출력 실패. 재시도 전 프린터를 확인하세요.</value></data>
   <data name="SCM.Print.All" xml:space="preserve"><value>전체 인쇄</value></data>
   <data name="SCM.Print.ZebraLabels" xml:space="preserve"><value>Zebra 라벨 출력</value></data>
   <data name="Print.SelectPrinter" xml:space="preserve"><value>인쇄 방식 선택</value></data>
-  <data name="Print.ZebraPrinter" xml:space="preserve"><value>Zebra 프린터</value></data>
   <data name="Print.GeneralPrinter" xml:space="preserve"><value>일반 프린터</value></data>
   <data name="SCM.Label.Previous" xml:space="preserve"><value>이전 라벨</value></data>
   <data name="SCM.Label.Next" xml:space="preserve"><value>다음 라벨</value></data>
   <data name="SCM.Label.PreviewChanged" xml:space="preserve"><value>라벨 정보가 변경되었습니다. 갱신된 미리보기를 확인한 후 다시 인쇄해 주세요.</value></data>
   <data name="SCM.Label.DefaultPrinter" xml:space="preserve"><value>기본 프린터</value></data>
-  <data name="SCM.Label.FindZebra" xml:space="preserve"><value>Find Zebra</value></data>
-  <data name="SCM.Label.BluetoothHelp" xml:space="preserve"><value>PC Bluetooth에서 페어링한 뒤 Find Zebra를 눌러 프린터를 선택하세요. Browser Print 설치는 필요하지 않습니다.</value></data>
   <data name="Portal.Create.Err.UnitCount" xml:space="preserve"><value>묶음 수량은 정수로 입력하고 남은 발주 수량을 초과할 수 없습니다.</value></data>
   <data name="Portal.Create.SelectionDone" xml:space="preserve"><value>납품서 생성</value></data>
   <data name="Portal.Create.SelectPurchaseOrders" xml:space="preserve"><value>PO를 선택해주세요.</value></data>
@@ -14722,7 +14709,7 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
     <value>부족 수량으로 채우기</value>
   </data>
   <data name="PP.Mrp.Po.Hint" xml:space="preserve">
-    <value>월·주·일 머리글 체크박스로 기준일을 고르면 그날까지(앞 기간 포함) 부족 수량으로 채워집니다. 공급사는 줄마다 — 연결 1곳이면 자동, 여러 곳이면 고르고, 없으면 「+ 연결」. 발주하면 공급사별로 PO 가 만들어집니다(SCM-001 과 같은 저장).</value>
+    <value>월·주·일 머리글 체크박스로 기준일을 고르면 그날까지(앞 기간 포함) 부족 수량으로 채워집니다. 표에 없는 원자재는 「품목 추가」로 넣어 같이 발주할 수 있습니다. 공급사는 줄마다 — 연결 1곳이면 자동, 여러 곳이면 고르고, 없으면 「+ 연결」. 발주하면 공급사별로 PO 가 만들어집니다(SCM-001 과 같은 저장).</value>
   </data>
   <data name="PP.Mrp.Po.NotMaterial" xml:space="preserve">
     <value>발주 대상 자재가 아님(MATERIAL·사용 중·수량 단위)</value>
@@ -14784,29 +14771,42 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="PP.Mrp.Po.Unlinked" xml:space="preserve">
     <value>{0} 과(와) {1} 의 연결을 해제했습니다.</value>
   </data>
-  <data name="SCM.Label.Connection" xml:space="preserve"><value>연결 방식</value></data>
-  <data name="SCM.Label.BluetoothConnection" xml:space="preserve"><value>Bluetooth</value></data>
-  <data name="SCM.Label.BrowserPrintHelp" xml:space="preserve"><value>USB, Network, Driver 연결은 PC에서 Zebra Browser Print가 실행 중이어야 합니다.</value></data>
-  <data name="SCM.Label.BluetoothUnsupported" xml:space="preserve"><value>Bluetooth 출력은 PC의 Chrome/Edge에서 HTTPS 또는 localhost로 접속해야 합니다.</value></data>
-  <data name="SCM.Label.BluetoothSelect" xml:space="preserve"><value>Find Zebra를 눌러 페어링한 프린터를 선택하세요.</value></data>
-  <data name="SCM.Label.BluetoothPermission" xml:space="preserve"><value>이 사이트의 시리얼 포트 접근을 허용하고 페어링한 Bluetooth 프린터를 선택하세요.</value></data>
-  <data name="SCM.Label.BluetoothOpenFailed" xml:space="preserve"><value>Find Zebra를 열 수 없습니다. 프린터 전원·페어링을 확인하고 해당 프린터를 사용 중인 다른 앱이나 탭을 닫은 후 다시 연결하세요.</value></data>
-  <data name="SCM.Label.BluetoothWriteFailed" xml:space="preserve"><value>Bluetooth 출력이 중단됐습니다. 다시 출력하기 전에 라벨이 이미 출력됐는지 확인하세요.</value></data>
-  <data name="SCM.Label.BrowserPrintUnavailable" xml:space="preserve"><value>이 PC의 Zebra Browser Print에 접속할 수 없습니다. USB·네트워크 출력은 Browser Print를 실행하고, Bluetooth 출력은 연결 방식을 Bluetooth로 변경하세요.</value></data>
-  <data name="SCM.Label.SelectedPrinterUnavailable" xml:space="preserve"><value>선택한 프린터가 목록에 없습니다. 목록을 새로고침한 뒤 다시 선택하세요.</value></data>
-  <data name="SCM.Label.UsbConnection" xml:space="preserve"><value>USB</value></data>
-  <data name="SCM.Label.NetworkConnection" xml:space="preserve"><value>Network</value></data>
-  <data name="SCM.Label.DriverConnection" xml:space="preserve"><value>Driver (Windows)</value></data>
-  <data name="SCM.Label.NoPrinters" xml:space="preserve"><value>선택한 연결 방식에 해당하는 프린터가 없습니다.</value></data>
-  <data name="SCM.Plan.IncomingQty" xml:space="preserve"><value>입고 예정 수량</value></data>
-  <data name="SCM.Plan.IncomingOrders" xml:space="preserve"><value>입고 예정 발주</value></data>
-  <data name="SCM.Plan.RequirementBreakdown" xml:space="preserve"><value>계획 소요량 상세</value></data>
-  <data name="SCM.Plan.PlanPeriod" xml:space="preserve"><value>계획 기간</value></data>
-  <data name="SCM.Plan.MaterialPerUnit" xml:space="preserve"><value>제품당 자재 소요</value></data>
-  <data name="SCM.Plan.SupplyPlanQty" xml:space="preserve"><value>공급계획 잔량</value></data>
-  <data name="SCM.Plan.BomPerUnitHelp" xml:space="preserve"><value>승인된 BOM의 불량률과 하위 구성품을 반영한 제품당 자재 소요량입니다.</value></data>
-
-
+  <data name="PP.Mrp.Po.AddItem" xml:space="preserve">
+    <value>품목 추가</value>
+  </data>
+  <data name="PP.Mrp.Po.AddPick" xml:space="preserve">
+    <value>원자재 검색해서 추가…</value>
+  </data>
+  <data name="PP.Mrp.Po.Added" xml:space="preserve">
+    <value>추가</value>
+  </data>
+  <data name="PP.Mrp.Po.AddedMsg" xml:space="preserve">
+    <value>{0} 을(를) 발주 목록 맨 위에 추가했습니다 — 수량을 입력하세요.</value>
+  </data>
+  <data name="PP.Mrp.Po.InTable" xml:space="preserve">
+    <value>{0} 은(는) 이미 표에 있습니다 — 검색어로 그 줄만 보여 줍니다.</value>
+  </data>
+  <data name="PP.Mrp.Po.RemoveExtra" xml:space="preserve">
+    <value>발주 목록에서 빼기</value>
+  </data>
+  <data name="PP.Mrp.Po.ExtraTip" xml:space="preserve">
+    <value>작업자가 추가한 원자재 — MRP 소요가 없어 기간 칸은 비어 있습니다.</value>
+  </data>
+  <data name="PP.Mrp.Pv.ShowCols" xml:space="preserve">
+    <value>표시 열</value>
+  </data>
+  <data name="PP.Mrp.Pv.KeepOne" xml:space="preserve">
+    <value>재고·필요·부족 중 하나는 보여야 합니다.</value>
+  </data>
+  <data name="PP.Mrp.Pv.WidthTip" xml:space="preserve">
+    <value>머리글 경계를 끌어 열 너비 조정 · 더블클릭 = 기본 너비</value>
+  </data>
+  <data name="PP.Mrp.Pv.HideEmpty" xml:space="preserve">
+    <value>빈 날짜 빼기</value>
+  </data>
+  <data name="PP.Mrp.Pv.HideEmptyTip" xml:space="preserve">
+    <value>보이는 품번 모두 필요·입고 예정·입고 실적이 없는 날짜(주·월) 열을 빼고 봅니다.</value>
+  </data>
   <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">
     <value>업체별 발주 확인</value>
   </data>
@@ -14821,5 +14821,55 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   </data>
   <data name="PP.Mrp.Po.BatchFailed" xml:space="preserve">
     <value>발주 실패: {0}</value>
+  </data>
+  <data name="PP.Mrp.Pv.AllCars" xml:space="preserve">
+    <value>전체 차종</value>
+  </data>
+  <data name="MD.Items.PoMinStock" xml:space="preserve">
+    <value>PO MIN STOCK</value>
+  </data>
+  <data name="Print.ZebraPrinter" xml:space="preserve"><value>Zebra 프린터</value></data>
+  <data name="SCM.Label.BluetoothConnection" xml:space="preserve"><value>Bluetooth</value></data>
+  <data name="SCM.Label.BluetoothHelp" xml:space="preserve"><value>PC Bluetooth에서 페어링한 뒤 Find Zebra를 눌러 프린터를 선택하세요. Browser Print 설치는 필요하지 않습니다.</value></data>
+  <data name="SCM.Label.BluetoothOpenFailed" xml:space="preserve"><value>Find Zebra를 열 수 없습니다. 프린터 전원·페어링을 확인하고 해당 프린터를 사용 중인 다른 앱이나 탭을 닫은 후 다시 연결하세요.</value></data>
+  <data name="SCM.Label.BluetoothPermission" xml:space="preserve"><value>이 사이트의 시리얼 포트 접근을 허용하고 페어링한 Bluetooth 프린터를 선택하세요.</value></data>
+  <data name="SCM.Label.BluetoothSelect" xml:space="preserve"><value>Find Zebra를 눌러 페어링한 프린터를 선택하세요.</value></data>
+  <data name="SCM.Label.BluetoothUnsupported" xml:space="preserve"><value>Bluetooth 출력은 PC의 Chrome/Edge에서 HTTPS 또는 localhost로 접속해야 합니다.</value></data>
+  <data name="SCM.Label.BluetoothWriteFailed" xml:space="preserve"><value>Bluetooth 출력이 중단됐습니다. 다시 출력하기 전에 라벨이 이미 출력됐는지 확인하세요.</value></data>
+  <data name="SCM.Label.BrowserPrintHelp" xml:space="preserve"><value>USB, Network, Driver 연결은 PC에서 Zebra Browser Print가 실행 중이어야 합니다.</value></data>
+  <data name="SCM.Label.BrowserPrintUnavailable" xml:space="preserve"><value>이 PC의 Zebra Browser Print에 접속할 수 없습니다. USB·네트워크 출력은 Browser Print를 실행하고, Bluetooth 출력은 연결 방식을 Bluetooth로 변경하세요.</value></data>
+  <data name="SCM.Label.Connection" xml:space="preserve"><value>연결 방식</value></data>
+  <data name="SCM.Label.DriverConnection" xml:space="preserve"><value>Driver (Windows)</value></data>
+  <data name="SCM.Label.FindZebra" xml:space="preserve"><value>Find Zebra</value></data>
+  <data name="SCM.Label.NetworkConnection" xml:space="preserve"><value>Network</value></data>
+  <data name="SCM.Label.NoPrinters" xml:space="preserve"><value>선택한 연결 방식에 해당하는 프린터가 없습니다.</value></data>
+  <data name="SCM.Label.PrinterUnavailable" xml:space="preserve"><value>프린터에 연결할 수 없습니다.</value></data>
+  <data name="SCM.Label.SelectedPrinterUnavailable" xml:space="preserve"><value>선택한 프린터가 목록에 없습니다. 목록을 새로고침한 뒤 다시 선택하세요.</value></data>
+  <data name="SCM.Label.UsbConnection" xml:space="preserve"><value>USB</value></data>
+  <data name="SCM.Plan.BomPerUnitHelp" xml:space="preserve"><value>승인된 BOM의 불량률과 하위 구성품을 반영한 제품당 자재 소요량입니다.</value></data>
+  <data name="SCM.Plan.CoverageDateRange" xml:space="preserve"><value>현재부터 52주 이내의 날짜를 선택해주세요.</value></data>
+  <data name="SCM.Plan.CoveragePeriods" xml:space="preserve"><value>Product Coverage Periods</value></data>
+  <data name="SCM.Plan.CoveredQuantity" xml:space="preserve"><value>커버 수량</value></data>
+  <data name="SCM.Plan.InTransit" xml:space="preserve"><value>출하 완료</value></data>
+  <data name="SCM.Plan.IncomingOrders" xml:space="preserve"><value>입고 예정 발주</value></data>
+  <data name="SCM.Plan.IncomingQty" xml:space="preserve"><value>입고 예정 수량</value></data>
+  <data name="SCM.Plan.MaterialPerUnit" xml:space="preserve"><value>제품당 자재 소요</value></data>
+  <data name="SCM.Plan.NotShipped" xml:space="preserve"><value>미출하</value></data>
+  <data name="SCM.Plan.PlanPeriod" xml:space="preserve"><value>계획 기간</value></data>
+  <data name="SCM.Plan.Received" xml:space="preserve"><value>입고 완료</value></data>
+  <data name="SCM.Plan.RequirementBreakdown" xml:space="preserve"><value>계획 소요량 상세</value></data>
+  <data name="SCM.Plan.SupplyPlanQty" xml:space="preserve"><value>공급계획 잔량</value></data>
+  <data name="SCM.Plan.UseCalculatedQty" xml:space="preserve"><value>계산 수량 사용</value></data>
+  <data name="SCM.SupplierOrders.NoDeliveries" xml:space="preserve">
+    <value>연결된 납품서가 없습니다.</value>
+  </data>
+  <data name="SCM.SupplierOrders.Registered" xml:space="preserve">
+    <value>등록</value>
+  </data>
+  <data name="SCM.SupplierOrders.SearchHint" xml:space="preserve">
+    <value>공급사 코드 / 이름 · PO · 품번 / 품명 · DLN</value>
+  </data>
+  <data name="SCM.SupplierOrders.Title" xml:space="preserve">
+    <value>업체별 미발송 발주</value>
   </data>
 </root>

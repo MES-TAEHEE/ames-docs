@@ -17,16 +17,7 @@
     <resheader name="version">2.0</resheader>
     <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
     <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
-    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
-    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
-    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
-        <value>[base64 mime encoded serialized .NET Framework object]</value>
-    </data>
-    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
-        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
-        <comment>This is a comment</comment>
-    </data>
-                
+
     There are any number of "resheader" rows that contain simple 
     name/value pairs.
     
@@ -13919,19 +13910,14 @@
   <data name="SCM.Label.Printer" xml:space="preserve"><value>Zebra printer</value></data>
   <data name="SCM.Label.ZebraPrint" xml:space="preserve"><value>Print ZPL</value></data>
   <data name="SCM.Label.OneCopy" xml:space="preserve"><value>1 copy per label</value></data>
-  <data name="SCM.Label.PrinterUnavailable" xml:space="preserve"><value>Printer unavailable.</value></data>
   <data name="SCM.Label.PrintFailed" xml:space="preserve"><value>Print failed. Check the printer before retrying.</value></data>
   <data name="SCM.Print.All" xml:space="preserve"><value>Print All</value></data>
   <data name="SCM.Print.ZebraLabels" xml:space="preserve"><value>Zebra Label Print</value></data>
   <data name="Print.SelectPrinter" xml:space="preserve"><value>Select printer type</value></data>
-  <data name="Print.ZebraPrinter" xml:space="preserve"><value>Zebra Printer</value></data>
-  <data name="Print.GeneralPrinter" xml:space="preserve"><value>General Printer</value></data>
   <data name="SCM.Label.Previous" xml:space="preserve"><value>Previous label</value></data>
   <data name="SCM.Label.Next" xml:space="preserve"><value>Next label</value></data>
   <data name="SCM.Label.PreviewChanged" xml:space="preserve"><value>Labels changed. Review the updated preview, then print again.</value></data>
   <data name="SCM.Label.DefaultPrinter" xml:space="preserve"><value>Default printer</value></data>
-  <data name="SCM.Label.FindZebra" xml:space="preserve"><value>Find Zebra</value></data>
-  <data name="SCM.Label.BluetoothHelp" xml:space="preserve"><value>Pair the printer in PC Bluetooth settings, then click Find Zebra and select it. This connection does not need Browser Print.</value></data>
   <data name="Portal.Create.Err.UnitCount" xml:space="preserve"><value>Enter a whole unit count within the remaining PO quantity.</value></data>
   <data name="Portal.Create.SelectionDone" xml:space="preserve"><value>Create Delivery Note</value></data>
   <data name="Portal.Create.SelectPurchaseOrders" xml:space="preserve"><value>Please select POs.</value></data>
@@ -14722,7 +14708,7 @@ Late = not shipped and past the requested date
     <value>Fill with shortage</value>
   </data>
   <data name="PP.Mrp.Po.Hint" xml:space="preserve">
-    <value>Tick a month/week/day header to fill with the shortage up to that date (earlier periods included). Supplier per line — automatic when one is linked, choose when several, “+ Link” when none. Ordering creates one PO per supplier (same save as SCM-001).</value>
+    <value>Tick a month/week/day header to fill with the shortage up to that date (earlier periods included). Use “Add item” to order materials that are not in the table. Supplier per line — automatic when one is linked, choose when several, “+ Link” when none. Ordering creates one PO per supplier (same save as SCM-001).</value>
   </data>
   <data name="PP.Mrp.Po.NotMaterial" xml:space="preserve">
     <value>Not a purchasable material (active MATERIAL with a quantity unit)</value>
@@ -14784,29 +14770,42 @@ Late = not shipped and past the requested date
   <data name="PP.Mrp.Po.Unlinked" xml:space="preserve">
     <value>Unlinked {0} from {1}.</value>
   </data>
-  <data name="SCM.Label.Connection" xml:space="preserve"><value>Connection</value></data>
-  <data name="SCM.Label.BluetoothConnection" xml:space="preserve"><value>Bluetooth</value></data>
-  <data name="SCM.Label.BrowserPrintHelp" xml:space="preserve"><value>USB, Network and Driver connections require Zebra Browser Print running on this PC.</value></data>
-  <data name="SCM.Label.BluetoothUnsupported" xml:space="preserve"><value>Bluetooth printing requires desktop Chrome/Edge on HTTPS or localhost.</value></data>
-  <data name="SCM.Label.BluetoothSelect" xml:space="preserve"><value>Click Find Zebra and select the paired printer.</value></data>
-  <data name="SCM.Label.BluetoothPermission" xml:space="preserve"><value>Allow this site to access serial ports and select the paired Bluetooth printer.</value></data>
-  <data name="SCM.Label.BluetoothOpenFailed" xml:space="preserve"><value>Cannot open the Bluetooth connection. Check printer power and pairing; close other apps or tabs using this printer, then reconnect.</value></data>
-  <data name="SCM.Label.BluetoothWriteFailed" xml:space="preserve"><value>Bluetooth printing was interrupted. Check whether labels printed before retrying.</value></data>
-  <data name="SCM.Label.BrowserPrintUnavailable" xml:space="preserve"><value>Cannot reach Zebra Browser Print on this PC. Start it for USB/network printing, or choose Bluetooth.</value></data>
-  <data name="SCM.Label.SelectedPrinterUnavailable" xml:space="preserve"><value>The selected printer is no longer in the printer list. Refresh the list and select it again.</value></data>
-  <data name="SCM.Label.UsbConnection" xml:space="preserve"><value>USB</value></data>
-  <data name="SCM.Label.NetworkConnection" xml:space="preserve"><value>Network</value></data>
-  <data name="SCM.Label.DriverConnection" xml:space="preserve"><value>Driver (Windows)</value></data>
-  <data name="SCM.Label.NoPrinters" xml:space="preserve"><value>No printers were found for this connection type.</value></data>
-  <data name="SCM.Plan.IncomingQty" xml:space="preserve"><value>Incoming Qty</value></data>
-  <data name="SCM.Plan.IncomingOrders" xml:space="preserve"><value>Incoming Purchase Orders</value></data>
-  <data name="SCM.Plan.RequirementBreakdown" xml:space="preserve"><value>Plan Required Details</value></data>
-  <data name="SCM.Plan.PlanPeriod" xml:space="preserve"><value>Plan Period</value></data>
-  <data name="SCM.Plan.MaterialPerUnit" xml:space="preserve"><value>Material / Product</value></data>
-  <data name="SCM.Plan.SupplyPlanQty" xml:space="preserve"><value>Supply Remaining</value></data>
-  <data name="SCM.Plan.BomPerUnitHelp" xml:space="preserve"><value>Approved BOM usage per product, including scrap and nested components.</value></data>
-
-
+  <data name="PP.Mrp.Po.AddItem" xml:space="preserve">
+    <value>Add item</value>
+  </data>
+  <data name="PP.Mrp.Po.AddPick" xml:space="preserve">
+    <value>Search material to add…</value>
+  </data>
+  <data name="PP.Mrp.Po.Added" xml:space="preserve">
+    <value>Added</value>
+  </data>
+  <data name="PP.Mrp.Po.AddedMsg" xml:space="preserve">
+    <value>Added {0} to the top of the order list — enter a quantity.</value>
+  </data>
+  <data name="PP.Mrp.Po.InTable" xml:space="preserve">
+    <value>{0} is already in the table — filtered to that row.</value>
+  </data>
+  <data name="PP.Mrp.Po.RemoveExtra" xml:space="preserve">
+    <value>Remove from order list</value>
+  </data>
+  <data name="PP.Mrp.Po.ExtraTip" xml:space="preserve">
+    <value>Material added manually — no MRP demand, so period cells are empty.</value>
+  </data>
+  <data name="PP.Mrp.Pv.ShowCols" xml:space="preserve">
+    <value>Columns</value>
+  </data>
+  <data name="PP.Mrp.Pv.KeepOne" xml:space="preserve">
+    <value>Keep at least one of Stock / Need / Short.</value>
+  </data>
+  <data name="PP.Mrp.Pv.WidthTip" xml:space="preserve">
+    <value>Drag the header edge to resize · double-click = default width</value>
+  </data>
+  <data name="PP.Mrp.Pv.HideEmpty" xml:space="preserve">
+    <value>Hide empty dates</value>
+  </data>
+  <data name="PP.Mrp.Pv.HideEmptyTip" xml:space="preserve">
+    <value>Hide date (week/month) columns where no visible item has need, incoming or receipts.</value>
+  </data>
   <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">
     <value>Confirm purchase orders by supplier</value>
   </data>
@@ -14821,5 +14820,56 @@ Late = not shipped and past the requested date
   </data>
   <data name="PP.Mrp.Po.BatchFailed" xml:space="preserve">
     <value>Failed: {0}</value>
+  </data>
+  <data name="PP.Mrp.Pv.AllCars" xml:space="preserve">
+    <value>All car types</value>
+  </data>
+  <data name="MD.Items.PoMinStock" xml:space="preserve">
+    <value>PO MIN STOCK</value>
+  </data>
+  <data name="Print.GeneralPrinter" xml:space="preserve"><value>General Printer</value></data>
+  <data name="Print.ZebraPrinter" xml:space="preserve"><value>Zebra Printer</value></data>
+  <data name="SCM.Label.BluetoothConnection" xml:space="preserve"><value>Bluetooth</value></data>
+  <data name="SCM.Label.BluetoothHelp" xml:space="preserve"><value>Pair the printer in PC Bluetooth settings, then click Find Zebra and select it. This connection does not need Browser Print.</value></data>
+  <data name="SCM.Label.BluetoothOpenFailed" xml:space="preserve"><value>Cannot open the Bluetooth connection. Check printer power and pairing; close other apps or tabs using this printer, then reconnect.</value></data>
+  <data name="SCM.Label.BluetoothPermission" xml:space="preserve"><value>Allow this site to access serial ports and select the paired Bluetooth printer.</value></data>
+  <data name="SCM.Label.BluetoothSelect" xml:space="preserve"><value>Click Find Zebra and select the paired printer.</value></data>
+  <data name="SCM.Label.BluetoothUnsupported" xml:space="preserve"><value>Bluetooth printing requires desktop Chrome/Edge on HTTPS or localhost.</value></data>
+  <data name="SCM.Label.BluetoothWriteFailed" xml:space="preserve"><value>Bluetooth printing was interrupted. Check whether labels printed before retrying.</value></data>
+  <data name="SCM.Label.BrowserPrintHelp" xml:space="preserve"><value>USB, Network and Driver connections require Zebra Browser Print running on this PC.</value></data>
+  <data name="SCM.Label.BrowserPrintUnavailable" xml:space="preserve"><value>Cannot reach Zebra Browser Print on this PC. Start it for USB/network printing, or choose Bluetooth.</value></data>
+  <data name="SCM.Label.Connection" xml:space="preserve"><value>Connection</value></data>
+  <data name="SCM.Label.DriverConnection" xml:space="preserve"><value>Driver (Windows)</value></data>
+  <data name="SCM.Label.FindZebra" xml:space="preserve"><value>Find Zebra</value></data>
+  <data name="SCM.Label.NetworkConnection" xml:space="preserve"><value>Network</value></data>
+  <data name="SCM.Label.NoPrinters" xml:space="preserve"><value>No printers were found for this connection type.</value></data>
+  <data name="SCM.Label.PrinterUnavailable" xml:space="preserve"><value>Printer unavailable.</value></data>
+  <data name="SCM.Label.SelectedPrinterUnavailable" xml:space="preserve"><value>The selected printer is no longer in the printer list. Refresh the list and select it again.</value></data>
+  <data name="SCM.Label.UsbConnection" xml:space="preserve"><value>USB</value></data>
+  <data name="SCM.Plan.BomPerUnitHelp" xml:space="preserve"><value>Approved BOM usage per product, including scrap and nested components.</value></data>
+  <data name="SCM.Plan.CoverageDateRange" xml:space="preserve"><value>Select a date within the next 52 weeks.</value></data>
+  <data name="SCM.Plan.CoveragePeriods" xml:space="preserve"><value>Product Coverage Periods</value></data>
+  <data name="SCM.Plan.CoveredQuantity" xml:space="preserve"><value>Covered Qty</value></data>
+  <data name="SCM.Plan.InTransit" xml:space="preserve"><value>Shipped</value></data>
+  <data name="SCM.Plan.IncomingOrders" xml:space="preserve"><value>Incoming Purchase Orders</value></data>
+  <data name="SCM.Plan.IncomingQty" xml:space="preserve"><value>Incoming Qty</value></data>
+  <data name="SCM.Plan.MaterialPerUnit" xml:space="preserve"><value>Material / Product</value></data>
+  <data name="SCM.Plan.NotShipped" xml:space="preserve"><value>Not Shipped</value></data>
+  <data name="SCM.Plan.PlanPeriod" xml:space="preserve"><value>Plan Period</value></data>
+  <data name="SCM.Plan.Received" xml:space="preserve"><value>Received</value></data>
+  <data name="SCM.Plan.RequirementBreakdown" xml:space="preserve"><value>Plan Required Details</value></data>
+  <data name="SCM.Plan.SupplyPlanQty" xml:space="preserve"><value>Supply Remaining</value></data>
+  <data name="SCM.Plan.UseCalculatedQty" xml:space="preserve"><value>Use calculated quantity</value></data>
+  <data name="SCM.SupplierOrders.NoDeliveries" xml:space="preserve">
+    <value>No linked delivery notes.</value>
+  </data>
+  <data name="SCM.SupplierOrders.Registered" xml:space="preserve">
+    <value>Registered</value>
+  </data>
+  <data name="SCM.SupplierOrders.SearchHint" xml:space="preserve">
+    <value>Supplier code / name · PO · Part No / Name · DLN</value>
+  </data>
+  <data name="SCM.SupplierOrders.Title" xml:space="preserve">
+    <value>Supplier Orders</value>
   </data>
 </root>

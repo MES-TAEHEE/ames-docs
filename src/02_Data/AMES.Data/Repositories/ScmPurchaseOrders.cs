@@ -276,7 +276,7 @@ public sealed partial class ScmRepository
             order.DataIssue is not null ||
             order.Ordered.Year < 1900 || order.Due < order.Ordered || order.Lines.Count == 0 ||
             order.Lines.Select(x => x.Id).Distinct().Count() != order.Lines.Count || order.Lines.Any(x => x.Id <= 0 ||
-                !MasterDataRepository.IsQuantityUnit(x.Unit) || x.Quantity <= 0 || x.Quantity > 999999999.999m || decimal.Round(x.Quantity,3) != x.Quantity ||
+                !MasterDataRepository.IsQuantityUnit(x.Unit) || x.Quantity <= 0 || x.Quantity > 999999999.999m || decimal.Round(x.Quantity,string.Equals(x.Unit,"KG",StringComparison.OrdinalIgnoreCase)?6:3) != x.Quantity ||
                 x.Price < 0 || x.Price > 9999999999.9999m || decimal.Round(x.Price,4) != x.Price))
             throw new ArgumentException("Invalid order fields, quantity or price precision.");
     }

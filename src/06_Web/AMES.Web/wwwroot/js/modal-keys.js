@@ -54,7 +54,7 @@
         const path = window.location.pathname.toLowerCase();
         const portal = path === '/portal' || path.startsWith('/portal/');
         // Radzen handles its own dialog; do not also dismiss the page beneath it.
-        if (portal && Array.from(document.querySelectorAll('.rz-dialog')).some(visible)) return;
+        if (Array.from(document.querySelectorAll('.rz-dialog')).some(visible)) return;
         const modals = Array.from(document.querySelectorAll('.ames-modal')).filter(visible);
         if (!modals.length) {
             // Keyboard events inside an embedded print preview do not bubble to its parent.

@@ -51,6 +51,10 @@ public sealed class UomFormat(MasterDataRepository md, ILogger<UomFormat> logger
 
     public string Qty(decimal? value, string? unit, string empty = "—") => value is { } v ? Qty(v, unit) : empty;
 
+    public string ItemQty(decimal? value,string? unit,string? category)=>value is not { } qty?"—":
+        string.Equals(category,"RESIN",StringComparison.OrdinalIgnoreCase)&&string.Equals(unit,"KG",StringComparison.OrdinalIgnoreCase)
+            ?decimal.Truncate(qty).ToString("#,##0"):Qty(qty,unit);
+
     /// <summary>"수량 기호" — 자릿수는 단위 코드로, 뒤에 붙는 단위는 기호(<see cref="Sym"/>)로 보인다.</summary>
     public string QtyUnit(decimal value, string? unit)
     {
