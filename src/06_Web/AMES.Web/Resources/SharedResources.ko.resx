@@ -14542,4 +14542,9 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.Label.NoPrinters" xml:space="preserve"><value>선택한 연결 방식에 해당하는 프린터가 없습니다.</value></data>
   <data name="SCM.Plan.IncomingQty" xml:space="preserve"><value>입고 예정 수량</value></data>
   <data name="SCM.Plan.IncomingOrders" xml:space="preserve"><value>입고 예정 발주</value></data>
+  <data name="SCM.Plan.RequirementBreakdown" xml:space="preserve"><value>계획 소요량 상세</value></data>
+  <data name="SCM.Plan.PlanPeriod" xml:space="preserve"><value>계획 기간</value></data>
+  <data name="SCM.Plan.MaterialPerUnit" xml:space="preserve"><value>제품당 자재 소요</value></data>
+  <data name="SCM.Plan.SupplyPlanQty" xml:space="preserve"><value>공급계획 잔량</value></data>
+  <data name="SCM.Plan.BomPerUnitHelp" xml:space="preserve"><value>승인된 BOM의 불량률과 하위 구성품을 반영한 제품당 자재 소요량입니다.</value></data>
 </root>

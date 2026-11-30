@@ -59,7 +59,7 @@
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="ItemNo" Title='@L["Col.ItemNo"]' Width="165px" MinWidth="130px"><Template Context="r"><span class="code">@r.ItemNo</span></Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="ItemName" Title='@L["Col.ItemName"]' MinWidth="160px"><Template Context="r"><span class="purchase-plan-name" title="@r.ItemName">@r.ItemName</span></Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Title='@L["Scm.Text.Unit"]' Width="65px" MinWidth="60px" TextAlign="TextAlign.Center"><Template Context="r">@UomFmt.Sym(r.Data.Unit)</Template></RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="MaterialLine" Property="Required" Title='@L["SCM.Plan.PlanRequired"]' Width="125px" MinWidth="105px" TextAlign="TextAlign.Right"><HeaderTemplate><span title='@L["SCM.Plan.RequiredHelp"]'>@L["SCM.Plan.PlanRequired"]</span></HeaderTemplate><Template Context="r">@r.Required.ToString("#,##0.###")</Template></RadzenDataGridColumn>
+                                <RadzenDataGridColumn TItem="MaterialLine" Property="Required" Title='@L["SCM.Plan.PlanRequired"]' Width="125px" MinWidth="105px" TextAlign="TextAlign.Right"><HeaderTemplate><span title='@L["SCM.Plan.RequiredHelp"]'>@L["SCM.Plan.PlanRequired"]</span></HeaderTemplate><Template Context="r"><RadzenButton Text='@r.Required.ToString("#,##0.###")' Click="()=>OpenRequirement(r)" Disabled="@(_busy||_loading)" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.ExtraSmall" class="ames-rz-btn" /></Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="Stock" Title='@L["SCM.Plan.CurrentQty"]' Width="110px" MinWidth="100px" TextAlign="TextAlign.Right" FormatString="{0:#,##0.###}" />
                                 <RadzenDataGridColumn TItem="MaterialLine" Title='@L["SCM.Plan.IncomingQty"]' Width="145px" MinWidth="120px" TextAlign="TextAlign.Right" Sortable="false"><Template Context="r">
                                     @if(r.Data.IncomingOrders.Count>0)
@@ -146,6 +146,15 @@
         if(_activeTab==1 && _settingsGrid is not null)await _settingsGrid.FirstPage();
     }
     async Task ChangeCustomer(){if(!_busy&&!_loading){await Load();await ApplyFilter();}}
+    async Task OpenRequirement(MaterialLine row)
+    {
+        if(_plan is null||_busy||_loading)return;
+        await Dialog.OpenAsync<PurchaseRequirementDialog>(L["SCM.Plan.RequirementBreakdown"],new()
+        {
+            {"Material",row.Data},{"From",_plan.From},
+            {"Products",_plan.Products.Where(p=>p.Materials.Any(m=>string.Equals(m.ItemNo,row.ItemNo,StringComparison.OrdinalIgnoreCase))).ToList()}
+        },new DialogOptions{Width="96vw",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
+    }
     string IncomingText(MaterialLine row)=>string.Join(" · ",row.Data.IncomingOrders.GroupBy(p=>p.Unit,StringComparer.OrdinalIgnoreCase)
         .Select(g=>UomFmt.QtyUnit(g.Sum(p=>p.Remaining),g.Key)));
     async Task OpenIncoming(MaterialLine row)

@@ -14,11 +14,14 @@ public sealed partial class ScmRepository
         public List<PurchasePlanCalculator.DailyDemand> Daily {get;init;}=[];
     }
     public sealed record PurchasePlanComponent(string ItemNo,decimal RequiredQty);
+    public sealed record PurchasePlanRequirementSource(string ProductNo,string CustomerId,int CoverageWeeks,DateTime Date,
+        decimal PlannedQty,decimal RequiredQty);
     public sealed record PurchasePlanMaterial(string ItemNo,string ItemName,string Unit,decimal RequiredQty,decimal StockQty,
         decimal ShortageQty,decimal MinimumOrderQty,decimal UnitCost,bool Purchasable)
     {
         public List<PurchasePlanCalculator.DailyDemand> Daily {get;init;}=[];
         public List<PurchaseIncomingOrder> IncomingOrders {get;init;}=[];
+        public List<PurchasePlanRequirementSource> RequirementSources {get;init;}=[];
     }
     public sealed record PurchaseIncomingOrder(string ItemNo,string Number,int Line,string Vendor,string VendorName,string Unit,
         decimal Ordered,decimal Received,DateTime? Due)
@@ -116,6 +119,7 @@ public sealed partial class ScmRepository
             };
         }).ToList();
         var requirements=result.Materials.ToDictionary(m=>m.ItemNo,StringComparer.OrdinalIgnoreCase);
+        var demandById=orders.ToDictionary(o=>o.SoId);
         var incoming=new List<PurchaseIncomingOrder>();
         using(var cmd=new SqlCommand(PurchaseIncomingSql,c))
         {
@@ -136,6 +140,12 @@ public sealed partial class ScmRepository
                 item.Active && MasterDataRepository.IsQuantityUnit(item.Unit))
             {
                 IncomingOrders=incomingByItem[itemNo].ToList(),
+                RequirementSources=(requirements.GetValueOrDefault(itemNo)?.Wos??[]).Select(w=>
+                {
+                    var source=demandById[w.WoId];
+                    return new PurchasePlanRequirementSource(source.ItemNo,source.CustomerId,weeks.GetValueOrDefault(source.ItemNo,3),
+                        source.DueDate.Date,source.Quantity,w.Qty);
+                }).ToList(),
                 Daily=(requirements.GetValueOrDefault(itemNo)?.Wos??[]).GroupBy(w=>w.DueDate!.Value.Date)
                     .OrderBy(g=>g.Key).Select(g=>new PurchasePlanCalculator.DailyDemand(g.Key,g.Sum(w=>w.Qty))).ToList()
             };

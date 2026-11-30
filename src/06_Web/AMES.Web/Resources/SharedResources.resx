@@ -14542,4 +14542,9 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.Label.NoPrinters" xml:space="preserve"><value>No printers were found for this connection type.</value></data>
   <data name="SCM.Plan.IncomingQty" xml:space="preserve"><value>Incoming Qty</value></data>
   <data name="SCM.Plan.IncomingOrders" xml:space="preserve"><value>Incoming Purchase Orders</value></data>
+  <data name="SCM.Plan.RequirementBreakdown" xml:space="preserve"><value>Plan Required Details</value></data>
+  <data name="SCM.Plan.PlanPeriod" xml:space="preserve"><value>Plan Period</value></data>
+  <data name="SCM.Plan.MaterialPerUnit" xml:space="preserve"><value>Material / Product</value></data>
+  <data name="SCM.Plan.SupplyPlanQty" xml:space="preserve"><value>Supply Remaining</value></data>
+  <data name="SCM.Plan.BomPerUnitHelp" xml:space="preserve"><value>Approved BOM usage per product, including scrap and nested components.</value></data>
 </root>

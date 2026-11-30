@@ -65,6 +65,13 @@ public sealed class ScmPurchasePlanTests
             Assert.Equal(16m,material.Daily.Single(d=>d.Date==new DateTime(2026,11,29)).RequiredQty);
             Assert.Equal(12m,Assert.Single(plan.Products.Single(p=>p.ItemNo=="B").Materials).RequiredQty);
             Assert.Equal(38m,material.Daily.Sum(d=>d.RequiredQty));
+            Assert.Equal(material.RequiredQty,material.RequirementSources.Sum(s=>s.RequiredQty));
+            Assert.Equal(3,material.RequirementSources.Count);
+            Assert.All(material.RequirementSources.Where(s=>s.ProductNo=="A"),s=>Assert.Equal(3,s.CoverageWeeks));
+            Assert.All(material.RequirementSources.Where(s=>s.ProductNo=="B"),s=>Assert.Equal(1,s.CoverageWeeks));
+            Assert.Equal(13m,material.RequirementSources.Where(s=>s.ProductNo=="A").Sum(s=>s.PlannedQty));
+            Assert.Equal(26m,material.RequirementSources.Where(s=>s.ProductNo=="A").Sum(s=>s.RequiredQty));
+            foreach(var day in material.Daily)Assert.Equal(day.RequiredQty,material.RequirementSources.Where(s=>s.Date==day.Date).Sum(s=>s.RequiredQty));
             Assert.Equal(new[]{"GEO","SAV"},plan.Customers);
             var geo=repo.GetPurchasePlan(new DateTime(2026,11,29),"GEO");
             Assert.Equal("A",Assert.Single(geo.Products).ItemNo);
