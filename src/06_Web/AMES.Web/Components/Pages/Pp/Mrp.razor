@@ -16,7 +16,7 @@
 @inject UomFormat UomFmt
 
 <PageTitle>PP-005 @L["PP.Mrp.Title"] · AMES</PageTitle>
-<AmesPageHeader Code="PP-005" TitleKey="PP.Mrp.Title" />
+<AmesPageHeader Code="PP-005" TitleKey="PP.Mrp.Title" Suffix="(Material Requirements Planning)" />
 
 <div class="ames-page-fill">
 @* 보기 전환 — 자재 현황(실행 스냅샷) / 기간별 현황(지금 데이터로 일·주·월, 11-27) *@
@@ -26,23 +26,26 @@
     <button type="button" class="ames-tab @(_viewMode == "order" ? "on" : "")" @onclick='() => _viewMode = "order"'>@L["PP.Mrp.View.PeriodOrder"] (Jin)</button>
     @* 비교용(11-29) — Young 의 SCM 구매계획(SCM-001 「신규 발주」 팝업)을 같은 화면에서 탭으로 연다. 결정 뒤 정리 *@
     <button type="button" class="ames-tab @(_viewMode == "young" ? "on" : "")" @onclick="OpenYoungPlan">@L["SCM.Plan.Title"] (Young)</button>
+    @* 작업 결과 알림 — 탭 줄 오른쪽 끝(화면 구조를 밀지 않는다, 11-30). 기간별 탭의 알림도 여기로 받는다 *@
+    <div class="ames-tabstrip-end">
+        @if (!string.IsNullOrEmpty(_msg))
+        {
+            <span class="@(_isErr ? "ames-tab-msg bad" : "ames-tab-msg ok")" title="@_msg">@_msg</span>
+        }
+    </div>
 </div>
 
 @* 「기간별 현황 (행)」 탭은 11-30 사용자 요청으로 뺐다(MrpTimelinePanel 컴포넌트는 남겨 둠) *@
 @if (_viewMode == "pivot")
 {
-    <MrpTimelinePivotPanel />
+    <MrpTimelinePivotPanel Notify="PanelMsg" />
 }
 else if (_viewMode == "order")
 {
-    <MrpTimelinePivotPanel OrderMode="true" />
+    <MrpTimelinePivotPanel OrderMode="true" Notify="PanelMsg" />
 }
 else if (_viewMode == "young")
 {
-    if (!string.IsNullOrEmpty(_msg))
-    {
-        <RadzenAlert AlertStyle="@(_isErr ? AlertStyle.Danger : AlertStyle.Success)" Variant="Variant.Flat" AllowClose="false">@_msg</RadzenAlert>
-    }
     <div class="ames-card ames-card-fill">
         <div class="ames-card-h">▼ @L["SCM.Plan.Title"] (Young)</div>
         <div class="dim" style="padding:8px 0;">SCM-001 발주 관리 「신규 발주」의 구매계획 화면을 그대로 띄웁니다. 여기서 저장하면 실제로 발주가 만들어집니다.</div>
@@ -55,10 +58,6 @@ else if (_viewMode == "young")
 }
 else
 {
-if (!string.IsNullOrEmpty(_msg))
-{
-    <RadzenAlert AlertStyle="@(_isErr ? AlertStyle.Danger : AlertStyle.Success)" Variant="Variant.Flat" AllowClose="false">@_msg</RadzenAlert>
-}
 
 @* ── KPI strip ──────────────────────────────────────────────────── *@
 <div class="ames-kpis">
@@ -609,11 +608,18 @@ else
         ShowMsg(string.Format(L["PP.Mrp.Ok.Exported"].Value, _rows.Count), false);
     }
 
+    int _msgSeq;
+
+    /// <summary>탭 줄 오른쪽 끝 알림 — 성공 4초, 오류 8초 뒤 사라진다. 새 알림이 오면 앞 알림의 타이머는 무시.</summary>
     void ShowMsg(string msg, bool isErr)
     {
         _msg = msg; _isErr = isErr;
-        _ = Task.Delay(4000).ContinueWith(_ => { _msg = ""; InvokeAsync(StateHasChanged); });
+        var seq = ++_msgSeq;
+        _ = Task.Delay(isErr ? 8000 : 4000).ContinueWith(_ => InvokeAsync(() => { if (seq == _msgSeq) { _msg = ""; StateHasChanged(); } }));
     }
+
+    /// <summary>기간별 탭(MrpTimelinePivotPanel)이 보내는 알림 — 자식 이벤트라 이 화면을 다시 그린다.</summary>
+    void PanelMsg(string msg, bool isErr) { ShowMsg(msg, isErr); _ = InvokeAsync(StateHasChanged); }
 
     // ── 표시 헬퍼 ─────────────────────────────────────────────────────
     // 자재 수량은 그 자재의 단위 자릿수로, 단위가 섞이거나 모르는 값(WO 수량·선택 합계)은 단위 없이 필요한 자릿수만
