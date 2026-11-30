@@ -69,7 +69,7 @@
             <span class="dim">~</span>
             <RadzenDatePicker NavigationMode="DatePickerNavigationMode.DropDown" TValue="DateTime" Name="DatePickerTo" @bind-Value="_fTo" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px;" />
             <RadzenLabel Text="@L["Col.Customer"]" Component="DropDownCustomer" />
-            <RadzenDropDown AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Name="DropDownCustomer" @bind-Value="_fCustomer" Data="@CustomerFilterOptions" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Filter.All"]" AllowClear="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:300px;" />
+            <RadzenDropDown AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Name="DropDownCustomer" @bind-Value="_fCustomer" Data="@CustomerFilterOptions" TextProperty="Text" ValueProperty="Value" PopupStyle="width:max-content;max-width:90vw;white-space:nowrap;" Placeholder="@L["Filter.All"]" AllowClear="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:300px;" />
 
             <RadzenButton Text="@L["Btn.Search"]" Icon="search" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click="@Reload" class="ames-rz-btn" />
             <RadzenButton Text="@L["RPT.OnTime.Btn.Print"]" Icon="print" ButtonStyle="ButtonStyle.Dark" Size="ButtonSize.Small" Click="@Print" class="ames-rz-btn" />
@@ -163,7 +163,7 @@
                 <FooterTemplate><b>@L["RPT.OnTime.Total"]</b></FooterTemplate>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="ItemAgg" Property="CustomerId" Title="@L["Col.Customer"]" Width="320px" MinWidth="320px">
-                <Template Context="r"><span class="code">@r.CustomerId</span><span class="dim" style="font-size:.85em;margin-left:6px;">@CustomerName(r.CustomerId)</span></Template>
+                <Template Context="r"><span style="white-space:nowrap;">@CustomerText(r.CustomerId)</span></Template>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="ItemAgg" Property="Deliveries" Title="@L["RPT.OnTime.Col.Deliveries"]" TextAlign="TextAlign.Right" Width="120px" MinWidth="120px">
                 <Template Context="r"><span class="code">@r.Deliveries</span></Template>
@@ -233,7 +233,7 @@
 
     IEnumerable<DropDownItem> CustomerFilterOptions => _customers
         .Where(c => c.Status is null || c.Status.Equals("ACTIVE", StringComparison.OrdinalIgnoreCase))
-        .Select(c => new DropDownItem { Value = c.CustomerID, Text = $"[{c.CustomerID}] {MasterDataRepository.LocalName(c.CustomerName, c.CustomerNameEn)}".TrimEnd() });
+        .Select(c => new DropDownItem { Value = c.CustomerID, Text = c.Label });
 
     // ── KPI — PP-OTD(Delivery) 와 같은 정의: 지연 = 미출하 + 요청납기 경과, 나머지는 준수 ──
     int      LateCount   => _rows.Count(r => r.IsLate);
@@ -309,8 +309,8 @@
     // ── 표시 헬퍼 ─────────────────────────────────────────────────────
     string CustomerName(string id) =>
         _customers.FirstOrDefault(c => c.CustomerID == id || c.CustomerCode == id) is { } c ? MasterDataRepository.LocalName(c.CustomerName, c.CustomerNameEn) : "";
-    string CustomerLabel(string id) => CustomerName(id) is { Length: > 0 } nm ? nm : id;
-    string CustomerText(string id)  => CustomerName(id) is { Length: > 0 } nm ? $"[{id}] {nm}" : $"[{id}]";
+    string CustomerLabel(string id) => CustomerText(id);
+    string CustomerText(string id)  => MasterDataRepository.CustomerLabel(_customers, id);   // 「코드 - 이름」(11-30)
 
     static string Pct(decimal? v) => v is { } x ? $"{x:0.0}%" : "—";
     // 등급 임계는 히트맵 범례와 동일: ≥98 우수 / ≥96 양호 / ≥92 주의 / 그 외 미달
@@ -334,7 +334,7 @@
         var data = new List<IReadOnlyList<object?>>();
         foreach (var h in _heat)
         {
-            var row = new List<object?> { CustomerText(h.CustomerId) };   // 엑셀은 품목 표와 같은 [ID] 고객명(10-28)
+            var row = new List<object?> { CustomerText(h.CustomerId) };   // 엑셀은 품목 표와 같은 「코드 - 이름」
             row.AddRange(_months.Select(m => (object?)(h.ByMonth.TryGetValue(m, out var v) && v is { } x ? Math.Round(x, 1) : null)));
             row.Add(h.Avg is { } a ? Math.Round(a, 1) : null);
             data.Add(row);

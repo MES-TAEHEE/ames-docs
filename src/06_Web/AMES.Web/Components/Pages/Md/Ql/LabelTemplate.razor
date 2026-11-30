@@ -89,7 +89,7 @@
                 </Template>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="MasterDataRepository.LabelTemplateRow" Property="CustomerID" Title="@L["Col.Customer"]" TextAlign="TextAlign.Center" Width="150px" MinWidth="150px">
-                <Template Context="r"><span class="dim">@CustomerName(r.CustomerID)</span></Template>
+                <Template Context="r"><span class="dim" style="white-space:nowrap;">@CustomerName(r.CustomerID)</span></Template>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="MasterDataRepository.LabelTemplateRow" Property="Version" Title="@L["Col.Version"]" TextAlign="TextAlign.Right" Width="100px" MinWidth="100px">
                 <Template Context="r">@(r.Version?.ToString() ?? "—")</Template>
@@ -145,7 +145,7 @@
                 </RadzenColumn>
                 <RadzenColumn Size="6">
                     <RadzenLabel Text="@L["Col.Customer"]" />
-                    <RadzenDropDown AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" AllowClear="true" @bind-Value="_f.CustomerID" Data="@CustomerOptions" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Opt.Select"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+                    <RadzenDropDown AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" AllowClear="true" @bind-Value="_f.CustomerID" Data="@CustomerOptions" TextProperty="Text" ValueProperty="Value" PopupStyle="width:max-content;max-width:90vw;white-space:nowrap;" Placeholder="@L["Opt.Select"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
                 </RadzenColumn>
             </RadzenRow>
 
@@ -213,7 +213,7 @@
                 </RadzenColumn>
                 <RadzenColumn Size="6">
                     <RadzenLabel Text="@L["Col.Customer"]" />
-                    <RadzenDropDown AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" AllowClear="true" @bind-Value="_f.CustomerID" Data="@CustomerOptions" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Opt.Select"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+                    <RadzenDropDown AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" AllowClear="true" @bind-Value="_f.CustomerID" Data="@CustomerOptions" TextProperty="Text" ValueProperty="Value" PopupStyle="width:max-content;max-width:90vw;white-space:nowrap;" Placeholder="@L["Opt.Select"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
                 </RadzenColumn>
             </RadzenRow>
 
@@ -300,14 +300,12 @@
     IEnumerable<DropDownItem> CustomerOptions => _customers
         .Where(c => !string.Equals(c.Status, "INACTIVE", StringComparison.OrdinalIgnoreCase))
         .Select(c => new DropDownItem { Value = c.CustomerID, Text = CustomerText(c) });
-    static string CustomerText(MasterDataRepository.CustomerRow c)
-    { var nm = MasterDataRepository.LocalName(c.CustomerName, c.CustomerNameEn); return string.IsNullOrEmpty(nm) ? c.CustomerID : $"[{c.CustomerID}] {nm}"; }
-    // 목록 표시용: CustomerID → 고객명(다국어), 없으면 ID
+    static string CustomerText(MasterDataRepository.CustomerRow c) => c.Label;
+    // 목록 표시용: CustomerID → 「코드 - 이름」(다국어), 없으면 ID
     string CustomerName(string? id)
     {
         if (string.IsNullOrEmpty(id)) return "—";
-        var c = _customers.FirstOrDefault(x => x.CustomerID == id);
-        return c is null ? id : (MasterDataRepository.LocalName(c.CustomerName, c.CustomerNameEn) is { Length: > 0 } nm ? nm : id);
+        return MasterDataRepository.CustomerLabel(_customers, id);
     }
 
     protected override async Task OnInitializedAsync()

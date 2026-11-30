@@ -10,7 +10,7 @@
 
 <div style="display:flex;flex-direction:column;gap:6px;min-width:440px;">
     <label>① @L["PP.SupplyPlanImport.Api.Source"]</label>
-    <RadzenDropDown Data="_sources" TextProperty="Label" ValueProperty="Key"
+    <RadzenDropDown Data="_sources" TextProperty="Label" ValueProperty="Key" PopupStyle="width:max-content;max-width:90vw;white-space:nowrap;"
                     @bind-Value="_source" @bind-Value:after="LoadLastSync" Disabled="_busy"
                     Placeholder="—" Style="width:100%" />
     @if (_sources.Count == 0)
@@ -95,11 +95,12 @@
             // 선택지는 SW_DPSYNC_URL 의 활성 행 — URL·토큰은 화면에 내지 않는다
             var urls  = MD.ListCodeItems(DemandPlanConfig.GroupUrl);
             var names = MD.ListCodeItems(DemandPlanConfig.GroupSource);
+            var customers = MD.ListCustomers();
             _sources = urls
                 .Where(r => r.UseFlag && !string.IsNullOrWhiteSpace(r.CodeValue))
                 .Select(r => r.CodeValue!.Trim())
                 .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Select(k => new SourceOption(k, LabelOf(k, names, urls)))
+                .Select(k => new SourceOption(k, LabelOf(k, names, customers, urls)))
                 .ToList();
         }
         catch (Exception ex) { _modalErr = string.Format(L["Err.LoadFailed"].Value, ex.Message); }
@@ -108,10 +109,14 @@
         LoadLastSync();
     }
 
-    // 이름은 고객사 행(SW_DPSYNC_SOURCE)의 것이 사람이 알아보기 쉽다 — 없으면 URL 행 이름, 그것도 없으면 키만
-    static string LabelOf(string key, params List<MasterDataRepository.CodeItemRow>[] groups)
+    // 소스에 연결된 고객(SW_DPSYNC_SOURCE.Attribute1)의 「코드 - 이름」이 사람이 알아보기 쉽다(11-30 — 키 SEMS 는 옛 ID 라 보이지 않게).
+    // 고객이 없으면 「키 · 이름」(고객사 행 → URL 행 이름), 그것도 없으면 키만
+    static string LabelOf(string key, List<MasterDataRepository.CodeItemRow> sources, List<MasterDataRepository.CustomerRow> customers,
+                          List<MasterDataRepository.CodeItemRow> urls)
     {
-        var name = groups.SelectMany(g => g)
+        var cust = sources.FirstOrDefault(r => string.Equals(r.CodeValue?.Trim(), key, StringComparison.OrdinalIgnoreCase))?.Attribute1?.Trim();
+        if (!string.IsNullOrEmpty(cust)) return MasterDataRepository.CustomerLabel(customers, cust);
+        var name = new[] { sources, urls }.SelectMany(g => g)
             .Where(r => string.Equals(r.CodeValue?.Trim(), key, StringComparison.OrdinalIgnoreCase))
             .Select(MasterDataRepository.LocalName)
             .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n) && !n.Equals(key, StringComparison.OrdinalIgnoreCase));

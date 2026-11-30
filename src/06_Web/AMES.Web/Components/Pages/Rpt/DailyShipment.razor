@@ -22,7 +22,7 @@
         <span>▼ @L["RPT.DailyShipment.Detail.Title"] · @_rows.Count @L["Lbl.Items"]</span>
         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
             <RadzenDatePicker TValue="DateTime" @bind-Value="_date" DateFormat="@DateFmt.Date" NavigationMode="DatePickerNavigationMode.DropDown" InputSize="InputSize.Small" class="ames-rz-input" Disabled="@_loading" />
-            <RadzenDropDown TValue="string" @bind-Value="_customer" Data="@CustomerOptions" TextProperty="Text" ValueProperty="Value" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+            <RadzenDropDown TValue="string" @bind-Value="_customer" Data="@CustomerOptions" TextProperty="Text" ValueProperty="Value" PopupStyle="width:max-content;max-width:90vw;white-space:nowrap;" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
                             AllowClear="true" Placeholder='@L["Filter.All"]' InputSize="InputSize.Small" class="ames-rz-input" Style="width:260px" Disabled="@_loading" />
             <RadzenButton Text='@L["Btn.Search"]' Icon="search" Click="Reload" Disabled="@_loading" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
             <RadzenButton Text='@L["RPT.DailyShipment.Btn.Print"]' Icon="print" Click="Print" Disabled="@(_loading||_rows.Count==0)" Size="ButtonSize.Small" class="ames-rz-btn" />
@@ -35,7 +35,7 @@
         <Columns>
             <RadzenDataGridColumn TItem="RptRepository.ShipmentDetailRow" Property="ShipmentId" Title='@L["Shipment.Id"]' Width="110px" MinWidth="110px"><FooterTemplate><strong>@L["RPT.DailyShipment.Total"]</strong></FooterTemplate></RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="RptRepository.ShipmentDetailRow" Property="OutboundBarcode" Title='@L["Col.LotNo"]' />
-            <RadzenDataGridColumn TItem="RptRepository.ShipmentDetailRow" Property="CustomerId" Title='@L["Col.Customer"]'><Template Context="r">@r.CustomerId<div class="dim">@CustomerName(r.CustomerId)</div></Template></RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="RptRepository.ShipmentDetailRow" Property="CustomerId" Title='@L["Col.Customer"]'><Template Context="r"><span style="white-space:nowrap;">@MasterDataRepository.CustomerLabel(_customers, r.CustomerId)</span></Template></RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="RptRepository.ShipmentDetailRow" Property="PartNo" Title='@L["Col.PartNo"]'><Template Context="r">@r.PartNo<div class="dim">@MasterDataRepository.LocalName(r.PartName,r.PartNameEn)</div></Template></RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="RptRepository.ShipmentDetailRow" Property="Qty" Title='@L["RPT.DailyShipment.Kpi.ShippedQty"]' TextAlign="TextAlign.Right"><Template Context="r">@UomFmt.QtyUnit(r.Qty,r.Unit)</Template><FooterTemplate>@QuantityTotal(_rows)</FooterTemplate></RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="RptRepository.ShipmentDetailRow" Property="LocationNo" Title='@L["Shipment.FromLocation"]' />
@@ -73,8 +73,8 @@
     private string? _customer;
     private string? _error;
     private bool _loading;
-    IEnumerable<Option> CustomerOptions=>_customers.Select(c=>new Option(c.CustomerID,$"{c.CustomerID} · {MasterDataRepository.LocalName(c.CustomerName,c.CustomerNameEn)}"));
-    IEnumerable<CustomerTotal> CustomerTotals=>_rows.GroupBy(r=>r.CustomerId).Select(g=>new CustomerTotal($"{g.Key} · {CustomerName(g.Key)}",g.Select(r=>r.ShipmentId).Distinct().Count(),QuantityTotal(g)));
+    IEnumerable<Option> CustomerOptions=>_customers.Select(c=>new Option(c.CustomerID,c.Label));
+    IEnumerable<CustomerTotal> CustomerTotals=>_rows.GroupBy(r=>r.CustomerId).Select(g=>new CustomerTotal(MasterDataRepository.CustomerLabel(_customers,g.Key),g.Select(r=>r.ShipmentId).Distinct().Count(),QuantityTotal(g)));
     string QuantityTotal(IEnumerable<RptRepository.ShipmentDetailRow> rows)=>string.Join(" · ",rows.GroupBy(r=>r.Unit).Select(g=>UomFmt.QtyUnit(g.Sum(r=>r.Qty),g.Key))) is {Length:>0} value?value:"0";
     protected override async Task OnInitializedAsync()
     {

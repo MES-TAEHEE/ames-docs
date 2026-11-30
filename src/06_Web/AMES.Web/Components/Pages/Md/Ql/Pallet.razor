@@ -91,11 +91,11 @@
             <RadzenDataGridColumn TItem="MasterDataRepository.PalletRow" Property="PalletUse" Title="@L["MD.Pallet.Col.Use"]" TextAlign="TextAlign.Center" Width="130px" MinWidth="130px">
                 <Template Context="r"><span class="pill @(r.PalletUse == MasterDataRepository.PalletExternal ? "info" : "")">@UseName(r.PalletUse)</span></Template>
             </RadzenDataGridColumn>
-            <RadzenDataGridColumn TItem="MasterDataRepository.PalletRow" Property="CustomerName" Title="@L["MD.Pallet.Col.Customer"]" Width="280px" MinWidth="280px">
+            <RadzenDataGridColumn TItem="MasterDataRepository.PalletRow" Property="CustomerName" Title="@L["MD.Pallet.Col.Customer"]" Width="360px" MinWidth="280px">
                 <Template Context="r">
                     @if (r.PalletUse != MasterDataRepository.PalletExternal) { <span class="dim">—</span> }
                     else if (r.CustomerID is null) { <span class="pill ok">@L["MD.Pallet.Lbl.Shared"]</span> }
-                    else { <span style="display:block;max-width:184px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="@($"[{r.CustomerID}] {r.CustomerName}")">@(r.CustomerName ?? r.CustomerID)</span> }
+                    else { <span style="white-space:nowrap;" title="@MasterDataRepository.CustomerLabel(_customers, r.CustomerID)">@MasterDataRepository.CustomerLabel(_customers, r.CustomerID)</span> }
                 </Template>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="MasterDataRepository.PalletRow" Property="ShippedFlag" Title="@L["MD.Pallet.Col.Shipped"]" TextAlign="TextAlign.Center" Width="110px" MinWidth="110px">
@@ -108,10 +108,10 @@
             <RadzenDataGridColumn TItem="MasterDataRepository.PalletRow" Property="ShippedAt" Title="@L["MD.Pallet.Col.ShippedAt"]" TextAlign="TextAlign.Center" Width="160px" MinWidth="160px">
                 <Template Context="r"><span class="dim">@(r.ShippedAt?.ToString(DateFmt.DateTime) ?? "—")</span></Template>
             </RadzenDataGridColumn>
-            <RadzenDataGridColumn TItem="MasterDataRepository.PalletRow" Property="ShippedCustomerName" Title="@L["MD.Pallet.Col.ShippedCustomer"]" Width="200px" MinWidth="200px">
+            <RadzenDataGridColumn TItem="MasterDataRepository.PalletRow" Property="ShippedCustomerName" Title="@L["MD.Pallet.Col.ShippedCustomer"]" Width="360px" MinWidth="200px">
                 <Template Context="r">
                     @if (r.ShippedCustomerID is null) { <span class="dim">—</span> }
-                    else { <span style="display:block;max-width:184px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="@($"[{r.ShippedCustomerID}] {r.ShippedCustomerName}")">@(r.ShippedCustomerName ?? r.ShippedCustomerID)</span> }
+                    else { <span style="white-space:nowrap;" title="@MasterDataRepository.CustomerLabel(_customers, r.ShippedCustomerID)">@MasterDataRepository.CustomerLabel(_customers, r.ShippedCustomerID)</span> }
                 </Template>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="MasterDataRepository.PalletRow" Property="ReturnedAt" Title="@L["MD.Pallet.Col.ReturnedAt"]" TextAlign="TextAlign.Center" Width="160px" MinWidth="160px">
@@ -154,7 +154,7 @@
             <RadzenRow Gap="8px" Style="margin-top:6px;">
                 <RadzenColumn Size="12">
                     <RadzenLabel Text="@L["MD.Pallet.Col.Customer"]" Component="@(_modal == "create" ? "CreateDropDownCustomer" : "EditDropDownCustomer")" />
-                    <RadzenDropDown Name="@(_modal == "create" ? "CreateDropDownCustomer" : "EditDropDownCustomer")" @bind-Value="_f.CustomerID" Data="CustomerOptions" TextProperty="Text" ValueProperty="Value" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Disabled="@(_f.PalletUse != MasterDataRepository.PalletExternal)" Placeholder="@CustomerPlaceholder" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+                    <RadzenDropDown Name="@(_modal == "create" ? "CreateDropDownCustomer" : "EditDropDownCustomer")" @bind-Value="_f.CustomerID" Data="CustomerOptions" TextProperty="Text" ValueProperty="Value" PopupStyle="width:max-content;max-width:90vw;white-space:nowrap;" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Disabled="@(_f.PalletUse != MasterDataRepository.PalletExternal)" Placeholder="@CustomerPlaceholder" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
                 </RadzenColumn>
             </RadzenRow>
 
@@ -195,7 +195,7 @@
                 </RadzenColumn>
                 <RadzenColumn Size="6">
                     <RadzenLabel Text="@L["MD.Pallet.Col.Customer"]" Component="@(_modal == "create" ? "CreateDropDownCustomer" : "EditDropDownCustomer")" />
-                    <RadzenDropDown Name="@(_modal == "create" ? "CreateDropDownCustomer" : "EditDropDownCustomer")" @bind-Value="_f.CustomerID" Data="CustomerOptions" TextProperty="Text" ValueProperty="Value" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Disabled="@(_f.PalletUse != MasterDataRepository.PalletExternal)" Placeholder="@CustomerPlaceholder" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+                    <RadzenDropDown Name="@(_modal == "create" ? "CreateDropDownCustomer" : "EditDropDownCustomer")" @bind-Value="_f.CustomerID" Data="CustomerOptions" TextProperty="Text" ValueProperty="Value" PopupStyle="width:max-content;max-width:90vw;white-space:nowrap;" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Disabled="@(_f.PalletUse != MasterDataRepository.PalletExternal)" Placeholder="@CustomerPlaceholder" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
                 </RadzenColumn>
             </RadzenRow>
 
@@ -368,10 +368,10 @@
 
     IEnumerable<DropDownItem> UseOptions => _useItems.Where(u => u.UseFlag).Select(u => new DropDownItem { Value = u.CodeValue ?? "", Text = $"[{u.CodeValue}] {MasterDataRepository.LocalName(u)}" });
     IEnumerable<DropDownItem> CustomerOptions => _customers.Where(c => c.Status == "ACTIVE" || c.CustomerID == _f.CustomerID)
-        .Select(c => new DropDownItem { Value = c.CustomerID, Text = $"[{c.CustomerCode ?? c.CustomerID}] {c.CustomerName}" });
+        .Select(c => new DropDownItem { Value = c.CustomerID, Text = c.Label });
     IEnumerable<DropDownItem> CustomerFilterOptions => new[] { new DropDownItem { Value = SharedFilter, Text = L["MD.Pallet.Lbl.Shared"] } }
         .Concat(_customers.Where(c => _allRows.Any(r => r.CustomerID == c.CustomerID))
-            .Select(c => new DropDownItem { Value = c.CustomerID, Text = $"[{c.CustomerCode ?? c.CustomerID}] {c.CustomerName}" }));
+            .Select(c => new DropDownItem { Value = c.CustomerID, Text = c.Label }));
     IEnumerable<DropDownItem> ShippedOptions => new[]
     {
         new DropDownItem { Value = "Y", Text = L["MD.Pallet.Lbl.Shipped"] },

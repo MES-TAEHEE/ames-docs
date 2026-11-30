@@ -88,7 +88,7 @@
             <RadzenLabel Text="@L["PP.Aps.Lbl.Days"]" />
             <RadzenNumeric TValue="int" @bind-Value="_fDays" Min="1" Max="30" Step="1" ShowUpDown="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:80px" Disabled="@_busy" />
             <RadzenLabel Text="@L["PP.Aps.Lbl.Customer"]" />
-            <RadzenDropDown TValue="string" @bind-Value="_fCust" Data="@_custOpts" TextProperty="Text" ValueProperty="Value"
+            <RadzenDropDown TValue="string" @bind-Value="_fCust" Data="@_custOpts" TextProperty="Text" ValueProperty="Value" PopupStyle="width:max-content;max-width:90vw;white-space:nowrap;"
                             AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Placeholder="@L["Filter.All"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:220px" Disabled="@_busy" />
             <RadzenCheckBox TValue="bool" @bind-Value="_fOpen" Name="ApsChkOpen" Disabled="@_busy" />
             <RadzenLabel Text="@L["PP.Aps.Lbl.IncludeOpen"]" Component="ApsChkOpen" />
@@ -456,7 +456,7 @@ else
                 .Prepend(new DropDownItem { Value = ApsRepository.AllLines, Text = $"{L["PP.Aps.Line.All"]} [{TypeText(ApsRepository.LineTypeAssembly)}]" })
                 .ToList();
             _custOpts = MD.ListCustomers()
-                .Select(c => new DropDownItem { Value = c.CustomerID, Text = $"{c.CustomerID} · {c.CustomerName}" })
+                .Select(c => new DropDownItem { Value = c.CustomerID, Text = c.Label })
                 .ToList();
             try
             {

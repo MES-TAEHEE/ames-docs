@@ -94,7 +94,7 @@
             <span class="dim">~</span>
             <RadzenDatePicker NavigationMode="DatePickerNavigationMode.DropDown" TValue="DateTime" Name="DatePickerTo" @bind-Value="_fTo" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px;" />
             <RadzenLabel Text="@L["Col.Customer"]" Component="DropDownCustomer" />
-            <RadzenDropDown AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Name="DropDownCustomer" @bind-Value="_fCustomer" Data="@CustomerFilterOptions" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Filter.All"]" AllowClear="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:360px;" />
+            <RadzenDropDown AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Name="DropDownCustomer" @bind-Value="_fCustomer" Data="@CustomerFilterOptions" TextProperty="Text" ValueProperty="Value" PopupStyle="width:max-content;max-width:90vw;white-space:nowrap;" Placeholder="@L["Filter.All"]" AllowClear="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:360px;" />
             <RadzenLabel Text="@L["Col.Status"]" Component="DropDownStatus" />
             <RadzenDropDown Name="DropDownStatus" @bind-Value="_fStatus" Data="@StatusFilterOptions" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Filter.All"]" AllowClear="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px;" />
 
@@ -114,8 +114,7 @@
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="PpRepository.OtdRow" MinWidth="220px" Property="CustomerId" Title="@L["Col.Customer"]">
                 <Template Context="r">
-                    <span class="code">[@(r.CustomerId ?? "—")]</span>
-                    <span style="margin-left:4px;white-space:nowrap;">@CustomerName(r)</span>
+                    <span style="white-space:nowrap;">@(r.CustomerId is null ? "—" : MasterDataRepository.CustomerLabel(r.CustomerId, CustomerName(r)))</span>
                 </Template>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="PpRepository.OtdRow" MinWidth="200px" Property="ItemNo" Title="@L["Col.Item"]">
@@ -186,11 +185,11 @@
     string   _err = "";
 
     sealed class DropDownItem { public string Text { get; set; } = ""; public string Value { get; set; } = ""; }
-    // 고객 콤보 = MD_Customer 활성 고객 (Md/Ql/ShipmentDest 규약: "[ID] 명칭")
+    // 고객 콤보 = MD_Customer 활성 고객 — 「코드 - 이름」(11-30)
     IEnumerable<DropDownItem> CustomerFilterOptions => _customers.Select(c => new DropDownItem
     {
         Value = c.CustomerID,
-        Text  = $"[{c.CustomerID}] {MasterDataRepository.LocalName(c.CustomerName, c.CustomerNameEn)}".TrimEnd(),
+        Text  = c.Label,
     });
 
     string CustomerName(PpRepository.OtdRow r) =>

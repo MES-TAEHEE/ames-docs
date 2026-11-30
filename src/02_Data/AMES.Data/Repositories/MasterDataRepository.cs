@@ -1486,7 +1486,28 @@ public sealed class MasterDataRepository
         bool EDIFlag, string? CurrencyCode, string? Status,
         string? CreatedBy, DateTime? CreatedTS,
         string? ModifiedBy, DateTime? ModifiedTS,
-        bool SAPFlag);
+        bool SAPFlag)
+    {
+        /// <summary>화면 표시용 「코드 - 이름」(11-30 — 고객사는 어디서나 이 형식으로 보인다). 코드 = CustomerCode, 없으면 CustomerID.</summary>
+        public string Label => CustomerLabel(CustomerCode ?? CustomerID, LocalName(CustomerName, CustomerNameEn));
+    }
+
+    /// <summary>고객 「코드 - 이름」. 이름이 없거나 코드와 같으면 코드만.</summary>
+    public static string CustomerLabel(string? code, string? name)
+    {
+        code = code?.Trim(); name = name?.Trim();
+        if (string.IsNullOrEmpty(code)) return name ?? "";
+        return string.IsNullOrEmpty(name) || string.Equals(code, name, StringComparison.OrdinalIgnoreCase) ? code : $"{code} - {name}";
+    }
+
+    /// <summary>고객 ID(또는 코드)로 목록에서 찾아 「코드 - 이름」. 없으면 ID 그대로.</summary>
+    public static string CustomerLabel(IEnumerable<CustomerRow> customers, string? id)
+    {
+        if (string.IsNullOrEmpty(id)) return "";
+        var c = customers.FirstOrDefault(x => string.Equals(x.CustomerID, id, StringComparison.OrdinalIgnoreCase)
+                                            || string.Equals(x.CustomerCode, id, StringComparison.OrdinalIgnoreCase));
+        return c?.Label ?? id;
+    }
 
     public List<CustomerRow> ListCustomers(string? search = null)
     {
