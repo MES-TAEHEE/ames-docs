@@ -96,7 +96,7 @@
             _policies.TryGetValue(product.ItemNo,out var original);
             var policy=new ScmRepository.PurchasePolicy(product.ItemNo,original?.CoverageWeeks??1,original?.MinimumOrderQty??0,
                 original?.Version??"",date.Value.Date);
-            var version=await Task.Run(()=>Scm.SavePurchasePolicy(policy,_actor));
+            var version=await Task.Run(()=>Scm.SavePurchasePolicy(policy,_actor,saveMinimum:false));
             _policies[product.ItemNo]=policy with{Version=version};
             var qty=product.SupplyDaily.Where(d=>d.Date<=date.Value.Date).Sum(d=>d.RequiredQty);
             _plan.Products[_plan.Products.IndexOf(product)]=product with{Through=date.Value.Date,PlannedQty=qty,CustomQuantity=null};
@@ -115,7 +115,7 @@
             _policies.TryGetValue(product.ItemNo,out var original);
             var policy=new ScmRepository.PurchasePolicy(product.ItemNo,original?.CoverageWeeks??1,original?.MinimumOrderQty??0,
                 original?.Version??"",product.Through,quantity);
-            var version=await Task.Run(()=>Scm.SavePurchasePolicy(policy,_actor));
+            var version=await Task.Run(()=>Scm.SavePurchasePolicy(policy,_actor,saveMinimum:false));
             _policies[product.ItemNo]=policy with{Version=version};
             var calculated=product.SupplyDaily.Where(d=>d.Date<=product.Through).Sum(d=>d.RequiredQty);
             _plan.Products[_plan.Products.IndexOf(product)]=product with{PlannedQty=quantity??calculated,CustomQuantity=quantity};

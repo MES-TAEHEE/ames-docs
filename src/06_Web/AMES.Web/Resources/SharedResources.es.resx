@@ -14841,4 +14841,7 @@ Tardío = no enviado y con fecha vencida
   <data name="SCM.SupplierOrders.Registered" xml:space="preserve">
     <value>Registrado</value>
   </data>
+  <data name="MD.Items.PoMinStock" xml:space="preserve">
+    <value>PO MIN STOCK</value>
+  </data>
 </root>

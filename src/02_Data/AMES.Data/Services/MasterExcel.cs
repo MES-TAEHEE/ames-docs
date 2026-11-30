@@ -152,14 +152,14 @@ public static class ItemImport
         "ItemNo", "ItemName", "ItemType", "ItemCategory", "InjFlag", "CarType", "DefaultUOM", "RoutingType",
         "SafetyStock", "MinStock", "MaxStock", "UnitCost", "PGN", "ALC", "DrawingNo",
         "PalletQty", "MaxPalletQty", "ToteFlag", "ScanRequired", "IssueAddPct", "MrpAllowPct",
-        "ProcureType", "ActiveFlag",
+        "ProcureType", "ActiveFlag", "PoMinStock",
     ];
     public static readonly string[] RequiredKeys = ["ItemNo", "ItemName"];
 
     public sealed record Row(int Line, string ItemNo, string ItemName, string? ItemType, string? ItemCategory, bool InjFlag,
         string? CarType, string? DefaultUom, string? RoutingType, decimal? SafetyStock, decimal? MinStock, decimal? MaxStock,
         decimal? UnitCost, string? Pgn, string? Alc, string? DrawingNo, int? PalletQty, int? MaxPalletQty, bool ToteFlag,
-        bool ScanRequired, decimal? IssueAddPct, decimal? MrpAllowPct, string? ProcureType, bool ActiveFlag);
+        bool ScanRequired, decimal? IssueAddPct, decimal? MrpAllowPct, string? ProcureType, bool ActiveFlag,decimal PoMinStock=0);
 
     /// <summary>검사에 쓰는 마스터 — 코드는 사용 중인 것만, 카테고리는 코드 → 허용 유형(빈 집합 = 제한 없음).</summary>
     public sealed record Lookup(
@@ -212,10 +212,13 @@ public static class ItemImport
                 if (v is < 0 or > Repositories.MasterDataRepository.AllowancePctMax) { r.Problem(key, MasterExcel.Codes.OutOfRange, v.Value.ToString(CultureInfo.InvariantCulture)); return null; }
                 return v;
             }
+            var poMin=r.Decimal("PoMinStock")??0;
+            if(poMin is <0 or >999999999.999m || decimal.Round(poMin,6)!=poMin)
+                r.Problem("PoMinStock",MasterExcel.Codes.OutOfRange,poMin.ToString(CultureInfo.InvariantCulture));
             var row = new Row(r.Line, no ?? "", name ?? "", type, cat, r.Flag("InjFlag", false), r.Text("CarType"), uom, route,
                 r.Decimal("SafetyStock"), r.Decimal("MinStock"), r.Decimal("MaxStock"), r.Decimal("UnitCost"),
                 r.Text("PGN"), r.Text("ALC"), r.Text("DrawingNo"), r.Int("PalletQty"), r.Int("MaxPalletQty"), r.Flag("ToteFlag", false),
-                r.Flag("ScanRequired", false), Pct("IssueAddPct"), Pct("MrpAllowPct"), proc, r.Flag("ActiveFlag", true));
+                r.Flag("ScanRequired", false), Pct("IssueAddPct"), Pct("MrpAllowPct"), proc, r.Flag("ActiveFlag", true),poMin);
             if (problems.Count == before) fresh.Add(row);
         }
         return new Result(fresh, existing, problems);

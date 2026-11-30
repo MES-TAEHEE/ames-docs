@@ -316,7 +316,7 @@ public sealed class MasterDataRepository
                    RoutingType, MinStock, MaxStock, SafetyStock, UnitCost,
                    PGN, ALC, DrawingNo, PalletQty, MaxPalletQty, ToteFlag, ScanRequired,
                    ISNULL(ActiveFlag,1) AS ActiveFlag, IssueAddPct, MrpAllowPct, ProcureType, SAPFlag,
-                   CreatedBy, CreatedTS, ModifiedBy, ModifiedTS
+                   CreatedBy, CreatedTS, ModifiedBy, ModifiedTS, PoMinStock
             FROM   dbo.MD_Item
             """ + " WHERE 1=1" + (string.IsNullOrWhiteSpace(search) ? "" :
             " AND (ItemNo LIKE @S OR ItemName LIKE @S OR ItemCategory LIKE @S OR CarType LIKE @S OR PGN LIKE @S OR ALC LIKE @S)") +
@@ -354,7 +354,8 @@ public sealed class MasterDataRepository
             (bool)r["SAPFlag"],
             r["ProcureType"]   as string,
             r["IssueAddPct"]   is decimal ia ? ia : null,
-            r["MrpAllowPct"]   is decimal ma ? ma : null), p);
+            r["MrpAllowPct"]   is decimal ma ? ma : null,
+            r["PoMinStock"]    is decimal po ? po : 0), p);
     }
 
     public bool UpdateMaterialUnitCost(string itemNo, decimal unitCost, decimal? originalCost, string modifiedBy)
@@ -415,17 +416,18 @@ public sealed class MasterDataRepository
         decimal? unitCost, string? pgn, string? alc, string? drawingNo,
         int? palletQty, int? maxPalletQty, bool toteFlag,
         bool activeFlag, string createdBy, bool scanRequired = false, string? procureType = null,
-        decimal? issueAddPct = null, decimal? mrpAllowPct = null)
+        decimal? issueAddPct = null, decimal? mrpAllowPct = null, decimal? poMinStock = null)
     {
         ValidateQuantityUnit(defaultUom);
+        ValidatePoMinStock(poMinStock);
         Exec("""
             INSERT INTO dbo.MD_Item
                    (ItemNo,ItemName,ItemType,ItemCategory,InjFlag,CarType,DefaultUOM,
                     RoutingType,MinStock,MaxStock,SafetyStock,UnitCost,
-                    PGN,ALC,DrawingNo,PalletQty,MaxPalletQty,ToteFlag,ActiveFlag,CreatedBy,CreatedTS,ScanRequired,IssueAddPct,MrpAllowPct,ProcureType)
+                    PGN,ALC,DrawingNo,PalletQty,MaxPalletQty,ToteFlag,ActiveFlag,CreatedBy,CreatedTS,ScanRequired,IssueAddPct,MrpAllowPct,ProcureType,PoMinStock)
             VALUES (@No,@Name,@Type,@Cat,@Inj,@Car,@Uom,
                     @Route,@Min,@Max,@Safe,@Cost,
-                    @PGN,@ALC,@Draw,@Pallet,@MaxPallet,@Tote,@Active,@By,SYSDATETIME(),@BoxScan,@IssuePct,@MrpPct,@Proc)
+                    @PGN,@ALC,@Draw,@Pallet,@MaxPallet,@Tote,@Active,@By,SYSDATETIME(),@BoxScan,@IssuePct,@MrpPct,@Proc,@PoMin)
             """,
             ("@No", "MD_Item.ItemNo", itemNo),   ("@Name", "MD_Item.ItemName", itemName),
             ("@Type", "MD_Item.ItemType", itemType), ("@Cat", "MD_Item.ItemCategory", itemCategory), ("@Car", "MD_Item.CarType", carType),
@@ -438,7 +440,7 @@ public sealed class MasterDataRepository
             ("@By", "MD_Item.CreatedBy", createdBy), ("@BoxScan", "MD_Item.ScanRequired", scanRequired),
             ("@IssuePct", "MD_Item.IssueAddPct", NormalizeAllowancePct(issueAddPct, nameof(issueAddPct))),
             ("@MrpPct", "MD_Item.MrpAllowPct", NormalizeAllowancePct(mrpAllowPct, nameof(mrpAllowPct))),
-            ("@Proc", "MD_Item.ProcureType", NormalizeProcureType(procureType)));
+            ("@Proc", "MD_Item.ProcureType", NormalizeProcureType(procureType)), ("@PoMin", "MD_Item.PoMinStock", poMinStock??0));
     }
 
     // SAPFlag 는 쓰지 않는다(SAP 수신만 쓴다). procureType·두 비율이 null 이면 저장된 값을 그대로 둔다(값을 넘기지 않는 저장 경로가 지우지 않게)
@@ -450,12 +452,13 @@ public sealed class MasterDataRepository
         decimal? unitCost, string? pgn, string? alc, string? drawingNo,
         int? palletQty, int? maxPalletQty, bool toteFlag,
         bool activeFlag, string modifiedBy, bool scanRequired = false, string? procureType = null,
-        decimal? issueAddPct = null, decimal? mrpAllowPct = null)
+        decimal? issueAddPct = null, decimal? mrpAllowPct = null, decimal? poMinStock = null)
     {
         ValidateQuantityUnit(defaultUom);
+        ValidatePoMinStock(poMinStock);
         try { return UpdateItemCore(itemNo, itemName, itemType, itemCategory, injFlag, carType, defaultUom, routingType, minStock, maxStock, safetyStock,
                                     unitCost, pgn, alc, drawingNo, palletQty, maxPalletQty, toteFlag, activeFlag, modifiedBy, scanRequired,
-                                    procureType, issueAddPct, mrpAllowPct); }
+                                    procureType, issueAddPct, mrpAllowPct, poMinStock); }
         catch (SqlException ex) when (ex.Number == 51832) { throw new ItemUomLockedException(itemNo); }
     }
 
@@ -465,7 +468,7 @@ public sealed class MasterDataRepository
         decimal? unitCost, string? pgn, string? alc, string? drawingNo,
         int? palletQty, int? maxPalletQty, bool toteFlag,
         bool activeFlag, string modifiedBy, bool scanRequired, string? procureType,
-        decimal? issueAddPct, decimal? mrpAllowPct)
+        decimal? issueAddPct, decimal? mrpAllowPct, decimal? poMinStock)
     {
         return Convert.ToInt32(ExecScalar($"""
             SET NOCOUNT ON;
@@ -484,6 +487,7 @@ public sealed class MasterDataRepository
                    PalletQty=@Pallet, MaxPalletQty=@MaxPallet, ToteFlag=@Tote, ScanRequired=@BoxScan,
                    ActiveFlag=@Active, ProcureType=CASE WHEN @Proc IS NULL THEN ProcureType ELSE NULLIF(@Proc, '') END,
                    {(issueAddPct is null ? "" : "IssueAddPct=@IssuePct, ")}{(mrpAllowPct is null ? "" : "MrpAllowPct=@MrpPct, ")}
+                   {(poMinStock is null ? "" : "PoMinStock=@PoMin, ")}
                    ModifiedBy=@By, ModifiedTS=SYSDATETIME()
             WHERE  ItemNo=@No;
             DECLARE @BomLines int = 0;
@@ -507,7 +511,31 @@ public sealed class MasterDataRepository
             ("@By", "MD_Item.ModifiedBy", modifiedBy), ("@BoxScan", "MD_Item.ScanRequired", scanRequired),
             ("@Proc", "MD_Item.ProcureType", procureType is null ? null : NormalizeProcureType(procureType) ?? ""),
             ("@IssuePct", "MD_Item.IssueAddPct", NormalizeAllowancePct(issueAddPct, nameof(issueAddPct))),
-            ("@MrpPct", "MD_Item.MrpAllowPct", NormalizeAllowancePct(mrpAllowPct, nameof(mrpAllowPct)))));
+            ("@MrpPct", "MD_Item.MrpAllowPct", NormalizeAllowancePct(mrpAllowPct, nameof(mrpAllowPct))),
+            ("@PoMin", "MD_Item.PoMinStock", poMinStock)));
+    }
+
+    public static void ValidatePoMinStock(decimal? value)
+    {
+        if(value is <0 or >999999999.999m || value.HasValue && decimal.Round(value.Value,6)!=value.Value)
+            throw new ArgumentOutOfRangeException(nameof(value),"PO MIN STOCK must be nonnegative with up to six decimal places.");
+    }
+
+    public bool UpdateItemPoMinStock(string itemNo,decimal quantity,decimal original,string actor)
+    {
+        ValidatePoMinStock(quantity);
+        using var c=_factory.OpenConnection();
+        using var cmd=new SqlCommand("""
+            SET QUOTED_IDENTIFIER ON;
+            SET ANSI_NULLS ON;
+            UPDATE dbo.MD_Item SET PoMinStock=@Qty,ModifiedBy=@Actor,ModifiedTS=SYSDATETIME()
+            WHERE ItemNo=@Item AND PoMinStock=@Original AND ISNULL(ActiveFlag,1)=1;
+            """,c);
+        ColumnParams.Add(cmd,"@Qty","MD_Item.PoMinStock",quantity);
+        ColumnParams.Add(cmd,"@Original","MD_Item.PoMinStock",original);
+        ColumnParams.Add(cmd,"@Item","MD_Item.ItemNo",itemNo);
+        ColumnParams.Add(cmd,"@Actor","MD_Item.ModifiedBy",actor);
+        return cmd.ExecuteNonQuery()==1;
     }
 
     /// <summary>재고·실적이 있는 품목의 기본 단위를 바꾸려 했다(10-20).</summary>
@@ -1120,7 +1148,7 @@ public sealed class MasterDataRepository
         bool ActiveFlag,
         string? CreatedBy, DateTime? CreatedTS,
         string? ModifiedBy, DateTime? ModifiedTS, bool ScanRequired = false, bool SAPFlag = false, string? ProcureType = null,
-        decimal? IssueAddPct = null, decimal? MrpAllowPct = null);
+        decimal? IssueAddPct = null, decimal? MrpAllowPct = null, decimal PoMinStock = 0);
 
     public record CodeItemRow(
         string CodeID, string? GroupCode, string? CodeValue,

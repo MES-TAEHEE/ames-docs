@@ -62,7 +62,7 @@
                                 </Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="Shortage" Title='@L["SCM.Plan.ShortageQty"]' Width="120px" MinWidth="105px" TextAlign="TextAlign.Right"><HeaderTemplate><span title='@L["SCM.Plan.ShortageHelp"]'>@L["SCM.Plan.ShortageQty"]</span></HeaderTemplate><Template Context="r"><span class="@(r.Shortage>0?"purchase-plan-shortage":"")">@r.QuantityText(r.Shortage)</span></Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="Minimum" Title='@L["SCM.Plan.MinimumQty"]' Width="125px" MinWidth="110px" TextAlign="TextAlign.Right"><Template Context="r">
-                                    <RadzenNumeric @key='@($"Minimum-{r.ItemNo}")' TValue="decimal" Value="@(r.WholeQuantity?decimal.Truncate(r.Minimum):r.Minimum)" Change="@(v=>SavePolicy(r.ItemNo,null,v))" Min="0" Max="999999999.999m" Step="0.001" Format="@r.QuantityFormat" Disabled="@(_busy||_loading)" aria-label='@($"{L["SCM.Plan.MinimumQty"]} {r.ItemNo}")' InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" />
+                                    <RadzenNumeric @key='@($"Minimum-{r.ItemNo}")' TValue="decimal" Value="@(r.WholeQuantity?decimal.Truncate(r.Minimum):r.Minimum)" Change="@(v=>SaveMinimum(r,v))" Min="0" Max="999999999.999m" Step="0.001" Format="@r.QuantityFormat" Disabled="@(_busy||_loading)" aria-label='@($"{L["SCM.Plan.MinimumQty"]} {r.ItemNo}")' InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" />
                                 </Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Title='@L["SCM.Plan.OrderQty"]' Width="125px" MinWidth="110px" TextAlign="TextAlign.Right"><Template Context="r">
                                     @if(r.Data.Purchasable)
@@ -102,7 +102,6 @@
     RadzenDataGrid<MaterialLine>? _materialGrid;
     List<MaterialLine> _visibleLines=[];
     HashSet<string> _linkedItems=new(StringComparer.OrdinalIgnoreCase);
-    Dictionary<string,ScmRepository.PurchasePolicy> _policies=new(StringComparer.OrdinalIgnoreCase);
     bool _loading=true,_busy,_shortageOnly;
     string _customer="",_vendor="",_search="",_error="",_actor="",_destination="EOS · WH-01";
     DateTime _due=DbClock.Today.AddDays(7);
@@ -152,8 +151,7 @@
         _loading=true;_error="";
         try
         {
-            var data=await Task.Run(()=>(Policies:Scm.ListPurchasePolicies(),Plan:Scm.GetPurchasePlan(DbClock.Today,_customer),Vendors:MD.ListVendors(),Links:Scm.ListItemVendors(),Customers:MD.ListCustomers()));
-            _policies=data.Policies.ToDictionary(p=>p.ItemNo,StringComparer.OrdinalIgnoreCase);
+            var data=await Task.Run(()=>(Plan:Scm.GetPurchasePlan(DbClock.Today,_customer),Vendors:MD.ListVendors(),Links:Scm.ListItemVendors(),Customers:MD.ListCustomers()));
             _plan=data.Plan;
             _customers=[new("",L["SCM.Plan.AllCustomers"]),.._plan.Customers.Select(id=>
             {
@@ -186,20 +184,19 @@
         return decimal.Ceiling(qty*factor)/factor;
     }
     async Task Close(){if(!_busy)await Closed.InvokeAsync();}
-    async Task SavePolicy(string item,int? weeks,decimal? minimum)
+    async Task SaveMinimum(MaterialLine row,decimal minimum)
     {
-        if(_busy||_loading)return;
+        if(_busy||_loading||minimum==row.Minimum)return;
         _busy=true;_error="";
         try
         {
             if(!await Permissions.RecheckEditAsync(Authentication,AccessHref)){_error=L["WH.Picking.Err.NoPermission"];return;}
-            _policies.TryGetValue(item,out var original);
-            var policy=new ScmRepository.PurchasePolicy(item,weeks??original?.CoverageWeeks??1,minimum??original?.MinimumOrderQty??0,original?.Version??"",original?.CoverageThrough,original?.CoverageQuantity);
-            var version=await Task.Run(()=>Scm.SavePurchasePolicy(policy,_actor));
-            Audit.Updated("SCM-001","SCM_PurchasePolicy",item,original,policy with{Version=version});
-            await Load(preserveQuantities:weeks is null);
+            var saved=await Task.Run(()=>MD.UpdateItemPoMinStock(row.ItemNo,minimum,row.Minimum,_actor));
+            if(!saved){_error=L["SCM.Plan.SettingsChanged"];return;}
+            Audit.Updated("SCM-001","MD_Item",row.ItemNo,new{PoMinStock=row.Minimum},new{PoMinStock=minimum});
+            await Load(preserveQuantities:true);
         }
-        catch(Exception ex){Logger.LogError(ex,"Purchase settings save failed");_error=L["SCM.Plan.SettingsSaveFailed"];}
+        catch(Exception ex){Logger.LogError(ex,"Purchase minimum save failed");_error=L["SCM.Plan.SettingsSaveFailed"];}
         finally{_busy=false;}
     }
     async Task Save()

@@ -70,15 +70,17 @@ Plan Required 수량을 누르면 제품·고객별 적용 주수와 기간, 제
 - `SCM_PurchasePolicy.CoverageThrough` is nullable; apply `dist/migrate_scm_purchase_coverage_date.sql` before saving exact dates. Legacy week/minimum settings remain readable and minimum changes retain the selected date. Purchase BOM calculations and Plan Required detail periods use the same end date.
 - Plan Required and Incoming detail dialogs use the Radzen header X only. The shared Escape handler defers to a visible Radzen dialog on SCM as well as Portal, preserving the purchase editor underneath.
 
+### Purchasing quantities and Resin KG (2026-11-30)
+
+- Incoming Qty is a single `Not Shipped / Shipped / Received` cell (red / blue / green). Shipment balance comes from non-cancelled SCM delivery lines; receipts are not counted twice. Received/Complete POs remain visible in this breakdown. The purchase shortage formula still deducts current stock only.
 - CoverageQuantity is an optional per-product override. It changes purchase BOM demand without updating customer supply-plan rows, allocates quantities over the selected source dates/customers, and creates a planning-only demand when no source plan exists. Changing the coverage date or using the reset icon restores the calculated total. Minimum-order edits retain this override.
-
-### Resin KG quantities (2026-11-30)
-
 - Resin KG quantity displays drop the fractional part; stored quantities are retained. Selecting RESIN for a new editable item defaults its UOM to KG. Existing EA/FT Resin items require a weight conversion rule and are excluded from g-to-kg conversion.
 - Apply `migrate_scm_purchase_coverage_quantity.sql` for overrides and `migrate_resin_kg_precision.sql` for exact kg quantities. The latter preserves dependent indexes and raises quantity precision by three places, including the three stock/history backflush procedures and kg rounding in the shared material-consumption rule. Its schema changes are transactional.
 - `convert_resin_g_to_kg.sql` is opt-in, preview-only by default, and is not in the rebuild sequence. It requires an exact server/database guard, a verified affected-row backup and a matching API. It divides mass by 1,000, multiplies per-unit prices by 1,000, rejects unknown references/unit mismatches/precision loss, and leaves original issued document snapshots unchanged. Apply the matching Web/API and the production client AMES.Data library before converting operating data.
 - 2026-11-30: applied precision changes and exact g-to-kg conversion to `172.29.3.21\MES / AMES` for 14 gram-based Resin items. All 358 affected rows were checked against the original values within the transaction; dependent index definitions were preserved. A separate connection confirmed zero G items, 15 KG items including the existing KG item, and unchanged EA/FT items. Backup and guarded value-restore SQL: `C:\Users\Young\Documents\AMES-Archives\Resin-KG-20261130-125534-Production`. Web/API and production-client deployment remain unverified; the database application does not establish that their precision fixes are deployed.
 
-### Supplier orders (2026-11-30)
+### Supplier orders and Item Master purchase minimum (2026-11-30)
 
 - Supplier Orders is a single Radzen grid grouped by supplier, expanded initially. There is no supplier sidebar. PO rows retain their exact PO-line-to-DLN links and open the delivery-note details on click; only lines with an unshipped balance are listed.
+- `MD_Item.PoMinStock` is the canonical purchase minimum, labeled `PO MIN STOCK` in the Item Master list, create/edit form and Excel template. Item Master and the PO editor both save this same value; purchasing calculations and below-minimum validation read it. It is separate from inventory `MinStock`. Coverage edits do not overwrite it. The legacy policy minimum remains for older schemas.
+- Applied `migrate_item_po_min_stock.sql` to the local clone and `172.29.3.21\MES / AMES`. The one-time migration copied all four local policy settings; the operating DB had no legacy policy table, so the new values default to zero. Inventory and existing item stock/unit/price fields were unchanged. Both runs verified idempotence. Operating backup: `C:\Users\Young\Documents\AMES-Archives\Item-PoMinStock-20261130-130701-Production`. Web deployment is separate.

@@ -115,6 +115,9 @@
             <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" Property="MinStock" Title="@L["Col.MinStock"]" TextAlign="TextAlign.Right" Width="120px" MinWidth="120px">
                 <Template Context="item">@UomFmt.ItemQty(item.MinStock, item.DefaultUOM, item.ItemCategory)</Template>
             </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" Property="PoMinStock" Title="@L["MD.Items.PoMinStock"]" TextAlign="TextAlign.Right" Width="150px" MinWidth="150px">
+                <Template Context="item">@UomFmt.ItemQty(item.PoMinStock, item.DefaultUOM, item.ItemCategory)</Template>
+            </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" Property="MaxStock" Title="@L["Col.MaxStock"]" TextAlign="TextAlign.Right" Width="120px" MinWidth="120px">
                 <Template Context="item">@UomFmt.ItemQty(item.MaxStock, item.DefaultUOM, item.ItemCategory)</Template>
             </RadzenDataGridColumn>
@@ -424,6 +427,7 @@
             Uom          = r.DefaultUOM ?? "",
             RoutingType  = r.RoutingType ?? "",
             MinStock     = r.MinStock ?? 0,
+            PoMinStock   = r.PoMinStock,
             MaxStock     = r.MaxStock ?? 0,
             SafetyStock  = r.SafetyStock ?? 0,
             UnitCost     = r.UnitCost ?? 0,
@@ -469,7 +473,7 @@
                 Nz(_f.MinStock), Nz(_f.MaxStock), Nz(_f.SafetyStock), Nz(_f.UnitCost),
                 N(_f.Pgn), N(_f.Alc), N(_f.DrawingNo),
                 _f.PalletQty, _f.ToteFlag ? null : _f.MaxPalletQty, _f.ToteFlag,
-                _f.ActiveFlag, _actor, _f.ScanRequired, N(_f.ProcureType), _f.IssueAddPct, _f.MrpAllowPct);
+                _f.ActiveFlag, _actor, _f.ScanRequired, N(_f.ProcureType), _f.IssueAddPct, _f.MrpAllowPct, _f.PoMinStock);
             Audit.Created("MD-003", "MD_Item", no, _f);
             CloseModal(); await ReloadRestorePage();
             ShowMsg(string.Format(L["MD.Items.Ok.Created"].Value, no), false);
@@ -493,7 +497,7 @@
                 Nz(_f.MinStock), Nz(_f.MaxStock), Nz(_f.SafetyStock), Nz(_f.UnitCost),
                 N(_f.Pgn), N(_f.Alc), N(_f.DrawingNo),
                 _f.PalletQty, _f.ToteFlag ? null : _f.MaxPalletQty, _f.ToteFlag,
-                _f.ActiveFlag, _actor, _f.ScanRequired, _f.ProcureType ?? "", _f.IssueAddPct ?? 0, _f.MrpAllowPct ?? 0);
+                _f.ActiveFlag, _actor, _f.ScanRequired, _f.ProcureType ?? "", _f.IssueAddPct ?? 0, _f.MrpAllowPct ?? 0, _f.PoMinStock);
             Audit.Updated("MD-003", "MD_Item", _f.ItemNo, _sel, _f);
             if (bomLines > 0)
                 Audit.Log("MD-003", "BOM_UOM_SYNC", "MD_Bom", _f.ItemNo, new { CompItemNo = _f.ItemNo, UOM = _sel?.DefaultUOM }, new { CompItemNo = _f.ItemNo, UOM = N(_f.Uom), Lines = bomLines });
@@ -590,17 +594,21 @@
         </RadzenRow>
 
         <RadzenRow Gap="8px" Style="margin-top:6px;">
-            <RadzenColumn Size="4">
+            <RadzenColumn Size="3">
                 <RadzenLabel Text="@L["MD.Items.Lbl.SafetyStock"]" />
                 <RadzenNumeric TValue="decimal" @bind-Value="_f.SafetyStock" Min="0" Step="0.0001" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
             </RadzenColumn>
-            <RadzenColumn Size="4">
+            <RadzenColumn Size="3">
                 <RadzenLabel Text="@L["MD.Items.Lbl.MinStock"]" />
                 <RadzenNumeric TValue="decimal" @bind-Value="_f.MinStock" Min="0" Step="0.0001" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
             </RadzenColumn>
-            <RadzenColumn Size="4">
+            <RadzenColumn Size="3">
                 <RadzenLabel Text="@L["MD.Items.Lbl.MaxStock"]" />
                 <RadzenNumeric TValue="decimal" @bind-Value="_f.MaxStock" Min="0" Step="0.0001" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+            </RadzenColumn>
+            <RadzenColumn Size="3">
+                <RadzenLabel Text="@L["MD.Items.PoMinStock"]" Component="ItemPoMinStock" />
+                <RadzenNumeric TValue="decimal" Name="ItemPoMinStock" @bind-Value="_f.PoMinStock" Min="0" Max="999999999.999m" Step="0.000001" Format="#,##0.######" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
             </RadzenColumn>
         </RadzenRow>
 
@@ -684,7 +692,7 @@
     {
         "ItemNo" => L["Col.ItemNo"], "ItemName" => L["Col.ItemName"], "ItemType" => L["Col.Type"], "ItemCategory" => L["Col.Category"],
         "InjFlag" => L["MD.Items.Col.Inj"], "CarType" => L["Col.CarType"], "DefaultUOM" => L["Col.Uom"], "RoutingType" => L["Col.Routing"],
-        "SafetyStock" => L["Col.Safety"], "MinStock" => L["Col.MinStock"], "MaxStock" => L["Col.MaxStock"], "UnitCost" => L["Col.UnitPrice"],
+        "SafetyStock" => L["Col.Safety"], "MinStock" => L["Col.MinStock"], "MaxStock" => L["Col.MaxStock"], "PoMinStock" => L["MD.Items.PoMinStock"], "UnitCost" => L["Col.UnitPrice"],
         "PGN" => L["Col.PGN"], "ALC" => L["Col.ALC"], "DrawingNo" => L["MD.Items.Lbl.DrawingNo"], "PalletQty" => L["MD.Items.Col.PalletQty"],
         "MaxPalletQty" => L["MD.Items.Col.MaxPalletQty"], "ToteFlag" => L["MD.Items.Col.Tote"], "ScanRequired" => L["MD.Items.ScanRequired"],
         "IssueAddPct" => L["MD.Items.Col.IssueAddPct"], "MrpAllowPct" => L["MD.Items.Col.MrpAllowPct"], "ProcureType" => L["MD.Items.Col.ProcureType"],
@@ -701,7 +709,7 @@
             r.ItemNo, r.ItemName, r.ItemType, r.ItemCategory, F(r.InjFlag), r.CarType, r.DefaultUOM, r.RoutingType,
             r.SafetyStock, r.MinStock, r.MaxStock, r.UnitCost, r.PGN, r.ALC, r.DrawingNo,
             r.PalletQty, r.MaxPalletQty, F(r.ToteFlag), F(r.ScanRequired), r.IssueAddPct, r.MrpAllowPct,
-            r.ProcureType, F(r.ActiveFlag),
+            r.ProcureType, F(r.ActiveFlag), r.PoMinStock,
         });
         var bytes = AMES.Web.Services.XlsxWriter.Build(L["MD.Items.Title"].Value, headers, data);
         await JS.InvokeVoidAsync("amesDownload", $"Items_{DbClock.Now:yyyyMMdd_HHmmss}.xlsx", Convert.ToBase64String(bytes),
@@ -739,7 +747,7 @@
                 await Task.Run(() => MD.InsertItem(x.ItemNo, x.ItemName, x.ItemType, x.ItemCategory, x.InjFlag, x.CarType, x.DefaultUom, x.RoutingType,
                     x.MinStock, x.MaxStock, x.SafetyStock, x.UnitCost, x.Pgn, x.Alc, x.DrawingNo,
                     x.PalletQty, x.ToteFlag ? null : x.MaxPalletQty, x.ToteFlag, x.ActiveFlag, _actor, x.ScanRequired,
-                    x.ProcureType, x.IssueAddPct, x.MrpAllowPct));
+                    x.ProcureType, x.IssueAddPct, x.MrpAllowPct, x.PoMinStock));
                 Audit.Created("MD-003", "MD_Item", x.ItemNo, x);
                 created++;
             }
@@ -785,6 +793,7 @@
         public string  Uom          { get; set; } = "";
         public string  RoutingType  { get; set; } = "";
         public decimal MinStock     { get; set; }
+        public decimal PoMinStock   { get; set; }
         public decimal MaxStock     { get; set; }
         public decimal SafetyStock  { get; set; }
         public decimal UnitCost     { get; set; }

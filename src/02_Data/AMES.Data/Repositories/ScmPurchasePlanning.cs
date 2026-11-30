@@ -80,9 +80,10 @@ public sealed partial class ScmRepository
             cmd.Parameters.Add("@Today",SqlDbType.Date).Value=today;
             using var r=cmd.ExecuteReader();while(r.Read())bom.Add(new(r.GetString(0),r.GetString(1),r.GetDecimal(2),r.GetDecimal(3)));
         }
-        var metadata=new Dictionary<string,(string Name,string Unit,decimal Cost,bool Active,bool Resin)>(StringComparer.OrdinalIgnoreCase);
+        var masterMinimum=HasItemPurchaseMinimum(c);
+        var metadata=new Dictionary<string,(string Name,string Unit,decimal Cost,bool Active,bool Resin,decimal Minimum)>(StringComparer.OrdinalIgnoreCase);
         var stocks=new Dictionary<string,MrpCalculator.Supply>(StringComparer.OrdinalIgnoreCase);
-        using(var cmd=new SqlCommand("""
+        using(var cmd=new SqlCommand($"""
             WITH Stock AS(
                 SELECT W.PartNo,SUM(W.Qty) Qty FROM dbo.WH_Inventory W
                 WHERE W.Qty>0 AND W.PartNo IS NOT NULL
@@ -90,13 +91,14 @@ public sealed partial class ScmRepository
                 GROUP BY W.PartNo)
             SELECT I.ItemNo,I.ItemName,I.DefaultUOM,ISNULL(I.UnitCost,0),
                 CASE WHEN I.ItemType='MATERIAL' AND ISNULL(I.ActiveFlag,1)=1 THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END,
-                COALESCE(S.Qty,0),COALESCE(I.ItemType,''),ISNULL(I.ActiveFlag,1),COALESCE(I.ItemCategory,'')
+                COALESCE(S.Qty,0),COALESCE(I.ItemType,''),ISNULL(I.ActiveFlag,1),COALESCE(I.ItemCategory,''),
+                {(masterMinimum?"I.PoMinStock":"CAST(0 AS decimal(21,6))")}
             FROM dbo.MD_Item I LEFT JOIN Stock S ON S.PartNo COLLATE DATABASE_DEFAULT=I.ItemNo COLLATE DATABASE_DEFAULT;
             """,c))
         {
             using var r=cmd.ExecuteReader();while(r.Read())
             {
-                var item=r.GetString(0);metadata[item]=(r.GetString(1),r.IsDBNull(2)?"":r.GetString(2),r.GetDecimal(3),r.GetBoolean(4),string.Equals(r.GetString(8),"RESIN",StringComparison.OrdinalIgnoreCase));
+                var item=r.GetString(0);metadata[item]=(r.GetString(1),r.IsDBNull(2)?"":r.GetString(2),r.GetDecimal(3),r.GetBoolean(4),string.Equals(r.GetString(8),"RESIN",StringComparison.OrdinalIgnoreCase),r.GetDecimal(9));
                 stocks[item]=new(item,r.GetDecimal(5),0,null);
                 if(r.GetBoolean(7) && r.GetString(6) is "ASSY" or "SUB")names.TryAdd(item,r.GetString(1));
             }
@@ -160,7 +162,7 @@ public sealed partial class ScmRepository
             var required=requirements.GetValueOrDefault(itemNo)?.Required??0;
             var stock=stocks.GetValueOrDefault(itemNo)?.Stock??0;
             return new PurchasePlanMaterial(itemNo,item.Name??itemNo,item.Unit??"",required,stock,required-stock,
-                policies.GetValueOrDefault(itemNo)?.MinimumOrderQty??0,item.Cost,
+                masterMinimum?item.Minimum:policies.GetValueOrDefault(itemNo)?.MinimumOrderQty??0,item.Cost,
                 item.Active && MasterDataRepository.IsQuantityUnit(item.Unit))
             {
                 IsResin=item.Resin,
@@ -193,13 +195,14 @@ public sealed partial class ScmRepository
         var dateColumn=column.ExecuteScalar() is not DBNull ? "CoverageThrough" : "CAST(NULL AS date)";
         column.CommandText="SELECT COL_LENGTH('dbo.SCM_PurchasePolicy','CoverageQuantity');";
         var quantityColumn=column.ExecuteScalar() is not DBNull ? "CoverageQuantity" : "CAST(NULL AS decimal(18,3))";
-        using var cmd=new SqlCommand($"SELECT ItemNo,CoverageWeeks,MinimumOrderQty,RowVersion,{dateColumn},{quantityColumn} FROM dbo.SCM_PurchasePolicy ORDER BY ItemNo;",c);
+        var minimumColumn=HasItemPurchaseMinimum(c)?"(SELECT I.PoMinStock FROM dbo.MD_Item I WHERE I.ItemNo=P.ItemNo)":"MinimumOrderQty";
+        using var cmd=new SqlCommand($"SELECT ItemNo,CoverageWeeks,COALESCE({minimumColumn},0),RowVersion,{dateColumn},{quantityColumn} FROM dbo.SCM_PurchasePolicy P ORDER BY ItemNo;",c);
         using var r=cmd.ExecuteReader();var rows=new List<PurchasePolicy>();
         while(r.Read())rows.Add(new(r.GetString(0),r.GetInt32(1),r.GetDecimal(2),Convert.ToBase64String((byte[])r[3]),r.IsDBNull(4)?null:r.GetDateTime(4),r.IsDBNull(5)?null:r.GetDecimal(5)));
         return rows;
     }
 
-    public string SavePurchasePolicy(PurchasePolicy policy,string actor)
+    public string SavePurchasePolicy(PurchasePolicy policy,string actor,bool saveMinimum=true)
     {
         if(string.IsNullOrWhiteSpace(policy.ItemNo)||Encoding.UTF8.GetByteCount(policy.ItemNo)>20
             || policy.CoverageWeeks is <1 or >52
@@ -223,17 +226,19 @@ public sealed partial class ScmRepository
         var hasDate=column.ExecuteScalar() is not DBNull;
         column.CommandText="SELECT COL_LENGTH('dbo.SCM_PurchasePolicy','CoverageQuantity');";
         var hasQuantity=column.ExecuteScalar() is not DBNull;
+        var masterMinimum=HasItemPurchaseMinimum(c);
         if(!hasQuantity && policy.CoverageQuantity.HasValue)throw new InvalidOperationException("Apply migrate_scm_purchase_coverage_quantity.sql before saving custom quantities.");
         if(!hasDate && policy.CoverageThrough.HasValue)throw new InvalidOperationException("Apply migrate_scm_purchase_coverage_date.sql before saving coverage dates.");
         using var tx=c.BeginTransaction();
         using var cmd=new SqlCommand($"""
             SET XACT_ABORT ON;
-            IF NOT EXISTS(SELECT 1 FROM dbo.MD_Item WITH(HOLDLOCK) WHERE ItemNo=@Item AND ISNULL(ActiveFlag,1)=1)
+            IF NOT EXISTS(SELECT 1 FROM dbo.MD_Item WITH(UPDLOCK,HOLDLOCK) WHERE ItemNo=@Item AND ISNULL(ActiveFlag,1)=1)
                 THROW 52020,'An active item is required.',1;
             DECLARE @Current binary(8);
             SELECT @Current=RowVersion FROM dbo.SCM_PurchasePolicy WITH(UPDLOCK,HOLDLOCK) WHERE ItemNo=@Item;
             IF (@Current IS NULL AND @Version IS NOT NULL) OR (@Current IS NOT NULL AND (@Version IS NULL OR @Current<>@Version))
                 THROW 52020,'Purchase settings changed. Refresh before saving.',1;
+            {(masterMinimum && saveMinimum?"UPDATE dbo.MD_Item SET PoMinStock=@Minimum,ModifiedBy=@Actor,ModifiedTS=SYSDATETIME() WHERE ItemNo=@Item;":"")}
             IF @Current IS NULL
                 INSERT dbo.SCM_PurchasePolicy(ItemNo,CoverageWeeks,MinimumOrderQty{(hasDate?",CoverageThrough":"")}{(hasQuantity?",CoverageQuantity":"")},CreatedBy)
                 OUTPUT inserted.RowVersion VALUES(@Item,@Weeks,@Minimum{(hasDate?",@Through":"")}{(hasQuantity?",@CoverageQuantity":"")},@Actor);
