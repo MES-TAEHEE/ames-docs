@@ -41,6 +41,7 @@ public sealed class ScmPurchasePlanTests
                 INSERT WH_PurchaseOrder VALUES('MAT','PO-PARTIAL',1,'V1','EA',10,2,'20261201','Partial'),
                     ('MAT','PO-CANCELLED',1,'V1','EA',100,0,'20261201','Cancelled'),('MAT','PO-DRAFT',1,'V1','EA',100,0,'20261201','Draft');
                 """);
+            Sql("ALTER TABLE dbo.MD_Item ADD ItemCategory varchar(20) NULL;");
             var root=new DirectoryInfo(AppContext.BaseDirectory);while(root is not null&&!File.Exists(Path.Combine(root.FullName,"dist","migrate_scm_purchase_policy.sql")))root=root.Parent;
             Assert.NotNull(root);Sql(File.ReadAllText(Path.Combine(root.FullName,"dist","migrate_scm_purchase_policy.sql")));
             var repo=new ScmRepository(factory);

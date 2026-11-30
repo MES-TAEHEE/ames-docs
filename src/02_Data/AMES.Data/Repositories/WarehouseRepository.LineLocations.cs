@@ -97,7 +97,7 @@ public sealed partial class WarehouseRepository
         cmd.Parameters.Add("@X",SqlDbType.VarChar,5).Value=x.ToString("D2");
         cmd.Parameters.Add("@Y",SqlDbType.VarChar,5).Value=LocationMapNaming.YCode(y);
         cmd.Parameters.Add("@F",SqlDbType.VarChar,5).Value=$"F{floor}";
-        var min=cmd.Parameters.Add("@Min",SqlDbType.Decimal); min.Precision=18;min.Scale=3;min.Value=minimum;
+        var min=cmd.Parameters.Add("@Min",SqlDbType.Decimal); min.Precision=21;min.Scale=6;min.Value=minimum;
         LockLinePicking(conn,tx);
         cmd.ExecuteNonQuery();
         using(var exists=new SqlCommand("SELECT OBJECT_ID(N'dbo.MD_LocationPart',N'U');",conn,tx))

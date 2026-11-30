@@ -26,7 +26,7 @@ public sealed partial class ScmRepository
         using var cmd=new SqlCommand("""
             SELECT P.ItemNo,COALESCE(I.ItemName,P.ItemNo),R.Qty,P.MinimumOrderQty
             FROM dbo.SCM_PurchasePolicy P WITH(HOLDLOCK)
-            JOIN (SELECT Item,SUM(Quantity) Qty FROM OPENJSON(@Lines) WITH(Item varchar(20),Quantity decimal(18,3)) GROUP BY Item) R ON R.Item=P.ItemNo
+            JOIN (SELECT Item,SUM(Quantity) Qty FROM OPENJSON(@Lines) WITH(Item varchar(20),Quantity decimal(21,6)) GROUP BY Item) R ON R.Item=P.ItemNo
             LEFT JOIN dbo.MD_Item I ON I.ItemNo=P.ItemNo
             WHERE R.Qty>0 AND R.Qty<P.MinimumOrderQty ORDER BY P.ItemNo;
             """,c,tx);

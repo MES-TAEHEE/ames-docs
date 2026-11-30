@@ -110,13 +110,13 @@
                 <Template Context="item"><span class="pill @Ui.RoutingClass(item.RoutingType)">@(item.RoutingType ?? "—")</span></Template>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" Property="SafetyStock" Title="@L["Col.Safety"]" TextAlign="TextAlign.Right" Width="120px" MinWidth="120px">
-                <Template Context="item">@UomFmt.Qty(item.SafetyStock, item.DefaultUOM)</Template>
+                <Template Context="item">@UomFmt.ItemQty(item.SafetyStock, item.DefaultUOM, item.ItemCategory)</Template>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" Property="MinStock" Title="@L["Col.MinStock"]" TextAlign="TextAlign.Right" Width="120px" MinWidth="120px">
-                <Template Context="item">@UomFmt.Qty(item.MinStock, item.DefaultUOM)</Template>
+                <Template Context="item">@UomFmt.ItemQty(item.MinStock, item.DefaultUOM, item.ItemCategory)</Template>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" Property="MaxStock" Title="@L["Col.MaxStock"]" TextAlign="TextAlign.Right" Width="120px" MinWidth="120px">
-                <Template Context="item">@UomFmt.Qty(item.MaxStock, item.DefaultUOM)</Template>
+                <Template Context="item">@UomFmt.ItemQty(item.MaxStock, item.DefaultUOM, item.ItemCategory)</Template>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" Property="UnitCost" Title="@L["Col.UnitPrice"]" TextAlign="TextAlign.Right" Width="150px" MinWidth="150px">
                 <Template Context="item">@(item.UnitCost?.ToString("N0") ?? "—")</Template>
@@ -445,6 +445,7 @@
 
     // 재고·실적이 있는 품목은 기본 단위를 바꿀 수 없다(10-20) — 수정 창의 단위를 끄고, 저장소(UpdateItem)도 거부한다
     bool _uomInUse;
+    void OnCategoryChanged(){if(!_uomInUse&&string.Equals(_f.ItemCategory,"RESIN",StringComparison.OrdinalIgnoreCase))_f.Uom="KG";}
 
     void CloseModal() { _modal = ""; _modalErr = ""; _confirmDelete = false; _deleteBlocked = ""; }
 
@@ -573,7 +574,7 @@
             </RadzenColumn>
             <RadzenColumn Size="3">
                 <RadzenLabel Text="@L["MD.Items.Lbl.Category"]" />
-                <RadzenDropDown @bind-Value="_f.ItemCategory" Data="@CategoryOptions" Disabled="@(!CategoryEnabled)" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Opt.Select"]" AllowClear="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+                <RadzenDropDown @bind-Value="_f.ItemCategory" Change="@(_ => OnCategoryChanged())" Data="@CategoryOptions" Disabled="@(!CategoryEnabled)" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Opt.Select"]" AllowClear="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
             </RadzenColumn>
             <RadzenColumn Size="3">
                 <RadzenLabel Text="@L["MD.Items.Col.Inj"]" Component="ItemChkInj" />

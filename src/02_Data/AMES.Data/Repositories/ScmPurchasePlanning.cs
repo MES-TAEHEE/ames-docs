@@ -24,6 +24,7 @@ public sealed partial class ScmRepository
         public List<PurchasePlanCalculator.DailyDemand> Daily {get;init;}=[];
         public List<PurchaseIncomingOrder> IncomingOrders {get;init;}=[];
         public List<PurchasePlanRequirementSource> RequirementSources {get;init;}=[];
+        public bool IsResin {get;init;}
     }
     public sealed record PurchaseIncomingOrder(string ItemNo,string Number,int Line,string Vendor,string VendorName,string Unit,
         decimal Ordered,decimal Received,DateTime? Due)
@@ -71,7 +72,7 @@ public sealed partial class ScmRepository
             cmd.Parameters.Add("@Today",SqlDbType.Date).Value=today;
             using var r=cmd.ExecuteReader();while(r.Read())bom.Add(new(r.GetString(0),r.GetString(1),r.GetDecimal(2),r.GetDecimal(3)));
         }
-        var metadata=new Dictionary<string,(string Name,string Unit,decimal Cost,bool Active)>(StringComparer.OrdinalIgnoreCase);
+        var metadata=new Dictionary<string,(string Name,string Unit,decimal Cost,bool Active,bool Resin)>(StringComparer.OrdinalIgnoreCase);
         var stocks=new Dictionary<string,MrpCalculator.Supply>(StringComparer.OrdinalIgnoreCase);
         using(var cmd=new SqlCommand("""
             WITH Stock AS(
@@ -81,13 +82,13 @@ public sealed partial class ScmRepository
                 GROUP BY W.PartNo)
             SELECT I.ItemNo,I.ItemName,I.DefaultUOM,ISNULL(I.UnitCost,0),
                 CASE WHEN I.ItemType='MATERIAL' AND ISNULL(I.ActiveFlag,1)=1 THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END,
-                COALESCE(S.Qty,0),COALESCE(I.ItemType,''),ISNULL(I.ActiveFlag,1)
+                COALESCE(S.Qty,0),COALESCE(I.ItemType,''),ISNULL(I.ActiveFlag,1),COALESCE(I.ItemCategory,'')
             FROM dbo.MD_Item I LEFT JOIN Stock S ON S.PartNo COLLATE DATABASE_DEFAULT=I.ItemNo COLLATE DATABASE_DEFAULT;
             """,c))
         {
             using var r=cmd.ExecuteReader();while(r.Read())
             {
-                var item=r.GetString(0);metadata[item]=(r.GetString(1),r.IsDBNull(2)?"":r.GetString(2),r.GetDecimal(3),r.GetBoolean(4));
+                var item=r.GetString(0);metadata[item]=(r.GetString(1),r.IsDBNull(2)?"":r.GetString(2),r.GetDecimal(3),r.GetBoolean(4),string.Equals(r.GetString(8),"RESIN",StringComparison.OrdinalIgnoreCase));
                 stocks[item]=new(item,r.GetDecimal(5),0,null);
                 if(r.GetBoolean(7) && r.GetString(6) is "ASSY" or "SUB")names.TryAdd(item,r.GetString(1));
             }
@@ -154,6 +155,7 @@ public sealed partial class ScmRepository
                 policies.GetValueOrDefault(itemNo)?.MinimumOrderQty??0,item.Cost,
                 item.Active && MasterDataRepository.IsQuantityUnit(item.Unit))
             {
+                IsResin=item.Resin,
                 IncomingOrders=incomingByItem[itemNo].ToList(),
                 RequirementSources=(requirements.GetValueOrDefault(itemNo)?.Wos??[]).Select(w=>
                 {
@@ -197,7 +199,7 @@ public sealed partial class ScmRepository
             || policy.CoverageQuantity is <0 or >999999999.999m
             || policy.CoverageQuantity.HasValue && decimal.Round(policy.CoverageQuantity.Value,3)!=policy.CoverageQuantity.Value
             || policy.CoverageThrough is DateTime date && (date<new DateTime(2000,1,1)||date>new DateTime(9998,12,31))
-            || decimal.Round(policy.MinimumOrderQty,3)!=policy.MinimumOrderQty)
+            || decimal.Round(policy.MinimumOrderQty,6)!=policy.MinimumOrderQty)
             throw new ArgumentException("Invalid item, planning period or minimum order quantity.",nameof(policy));
         if(string.IsNullOrWhiteSpace(actor)||Encoding.UTF8.GetByteCount(actor)>20)
             throw new ArgumentException("A user ID of up to 20 bytes is required.",nameof(actor));
@@ -238,7 +240,7 @@ public sealed partial class ScmRepository
         cmd.Parameters.Add("@Weeks",SqlDbType.Int).Value=policy.CoverageWeeks;
         cmd.Parameters.Add("@Through",SqlDbType.Date).Value=(object?)policy.CoverageThrough?.Date??DBNull.Value;
         var quantity=cmd.Parameters.Add("@CoverageQuantity",SqlDbType.Decimal);quantity.Precision=18;quantity.Scale=3;quantity.Value=(object?)policy.CoverageQuantity??DBNull.Value;
-        var minimum=cmd.Parameters.Add("@Minimum",SqlDbType.Decimal);minimum.Precision=18;minimum.Scale=3;minimum.Value=policy.MinimumOrderQty;
+        var minimum=cmd.Parameters.Add("@Minimum",SqlDbType.Decimal);minimum.Precision=21;minimum.Scale=6;minimum.Value=policy.MinimumOrderQty;
         cmd.Parameters.Add("@Actor",SqlDbType.VarChar,20).Value=actor;
         cmd.Parameters.Add("@Version",SqlDbType.Binary,8).Value=(object?)version??DBNull.Value;
         var saved=(byte[])cmd.ExecuteScalar()!;tx.Commit();return Convert.ToBase64String(saved);

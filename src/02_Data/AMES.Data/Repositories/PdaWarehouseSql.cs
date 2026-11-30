@@ -334,9 +334,9 @@ public static class PdaWarehouseSql
             )
             SELECT ROW_NUMBER() OVER(ORDER BY S.PartNo,S.LocationNo) INVENTORY_ID,S.PartNo PARTNO,S.PartName PARTNM,
                 S.LotNo LOTNO,COALESCE(S.LocationNo,N'-') PRIMARY_LOCATION,S.SumQty SUM_QTY,
-                CAST(0 AS decimal(18,3)) RESERVED_QTY,S.LastReceivedDate LAST_RECEIVED_DATE,
-                S.CarType VINCD,S.Unit UNIT,CAST(NULL AS decimal(18,3)) MIN_INV_DAY,S.MinQty MIN_INV_QTY,
-                CAST(NULL AS decimal(18,3)) MAX_INV_DAY,S.MaxQty MAX_INV_QTY,S.LotCount LOT_COUNT,
+                CAST(0 AS decimal(21,6)) RESERVED_QTY,S.LastReceivedDate LAST_RECEIVED_DATE,
+                S.CarType VINCD,S.Unit UNIT,CAST(NULL AS decimal(21,6)) MIN_INV_DAY,S.MinQty MIN_INV_QTY,
+                CAST(NULL AS decimal(21,6)) MAX_INV_DAY,S.MaxQty MAX_INV_QTY,S.LotCount LOT_COUNT,
                 S.LocationCount LOCATION_COUNT,
                 CASE WHEN S.MinQty>0 AND S.SumQty<S.MinQty THEN N'BELOW_MIN'
                      WHEN S.MaxQty>0 AND S.SumQty>S.MaxQty THEN N'OVER_MAX' ELSE N'NORMAL' END STATUS,
@@ -712,7 +712,7 @@ public static class PdaWarehouseSql
                     @PortalDeliveryLineID int,
                     @PortalItemNo varchar(20),
                     @PortalPartName nvarchar(200),
-                    @PortalQty decimal(18,3),
+                    @PortalQty decimal(21,6),
                     @PortalPoID int,
                     @PortalPoNumber varchar(20),
                     @PortalNoteNo nvarchar(50);
@@ -743,7 +743,7 @@ public static class PdaWarehouseSql
                     WHERE PoID=@PortalPoID AND Status IN('Cancelled','Canceled','Closed'))
                     THROW 51421,'The linked purchase order is closed or cancelled. Receipt was not saved.',1;
 
-                DECLARE @PortalExistingQty decimal(18,3);
+                DECLARE @PortalExistingQty decimal(21,6);
                 SELECT @PortalExistingQty=Qty
                 FROM dbo.WH_Inventory WITH (UPDLOCK, HOLDLOCK)
                 WHERE LotNo=@Barcode;
@@ -861,7 +861,7 @@ public static class PdaWarehouseSql
             END;
 
 
-            DECLARE @LotID int,@PartNo varchar(20),@PartName nvarchar(200),@Qty decimal(18,3),@PoID int,@Invoice varchar(20);
+            DECLARE @LotID int,@PartNo varchar(20),@PartName nvarchar(200),@Qty decimal(21,6),@PoID int,@Invoice varchar(20);
             SELECT TOP(1) @LotID=L.LotID,@PartNo=L.ItemNo,@PartName=I.ItemName,
                 @Qty=COALESCE(NULLIF(L.RemainingQty,0),NULLIF(L.BatchSize,0),0)
             FROM dbo.tbl_Lot L LEFT JOIN dbo.MD_Item I ON I.ItemNo=L.ItemNo
@@ -926,7 +926,7 @@ public static class PdaWarehouseSql
             DECLARE @Barcode nvarchar(50)=LTRIM(RTRIM(ISNULL(@LotBarcode,N'')));
             DECLARE @Location varchar(50)=NULLIF(LTRIM(RTRIM(@LocationId)),N'');
             DECLARE @User nvarchar(40)=COALESCE(NULLIF(LTRIM(RTRIM(@UserId)),N''),N'PDA');
-            DECLARE @BeforeLocation varchar(50),@PartNo varchar(50),@Qty decimal(18,3),@LotID int;
+            DECLARE @BeforeLocation varchar(50),@PartNo varchar(50),@Qty decimal(21,6),@LotID int;
             BEGIN TRANSACTION;
             IF @Location IS NULL OR NOT EXISTS(SELECT 1 FROM dbo.MD_Location WITH(UPDLOCK,HOLDLOCK) WHERE LocationID=@Location AND COALESCE(ActiveFlag,1)=1)
                 THROW 51406, 'Location barcode was not found.', 1;
@@ -991,7 +991,7 @@ public static class PdaWarehouseSql
             DECLARE @User nvarchar(40) = COALESCE(NULLIF(LTRIM(RTRIM(@UserId)), N''), N'PDA');
             DECLARE @LotID int;
             DECLARE @ActualMode nvarchar(10);
-            DECLARE @Qty decimal(14,3);
+            DECLARE @Qty decimal(17,6);
             DECLARE @PoID int;
 
             IF @Mode NOT IN (N'LOCAL', N'CKD')
@@ -1011,10 +1011,10 @@ public static class PdaWarehouseSql
                     @PortalDeliveryLineID int,
                     @PortalItemNo varchar(20),
                     @PortalLocation varchar(50),
-                    @PortalQty decimal(18,3),
-                    @PortalReceiptQty decimal(18,3),
+                    @PortalQty decimal(21,6),
+                    @PortalReceiptQty decimal(21,6),
                     @PortalPoID int,
-                    @PortalNoteNo nvarchar(30),@PortalReceiptID bigint,@PortalHistoryQty decimal(18,3);
+                    @PortalNoteNo nvarchar(30),@PortalReceiptID bigint,@PortalHistoryQty decimal(21,6);
 
                 BEGIN TRANSACTION;
 
@@ -1125,7 +1125,7 @@ public static class PdaWarehouseSql
 
 
             DECLARE @PartNo varchar(20),@Location varchar(50),@Invoice varchar(20),@Po int,
-                @ReceiptID bigint,@ReceiptQty decimal(18,3),@ReceiptPart varchar(20),@ExpectedQty decimal(18,3);
+                @ReceiptID bigint,@ReceiptQty decimal(21,6),@ReceiptPart varchar(20),@ExpectedQty decimal(21,6);
             BEGIN TRANSACTION;
             SELECT @PartNo=PartNo,@Location=LocationNo,@Qty=Qty,@Invoice=InvoiceNo
                 FROM dbo.WH_Inventory WITH(UPDLOCK,HOLDLOCK) WHERE LotNo=@Barcode AND Qty>=0;
@@ -1209,8 +1209,8 @@ public static class PdaWarehouseSql
             DECLARE
                 @ItemNo varchar(20),
                 @LocationID varchar(50),
-                @BeforeQty decimal(18,3),
-                @AfterQty decimal(18,3);
+                @BeforeQty decimal(21,6),
+                @AfterQty decimal(21,6);
 
             BEGIN TRAN;
 

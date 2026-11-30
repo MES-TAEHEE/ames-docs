@@ -11,7 +11,7 @@ public sealed class ScmPurchasePolicyTests
     [InlineData(0,1)]
     [InlineData(53,1)]
     [InlineData(3,-1)]
-    [InlineData(3,1.0001)]
+    [InlineData(3,1.0000001)]
     [InlineData(3,1000000000)]
     public void Invalid_settings_are_rejected_before_opening_a_connection(int weeks,decimal minimum)
     {

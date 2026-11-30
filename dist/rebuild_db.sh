@@ -182,6 +182,7 @@ FILES=(
   migrate_scm_purchase_policy.sql # Per-item planning horizon and minimum order quantity
   migrate_scm_purchase_coverage_date.sql # Exact inclusive purchase coverage end date
   migrate_scm_purchase_coverage_quantity.sql # Optional covered product quantity
+  migrate_resin_kg_precision.sql # Preserve resin kg quantities; data conversion is a separate opt-in script
   # Fresh schema includes the actual-shipment customer-return contract.
   migrate_wh_fg_scm_column_lengths.sql # WH/FG/SCM keys and 20-byte actor codes
   migrate_fg_location_type.sql # FG-area locations use the explicit FG location type

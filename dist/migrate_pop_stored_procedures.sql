@@ -2917,7 +2917,7 @@ GO
 
 -- ===== Backflush.AdjustLot (BACKFLUSH) =====
 CREATE OR ALTER PROCEDURE dbo.SP_POP_BACKFLUSH_AdjustLot
-    @D DECIMAL(18, 3),
+    @D DECIMAL(21, 6),
     @L NVARCHAR(50)
 AS
 BEGIN
@@ -2932,7 +2932,7 @@ CREATE OR ALTER PROCEDURE dbo.SP_POP_BACKFLUSH_EnsurePlaceholder
     @L NVARCHAR(50),
     @P VARCHAR(20),
     @Loc VARCHAR(20),
-    @Q DECIMAL(18, 3)
+    @Q DECIMAL(21, 6)
 AS
 BEGIN
     INSERT dbo.WH_Inventory (LotNo, UnitType, PartNo, PartName, LocationNo, Qty, ReceivedAt, CreatedAt, UpdatedAt)
@@ -2947,9 +2947,9 @@ CREATE OR ALTER PROCEDURE dbo.SP_POP_BACKFLUSH_WriteTxn
     @P VARCHAR(20),
     @Loc VARCHAR(20),
     @L NVARCHAR(50),
-    @B DECIMAL(18, 3),
-    @C DECIMAL(18, 3),
-    @A DECIMAL(18, 3),
+    @B DECIMAL(21, 6),
+    @C DECIMAL(21, 6),
+    @A DECIMAL(21, 6),
     @S VARCHAR(30),
     @Src INT,
     @Op VARCHAR(20),

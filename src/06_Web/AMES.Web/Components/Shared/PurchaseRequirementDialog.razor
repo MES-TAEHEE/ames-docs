@@ -45,7 +45,7 @@
     }
     DateTime Through(RequirementRow row)=>Products.FirstOrDefault(p=>string.Equals(p.ItemNo,row.ProductNo,StringComparison.OrdinalIgnoreCase))?.Through
         ??From.Date.AddDays(row.Weeks*7-1);
-    string Quantity(decimal qty)=>$"{qty:#,##0.###} {UomFmt.Sym(Material.Unit)}";
+    string Quantity(decimal qty)=>$"{(Material.IsResin&&string.Equals(Material.Unit,"KG",StringComparison.OrdinalIgnoreCase)?decimal.Truncate(qty).ToString("#,##0"):qty.ToString("#,##0.###"))} {UomFmt.Sym(Material.Unit)}";
     string Formula(Day value)=>$"{value.Plan:#,##0.########} × {value.Required/value.Plan:#,##0.########} = {value.Required:#,##0.########}";
     protected override void OnParametersSet()
     {
