@@ -39,7 +39,11 @@
 ## Portal 라벨 출력 (11-25)
 
 - 납품서·SHU·전체 인쇄는 일반 프린터만 사용하며, 박스(Unit Item) 인쇄에서만 Zebra/ZPL을 선택한다.
-- 박스 ZPL은 기본 가로 5인치 × 세로 3인치다. 가로·세로 인치를 바꾸면 공통 `CompactQrLabelLayout` 기준으로 QR·텍스트 배치와 프리뷰·실제 ZPL이 함께 변경된다. DPI와 크기는 브라우저에 저장하고 박스당 2장 출력은 유지한다.
+- Unit Item 목록을 처음 열면 해당 납품의 활성 라벨을 전체 선택한다. 개별 해제·선택 해제·전체 선택은 유지한다. 목록의 Print는 중간 일반 미리보기 페이지 없이 탭형 인쇄창을 바로 연다. 탭은 General Printer→Zebra Printer 순서이고 General이 기본이다. 일반 라벨은 General 탭 안에서만 표시하며 창 너비는 min(1400px,96vw), 높이는 90dvh다. 모든 출력 버튼은 Print로 표시하며 오른쪽 하단에 둔다. 닫기 X는 오른쪽 상단, 모든 연결 방식의 검색 버튼은 Find Zebra다. 일반 인쇄도 출력 직전 현재 선택 라벨과 협력업체 접근을 재확인한다.
+- Zebra 연결은 Bluetooth·USB·Network·Driver(Windows)로 구분한다. USB·Network·Driver는 Browser Print 응답의 connection 값으로 필터하며, 선택한 방식에 해당하는 프린터만 표시한다. 다른 방식의 기본 프린터는 섞지 않으며 수동 IP/장치 입력은 두지 않는다. PC Chrome에서 Bluetooth Classic(SPP)·ZPL 지원 프린터를 OS에 페어링한 뒤 `Find Zebra`로 직접 선택하며 특정 모델에 고정하지 않는다. 선택창은 Blazor Server 왕복 전에 브라우저 클릭에서 열고, Bluetooth 경로에서는 Browser Print의 9101 서비스를 조회하지 않는다. USB·Network·Driver는 기존 Browser Print 서비스를 사용한다.
+- 선택한 프린터는 브라우저에 저장한다. 새로고침 후 허용된 SPP 포트가 하나일 때만 연결을 복원하고, 여러 개라 구분할 수 없거나 권한이 없어지면 다시 선택한다. 출력 실패 시 다른 프린터로 대체하거나 자동 재전송하지 않는다.
+- USB/네트워크 출력은 목록에서 선택할 때 받은 원래 장치 정보(uid·provider·connection)를 유지하여 보내며, 출력마다 목록을 다시 검색하지 않는다. 프린터 목록에 Windows 드라이버·Network·USB를 구분해 표시한다. Browser Print 접속 실패·선택 장치 누락·전송 실패는 각각 다른 안내와 원래 오류를 표시한다.
+- 박스 ZPL은 203 DPI로 고정하며 DPI 선택과 드라이버명 기반 자동 변경은 사용하지 않는다. 기존 저장값의 DPI는 무시하고 가로·세로만 복원한다. 기본은 5.0인치×3.0인치이며 두 입력란은 모두 최소 소수 한 자리를 표시한다. 크기는 브라우저에 저장하고 변경 시 CompactQrLabelLayout 기준으로 QR·텍스트·미리보기·ZPL을 함께 반영한다. Zebra 미리보기는 선택 항목을 1번부터 전체 나열하고 각 항목을 두 장씩 나란히 보여준다. 실제 ZPL은 항목당 ^PQ2로 두 장씩 출력한다(8항목=16장).
 - 세로 항목 간격은 글자 배율을 기준으로 유지하며, 라벨 높이가 늘면 내용 전체를 세로 중앙에 배치한다.
 
 ## 데모 화면참조 문서 — `AMES_Office_Web_화면참조.md` (참고용)

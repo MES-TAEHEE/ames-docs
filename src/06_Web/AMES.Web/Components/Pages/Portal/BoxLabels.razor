@@ -11,13 +11,12 @@
 <div class="label-tools portal-print-toolbar">
     <a href="/portal/deliveries">@L["Portal.Text.BackToDeliveryManagement"]</a>
     @if(_boxes.Count>0){
-        <ShippingLabelPrint LoadLabels="ReloadLabels" BrowserPrint="PrintBrowser" AllowZebra="true" />
+        <ShippingLabelPrint LoadLabels="ReloadLabels" BrowserPrint="PrintBrowser" AllowZebra="true">
+            <BrowserPreview><BoxLabelSheet Boxes="_boxes" QuantityText="@((decimal q,string u)=>EnglishPrint.Number(q))" /></BrowserPreview>
+        </ShippingLabelPrint>
     }
     @if(_message.Length>0){<p role="alert">@_message</p>}
 </div>
-@if(_boxes.Count>0){
-<BoxLabelSheet Boxes="_boxes" QuantityText="@((decimal q,string u)=>EnglishPrint.Number(q))" />
-}
 @code {
     [SupplyParameterFromQuery(Name="delivery")] public string? Delivery {get;set;}
     [SupplyParameterFromQuery(Name="ids")] public string? Ids {get;set;}
@@ -32,7 +31,9 @@
         var u = (await Authentication.GetAuthenticationStateAsync()).User;
         if (!PortalAuth.IsPortalUser(u) || u.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value != _user) return [];
         var boxes = await Task.Run(()=>Scm.ListDeliveryBoxes(_delivery,_user).Where(b=>_ids.Contains(b.Id)).ToList());
-        return boxes.Count == _ids.Count ? boxes.Select(ToLabel).ToArray() : [];
+        if(boxes.Count!=_ids.Count)return [];
+        _boxes=boxes;
+        return boxes.Select(ToLabel).ToArray();
     }
     protected override async Task OnInitializedAsync()
     {

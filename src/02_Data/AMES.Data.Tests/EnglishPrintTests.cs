@@ -89,7 +89,7 @@ public sealed class EnglishPrintTests
     }
 
     [Fact]
-    public void Box_print_menu_asks_for_output_method_while_complete_documents_use_browser_printing()
+    public void Box_print_menu_opens_general_first_with_a_Zebra_tab_while_complete_documents_use_browser_printing()
     {
         var page=Read("src/06_Web/AMES.Web/Components/Shared/ScmPreview.razor");
         Assert.Contains("SCM.Print.All",page);
@@ -108,10 +108,14 @@ public sealed class EnglishPrintTests
         Assert.Contains("Click=\"OpenChoice\"",chooser);
         Assert.Contains("Print.ZebraPrinter",chooser);
         Assert.Contains("Print.GeneralPrinter",chooser);
+        Assert.Contains("<AmesTabs ActiveIndexChanged=\"PrinterTabChanged\"",chooser);
+        Assert.DoesNotContain("Print.SelectPrinter",chooser);
         Assert.Contains("async Task SelectZebra()",chooser);
-        Assert.Contains("<CompactQrLabelSheet Label=\"_previewLabels[_previewIndex]\"",chooser);
+        Assert.Contains("<CompactQrLabelSheet Label=\"label\" Dpi=\"LabelDpi\"",chooser);
         Assert.Contains("labels.SequenceEqual(_previewLabels)",chooser);
-        Assert.Contains("async Task SelectBrowser(){_open=false;await BrowserPrint.InvokeAsync();}",chooser);
+        Assert.Contains("await BrowserPrint.InvokeAsync();",chooser);
+        Assert.True(chooser.IndexOf("Print.GeneralPrinter",StringComparison.Ordinal)<chooser.IndexOf("Print.ZebraPrinter",StringComparison.Ordinal));
+        Assert.DoesNotContain("SCM.Label.ZebraPrint",chooser);
         Assert.DoesNotContain("OnAfterRenderAsync",chooser);
     }
 

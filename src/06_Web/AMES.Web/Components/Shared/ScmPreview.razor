@@ -248,10 +248,10 @@
                         {
                             @foreach(var delivery in printGroup.Deliveries.Where(d=>d.Status!="Cancelled"))
                             {
-                                <AMES.Web.Components.Pages.Portal.DeliveryBoxes @key="delivery.Number" Embedded="true" Number="@delivery.Number" PreviewRequested="OpenPreview" />
+                                <AMES.Web.Components.Pages.Portal.DeliveryBoxes @key="delivery.Number" Embedded="true" Number="@delivery.Number" />
                             }
                         }
-                        else { <AMES.Web.Components.Pages.Portal.DeliveryBoxes Embedded="true" Number="@_printingDelivery.Number" PreviewRequested="OpenPreview" /> }
+                        else { <AMES.Web.Components.Pages.Portal.DeliveryBoxes Embedded="true" Number="@_printingDelivery.Number" /> }
                     </section>
                 </div>
             </div>

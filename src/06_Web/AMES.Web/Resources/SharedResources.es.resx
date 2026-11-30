@@ -13919,19 +13919,19 @@
   <data name="SCM.Label.Printer" xml:space="preserve"><value>Impresora Zebra</value></data>
   <data name="SCM.Label.ZebraPrint" xml:space="preserve"><value>Imprimir ZPL</value></data>
   <data name="SCM.Label.OneCopy" xml:space="preserve"><value>1 copia por etiqueta</value></data>
-  <data name="SCM.Label.PrinterUnavailable" xml:space="preserve"><value>Impresora Zebra Browser Print no disponible.</value></data>
+  <data name="SCM.Label.PrinterUnavailable" xml:space="preserve"><value>Impresora no disponible.</value></data>
   <data name="SCM.Label.PrintFailed" xml:space="preserve"><value>Error de impresión. Compruebe la impresora antes de reintentar.</value></data>
   <data name="SCM.Print.All" xml:space="preserve"><value>Imprimir todo</value></data>
   <data name="SCM.Print.ZebraLabels" xml:space="preserve"><value>Etiquetas Zebra</value></data>
   <data name="Print.SelectPrinter" xml:space="preserve"><value>Seleccionar tipo de impresora</value></data>
-  <data name="Print.ZebraPrinter" xml:space="preserve"><value>Impresora de etiquetas Zebra</value></data>
-  <data name="Print.GeneralPrinter" xml:space="preserve"><value>Impresora normal</value></data>
+  <data name="Print.ZebraPrinter" xml:space="preserve"><value>Impresora Zebra</value></data>
+  <data name="Print.GeneralPrinter" xml:space="preserve"><value>Impresora general</value></data>
   <data name="SCM.Label.Previous" xml:space="preserve"><value>Etiqueta anterior</value></data>
   <data name="SCM.Label.Next" xml:space="preserve"><value>Etiqueta siguiente</value></data>
   <data name="SCM.Label.PreviewChanged" xml:space="preserve"><value>Las etiquetas cambiaron. Revise la vista previa actualizada y vuelva a imprimir.</value></data>
   <data name="SCM.Label.DefaultPrinter" xml:space="preserve"><value>Impresora predeterminada</value></data>
-  <data name="SCM.Label.BluetoothFind" xml:space="preserve"><value>Buscar Bluetooth</value></data>
-  <data name="SCM.Label.BluetoothHelp" xml:space="preserve"><value>Empareje la impresora Bluetooth en el equipo y selecciónela. La selección se guarda como predeterminada en este navegador.</value></data>
+  <data name="SCM.Label.FindZebra" xml:space="preserve"><value>Find Zebra</value></data>
+  <data name="SCM.Label.BluetoothHelp" xml:space="preserve"><value>Empareje la impresora en Bluetooth del PC; luego pulse Find Zebra y selecciónela. No requiere Browser Print.</value></data>
   <data name="Portal.Create.Err.UnitCount" xml:space="preserve"><value>Introduzca una cantidad entera de unidades que no supere el saldo del pedido.</value></data>
   <data name="Portal.Create.SelectionDone" xml:space="preserve"><value>Crear nota de entrega</value></data>
   <data name="Portal.Create.SelectPurchaseOrders" xml:space="preserve"><value>Seleccione los pedidos.</value></data>
@@ -14526,4 +14526,18 @@ Tardío = no enviado y con fecha vencida
   <data name="SCM.Plan.ConfirmTitle" xml:space="preserve"><value>Confirmar orden de compra</value></data>
   <data name="SCM.Plan.ConfirmPrompt" xml:space="preserve"><value>¿Crear una orden de compra con los siguientes artículos?</value></data>
   <data name="SCM.Plan.ConfirmSave" xml:space="preserve"><value>Confirmar y guardar</value></data>
+  <data name="SCM.Label.Connection" xml:space="preserve"><value>Conexión</value></data>
+  <data name="SCM.Label.BluetoothConnection" xml:space="preserve"><value>Bluetooth</value></data>
+  <data name="SCM.Label.BrowserPrintHelp" xml:space="preserve"><value>Las conexiones USB, Network y Driver requieren Zebra Browser Print en este PC.</value></data>
+  <data name="SCM.Label.BluetoothUnsupported" xml:space="preserve"><value>Bluetooth requiere Chrome/Edge de escritorio en HTTPS o localhost.</value></data>
+  <data name="SCM.Label.BluetoothSelect" xml:space="preserve"><value>Pulse Find Zebra y seleccione la impresora emparejada.</value></data>
+  <data name="SCM.Label.BluetoothPermission" xml:space="preserve"><value>Permita el acceso de este sitio a puertos serie y seleccione la impresora Bluetooth emparejada.</value></data>
+  <data name="SCM.Label.BluetoothOpenFailed" xml:space="preserve"><value>No se puede abrir Bluetooth. Revise encendido y emparejamiento; cierre otras apps o pestañas que usen la impresora y reconecte.</value></data>
+  <data name="SCM.Label.BluetoothWriteFailed" xml:space="preserve"><value>La impresión Bluetooth se interrumpió. Compruebe si se imprimieron etiquetas antes de reintentar.</value></data>
+  <data name="SCM.Label.BrowserPrintUnavailable" xml:space="preserve"><value>No se puede acceder a Zebra Browser Print. Inícielo para USB/red o seleccione Bluetooth.</value></data>
+  <data name="SCM.Label.SelectedPrinterUnavailable" xml:space="preserve"><value>La impresora seleccionada ya no aparece en la lista. Actualice la lista y vuelva a seleccionarla.</value></data>
+  <data name="SCM.Label.UsbConnection" xml:space="preserve"><value>USB</value></data>
+  <data name="SCM.Label.NetworkConnection" xml:space="preserve"><value>Network</value></data>
+  <data name="SCM.Label.DriverConnection" xml:space="preserve"><value>Driver (Windows)</value></data>
+  <data name="SCM.Label.NoPrinters" xml:space="preserve"><value>No se encontraron impresoras para este tipo de conexion.</value></data>
 </root>

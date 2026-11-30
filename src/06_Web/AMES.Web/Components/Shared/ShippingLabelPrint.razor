@@ -5,53 +5,71 @@
 @if (_open)
 {
 <div class="ames-modal-bg shipping-print-method-modal-bg" data-no-busy>
-    <div class="ames-modal shipping-print-method-modal" role="dialog" aria-modal="true" aria-label='@L["Print.SelectPrinter"]'>
-        <div class="ames-modal-h">@L[_zebra ? "SCM.Print.ZebraLabels" : "Print.SelectPrinter"]</div>
+    <div class="ames-modal shipping-print-method-modal" role="dialog" aria-modal="true" aria-label='@L["SCM.Preview.Print.BoxBarcode"]'>
+        <div class="ames-modal-h shipping-print-heading">
+            <span>@L["SCM.Preview.Print.BoxBarcode"]</span>
+            <RadzenButton Icon="close" aria-label='@L["Btn.Close"]' data-portal-close Click="Close" Disabled="_busy" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
+        </div>
         <div class="ames-modal-body">
-        @if (!_zebra)
-        {
-            <RadzenStack Orientation="Orientation.Horizontal" Gap="1rem" Wrap="FlexWrap.Wrap">
-                <RadzenButton Text='@L["Print.ZebraPrinter"]' Icon="label" Click="SelectZebra" Size="ButtonSize.Small" class="ames-rz-btn" Style="flex:1;min-width:180px" />
-                <RadzenButton Text='@L["Print.GeneralPrinter"]' Icon="print" Click="SelectBrowser" Size="ButtonSize.Small" class="ames-rz-btn" Style="flex:1;min-width:180px" />
-            </RadzenStack>
-        }
-        else
-        {
+        @if (_error.Length > 0) { <RadzenAlert AlertStyle="AlertStyle.Danger">@_error</RadzenAlert> }
+        <AmesTabs ActiveIndexChanged="PrinterTabChanged" PanelClass="shipping-printer-panel">
+        <AmesTab Title='@L["Print.GeneralPrinter"]'>
+            <div class="shipping-browser-preview">
+                @if(BrowserPreview is not null){@BrowserPreview}
+                else{<ShippingLabelSheet Labels="_previewLabels" A4Sheet="true" />}
+            </div>
+        </AmesTab>
+        <AmesTab Title='@L["Print.ZebraPrinter"]'>
         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap" Gap="0.5rem">
+    <RadzenLabel Text='@L["SCM.Label.Connection"]' Component="ZebraConnection" />
+    <RadzenDropDown TValue="string" Name="ZebraConnection" @bind-Value="_connection" Change="@(_=>FindPrinters(true))" Data="ConnectionOptions" TextProperty="Text" ValueProperty="Value" Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:180px" />
     <RadzenLabel Text='@L["SCM.Label.DefaultPrinter"]' Component="ZebraPrinter" />
-    <RadzenDropDown TValue="string" Name="ZebraPrinter" @bind-Value="_printer" Change="@(_=>FixPrinter())" Data="_printers" TextProperty="Name" ValueProperty="Uid" DisabledProperty="Disabled" Placeholder='@L["SCM.Label.Printer"]' Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:240px" />
-    <RadzenButton Text='@L["SCM.Label.Printers"]' Icon="refresh" Click="()=>FindPrinters(true)" Disabled="_busy" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
-    <RadzenButton Text='@L["SCM.Label.BluetoothFind"]' Icon="bluetooth_searching" Click="FindBluetooth" Disabled="_busy" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
+    <RadzenDropDown TValue="string" Name="ZebraPrinter" @bind-Value="_printer" Change="@(_=>FixPrinter())" Data="_printers" TextProperty="DisplayName" ValueProperty="Uid" DisabledProperty="Disabled" Placeholder='@L["SCM.Label.Printer"]' Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:300px" />
+    <RadzenButton Text='@L["SCM.Label.FindZebra"]' Icon="search" data-zebra-bluetooth-find='@(_connection=="bluetooth"?"true":null)' Click="FindZebra" Disabled="_busy" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
         </RadzenStack>
-        <p class="shipping-printer-hint">@L["SCM.Label.BluetoothHelp"]</p>
+        <p class="shipping-printer-hint">@L[_connection=="bluetooth"?"SCM.Label.BluetoothHelp":"SCM.Label.BrowserPrintHelp"]</p>
         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap" Gap="0.5rem" class="shipping-print-controls">
             <RadzenLabel Text='@L["SCM.Label.WidthInches"]' Component="ZebraWidth" />
-            <RadzenNumeric TValue="decimal" Name="ZebraWidth" @bind-Value="_widthInches" Change="@(_=>SaveSettings())" Min="2" Max="12" Step="0.1" Immediate="true" Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:90px" />
+            <RadzenNumeric TValue="decimal" Name="ZebraWidth" @bind-Value="_widthInches" Change="@(_=>SaveSettings())" Min="2" Max="12" Step="0.1" Format="0.0##" Immediate="true" Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:90px" />
             <RadzenLabel Text='@L["SCM.Label.HeightInches"]' Component="ZebraHeight" />
-            <RadzenNumeric TValue="decimal" Name="ZebraHeight" @bind-Value="_heightInches" Change="@(_=>SaveSettings())" Min="1" Max="12" Step="0.1" Immediate="true" Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:90px" />
-            <RadzenLabel Text="DPI" Component="ZebraDpi" /><RadzenDropDown TValue="int" Name="ZebraDpi" @bind-Value="_dpi" Change="@(_=>SaveSettings())" Data="_resolutions" Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:90px" />
-            <RadzenButton Text='@L["SCM.Label.ZebraPrint"]' Icon="print" Click="PrintZebra" Disabled="@(_busy || _previewLabels.Count==0 || !SelectedPrinterAvailable || _layoutError.Length>0)" Size="ButtonSize.Small" class="ames-rz-btn" />
+            <RadzenNumeric TValue="decimal" Name="ZebraHeight" @bind-Value="_heightInches" Change="@(_=>SaveSettings())" Min="1" Max="12" Step="0.1" Format="0.0##" Immediate="true" Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:90px" />
         </RadzenStack>
-        @if (_error.Length > 0) { <RadzenAlert AlertStyle="AlertStyle.Danger">@_error</RadzenAlert> }
         @if (_layoutError.Length > 0) { <RadzenAlert AlertStyle="AlertStyle.Warning">@_layoutError</RadzenAlert> }
         @if(_previewLabels.Count>0)
         {
-            @if(_previewLabels[_previewIndex].Copies==2){<p class="shipping-printer-hint">@L["SCM.Label.BoxBothSides"]</p>}
-            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Gap="0.5rem" class="shipping-preview-toolbar">
-                <span>@L["SCM.Preview.Print.Preview"] · @_widthInches × @_heightInches in · @L[_previewLabels[_previewIndex].Copies==2 ? "SCM.Label.TwoCopies" : "SCM.Label.OneCopy"]</span>
-                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
-                    <RadzenButton Icon="chevron_left" aria-label='@L["SCM.Label.Previous"]' Click="PreviousLabel" Disabled="@(_busy || _previewIndex==0)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
-                    <span>@(_previewIndex+1) / @_previewLabels.Count</span>
-                    <RadzenButton Icon="chevron_right" aria-label='@L["SCM.Label.Next"]' Click="NextLabel" Disabled="@(_busy || _previewIndex==_previewLabels.Count-1)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
-                </RadzenStack>
-            </RadzenStack>
-            @if(_layoutError.Length==0){<div class="shipping-zebra-preview"><CompactQrLabelSheet Label="_previewLabels[_previewIndex]" Dpi="_dpi" WidthInches="_widthInches" HeightInches="_heightInches" /></div>}
+            <p class="shipping-printer-hint">@L["SCM.Label.BoxBothSides"]</p>
+            <div class="shipping-preview-toolbar">@L["SCM.Preview.Print.Preview"] ? @_widthInches.ToString("0.0##") ? @_heightInches.ToString("0.0##") in</div>
+            @if(_layoutError.Length==0)
+            {
+                <div class="shipping-zebra-preview">
+                    @for(var index=0;index<_previewLabels.Count;index++)
+                    {
+                        var label=_previewLabels[index];
+                        <section class="shipping-preview-item">
+                            <strong class="shipping-preview-item-title">@(index+1). @label.Barcode</strong>
+                            <div class="shipping-preview-pair">
+                                @for(var copy=0;copy<label.Copies;copy++)
+                                {
+                                    <CompactQrLabelSheet Label="label" Dpi="LabelDpi" WidthInches="_widthInches" HeightInches="_heightInches" />
+                                }
+                            </div>
+                        </section>
+                    }
+                </div>
+            }
         }
-        }
+        </AmesTab>
+        </AmesTabs>
         </div>
         <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.5rem" class="ames-modal-footer">
-            @if(_zebra){<RadzenButton Text='@L["Print.SelectPrinter"]' Icon="arrow_back" Click="Back" Disabled="_busy" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />}
-            <RadzenButton Text='@L["Btn.Close"]' data-portal-close Click="Close" Disabled="_busy" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
+            @if(_activePrinterTab==1)
+            {
+                <RadzenButton Text='@L["Btn.Print"]' Icon="print" Click="PrintZebra" Disabled="@(_busy || _previewLabels.Count==0 || !SelectedPrinterAvailable || _layoutError.Length>0)" Size="ButtonSize.Small" class="ames-rz-btn" />
+            }
+            else
+            {
+                <RadzenButton Text='@L["Btn.Print"]' Icon="print" Click="SelectBrowser" Disabled="@(_busy || _previewLabels.Count==0)" Size="ButtonSize.Small" class="ames-rz-btn" />
+            }
         </RadzenStack>
     </div>
 </div>
@@ -62,36 +80,60 @@
     [Parameter] public string? Text {get;set;}
     [Parameter] public bool Disabled {get;set;}
     [Parameter] public bool AllowZebra {get;set;}
-    readonly int[] _resolutions = [203, 300];
+    [Parameter] public RenderFragment? BrowserPreview {get;set;}
+    const int LabelDpi=203;
     List<Printer> _printers = [];
     IReadOnlyList<ShippingLabel> _previewLabels=[];
-    int _previewIndex;
     string _printer = "", _error = "", _layoutError="";
-    int _dpi = 203;
     decimal _widthInches=5m, _heightInches=3m;
-    bool _busy, _open, _zebra, _settingsLoaded, _hasSavedSettings;
+    bool _busy, _open, _settingsLoaded, _connectionLoaded;
+    int _activePrinterTab;
+    string _connection="bluetooth";
+    public sealed record ConnectionOption(string Value,string Text);
+    IEnumerable<ConnectionOption> ConnectionOptions=>[
+        new("bluetooth",L["SCM.Label.BluetoothConnection"]),new("usb",L["SCM.Label.UsbConnection"]),
+        new("network",L["SCM.Label.NetworkConnection"]),new("driver",L["SCM.Label.DriverConnection"])];
     bool SelectedPrinterAvailable=>_printers.Any(p=>p.Uid==_printer && p.Available);
-    public sealed record Printer(string Uid, string Name,string Connection="",bool Available=true) { public bool Disabled=>!Available; }
-    public sealed record Devices(bool Ok, List<Printer> Printers, string? DefaultUid, string? Error);
-    public sealed record Result(bool Ok, string? Error);
-    public sealed record BluetoothChoice(bool Ok,bool Cancelled,Printer? Printer,string? Error);
-    public sealed record PrinterSettings(int Dpi,decimal WidthInches=5m,decimal HeightInches=3m);
+    public sealed record Printer(string Uid, string Name,string Connection="",bool Available=true)
+    {
+        public bool Disabled=>!Available;
+        public string DisplayName=>Connection switch {"driver"=>$"{Name} (Windows)","network"=>$"{Name} (Network)","usb"=>$"{Name} (USB)",_=>Name};
+    }
+    public sealed record Devices(bool Ok, List<Printer> Printers, string? DefaultUid, string? Error,string? Code=null);
+    public sealed record Result(bool Ok, string? Error,string? Code=null);
+    public sealed record BluetoothChoice(bool Ok,bool Cancelled,Printer? Printer,string? Error,string? Code=null);
+    public sealed record PrinterSettings(decimal WidthInches=5m,decimal HeightInches=3m);
     const string SettingsKey="ames.portal.label-settings";
     async Task OpenChoice()
     {
         if(!AllowZebra){await BrowserPrint.InvokeAsync();return;}
-        _error="";_layoutError="";_previewLabels=[];_previewIndex=0;_zebra=false;_open=true;
+        _error="";_layoutError="";_previewLabels=[];_activePrinterTab=0;_open=true;
+        _busy=true;
+        try
+        {
+            _previewLabels=await LoadLabels();
+            if(_previewLabels.Count==0)throw new InvalidOperationException(L["Portal.Text.TheDeliveryChangedOrWasCancelledSelectBoxesAgain"]);
+        }
+        catch(Exception ex){_previewLabels=[];_error=ex.Message;}
+        finally{_busy=false;}
     }
     void Close()=>_open=false;
-    void Back(){_zebra=false;_error="";}
-    void PreviousLabel(){if(_previewIndex>0)_previewIndex--;}
-    void NextLabel(){if(_previewIndex+1<_previewLabels.Count)_previewIndex++;}
+    async Task PrinterTabChanged(int index)
+    {
+        _activePrinterTab=index;
+        if(index==1 && !_busy)await SelectZebra();
+    }
+    Task FindZebra()=>_connection=="bluetooth"?FindBluetooth():FindPrinters(true);
     async Task SelectZebra()
     {
         if(!AllowZebra)return;
-        _zebra=true;_busy=true;_error="";
+        _busy=true;_error="";
         try
         {
+            if(!_connectionLoaded)
+            {
+                _connection=await JS.InvokeAsync<string>("amesZebraPreferredTransport");_connectionLoaded=true;
+            }
             if(!_settingsLoaded)
             {
                 var json=await JS.InvokeAsync<string?>("amesLabelPref.get",SettingsKey);
@@ -100,14 +142,14 @@
                     var settings=string.IsNullOrWhiteSpace(json)?null:JsonSerializer.Deserialize<PrinterSettings>(json);
                     if(settings is not null)
                     {
-                        _=new CompactQrLabelLayout(settings.Dpi,settings.WidthInches,settings.HeightInches);
-                        _dpi=settings.Dpi;_widthInches=settings.WidthInches;_heightInches=settings.HeightInches;_hasSavedSettings=true;
+                        _=new CompactQrLabelLayout(LabelDpi,settings.WidthInches,settings.HeightInches);
+                        _widthInches=settings.WidthInches;_heightInches=settings.HeightInches;
                     }
                 }
                 catch(Exception ex) when(ex is JsonException or ArgumentOutOfRangeException){ }
                 _settingsLoaded=true;
             }
-            _previewLabels=await LoadLabels();_previewIndex=0;
+            _previewLabels=await LoadLabels();
             if(_previewLabels.Count==0)throw new InvalidOperationException(L["Portal.Text.TheDeliveryChangedOrWasCancelledSelectBoxesAgain"]);
             ValidatePreview();
         }
@@ -115,14 +157,27 @@
         finally{_busy=false;}
         if(_previewLabels.Count>0)await FindPrinters();
     }
-    async Task SelectBrowser(){_open=false;await BrowserPrint.InvokeAsync();}
+    async Task SelectBrowser()
+    {
+        if(_busy)return;
+        _busy=true;_error="";
+        try
+        {
+            var labels=await LoadLabels();
+            if(labels.Count==0)throw new InvalidOperationException(L["Portal.Text.TheDeliveryChangedOrWasCancelledSelectBoxesAgain"]);
+            if(!labels.SequenceEqual(_previewLabels)){_previewLabels=labels;_error=L["SCM.Label.PreviewChanged"];return;}
+            await BrowserPrint.InvokeAsync();
+        }
+        catch(Exception ex){_error=ex.Message;}
+        finally{_busy=false;}
+    }
     void ValidatePreview()
     {
         _layoutError="";
         try
         {
-            _=new CompactQrLabelLayout(_dpi,_widthInches,_heightInches);
-            foreach(var label in _previewLabels)_=ShippingLabelZpl.Build(label,_dpi,_widthInches,_heightInches);
+            _=new CompactQrLabelLayout(LabelDpi,_widthInches,_heightInches);
+            foreach(var label in _previewLabels)_=ShippingLabelZpl.Build(label,LabelDpi,_widthInches,_heightInches);
         }
         catch(ArgumentException ex){_layoutError=ex.Message;}
     }
@@ -130,8 +185,8 @@
     {
         ValidatePreview();
         if(_layoutError.Length>0)return;
-        _hasSavedSettings=true;
-        try{await JS.InvokeVoidAsync("amesLabelPref.set",SettingsKey,JsonSerializer.Serialize(new PrinterSettings(_dpi,_widthInches,_heightInches)));}
+
+        try{await JS.InvokeVoidAsync("amesLabelPref.set",SettingsKey,JsonSerializer.Serialize(new PrinterSettings(_widthInches,_heightInches)));}
         catch(JSException ex){_error=ex.Message;}
     }
     async Task FindPrinters(bool force=false)
@@ -140,11 +195,10 @@
         _busy = true; _error = "";
         try
         {
-            var result = await JS.InvokeAsync<Devices>("amesZebraPrinters",new {portalDefault=true,forceDiscovery=force});
+            var result = await JS.InvokeAsync<Devices>("amesZebraPrinters",new {portalDefault=true,forceDiscovery=force,transport=_connection});
             _printers = result.Printers;
             _printer = result.DefaultUid ?? "";
-            if(!_hasSavedSettings && _printers.FirstOrDefault(p=>p.Uid==_printer)?.Name.Contains("300dpi",StringComparison.OrdinalIgnoreCase)==true){_dpi=300;ValidatePreview();}
-            if (!result.Ok || _printers.Count == 0 || !string.IsNullOrWhiteSpace(result.Error)) _error = L["SCM.Label.PrinterUnavailable"] + " " + result.Error;
+            if(result.Code!="BluetoothSelect" && (!result.Ok || !string.IsNullOrWhiteSpace(result.Error)))_error=PrinterError(result.Code,result.Error);
         }
         catch (Exception ex) { _error = ex.Message; }
         finally { _busy = false; }
@@ -153,7 +207,7 @@
     {
         if(_busy || !SelectedPrinterAvailable)return;
         _busy=true;_error="";
-        try{var result=await JS.InvokeAsync<Result>("amesZebraSetDefault",_printer);if(!result.Ok)_error=result.Error??L["SCM.Label.PrinterUnavailable"];}
+        try{var result=await JS.InvokeAsync<Result>("amesZebraSetDefault",_printer);if(!result.Ok)_error=PrinterError(result.Code,result.Error);}
         catch(JSException ex){_error=ex.Message;}
         finally{_busy=false;}
     }
@@ -165,11 +219,20 @@
         {
             var result=await JS.InvokeAsync<BluetoothChoice>("amesZebraBluetoothFind");
             if(result.Cancelled)return;
-            if(!result.Ok || result.Printer is null){_error=result.Error??L["SCM.Label.PrinterUnavailable"];return;}
+            if(!result.Ok || result.Printer is null){_error=PrinterError(result.Code,result.Error);return;}
             _printers.RemoveAll(p=>p.Connection=="bluetooth-serial");_printers.Add(result.Printer);_printer=result.Printer.Uid;
         }
         catch(JSException ex){_error=ex.Message;}
         finally{_busy=false;}
+    }
+    string PrinterError(string? code,string? details)
+    {
+        if(!string.IsNullOrEmpty(code))
+        {
+            var text=L["SCM.Label."+code];
+            if(!text.ResourceNotFound)return string.IsNullOrWhiteSpace(details)?text.Value:$"{text.Value} {details}";
+        }
+        return L["SCM.Label.PrinterUnavailable"]+" "+details;
     }
     async Task PrintZebra()
     {
@@ -182,11 +245,11 @@
             if (labels.Count == 0) throw new InvalidOperationException(L["Portal.Text.TheDeliveryChangedOrWasCancelledSelectBoxesAgain"]);
             if(!labels.SequenceEqual(_previewLabels))
             {
-                _previewLabels=labels;_previewIndex=0;ValidatePreview();_error=L["SCM.Label.PreviewChanged"];return;
+                _previewLabels=labels;ValidatePreview();_error=L["SCM.Label.PreviewChanged"];return;
             }
-            var zpl = string.Concat(labels.Select(label => ShippingLabelZpl.Build(label, _dpi, _widthInches, _heightInches)));
+            var zpl = string.Concat(labels.Select(label => ShippingLabelZpl.Build(label, LabelDpi, _widthInches, _heightInches)));
             var result = await JS.InvokeAsync<Result>("amesZebraWrite", _printer, zpl, true);
-            if (!result.Ok) _error = L["SCM.Label.PrintFailed"] + " " + result.Error;
+            if (!result.Ok) _error = PrinterError(result.Code,result.Error);
             else _open=false;
         }
         catch (Exception ex) { _error = ex.Message; }
