@@ -14811,17 +14811,14 @@ Late = not shipped and past the requested date
   <data name="PP.Mrp.Pv.KeepOne" xml:space="preserve">
     <value>Keep at least one of Stock / Need / Short.</value>
   </data>
-  <data name="PP.Mrp.Pv.Dense" xml:space="preserve">
-    <value>Compact</value>
-  </data>
-  <data name="PP.Mrp.Pv.DenseTip" xml:space="preserve">
-    <value>Tighter rows to see more items at once.</value>
-  </data>
-  <data name="PP.Mrp.Pv.ResetView" xml:space="preserve">
-    <value>Reset view</value>
-  </data>
   <data name="PP.Mrp.Pv.WidthTip" xml:space="preserve">
-    <value>Drag the header edge to resize · double-click = default width (Reset view = all defaults)</value>
+    <value>Drag the header edge to resize · double-click = default width</value>
+  </data>
+  <data name="PP.Mrp.Pv.HideEmpty" xml:space="preserve">
+    <value>Hide empty dates</value>
+  </data>
+  <data name="PP.Mrp.Pv.HideEmptyTip" xml:space="preserve">
+    <value>Hide date (week/month) columns where no visible item has need, incoming or receipts.</value>
   </data>
 </root>
   <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">

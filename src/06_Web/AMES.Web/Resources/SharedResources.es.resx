@@ -14811,17 +14811,14 @@ Tardío = no enviado y con fecha vencida
   <data name="PP.Mrp.Pv.KeepOne" xml:space="preserve">
     <value>Mantenga al menos uno: Stock / Necesidad / Faltante.</value>
   </data>
-  <data name="PP.Mrp.Pv.Dense" xml:space="preserve">
-    <value>Compacto</value>
-  </data>
-  <data name="PP.Mrp.Pv.DenseTip" xml:space="preserve">
-    <value>Filas más compactas para ver más artículos.</value>
-  </data>
-  <data name="PP.Mrp.Pv.ResetView" xml:space="preserve">
-    <value>Restablecer vista</value>
-  </data>
   <data name="PP.Mrp.Pv.WidthTip" xml:space="preserve">
     <value>Arrastre el borde del encabezado para ajustar · doble clic = ancho predeterminado</value>
+  </data>
+  <data name="PP.Mrp.Pv.HideEmpty" xml:space="preserve">
+    <value>Ocultar fechas vacías</value>
+  </data>
+  <data name="PP.Mrp.Pv.HideEmptyTip" xml:space="preserve">
+    <value>Oculta columnas de fecha (semana/mes) sin necesidad, entradas previstas ni recibidas en los artículos visibles.</value>
   </data>
 </root>
   <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">

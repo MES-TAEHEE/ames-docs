@@ -14811,17 +14811,14 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="PP.Mrp.Pv.KeepOne" xml:space="preserve">
     <value>재고·필요·부족 중 하나는 보여야 합니다.</value>
   </data>
-  <data name="PP.Mrp.Pv.Dense" xml:space="preserve">
-    <value>촘촘히</value>
-  </data>
-  <data name="PP.Mrp.Pv.DenseTip" xml:space="preserve">
-    <value>줄 간격을 좁혀 한 화면에 더 많은 품번을 봅니다.</value>
-  </data>
-  <data name="PP.Mrp.Pv.ResetView" xml:space="preserve">
-    <value>보기 초기화</value>
-  </data>
   <data name="PP.Mrp.Pv.WidthTip" xml:space="preserve">
-    <value>머리글 경계를 끌어 열 너비 조정 · 더블클릭 = 기본 너비 (보기 초기화 = 모두 기본)</value>
+    <value>머리글 경계를 끌어 열 너비 조정 · 더블클릭 = 기본 너비</value>
+  </data>
+  <data name="PP.Mrp.Pv.HideEmpty" xml:space="preserve">
+    <value>빈 날짜 빼기</value>
+  </data>
+  <data name="PP.Mrp.Pv.HideEmptyTip" xml:space="preserve">
+    <value>보이는 품번 모두 필요·입고 예정·입고 실적이 없는 날짜(주·월) 열을 빼고 봅니다.</value>
   </data>
 </root>
   <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">

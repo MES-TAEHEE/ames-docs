@@ -6,7 +6,7 @@
    발주는 공급사별로 묶어 PO 를 공급사 수만큼 만든다. 위쪽 공급사 선택은 「그 공급사 품번만 보기」 필터.
    머리글 월·주·일 체크박스(11-30): 체크한 기간 끝까지(앞 기간 모두 포함)의 부족 수량으로 발주 수량을 채운다.
    품목 추가(11-30): 작업자가 MRP 표에 없는 원자재를 골라 맨 위 「추가」 줄로 넣고 수량을 적어 같이 발주한다(기간 칸은 비어 있음).
-   보기 설정(11-30): 차종 열, 재고·필요·부족 열 보이기 체크(기본 모두), 품번·차종·숫자 열 너비를 머리글 경계를 끌어 조정, 촘촘히 — 브라우저에 저장.
+   보기 설정(11-30): 차종 열, 재고·필요·부족 열 보이기 체크(기본 모두), 빈 날짜 빼기, 모든 머리글 경계를 끌어 열 너비 조정 — 브라우저에 저장.
    저장은 SCM-001 과 같은 경로(Scm.SavePurchaseOrder + 최소 발주량 확인 + 발주 확인 팝업), 권한도 SCM-001(scm/purchase-orders) 의 E. *@
 @using System.Globalization
 @using AMES.Data.Repositories
@@ -26,7 +26,8 @@
 @inject UomFormat UomFmt
 @implements IAsyncDisposable
 
-@if (!string.IsNullOrEmpty(_msg))
+@* 알림 — Notify 가 있으면 부모(PP-005) 탭 줄 오른쪽 끝에 띄우고, 없을 때만 여기 위에 *@
+@if (!string.IsNullOrEmpty(_msg) && Notify is null)
 {
     <RadzenAlert AlertStyle="@(_isErr ? AlertStyle.Danger : AlertStyle.Success)" Variant="Variant.Flat" AllowClose="false">@_msg</RadzenAlert>
 }
@@ -80,10 +81,11 @@
         </div>
         <span class="mrppv-vsep"></span>
         <div class="mrppv-grp-b">
-            <label class="mrppv-tgl plain @(_view_.Dense ? "on" : "")" title="@L["PP.Mrp.Pv.DenseTip"]">
-                <input type="checkbox" checked="@_view_.Dense" @onchange='e => SetShow("dense", e.Value is true)' /><i class="rzi">density_small</i>@L["PP.Mrp.Pv.Dense"]
+            @* 빈 날짜 빼기 — 보이는 품번 모두 필요·입고 예정·입고 실적이 없는 기간 열을 숨긴다 *@
+            <label class="mrppv-tgl plain @(_view_.HideEmpty ? "on" : "")" title="@L["PP.Mrp.Pv.HideEmptyTip"]">
+                <input type="checkbox" checked="@_view_.HideEmpty" @onchange='e => SetShow("hideEmpty", e.Value is true)' /><i class="rzi">filter_alt</i>@L["PP.Mrp.Pv.HideEmpty"]
+                @if (_view_.HideEmpty && _hiddenCount > 0) { <span class="cnt">@_hiddenCount</span> }
             </label>
-            <button type="button" class="mrppv-ghost" title="@L["PP.Mrp.Pv.WidthTip"]" @onclick="ResetView"><i class="rzi">restart_alt</i>@L["PP.Mrp.Pv.ResetView"]</button>
         </div>
         @if (_busy)
         {
@@ -165,10 +167,11 @@
     }
     else
     {
+        PrepareEmpty();
         var leaves = Leaves();
-        var depth  = leaves.Max(c => c.Depth);
+        var depth  = leaves.Count == 0 ? 1 : leaves.Max(c => c.Depth);
         var kinds  = Kinds;
-        <table class="mrppv @(OrderMode ? "order" : "") @(_view_.Dense ? "dense" : "")" style="@GridVars()" @ref="_table">
+        <table class="mrppv @(OrderMode ? "order" : "")" style="@GridVars()">
             <thead>
                 @* 기간 머리글 — 펼친 열은 아래 단계 열 수만큼 넓어지고, 펼치지 않은 열은 아래로 rowspan *@
                 @for (var row = 1; row <= depth; row++)
@@ -182,12 +185,12 @@
                             {
                                 <th class="mrppv-car fix-c" rowspan="@(depth + 1)">@L["Col.CarType"]<span class="mrppv-grip" data-k="car" title="@L["PP.Mrp.Pv.WidthTip"]"></span></th>
                             }
-                            <th class="mrppv-grp tot fix-k edge @(OrderMode ? "" : "lastfix")" colspan="@kinds.Count" rowspan="@depth" style="@TotLeft(0)">@L["PP.Mrp.Pv.Total"]</th>
+                            <th class="mrppv-grp tot fix-k edge @(OrderMode ? "" : "lastfix")" colspan="@kinds.Count" rowspan="@depth" style="@TotLeft(0)">@L["PP.Mrp.Pv.Total"]<span class="mrppv-grip" data-k="num" data-span="@kinds.Count" title="@L["PP.Mrp.Pv.WidthTip"]"></span></th>
                             @if (OrderMode)
                             {
-                                <th class="mrppv-num po fix-o1" rowspan="@(depth + 1)">@L["PP.Mrp.Po.Qty"]</th>
-                                <th class="mrppv-num po fix-o2" rowspan="@(depth + 1)">@L["PP.Mrp.Po.Price"]</th>
-                                <th class="mrppv-vd po fix-o3 edge lastfix" rowspan="@(depth + 1)">@L["PP.Mrp.Po.Vendor"]</th>
+                                <th class="mrppv-num po fix-o1" rowspan="@(depth + 1)">@L["PP.Mrp.Po.Qty"]<span class="mrppv-grip" data-k="oq" title="@L["PP.Mrp.Pv.WidthTip"]"></span></th>
+                                <th class="mrppv-num po fix-o2" rowspan="@(depth + 1)">@L["PP.Mrp.Po.Price"]<span class="mrppv-grip" data-k="op" title="@L["PP.Mrp.Pv.WidthTip"]"></span></th>
+                                <th class="mrppv-vd po fix-o3 edge lastfix" rowspan="@(depth + 1)">@L["PP.Mrp.Po.Vendor"]<span class="mrppv-grip" data-k="ov" title="@L["PP.Mrp.Pv.WidthTip"]"></span></th>
                             }
                         }
                         @foreach (var h in HeaderCells(rowNo, depth))
@@ -205,6 +208,8 @@
                                            @onchange="e => SetCutoff(node, e.Value is true)" />
                                 }
                                 <span class="mrppv-period">@PeriodLabel(h.Node)</span>
+                                @* 기간 머리글을 끌면 그 안의 숫자 칸 수로 나눠 숫자 열 너비가 바뀐다 *@
+                                <span class="mrppv-grip" data-k="num" data-span="@(h.Leaves * kinds.Count)" title="@L["PP.Mrp.Pv.WidthTip"]"></span>
                             </th>
                         }
                     </tr>
@@ -404,6 +409,9 @@
     /// <summary>true 면 발주 수량·단가 칸과 발주 버튼을 보인다(「기간별 발주 (Jin)」 탭).</summary>
     [Parameter] public bool OrderMode { get; set; }
 
+    /// <summary>알림을 부모 화면에 넘긴다(탭 줄 오른쪽 끝 표시) — 없으면 패널 위에 RadzenAlert.</summary>
+    [Parameter] public Action<string, bool>? Notify { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
         // 기본 = 이번 달 1일 ~ 두 달 뒤 말일 — 행 탭과 같다
@@ -434,7 +442,7 @@
     enum Kind { Stock, Need, Short }
     static readonly Kind[] AllKinds = [Kind.Stock, Kind.Need, Kind.Short];
     const string ViewKey = "ames.pp005.pivot.view";
-    const int DefItemW = 220, DefCarW = 90, DefNumW = 86;
+    const int DefItemW = 220, DefCarW = 90, DefNumW = 86, DefOqW = 110, DefOpW = 90, DefOvW = 170;
 
     sealed class ViewPrefs
     {
@@ -442,13 +450,15 @@
         public bool Stock { get; set; } = true;
         public bool Need { get; set; } = true;
         public bool Short { get; set; } = true;
-        public bool Dense { get; set; }
+        public bool HideEmpty { get; set; }
         public int ItemW { get; set; } = DefItemW;
         public int CarW { get; set; } = DefCarW;
         public int NumW { get; set; } = DefNumW;
+        public int OqW { get; set; } = DefOqW;      // 발주 수량
+        public int OpW { get; set; } = DefOpW;      // 단가
+        public int OvW { get; set; } = DefOvW;      // 공급사
     }
     ViewPrefs _view_ = new();
-    ElementReference _table;
     IJSObjectReference? _grid;
     DotNetObjectReference<MrpTimelinePivotPanel>? _self;
 
@@ -468,7 +478,8 @@
     static bool IsNeg(MrpTimeline.PeriodNode? n, Kind k) => k == Kind.Short && n is { IsShort: true };
 
     /// <summary>고정 열 위치 — 너비는 CSS 변수라 머리글 경계를 끄는 동안(JS)에도 고정 열이 같이 움직인다.</summary>
-    string GridVars() => $"--pv-item:{_view_.ItemW}px;--pv-car:{(_view_.Car ? _view_.CarW : 0)}px;--pv-num:{_view_.NumW}px;--pv-kinds:{Kinds.Count};";
+    string GridVars() => $"--pv-item:{_view_.ItemW}px;--pv-car:{(_view_.Car ? _view_.CarW : 0)}px;--pv-num:{_view_.NumW}px;--pv-kinds:{Kinds.Count};" +
+                         $"--pv-oq:{_view_.OqW}px;--pv-op:{_view_.OpW}px;--pv-ov:{_view_.OvW}px;";
     static string TotLeft(int i) => $"left:calc(var(--pv-item) + var(--pv-car) + {i} * var(--pv-num));";
 
     async Task SetShow(string key, bool on)
@@ -476,7 +487,7 @@
         switch (key)
         {
             case "car":   _view_.Car = on; break;
-            case "dense": _view_.Dense = on; break;
+            case "hideEmpty": _view_.HideEmpty = on; break;
             case "stock": _view_.Stock = on; break;
             case "need":  _view_.Need = on; break;
             case "short": _view_.Short = on; break;
@@ -485,9 +496,7 @@
         await SaveView();
     }
 
-    async Task ResetView() { _view_ = new(); await SaveView(); }
-
-    /// <summary>머리글 경계를 끌어 놓으면 JS 가 부른다 — kind = item·car·num.</summary>
+    /// <summary>머리글 경계를 끌어 놓으면 JS 가 부른다 — kind = item·car·num·oq(발주 수량)·op(단가)·ov(공급사).</summary>
     [JSInvokable]
     public async Task SetWidth(string kind, int px)
     {
@@ -497,6 +506,9 @@
             case "item": _view_.ItemW = px <= 0 ? DefItemW : Math.Clamp(px, 120, 520); break;
             case "car":  _view_.CarW  = px <= 0 ? DefCarW  : Math.Clamp(px, 50, 240); break;
             case "num":  _view_.NumW  = px <= 0 ? DefNumW  : Math.Clamp(px, 52, 200); break;
+            case "oq":   _view_.OqW   = px <= 0 ? DefOqW   : Math.Clamp(px, 70, 240); break;
+            case "op":   _view_.OpW   = px <= 0 ? DefOpW   : Math.Clamp(px, 60, 200); break;
+            case "ov":   _view_.OvW   = px <= 0 ? DefOvW   : Math.Clamp(px, 110, 360); break;
             default: return;
         }
         await SaveView();
@@ -519,6 +531,7 @@
             {
                 if (!p.Stock && !p.Need && !p.Short) p.Short = true;
                 p.ItemW = Math.Clamp(p.ItemW, 120, 520); p.CarW = Math.Clamp(p.CarW, 50, 240); p.NumW = Math.Clamp(p.NumW, 52, 200);
+                p.OqW = Math.Clamp(p.OqW, 70, 240); p.OpW = Math.Clamp(p.OpW, 60, 200); p.OvW = Math.Clamp(p.OvW, 110, 360);
                 _view_ = p;
                 StateHasChanged();
             }
@@ -578,7 +591,7 @@
         void Walk(MrpTimeline.PeriodNode n, int d)
         {
             if (n.Children.Count > 0 && IsOpen(n)) { foreach (var c in n.Children) Walk(c, d + 1); }
-            else list.Add(new Col(n, KeyOf(n), d));
+            else if (!Hidden(n)) list.Add(new Col(n, KeyOf(n), d));
         }
         if (_template is not null) foreach (var m in _template.Children) Walk(m, 1);
         return list;
@@ -600,12 +613,39 @@
             foreach (var (n, d) in At(m, 1))
             {
                 var open = n.Children.Count > 0 && IsOpen(n);
-                yield return new Head(n, open ? CountLeaves(n) : 1, open ? 1 : depth - d + 1);
+                var cnt  = CountLeaves(n);
+                if (cnt == 0) continue;                  // 빈 날짜 빼기로 아래 열이 모두 숨으면 머리글도 뺀다
+                yield return new Head(n, cnt, open ? 1 : depth - d + 1);
             }
     }
 
     int CountLeaves(MrpTimeline.PeriodNode n)
-        => n.Children.Count > 0 && IsOpen(n) ? n.Children.Sum(CountLeaves) : 1;
+        => n.Children.Count > 0 && IsOpen(n) ? n.Children.Sum(CountLeaves) : (Hidden(n) ? 0 : 1);
+
+    // ── 빈 날짜 빼기(11-30) — 보이는 품번 모두 필요·입고 예정·입고 실적이 없는 기간 ──
+    HashSet<string> _active = new(StringComparer.Ordinal);   // 무언가 있는 기간 키
+    int _hiddenCount;                                         // 숨긴 열 수(지금 펼친 단계 기준)
+
+    static bool HasAny(MrpTimeline.PeriodNode n)
+        => n.Required is { } q && q != 0 || n.Incoming is { } i && i != 0 || n.Received != 0;
+
+    bool Hidden(MrpTimeline.PeriodNode n) => _view_.HideEmpty && !_active.Contains(KeyOf(n));
+
+    /// <summary>그리기 전에 한 번 — 보이는 품번(필터 적용)의 기간 칸 중 무언가 있는 키를 모은다.</summary>
+    void PrepareEmpty()
+    {
+        _active.Clear(); _hiddenCount = 0;
+        if (!_view_.HideEmpty || _template is null) return;
+        foreach (var r in Filtered)
+            foreach (var (k, n) in MapOf(r))
+                if (HasAny(n)) _active.Add(k);
+        void Count(MrpTimeline.PeriodNode n)
+        {
+            if (n.Children.Count > 0 && IsOpen(n)) { foreach (var c in n.Children) Count(c); return; }
+            if (Hidden(n)) _hiddenCount++;
+        }
+        foreach (var m in _template.Children) Count(m);
+    }
 
     /// <summary>보이는 품번 전체의 열을 <paramref name="depth"/> 단계(1 = 월, 2 = 주, 3 = 일)까지 펼친다.</summary>
     void ExpandTo(int depth)
@@ -1002,6 +1042,7 @@
     async Task ExportXlsx()
     {
         if (_view is null || _template is null || Filtered.Count == 0) { ShowMsg(L["PP.Mrp.Err.NoExport"], true); return; }
+        PrepareEmpty();
         var leaves = Leaves();
         string S = L["PP.Mrp.Tl.Col.Stock"].Value, N = L["PP.Mrp.Tl.Col.Need"].Value, Sh = L["PP.Mrp.Tl.Col.Short"].Value, T = L["PP.Mrp.Pv.Total"].Value;
         var headers = new List<string> { L["Col.ItemNo"].Value, L["Col.ItemName"].Value, L["Col.CarType"].Value, L["Col.Uom"].Value, $"{T} {S}", $"{T} {N}", $"{T} {Sh}" };
@@ -1026,6 +1067,7 @@
 
     void ShowMsg(string msg, bool isErr)
     {
+        if (Notify is not null) { Notify(msg, isErr); return; }
         _msg = msg; _isErr = isErr;
         _ = Task.Delay(4000).ContinueWith(_ => { _msg = ""; InvokeAsync(StateHasChanged); });
     }
