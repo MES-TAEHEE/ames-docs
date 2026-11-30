@@ -1,0 +1,83 @@
+@inject DialogService Dialog
+@inject IStringLocalizer<SharedResources> L
+@inject UomFormat UomFmt
+@* 여러 공급사 발주 한 번에 확인(11-30, MRP 「기간별 발주」) — 공급사별로 나눠 보여 주고, 체크한 공급사만 한꺼번에 발주한다.
+   닫을 때 고른 공급사 ID 목록(HashSet<string>)을 돌려주고, 취소면 null. 저장은 부른 쪽(공급사마다 PO 한 건). *@
+<div class="po-batch">
+    <p>@L["PP.Mrp.Po.BatchPrompt"]</p>
+    <div class="po-batch-head">
+        <div><span class="dim">@L["Scm.Text.DueDate"]</span><div>@Due.ToString(DateFmt.Date)</div></div>
+        <div><span class="dim">@L["Scm.Text.Destination"]</span><div>@Destination</div></div>
+        <div class="po-batch-sum">
+            <span><b>@_sel.Count</b> / @Orders.Count PO</span>
+            <span><b>@Picked.Sum(o => o.Order.Lines.Count)</b> @L["PP.Mrp.Po.Lines"]</span>
+            <span><b>@Picked.Sum(o => Total(o.Order)).ToString("N2")</b> USD</span>
+        </div>
+    </div>
+    <label class="po-batch-all">
+        <input type="checkbox" checked="@(_sel.Count == Orders.Count)" @onchange="ToggleAll" />
+        @L["PP.Mrp.Po.BatchSelectAll"]
+    </label>
+    <div class="po-batch-list">
+        @foreach (var o in Orders)
+        {
+            var vid = o.Order.Vendor;
+            var on  = _sel.Contains(vid);
+            <section class="po-batch-vendor @(on ? "" : "off")">
+                <header>
+                    <label>
+                        <input type="checkbox" checked="@on" @onchange="() => Toggle(vid)" />
+                        <strong>@vid</strong>@(string.IsNullOrEmpty(o.VendorName) || o.VendorName == vid ? "" : $" - {o.VendorName}")
+                    </label>
+                    <span class="dim">@o.Order.Lines.Count @L["PP.Mrp.Po.Lines"] · <b>@Total(o.Order).ToString("N2")</b> USD</span>
+                </header>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>@L["Col.ItemNo"]</th><th>@L["Col.ItemName"]</th><th class="c">@L["Scm.Text.Unit"]</th>
+                            <th class="r">@L["SCM.Plan.OrderQty"]</th><th class="r">@L["Scm.Text.UnitPrice"]</th><th class="r">@L["SCM.Plan.Price"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var l in o.Order.Lines)
+                        {
+                            <tr>
+                                <td class="code" data-item="@l.Item">@l.Item</td><td>@l.Name</td><td class="c">@UomFmt.Sym(l.Unit)</td>
+                                <td class="r">@l.Quantity.ToString("#,##0.###")</td><td class="r">@l.Price.ToString("#,##0.00##")</td>
+                                <td class="r">@((l.Quantity * l.Price).ToString("N2"))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+        }
+    </div>
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="8px" class="ames-modal-footer">
+        <strong>@L["Scm.Text.TotalUSD"] @Picked.Sum(o => Total(o.Order)).ToString("N2")</strong>
+        <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
+            <RadzenButton Text="@string.Format(L["PP.Mrp.Po.BatchConfirm"].Value, _sel.Count)" Icon="shopping_cart" Disabled="@(_sel.Count == 0)"
+                          Click="() => Dialog.Close(new HashSet<string>(_sel, StringComparer.OrdinalIgnoreCase))" Size="ButtonSize.Small" class="ames-rz-btn" />
+            <RadzenButton Text="@L["Btn.Cancel"]" Click="() => Dialog.Close(null)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
+        </RadzenStack>
+    </RadzenStack>
+</div>
+@code {
+    public sealed record Item(ScmRepository.PurchaseOrder Order, string VendorName);
+
+    [Parameter, EditorRequired] public List<Item> Orders { get; set; } = [];
+    [Parameter] public DateTime Due { get; set; }
+    [Parameter] public string Destination { get; set; } = "";
+
+    HashSet<string> _sel = new(StringComparer.OrdinalIgnoreCase);
+
+    protected override void OnInitialized() => _sel = new(Orders.Select(o => o.Order.Vendor), StringComparer.OrdinalIgnoreCase);
+
+    IEnumerable<Item> Picked => Orders.Where(o => _sel.Contains(o.Order.Vendor));
+    static decimal Total(ScmRepository.PurchaseOrder o) => o.Lines.Sum(l => l.Quantity * l.Price);
+    void Toggle(string vid) { if (!_sel.Remove(vid)) _sel.Add(vid); }
+    void ToggleAll(ChangeEventArgs e)
+    {
+        if (e.Value is true) _sel = new(Orders.Select(o => o.Order.Vendor), StringComparer.OrdinalIgnoreCase);
+        else _sel.Clear();
+    }
+}

@@ -1,0 +1,17 @@
+.po-batch { display:flex; flex-direction:column; gap:12px; min-height:0; }
+.po-batch p { margin:0; }
+.po-batch-head { display:flex; flex-wrap:wrap; gap:12px 28px; align-items:flex-end; }
+.po-batch-sum { margin-left:auto; display:flex; gap:16px; white-space:nowrap; }
+.po-batch-all { display:flex; align-items:center; gap:6px; cursor:pointer; width:max-content; }
+.po-batch-list { display:flex; flex-direction:column; gap:10px; max-height:56dvh; overflow:auto; padding-right:4px; }
+.po-batch-vendor { border:1px solid var(--ames-border); border-radius:6px; overflow:hidden; }
+.po-batch-vendor.off { opacity:.45; }
+.po-batch-vendor header { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:6px 10px;
+                          background:var(--ames-frozen-bg); white-space:nowrap; }
+.po-batch-vendor header label { display:flex; align-items:center; gap:6px; cursor:pointer; }
+.po-batch-vendor table { width:100%; border-collapse:collapse; font-size:calc(12px + var(--ames-fs-bump)); }
+.po-batch-vendor th, .po-batch-vendor td { padding:4px 10px; border-top:1px solid var(--ames-border); white-space:nowrap; }
+.po-batch-vendor th { font-weight:600; text-align:left; }
+.po-batch-vendor .r { text-align:right; }
+.po-batch-vendor .c { text-align:center; }
+.po-batch ::deep .ames-modal-footer { flex-shrink:0; margin-top:0; }

@@ -14785,3 +14785,18 @@ Tardío = no enviado y con fecha vencida
     <value>{0} desvinculado de {1}.</value>
   </data>
 </root>
+  <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">
+    <value>Confirmar pedidos por proveedor</value>
+  </data>
+  <data name="PP.Mrp.Po.BatchPrompt" xml:space="preserve">
+    <value>Los pedidos se dividen por proveedor. Marque los proveedores y emítalos todos a la vez. Se crea una OC por proveedor.</value>
+  </data>
+  <data name="PP.Mrp.Po.BatchSelectAll" xml:space="preserve">
+    <value>Seleccionar todo</value>
+  </data>
+  <data name="PP.Mrp.Po.BatchConfirm" xml:space="preserve">
+    <value>Emitir {0} pedidos</value>
+  </data>
+  <data name="PP.Mrp.Po.BatchFailed" xml:space="preserve">
+    <value>Fallido: {0}</value>
+  </data>

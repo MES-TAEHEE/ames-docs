@@ -14785,3 +14785,18 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
     <value>{0} 과(와) {1} 의 연결을 해제했습니다.</value>
   </data>
 </root>
+  <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">
+    <value>업체별 발주 확인</value>
+  </data>
+  <data name="PP.Mrp.Po.BatchPrompt" xml:space="preserve">
+    <value>공급사별로 나눈 발주입니다. 발주할 공급사를 확인한 뒤 한꺼번에 발주하세요. 공급사마다 PO 가 한 건씩 만들어집니다.</value>
+  </data>
+  <data name="PP.Mrp.Po.BatchSelectAll" xml:space="preserve">
+    <value>전체 선택</value>
+  </data>
+  <data name="PP.Mrp.Po.BatchConfirm" xml:space="preserve">
+    <value>{0}개 공급사 발주</value>
+  </data>
+  <data name="PP.Mrp.Po.BatchFailed" xml:space="preserve">
+    <value>발주 실패: {0}</value>
+  </data>

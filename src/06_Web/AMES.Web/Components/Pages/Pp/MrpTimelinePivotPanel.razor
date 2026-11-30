@@ -712,23 +712,35 @@
                 }
                 else return;
             }
-            for (var i = 0; i < groups.Count; i++)
+            // 공급사별로 나눈 PO 를 한 팝업에 모두 보여 주고(11-30), 체크한 공급사를 한꺼번에 발주한다 — 공급사마다 PO 한 건
+            var orders = groups.Select(g => new PurchaseOrderBatchConfirmDialog.Item(
+                new ScmRepository.PurchaseOrder("", g.Vendor, DbClock.Today, _due.Date, _destination, "Open", "USD", g.Lines), VendorName(g.Vendor))).ToList();
+            var picked = await Dialog.OpenAsync<PurchaseOrderBatchConfirmDialog>(L["PP.Mrp.Po.BatchTitle"].Value, new()
+                {
+                    { "Orders", orders }, { "Due", _due.Date }, { "Destination", _destination }
+                }, new DialogOptions { Width = "min(1100px,95vw)", CloseDialogOnEsc = true, CloseDialogOnOverlayClick = false });
+            if (picked is not HashSet<string> sel || sel.Count == 0) return;
+            if (!await Permissions.RecheckEditAsync(Authentication, AccessHref)) { err = L["WH.Picking.Err.NoPermission"]; return; }
+            var failed = new List<string>();
+            foreach (var (order, vname) in orders.Where(o => sel.Contains(o.Order.Vendor)).Select(o => (o.Order, o.VendorName)))
             {
-                var g = groups[i];
-                var order = new ScmRepository.PurchaseOrder("", g.Vendor, DbClock.Today, _due.Date, _destination, "Open", "USD", g.Lines);
-                var confirmed = await Dialog.OpenAsync<PurchaseOrderConfirmDialog>(
-                    string.Format(L["PP.Mrp.Po.ConfirmStep"].Value, i + 1, groups.Count, VendorName(g.Vendor)), new()
-                    {
-                        { "Order", order }, { "VendorName", VendorName(g.Vendor) }
-                    }, new DialogOptions { Width = "min(1050px,95vw)", CloseDialogOnEsc = true, CloseDialogOnOverlayClick = false });
-                if (confirmed is not true) continue;                         // 이 공급사는 건너뛴다
-                if (!await Permissions.RecheckEditAsync(Authentication, AccessHref)) { err = L["WH.Picking.Err.NoPermission"]; break; }
-                var ok = approvals.Where(a => g.Lines.Any(l => Same(l.Item, a.Key))).ToDictionary(a => a.Key, a => a.Value, StringComparer.OrdinalIgnoreCase);
-                var number = await Task.Run(() => Scm.SavePurchaseOrder(order, new Dictionary<int, string>(), _actor, ok));
-                Audit.Created("SCM-001", "WH_PurchaseOrder", number, order with { Number = number });
-                made.Add(number);
-                foreach (var l in g.Lines) _qty.Remove(l.Item);
+                try
+                {
+                    var ok = approvals.Where(a => order.Lines.Any(l => Same(l.Item, a.Key))).ToDictionary(a => a.Key, a => a.Value, StringComparer.OrdinalIgnoreCase);
+                    var number = await Task.Run(() => Scm.SavePurchaseOrder(order, new Dictionary<int, string>(), _actor, ok));
+                    Audit.Created("SCM-001", "WH_PurchaseOrder", number, order with { Number = number });
+                    made.Add(number);
+                    foreach (var l in order.Lines) _qty.Remove(l.Item);
+                }
+                catch (ScmRepository.PurchaseMinimumException) { failed.Add($"{vname} ({L["SCM.Plan.SettingsChanged"]})"); }
+                catch (Exception ex)
+                {
+                    // 한 공급사 실패가 나머지 공급사 발주를 막지 않는다 — 실패한 공급사만 알린다
+                    Logger.LogError(ex, "MRP period purchase order save failed for {Vendor}", order.Vendor);
+                    failed.Add(vname);
+                }
             }
+            if (failed.Count > 0) err = string.Format(L["PP.Mrp.Po.BatchFailed"].Value, string.Join(", ", failed));
         }
         catch (ScmRepository.PurchaseMinimumException) { err = L["SCM.Plan.SettingsChanged"]; }
         catch (Exception ex) { Logger.LogError(ex, "MRP period purchase order save failed"); err = L["Scm.Text.SaveFailedCheckQuantityPricePrecisionDestinationMappingsAnd"]; }

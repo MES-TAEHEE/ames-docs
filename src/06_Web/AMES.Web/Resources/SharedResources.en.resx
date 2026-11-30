@@ -14785,3 +14785,18 @@ Late = not shipped and past the requested date
     <value>Unlinked {0} from {1}.</value>
   </data>
 </root>
+  <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">
+    <value>Confirm purchase orders by supplier</value>
+  </data>
+  <data name="PP.Mrp.Po.BatchPrompt" xml:space="preserve">
+    <value>Orders are split by supplier. Check the suppliers to order and place them all at once. One PO is created per supplier.</value>
+  </data>
+  <data name="PP.Mrp.Po.BatchSelectAll" xml:space="preserve">
+    <value>Select all</value>
+  </data>
+  <data name="PP.Mrp.Po.BatchConfirm" xml:space="preserve">
+    <value>Place {0} orders</value>
+  </data>
+  <data name="PP.Mrp.Po.BatchFailed" xml:space="preserve">
+    <value>Failed: {0}</value>
+  </data>
