@@ -14820,7 +14820,6 @@ Late = not shipped and past the requested date
   <data name="PP.Mrp.Pv.HideEmptyTip" xml:space="preserve">
     <value>Hide date (week/month) columns where no visible item has need, incoming or receipts.</value>
   </data>
-</root>
   <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">
     <value>Confirm purchase orders by supplier</value>
   </data>
@@ -14836,3 +14835,7 @@ Late = not shipped and past the requested date
   <data name="PP.Mrp.Po.BatchFailed" xml:space="preserve">
     <value>Failed: {0}</value>
   </data>
+  <data name="PP.Mrp.Pv.AllCars" xml:space="preserve">
+    <value>All car types</value>
+  </data>
+</root>

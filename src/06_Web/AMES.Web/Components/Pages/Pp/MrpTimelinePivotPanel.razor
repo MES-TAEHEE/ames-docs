@@ -46,6 +46,10 @@
             <RadzenLabel Text="@L["PP.Mrp.Scope"]" />
             <RadzenDropDown @bind-Value="_scope" @bind-Value:after="ResetPage" Data="@ScopeOptions" TextProperty="Text" ValueProperty="Value"
                             InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px" />
+            <RadzenLabel Text="@L["Col.CarType"]" />
+            <RadzenDropDown TValue="string" @bind-Value="_car" @bind-Value:after="ResetPage" Data="@CarOptions" AllowClear="true"
+                            AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Placeholder="@L["PP.Mrp.Pv.AllCars"]"
+                            InputSize="InputSize.Small" class="ames-rz-input" Style="width:140px" />
             <RadzenTextBox @bind-Value="_search" @bind-Value:after="ResetPage" Placeholder="@L["PP.Mrp.Ph.Search"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:180px" />
             <RadzenButton Text="@L["PP.Mrp.Btn.Export"].Value" Icon="download" ButtonStyle="ButtonStyle.Dark" Size="ButtonSize.Small" class="ames-rz-btn" Click="ExportXlsx" Disabled="@(_view is null)" />
         </RadzenStack>
@@ -383,6 +387,7 @@
     MrpTimeline.PeriodNode? _template;            // 열 구조 — 모든 품번이 같은 날짜 칸으로 만들어지므로 첫 품번의 트리를 쓴다
     DateTime _from, _to;
     string _scope = "", _search = "", _msg = "";
+    string? _car;                                 // 조회 조건 차종(11-30) — null = 전체
     bool _busy, _isErr;
     int _shown = PageSize;
     int _depth = 1;                               // 마지막으로 누른 「펼치기」 단계(1 = 월만) — 표시용
@@ -401,6 +406,7 @@
         (!OrderMode || string.IsNullOrEmpty(_vendor) || _links[_vendor].Contains(r.ItemNo, StringComparer.OrdinalIgnoreCase)) &&
         (_scope != "short" || r.Tree.IsShort) &&
         (_scope != "rcv"   || r.Tree.Received != 0) &&
+        (string.IsNullOrEmpty(_car) || string.Equals(CarOf(r.ItemNo)?.Trim(), _car, StringComparison.OrdinalIgnoreCase)) &&
         (string.IsNullOrEmpty(_search) ||
             r.ItemNo.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
             (r.ItemName ?? "").Contains(_search, StringComparison.OrdinalIgnoreCase) ||
@@ -437,6 +443,10 @@
 
     /// <summary>차종 — 품목 마스터(MD_Item.CarType). 없으면 null.</summary>
     string? CarOf(string item) => _items.GetValueOrDefault(item)?.CarType;
+
+    /// <summary>조회 조건 차종 목록 — 지금 불러온 MRP 품번에 있는 차종만.</summary>
+    IEnumerable<string> CarOptions => _view?.Rows.Select(r => CarOf(r.ItemNo)).Where(c => !string.IsNullOrWhiteSpace(c))
+        .Select(c => c!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c, StringComparer.OrdinalIgnoreCase) ?? Enumerable.Empty<string>();
 
     // ── 보기 설정(11-30) — 차종·재고·필요·부족 열 보이기, 열 너비, 촘촘히. 브라우저(localStorage)에 저장 ──
     enum Kind { Stock, Need, Short }

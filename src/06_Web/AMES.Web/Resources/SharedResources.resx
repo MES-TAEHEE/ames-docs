@@ -14820,7 +14820,6 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="PP.Mrp.Pv.HideEmptyTip" xml:space="preserve">
     <value>보이는 품번 모두 필요·입고 예정·입고 실적이 없는 날짜(주·월) 열을 빼고 봅니다.</value>
   </data>
-</root>
   <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">
     <value>업체별 발주 확인</value>
   </data>
@@ -14836,3 +14835,7 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="PP.Mrp.Po.BatchFailed" xml:space="preserve">
     <value>발주 실패: {0}</value>
   </data>
+  <data name="PP.Mrp.Pv.AllCars" xml:space="preserve">
+    <value>전체 차종</value>
+  </data>
+</root>

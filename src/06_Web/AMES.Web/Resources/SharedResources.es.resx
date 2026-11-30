@@ -14820,7 +14820,6 @@ Tardío = no enviado y con fecha vencida
   <data name="PP.Mrp.Pv.HideEmptyTip" xml:space="preserve">
     <value>Oculta columnas de fecha (semana/mes) sin necesidad, entradas previstas ni recibidas en los artículos visibles.</value>
   </data>
-</root>
   <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">
     <value>Confirmar pedidos por proveedor</value>
   </data>
@@ -14836,3 +14835,7 @@ Tardío = no enviado y con fecha vencida
   <data name="PP.Mrp.Po.BatchFailed" xml:space="preserve">
     <value>Fallido: {0}</value>
   </data>
+  <data name="PP.Mrp.Pv.AllCars" xml:space="preserve">
+    <value>Todos los modelos</value>
+  </data>
+</root>
