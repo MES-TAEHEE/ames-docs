@@ -14825,5 +14825,20 @@ Tardío = no enviado y con fecha vencida
   <data name="SCM.Plan.CoveragePeriods" xml:space="preserve"><value>Product Coverage Periods</value></data>
   <data name="SCM.Plan.CoveredQuantity" xml:space="preserve"><value>Cantidad cubierta</value></data>
   <data name="SCM.Plan.CoverageDateRange" xml:space="preserve"><value>Seleccione una fecha dentro de las próximas 52 semanas.</value></data>
+  <data name="SCM.Plan.NotShipped" xml:space="preserve"><value>Sin enviar</value></data>
+  <data name="SCM.Plan.InTransit" xml:space="preserve"><value>Enviado</value></data>
+  <data name="SCM.Plan.Received" xml:space="preserve"><value>Recibido</value></data>
   <data name="SCM.Plan.UseCalculatedQty" xml:space="preserve"><value>Usar cantidad calculada</value></data>
+  <data name="SCM.SupplierOrders.Title" xml:space="preserve">
+    <value>Pedidos por proveedor</value>
+  </data>
+  <data name="SCM.SupplierOrders.SearchHint" xml:space="preserve">
+    <value>Código / nombre del proveedor · PO · Nº / nombre de pieza · DLN</value>
+  </data>
+  <data name="SCM.SupplierOrders.NoDeliveries" xml:space="preserve">
+    <value>No hay notas de entrega vinculadas.</value>
+  </data>
+  <data name="SCM.SupplierOrders.Registered" xml:space="preserve">
+    <value>Registrado</value>
+  </data>
 </root>

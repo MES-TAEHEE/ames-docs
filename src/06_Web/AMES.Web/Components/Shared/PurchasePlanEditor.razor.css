@@ -13,3 +13,8 @@
 .purchase-plan-modal > ::deep .ames-modal-footer { flex-shrink:0; }
 @media(max-height:650px) { .purchase-plan-modal { height:96dvh; max-height:96dvh; } .purchase-plan-body { gap:6px; } }
 @media(max-width:1000px) { .purchase-plan-modal { width:96vw; } }
+
+.purchase-plan-body ::deep .purchase-incoming-pending { color:var(--ames-tx-red-300); }
+.purchase-plan-body ::deep .purchase-incoming-transit { color:var(--ames-tx-blue-300); }
+.purchase-plan-body ::deep .purchase-incoming-received { color:var(--ames-tx-green-300); }
+.purchase-plan-body ::deep .purchase-incoming-summary { white-space:nowrap; }

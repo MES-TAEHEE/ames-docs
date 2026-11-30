@@ -14825,5 +14825,20 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.Plan.CoveragePeriods" xml:space="preserve"><value>Product Coverage Periods</value></data>
   <data name="SCM.Plan.CoveredQuantity" xml:space="preserve"><value>Covered Qty</value></data>
   <data name="SCM.Plan.CoverageDateRange" xml:space="preserve"><value>Select a date within the next 52 weeks.</value></data>
+  <data name="SCM.Plan.NotShipped" xml:space="preserve"><value>Not Shipped</value></data>
+  <data name="SCM.Plan.InTransit" xml:space="preserve"><value>Shipped</value></data>
+  <data name="SCM.Plan.Received" xml:space="preserve"><value>Received</value></data>
   <data name="SCM.Plan.UseCalculatedQty" xml:space="preserve"><value>Use calculated quantity</value></data>
+  <data name="SCM.SupplierOrders.Title" xml:space="preserve">
+    <value>Supplier Orders</value>
+  </data>
+  <data name="SCM.SupplierOrders.SearchHint" xml:space="preserve">
+    <value>Supplier code / name · PO · Part No / Name · DLN</value>
+  </data>
+  <data name="SCM.SupplierOrders.NoDeliveries" xml:space="preserve">
+    <value>No linked delivery notes.</value>
+  </data>
+  <data name="SCM.SupplierOrders.Registered" xml:space="preserve">
+    <value>Registered</value>
+  </data>
 </root>

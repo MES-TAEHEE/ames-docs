@@ -8,13 +8,16 @@
         <RadzenDataGridColumn TItem="ScmRepository.PurchaseIncomingOrder" Property="Line" Title='@L["Col.No"]' Width="65px" />
         <RadzenDataGridColumn TItem="ScmRepository.PurchaseIncomingOrder" Property="Vendor" Title='@L["Scm.Text.Supplier"]' MinWidth="180px"><Template Context="p">@p.Vendor<div class="dim">@p.VendorName</div></Template></RadzenDataGridColumn>
         <RadzenDataGridColumn TItem="ScmRepository.PurchaseIncomingOrder" Property="Due" Title='@L["Scm.Text.DueDate"]' Width="130px"><Template Context="p">@(p.Due?.ToString(DateFmt.Date)??"—")</Template></RadzenDataGridColumn>
-        <RadzenDataGridColumn TItem="ScmRepository.PurchaseIncomingOrder" Property="Ordered" Title='@L["Scm.Text.Ordered"]' Width="130px" TextAlign="TextAlign.Right"><Template Context="p">@UomFmt.QtyUnit(p.Ordered,p.Unit)</Template></RadzenDataGridColumn>
-        <RadzenDataGridColumn TItem="ScmRepository.PurchaseIncomingOrder" Property="Received" Title='@L["Scm.Text.Received.2c7750"]' Width="130px" TextAlign="TextAlign.Right"><Template Context="p">@UomFmt.QtyUnit(p.Received,p.Unit)</Template></RadzenDataGridColumn>
-        <RadzenDataGridColumn TItem="ScmRepository.PurchaseIncomingOrder" Property="Remaining" Title='@L["SCM.Plan.IncomingQty"]' Width="145px" TextAlign="TextAlign.Right"><Template Context="p">@UomFmt.QtyUnit(p.Remaining,p.Unit)</Template></RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="ScmRepository.PurchaseIncomingOrder" Property="Ordered" Title='@L["Scm.Text.Ordered"]' Width="130px" TextAlign="TextAlign.Right"><Template Context="p">@Quantity(p.Ordered,p.Unit)</Template></RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="ScmRepository.PurchaseIncomingOrder" Property="Unshipped" Title='@L["SCM.Plan.NotShipped"]' Width="130px" TextAlign="TextAlign.Right"><Template Context="p"><span style="color:var(--ames-tx-red-300)">@Quantity(p.Unshipped,p.Unit)</span></Template></RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="ScmRepository.PurchaseIncomingOrder" Property="InTransit" Title='@L["SCM.Plan.InTransit"]' Width="130px" TextAlign="TextAlign.Right"><Template Context="p"><span style="color:var(--ames-tx-blue-300)">@Quantity(p.InTransit,p.Unit)</span></Template></RadzenDataGridColumn>
+        <RadzenDataGridColumn TItem="ScmRepository.PurchaseIncomingOrder" Property="ReceivedQuantity" Title='@L["SCM.Plan.Received"]' Width="130px" TextAlign="TextAlign.Right"><Template Context="p"><span style="color:var(--ames-tx-green-300)">@Quantity(p.ReceivedQuantity,p.Unit)</span></Template></RadzenDataGridColumn>
     </Columns>
 </RadzenDataGrid>
 @code {
     [Parameter] public string ItemNo {get;set;}="";
     [Parameter] public string ItemName {get;set;}="";
     [Parameter] public IReadOnlyList<ScmRepository.PurchaseIncomingOrder> Orders {get;set;}=[];
+    [Parameter] public bool WholeQuantity {get;set;}
+    string Quantity(decimal qty,string unit)=>WholeQuantity?$"{decimal.Truncate(qty):#,##0} {UomFmt.Sym(unit)}":UomFmt.QtyUnit(qty,unit);
 }

@@ -55,12 +55,10 @@
                                 <RadzenDataGridColumn TItem="MaterialLine" Title='@L["Scm.Text.Unit"]' Width="65px" MinWidth="60px" TextAlign="TextAlign.Center"><Template Context="r">@UomFmt.Sym(r.Data.Unit)</Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="Required" Title='@L["SCM.Plan.PlanRequired"]' Width="125px" MinWidth="105px" TextAlign="TextAlign.Right"><HeaderTemplate><span title='@L["SCM.Plan.RequiredHelp"]'>@L["SCM.Plan.PlanRequired"]</span></HeaderTemplate><Template Context="r"><RadzenButton Text='@r.QuantityText(r.Required)' Click="()=>OpenRequirement(r)" Disabled="@(_busy||_loading)" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.ExtraSmall" class="ames-rz-btn" /></Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="Stock" Title='@L["SCM.Plan.CurrentQty"]' Width="110px" MinWidth="100px" TextAlign="TextAlign.Right"><Template Context="r">@r.QuantityText(r.Stock)</Template></RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="MaterialLine" Title='@L["SCM.Plan.IncomingQty"]' Width="145px" MinWidth="120px" TextAlign="TextAlign.Right" Sortable="false"><Template Context="r">
-                                    @if(r.Data.IncomingOrders.Count>0)
-                                    {
-                                        <RadzenButton Text="@IncomingText(r)" Icon="local_shipping" Click="()=>OpenIncoming(r)" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.ExtraSmall" class="ames-rz-btn" />
-                                    }
-                                    else{<span>0</span>}
+                                <RadzenDataGridColumn TItem="MaterialLine" Title='@L["SCM.Plan.IncomingQty"]' Width="190px" MinWidth="170px" TextAlign="TextAlign.Right" Sortable="false"><Template Context="r">
+                                    <RadzenButton Click="()=>OpenIncoming(r)" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.ExtraSmall" class="ames-rz-btn purchase-incoming-summary">
+                                        <span class="purchase-incoming-pending" title='@L["SCM.Plan.NotShipped"]'>@IncomingQuantity(r,0)</span><span> / </span><span class="purchase-incoming-transit" title='@L["SCM.Plan.InTransit"]'>@IncomingQuantity(r,1)</span><span> / </span><span class="purchase-incoming-received" title='@L["SCM.Plan.Received"]'>@IncomingQuantity(r,2)</span>
+                                    </RadzenButton>
                                 </Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="Shortage" Title='@L["SCM.Plan.ShortageQty"]' Width="120px" MinWidth="105px" TextAlign="TextAlign.Right"><HeaderTemplate><span title='@L["SCM.Plan.ShortageHelp"]'>@L["SCM.Plan.ShortageQty"]</span></HeaderTemplate><Template Context="r"><span class="@(r.Shortage>0?"purchase-plan-shortage":"")">@r.QuantityText(r.Shortage)</span></Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="Minimum" Title='@L["SCM.Plan.MinimumQty"]' Width="125px" MinWidth="110px" TextAlign="TextAlign.Right"><Template Context="r">
@@ -131,13 +129,14 @@
             {"Products",_plan.Products.Where(p=>p.Materials.Any(m=>string.Equals(m.ItemNo,row.ItemNo,StringComparison.OrdinalIgnoreCase))).ToList()}
         },new DialogOptions{Width="96vw",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
     }
-    string IncomingText(MaterialLine row)=>string.Join(" · ",row.Data.IncomingOrders.GroupBy(p=>p.Unit,StringComparer.OrdinalIgnoreCase)
-        .Select(g=>UomFmt.QtyUnit(g.Sum(p=>p.Remaining),g.Key)));
+    string IncomingQuantity(MaterialLine row,int stage)=>string.Join(" / ",row.Data.IncomingOrders.GroupBy(p=>p.Unit,StringComparer.OrdinalIgnoreCase)
+        .Select(g=>row.QuantityText(g.Sum(p=>stage==0?p.Unshipped:stage==1?p.InTransit:p.ReceivedQuantity))
+            +(string.Equals(g.Key,row.Data.Unit,StringComparison.OrdinalIgnoreCase)?"":$" {UomFmt.Sym(g.Key)}")).DefaultIfEmpty("0"));
     async Task OpenIncoming(MaterialLine row)
     {
         await Dialog.OpenAsync<PurchaseIncomingDialog>(L["SCM.Plan.IncomingOrders"],new()
         {
-            {"ItemNo",row.ItemNo},{"ItemName",row.ItemName},{"Orders",row.Data.IncomingOrders}
+            {"ItemNo",row.ItemNo},{"ItemName",row.ItemName},{"Orders",row.Data.IncomingOrders},{"WholeQuantity",row.WholeQuantity}
         },new DialogOptions{Width="min(1200px,94vw)",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
     }
     protected override async Task OnInitializedAsync()

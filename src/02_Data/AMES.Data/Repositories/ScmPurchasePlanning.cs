@@ -27,20 +27,28 @@ public sealed partial class ScmRepository
         public bool IsResin {get;init;}
     }
     public sealed record PurchaseIncomingOrder(string ItemNo,string Number,int Line,string Vendor,string VendorName,string Unit,
-        decimal Ordered,decimal Received,DateTime? Due)
+        decimal Ordered,decimal Received,DateTime? Due,decimal ShippedRemaining=0)
     {
         public decimal Remaining=>Math.Max(0,Ordered-Received);
+        public decimal InTransit=>Math.Min(Remaining,Math.Max(0,ShippedRemaining));
+        public decimal Unshipped=>Math.Max(0,Remaining-InTransit);
+        public decimal ReceivedQuantity=>Math.Max(0,Received);
     }
-    internal const string PurchaseIncomingSql="""
+    internal const string PurchaseIncomingRowsSql="""
         SELECT P.ItemNo,P.PoNumber,CAST(COALESCE(P.PoLineNo,0) AS int),COALESCE(P.VendorID,''),COALESCE(V.VendorName,P.VendorID,''),
-            COALESCE(P.UnitCode,''),P.OrderQty,COALESCE(P.ReceivedQty,0),P.DueDate
+            COALESCE(P.UnitCode,''),P.OrderQty,COALESCE(P.ReceivedQty,0),P.DueDate,
+            CASE WHEN S.ActiveCount=0 AND P.Status='Shipped' THEN P.OrderQty-COALESCE(P.ReceivedQty,0) ELSE COALESCE(S.Qty,0) END,P.PoID
         FROM dbo.WH_PurchaseOrder P LEFT JOIN dbo.MD_Vendor V ON V.VendorID=P.VendorID
+        OUTER APPLY(SELECT COUNT(CASE WHEN D.Status<>'Cancelled' THEN 1 END) ActiveCount,
+            SUM(CASE WHEN D.Status<>'Cancelled' AND (D.ShippedAt IS NOT NULL OR D.Status IN('Shipped','Received'))
+                AND L.Quantity>L.ReceivedQty THEN L.Quantity-L.ReceivedQty ELSE 0 END) Qty
+            FROM dbo.SCM_DeliveryLine L JOIN dbo.SCM_Delivery D ON D.DeliveryID=L.DeliveryID WHERE L.PoID=P.PoID) S
         WHERE NULLIF(LTRIM(RTRIM(P.PoNumber)),'') IS NOT NULL
           AND NULLIF(LTRIM(RTRIM(P.ItemNo)),'') IS NOT NULL
-          AND P.Status IN('Open','Partial','Published','Shipped','PartiallyReceived')
-          AND P.OrderQty>COALESCE(P.ReceivedQty,0)
-        ORDER BY P.DueDate,P.PoNumber,P.PoLineNo;
+          AND P.Status IN('Open','Partial','Published','Shipped','PartiallyReceived','Received','Complete')
+          AND P.OrderQty>0
         """;
+    internal const string PurchaseIncomingSql=PurchaseIncomingRowsSql+" ORDER BY P.DueDate,P.PoNumber,P.PoLineNo;";
     public sealed record PurchasePlan(DateTime From,List<PurchasePlanProduct> Products,List<PurchasePlanMaterial> Materials,List<string> MissingBomItems)
     {
         public List<string> Customers {get;init;}=[];
@@ -141,7 +149,7 @@ public sealed partial class ScmRepository
         {
             using var r=cmd.ExecuteReader();
             while(r.Read())incoming.Add(new(r.GetString(0),r.GetString(1),r.GetInt32(2),r.GetString(3),r.GetString(4),
-                r.GetString(5),r.GetDecimal(6),r.GetDecimal(7),r.IsDBNull(8)?null:r.GetDateTime(8)));
+                r.GetString(5),r.GetDecimal(6),r.GetDecimal(7),r.IsDBNull(8)?null:r.GetDateTime(8),r.GetDecimal(9)));
         }
         var incomingByItem=incoming.ToLookup(p=>p.ItemNo,StringComparer.OrdinalIgnoreCase);
         var materialItems=metadata.Where(p=>p.Value.Active).Select(p=>p.Key)
