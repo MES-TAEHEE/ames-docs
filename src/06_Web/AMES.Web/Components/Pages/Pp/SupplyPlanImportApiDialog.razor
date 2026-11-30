@@ -9,7 +9,7 @@
 
 <div style="display:flex;flex-direction:column;gap:6px;min-width:440px;">
     <label>① @L["PP.SupplyPlanImport.Api.Source"]</label>
-    <RadzenDropDown Data="_sources" TextProperty="Label" ValueProperty="Key" PopupStyle="width:max-content;max-width:90vw;white-space:nowrap;"
+    <RadzenDropDown Data="_sources" TextProperty="Label" ValueProperty="Key" PopupStyle="max-height:200px;overflow-x:hidden;min-width:max-content;padding-right:12px;white-space:nowrap;"
                     @bind-Value="_source" @bind-Value:after="LoadLastSync" Disabled="_busy"
                     Placeholder="—" Style="width:100%" />
     @if (_sources.Count == 0)

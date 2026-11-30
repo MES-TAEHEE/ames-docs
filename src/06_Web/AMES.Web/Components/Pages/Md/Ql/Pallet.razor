@@ -154,7 +154,7 @@
             <RadzenRow Gap="8px" Style="margin-top:6px;">
                 <RadzenColumn Size="12">
                     <RadzenLabel Text="@L["MD.Pallet.Col.Customer"]" Component="@(_modal == "create" ? "CreateDropDownCustomer" : "EditDropDownCustomer")" />
-                    <RadzenDropDown Name="@(_modal == "create" ? "CreateDropDownCustomer" : "EditDropDownCustomer")" @bind-Value="_f.CustomerID" Data="CustomerOptions" TextProperty="Text" ValueProperty="Value" PopupStyle="width:max-content;max-width:90vw;white-space:nowrap;" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Disabled="@(_f.PalletUse != MasterDataRepository.PalletExternal)" Placeholder="@CustomerPlaceholder" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+                    <RadzenDropDown Name="@(_modal == "create" ? "CreateDropDownCustomer" : "EditDropDownCustomer")" @bind-Value="_f.CustomerID" Data="CustomerOptions" TextProperty="Text" ValueProperty="Value" PopupStyle="max-height:200px;overflow-x:hidden;min-width:max-content;padding-right:12px;white-space:nowrap;" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Disabled="@(_f.PalletUse != MasterDataRepository.PalletExternal)" Placeholder="@CustomerPlaceholder" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
                 </RadzenColumn>
             </RadzenRow>
 
@@ -195,7 +195,7 @@
                 </RadzenColumn>
                 <RadzenColumn Size="6">
                     <RadzenLabel Text="@L["MD.Pallet.Col.Customer"]" Component="@(_modal == "create" ? "CreateDropDownCustomer" : "EditDropDownCustomer")" />
-                    <RadzenDropDown Name="@(_modal == "create" ? "CreateDropDownCustomer" : "EditDropDownCustomer")" @bind-Value="_f.CustomerID" Data="CustomerOptions" TextProperty="Text" ValueProperty="Value" PopupStyle="width:max-content;max-width:90vw;white-space:nowrap;" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Disabled="@(_f.PalletUse != MasterDataRepository.PalletExternal)" Placeholder="@CustomerPlaceholder" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+                    <RadzenDropDown Name="@(_modal == "create" ? "CreateDropDownCustomer" : "EditDropDownCustomer")" @bind-Value="_f.CustomerID" Data="CustomerOptions" TextProperty="Text" ValueProperty="Value" PopupStyle="max-height:200px;overflow-x:hidden;min-width:max-content;padding-right:12px;white-space:nowrap;" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Disabled="@(_f.PalletUse != MasterDataRepository.PalletExternal)" Placeholder="@CustomerPlaceholder" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
                 </RadzenColumn>
             </RadzenRow>
 

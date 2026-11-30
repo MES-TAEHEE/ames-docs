@@ -22,7 +22,7 @@
         <span>▼ @L["RPT.DailyShipment.Detail.Title"] · @_rows.Count @L["Lbl.Items"]</span>
         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
             <RadzenDatePicker TValue="DateTime" @bind-Value="_date" DateFormat="@DateFmt.Date" NavigationMode="DatePickerNavigationMode.DropDown" InputSize="InputSize.Small" class="ames-rz-input" Disabled="@_loading" />
-            <RadzenDropDown TValue="string" @bind-Value="_customer" Data="@CustomerOptions" TextProperty="Text" ValueProperty="Value" PopupStyle="width:max-content;max-width:90vw;white-space:nowrap;" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+            <RadzenDropDown TValue="string" @bind-Value="_customer" Data="@CustomerOptions" TextProperty="Text" ValueProperty="Value" PopupStyle="max-height:200px;overflow-x:hidden;min-width:max-content;padding-right:12px;white-space:nowrap;" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
                             AllowClear="true" Placeholder='@L["Filter.All"]' InputSize="InputSize.Small" class="ames-rz-input" Style="width:260px" Disabled="@_loading" />
             <RadzenButton Text='@L["Btn.Search"]' Icon="search" Click="Reload" Disabled="@_loading" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
             <RadzenButton Text='@L["RPT.DailyShipment.Btn.Print"]' Icon="print" Click="Print" Disabled="@(_loading||_rows.Count==0)" Size="ButtonSize.Small" class="ames-rz-btn" />

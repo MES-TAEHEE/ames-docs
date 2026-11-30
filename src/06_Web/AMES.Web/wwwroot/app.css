@@ -1312,6 +1312,10 @@ html[data-theme="light"] .ames-user-av--none  { --av-bg: rgba(100,116,139,.10); 
 /* 작업지시 일괄 생성 팝업: 라인 목록이 메뉴 아래로 가려지지 않게 위·아래 여백을 두고, 긴 라인 이름은 줄바꿈 */
 .ames-batch-dlg .rz-dialog-content { max-height: calc(100vh - 110px); overflow-y: auto; }
 .ames-batch-dlg .rz-dropdown-panel { z-index: 10050; min-width: 320px; max-width: 520px; }
+/* 고객사 드롭다운(11-30) — PopupStyle 은 안쪽 목록(.rz-dropdown-items-wrapper)에 붙어 목록만 글자 길이만큼 넓어지고,
+   바깥 박스는 Radzen 이 열 때 입력칸 폭(style.width)으로 고정해 글자가 박스 밖으로 넘친다. 목록에 min-width:max-content 를 준
+   드롭다운은 바깥 박스도 내용 폭으로(인라인 width 를 이기도록 !important). 입력칸보다 좁아지지는 않는다(Radzen 의 min-width). */
+.rz-dropdown-panel:has(.rz-dropdown-items-wrapper[style*="max-content"]) { width: max-content !important; max-width: 90vw; }
 .ames-batch-dlg .rz-dropdown-item { white-space: normal; line-height: 1.45; padding: 6px 10px; }
 .ames-batch-dlg .rz-dropdown-label { white-space: normal; overflow: visible; text-overflow: clip; }
 .ames-batch-dlg .ames-table td, .ames-batch-dlg .ames-table th { word-break: keep-all; white-space: normal; font-size: 13px; }
