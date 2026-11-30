@@ -13919,19 +13919,19 @@
   <data name="SCM.Label.Printer" xml:space="preserve"><value>Zebra printer</value></data>
   <data name="SCM.Label.ZebraPrint" xml:space="preserve"><value>Print ZPL</value></data>
   <data name="SCM.Label.OneCopy" xml:space="preserve"><value>1 copy per label</value></data>
-  <data name="SCM.Label.PrinterUnavailable" xml:space="preserve"><value>Zebra Browser Print printer unavailable.</value></data>
+  <data name="SCM.Label.PrinterUnavailable" xml:space="preserve"><value>Printer unavailable.</value></data>
   <data name="SCM.Label.PrintFailed" xml:space="preserve"><value>Print failed. Check the printer before retrying.</value></data>
   <data name="SCM.Print.All" xml:space="preserve"><value>Print All</value></data>
   <data name="SCM.Print.ZebraLabels" xml:space="preserve"><value>Zebra Label Print</value></data>
   <data name="Print.SelectPrinter" xml:space="preserve"><value>Select printer type</value></data>
-  <data name="Print.ZebraPrinter" xml:space="preserve"><value>Zebra label printer</value></data>
-  <data name="Print.GeneralPrinter" xml:space="preserve"><value>General printer</value></data>
+  <data name="Print.ZebraPrinter" xml:space="preserve"><value>Zebra Printer</value></data>
+  <data name="Print.GeneralPrinter" xml:space="preserve"><value>General Printer</value></data>
   <data name="SCM.Label.Previous" xml:space="preserve"><value>Previous label</value></data>
   <data name="SCM.Label.Next" xml:space="preserve"><value>Next label</value></data>
   <data name="SCM.Label.PreviewChanged" xml:space="preserve"><value>Labels changed. Review the updated preview, then print again.</value></data>
   <data name="SCM.Label.DefaultPrinter" xml:space="preserve"><value>Default printer</value></data>
-  <data name="SCM.Label.BluetoothFind" xml:space="preserve"><value>Find Bluetooth</value></data>
-  <data name="SCM.Label.BluetoothHelp" xml:space="preserve"><value>Pair the Bluetooth printer in the computer settings first, then select it. Your printer choice is saved as this browser's default.</value></data>
+  <data name="SCM.Label.FindZebra" xml:space="preserve"><value>Find Zebra</value></data>
+  <data name="SCM.Label.BluetoothHelp" xml:space="preserve"><value>Pair the printer in PC Bluetooth settings, then click Find Zebra and select it. This connection does not need Browser Print.</value></data>
   <data name="Portal.Create.Err.UnitCount" xml:space="preserve"><value>묶음 수량은 정수로 입력하고 남은 발주 수량을 초과할 수 없습니다.</value></data>
   <data name="Portal.Create.SelectionDone" xml:space="preserve"><value>납품서 생성</value></data>
   <data name="Portal.Create.SelectPurchaseOrders" xml:space="preserve"><value>PO를 선택해주세요.</value></data>
@@ -14526,6 +14526,7 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.Plan.ConfirmTitle" xml:space="preserve"><value>Confirm Purchase Order</value></data>
   <data name="SCM.Plan.ConfirmPrompt" xml:space="preserve"><value>Create a purchase order with the following items?</value></data>
   <data name="SCM.Plan.ConfirmSave" xml:space="preserve"><value>Confirm &amp; Save</value></data>
+<<<<<<< HEAD
   <data name="PP.Mrp.View.Items" xml:space="preserve">
     <value>자재 현황</value>
   </data>
@@ -14784,6 +14785,29 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="PP.Mrp.Po.Unlinked" xml:space="preserve">
     <value>{0} 과(와) {1} 의 연결을 해제했습니다.</value>
   </data>
+=======
+  <data name="SCM.Label.Connection" xml:space="preserve"><value>Connection</value></data>
+  <data name="SCM.Label.BluetoothConnection" xml:space="preserve"><value>Bluetooth</value></data>
+  <data name="SCM.Label.BrowserPrintHelp" xml:space="preserve"><value>USB, Network and Driver connections require Zebra Browser Print running on this PC.</value></data>
+  <data name="SCM.Label.BluetoothUnsupported" xml:space="preserve"><value>Bluetooth printing requires desktop Chrome/Edge on HTTPS or localhost.</value></data>
+  <data name="SCM.Label.BluetoothSelect" xml:space="preserve"><value>Click Find Zebra and select the paired printer.</value></data>
+  <data name="SCM.Label.BluetoothPermission" xml:space="preserve"><value>Allow this site to access serial ports and select the paired Bluetooth printer.</value></data>
+  <data name="SCM.Label.BluetoothOpenFailed" xml:space="preserve"><value>Cannot open the Bluetooth connection. Check printer power and pairing; close other apps or tabs using this printer, then reconnect.</value></data>
+  <data name="SCM.Label.BluetoothWriteFailed" xml:space="preserve"><value>Bluetooth printing was interrupted. Check whether labels printed before retrying.</value></data>
+  <data name="SCM.Label.BrowserPrintUnavailable" xml:space="preserve"><value>Cannot reach Zebra Browser Print on this PC. Start it for USB/network printing, or choose Bluetooth.</value></data>
+  <data name="SCM.Label.SelectedPrinterUnavailable" xml:space="preserve"><value>The selected printer is no longer in the printer list. Refresh the list and select it again.</value></data>
+  <data name="SCM.Label.UsbConnection" xml:space="preserve"><value>USB</value></data>
+  <data name="SCM.Label.NetworkConnection" xml:space="preserve"><value>Network</value></data>
+  <data name="SCM.Label.DriverConnection" xml:space="preserve"><value>Driver (Windows)</value></data>
+  <data name="SCM.Label.NoPrinters" xml:space="preserve"><value>No printers were found for this connection type.</value></data>
+  <data name="SCM.Plan.IncomingQty" xml:space="preserve"><value>Incoming Qty</value></data>
+  <data name="SCM.Plan.IncomingOrders" xml:space="preserve"><value>Incoming Purchase Orders</value></data>
+  <data name="SCM.Plan.RequirementBreakdown" xml:space="preserve"><value>Plan Required Details</value></data>
+  <data name="SCM.Plan.PlanPeriod" xml:space="preserve"><value>Plan Period</value></data>
+  <data name="SCM.Plan.MaterialPerUnit" xml:space="preserve"><value>Material / Product</value></data>
+  <data name="SCM.Plan.SupplyPlanQty" xml:space="preserve"><value>Supply Remaining</value></data>
+  <data name="SCM.Plan.BomPerUnitHelp" xml:space="preserve"><value>Approved BOM usage per product, including scrap and nested components.</value></data>
+>>>>>>> young
 </root>
   <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">
     <value>업체별 발주 확인</value>

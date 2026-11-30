@@ -14,11 +14,30 @@ public sealed partial class ScmRepository
         public List<PurchasePlanCalculator.DailyDemand> Daily {get;init;}=[];
     }
     public sealed record PurchasePlanComponent(string ItemNo,decimal RequiredQty);
+    public sealed record PurchasePlanRequirementSource(string ProductNo,string CustomerId,int CoverageWeeks,DateTime Date,
+        decimal PlannedQty,decimal RequiredQty);
     public sealed record PurchasePlanMaterial(string ItemNo,string ItemName,string Unit,decimal RequiredQty,decimal StockQty,
         decimal ShortageQty,decimal MinimumOrderQty,decimal UnitCost,bool Purchasable)
     {
         public List<PurchasePlanCalculator.DailyDemand> Daily {get;init;}=[];
+        public List<PurchaseIncomingOrder> IncomingOrders {get;init;}=[];
+        public List<PurchasePlanRequirementSource> RequirementSources {get;init;}=[];
     }
+    public sealed record PurchaseIncomingOrder(string ItemNo,string Number,int Line,string Vendor,string VendorName,string Unit,
+        decimal Ordered,decimal Received,DateTime? Due)
+    {
+        public decimal Remaining=>Math.Max(0,Ordered-Received);
+    }
+    internal const string PurchaseIncomingSql="""
+        SELECT P.ItemNo,P.PoNumber,CAST(COALESCE(P.PoLineNo,0) AS int),COALESCE(P.VendorID,''),COALESCE(V.VendorName,P.VendorID,''),
+            COALESCE(P.UnitCode,''),P.OrderQty,COALESCE(P.ReceivedQty,0),P.DueDate
+        FROM dbo.WH_PurchaseOrder P LEFT JOIN dbo.MD_Vendor V ON V.VendorID=P.VendorID
+        WHERE NULLIF(LTRIM(RTRIM(P.PoNumber)),'') IS NOT NULL
+          AND NULLIF(LTRIM(RTRIM(P.ItemNo)),'') IS NOT NULL
+          AND P.Status IN('Open','Partial','Published','Shipped','PartiallyReceived')
+          AND P.OrderQty>COALESCE(P.ReceivedQty,0)
+        ORDER BY P.DueDate,P.PoNumber,P.PoLineNo;
+        """;
     public sealed record PurchasePlan(DateTime From,List<PurchasePlanProduct> Products,List<PurchasePlanMaterial> Materials,List<string> MissingBomItems)
     {
         public List<string> Customers {get;init;}=[];
@@ -100,6 +119,15 @@ public sealed partial class ScmRepository
             };
         }).ToList();
         var requirements=result.Materials.ToDictionary(m=>m.ItemNo,StringComparer.OrdinalIgnoreCase);
+        var demandById=orders.ToDictionary(o=>o.SoId);
+        var incoming=new List<PurchaseIncomingOrder>();
+        using(var cmd=new SqlCommand(PurchaseIncomingSql,c))
+        {
+            using var r=cmd.ExecuteReader();
+            while(r.Read())incoming.Add(new(r.GetString(0),r.GetString(1),r.GetInt32(2),r.GetString(3),r.GetString(4),
+                r.GetString(5),r.GetDecimal(6),r.GetDecimal(7),r.IsDBNull(8)?null:r.GetDateTime(8)));
+        }
+        var incomingByItem=incoming.ToLookup(p=>p.ItemNo,StringComparer.OrdinalIgnoreCase);
         var materialItems=metadata.Where(p=>p.Value.Active).Select(p=>p.Key)
             .Union(requirements.Keys,StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase);
         var materials=materialItems.Select(itemNo=>
@@ -111,6 +139,13 @@ public sealed partial class ScmRepository
                 policies.GetValueOrDefault(itemNo)?.MinimumOrderQty??0,item.Cost,
                 item.Active && MasterDataRepository.IsQuantityUnit(item.Unit))
             {
+                IncomingOrders=incomingByItem[itemNo].ToList(),
+                RequirementSources=(requirements.GetValueOrDefault(itemNo)?.Wos??[]).Select(w=>
+                {
+                    var source=demandById[w.WoId];
+                    return new PurchasePlanRequirementSource(source.ItemNo,source.CustomerId,weeks.GetValueOrDefault(source.ItemNo,3),
+                        source.DueDate.Date,source.Quantity,w.Qty);
+                }).ToList(),
                 Daily=(requirements.GetValueOrDefault(itemNo)?.Wos??[]).GroupBy(w=>w.DueDate!.Value.Date)
                     .OrderBy(g=>g.Key).Select(g=>new PurchasePlanCalculator.DailyDemand(g.Key,g.Sum(w=>w.Qty))).ToList()
             };

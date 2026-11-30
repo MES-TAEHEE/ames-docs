@@ -34,6 +34,12 @@ public sealed class ScmPurchasePlanTests
                 INSERT WH_Inventory VALUES('FLOOR','MAT',7,NULL),('STORED','MAT',3,'WH-1'),('LINE','MAT',4,'LINE-1'),('BF-NEG','MAT',-9,NULL),('INSPECT','MAT',5,NULL);
                 CREATE TABLE FG_CustomerReturn(LotNo nvarchar(50),Status varchar(20));
                 INSERT FG_CustomerReturn VALUES('INSPECT','Inspecting');
+                CREATE TABLE MD_Vendor(VendorID varchar(20),VendorName nvarchar(100));
+                CREATE TABLE WH_PurchaseOrder(ItemNo varchar(20),PoNumber varchar(30),PoLineNo int,VendorID varchar(20),UnitCode varchar(10),
+                    OrderQty decimal(18,3),ReceivedQty decimal(18,3),DueDate date,Status varchar(30));
+                INSERT MD_Vendor VALUES('V1','Vendor 1');
+                INSERT WH_PurchaseOrder VALUES('MAT','PO-PARTIAL',1,'V1','EA',10,2,'20261201','Partial'),
+                    ('MAT','PO-CANCELLED',1,'V1','EA',100,0,'20261201','Cancelled'),('MAT','PO-DRAFT',1,'V1','EA',100,0,'20261201','Draft');
                 """);
             var root=new DirectoryInfo(AppContext.BaseDirectory);while(root is not null&&!File.Exists(Path.Combine(root.FullName,"dist","migrate_scm_purchase_policy.sql")))root=root.Parent;
             Assert.NotNull(root);Sql(File.ReadAllText(Path.Combine(root.FullName,"dist","migrate_scm_purchase_policy.sql")));
@@ -48,6 +54,8 @@ public sealed class ScmPurchasePlanTests
             Assert.Equal("MAT",material.ItemNo);Assert.True(material.Purchasable);
             Assert.Equal(38m,material.RequiredQty);Assert.Equal(14m,material.StockQty);Assert.Equal(24m,material.ShortageQty);
             Assert.Equal(30m,material.MinimumOrderQty);
+            var incoming=Assert.Single(material.IncomingOrders);
+            Assert.Equal("PO-PARTIAL",incoming.Number);Assert.Equal(8m,incoming.Remaining);
             Assert.Equal(13m,plan.Products.Single(p=>p.ItemNo=="A").PlannedQty);
             var a=Assert.Single(plan.Products.Single(p=>p.ItemNo=="A").Materials);
             Assert.Equal("MAT",a.ItemNo);Assert.Equal(26m,a.RequiredQty);
@@ -57,6 +65,13 @@ public sealed class ScmPurchasePlanTests
             Assert.Equal(16m,material.Daily.Single(d=>d.Date==new DateTime(2026,11,29)).RequiredQty);
             Assert.Equal(12m,Assert.Single(plan.Products.Single(p=>p.ItemNo=="B").Materials).RequiredQty);
             Assert.Equal(38m,material.Daily.Sum(d=>d.RequiredQty));
+            Assert.Equal(material.RequiredQty,material.RequirementSources.Sum(s=>s.RequiredQty));
+            Assert.Equal(3,material.RequirementSources.Count);
+            Assert.All(material.RequirementSources.Where(s=>s.ProductNo=="A"),s=>Assert.Equal(3,s.CoverageWeeks));
+            Assert.All(material.RequirementSources.Where(s=>s.ProductNo=="B"),s=>Assert.Equal(1,s.CoverageWeeks));
+            Assert.Equal(13m,material.RequirementSources.Where(s=>s.ProductNo=="A").Sum(s=>s.PlannedQty));
+            Assert.Equal(26m,material.RequirementSources.Where(s=>s.ProductNo=="A").Sum(s=>s.RequiredQty));
+            foreach(var day in material.Daily)Assert.Equal(day.RequiredQty,material.RequirementSources.Where(s=>s.Date==day.Date).Sum(s=>s.RequiredQty));
             Assert.Equal(new[]{"GEO","SAV"},plan.Customers);
             var geo=repo.GetPurchasePlan(new DateTime(2026,11,29),"GEO");
             Assert.Equal("A",Assert.Single(geo.Products).ItemNo);
