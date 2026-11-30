@@ -14722,16 +14722,10 @@ Late = not shipped and past the requested date
     <value>Fill with shortage</value>
   </data>
   <data name="PP.Mrp.Po.Hint" xml:space="preserve">
-    <value>Tick a month/week/day header to fill order quantities with the shortage up to that date (earlier periods included). Pick a supplier to keep only its items; one PO is created (same save as SCM-001).</value>
+    <value>Tick a month/week/day header to fill with the shortage up to that date (earlier periods included). Supplier per line — automatic when one is linked, choose when several, “+ Link” when none. Ordering creates one PO per supplier (same save as SCM-001).</value>
   </data>
   <data name="PP.Mrp.Po.NotMaterial" xml:space="preserve">
     <value>Not a purchasable material (active MATERIAL with a quantity unit)</value>
-  </data>
-  <data name="PP.Mrp.Po.NoVendorLink" xml:space="preserve">
-    <value>Item not linked to the selected supplier</value>
-  </data>
-  <data name="PP.Mrp.Po.Done" xml:space="preserve">
-    <value>Purchase order {0} created ({1} lines). Recalculated with it as incoming.</value>
   </data>
   <data name="PP.Mrp.Po.Through" xml:space="preserve">
     <value>Shortage through {0}</value>
@@ -14742,7 +14736,52 @@ Late = not shipped and past the requested date
   <data name="PP.Mrp.Po.Place" xml:space="preserve">
     <value>Order</value>
   </data>
-  <data name="PP.Mrp.Po.PickVendor" xml:space="preserve">
-    <value>Pick a supplier to place the order</value>
+  <data name="PP.Mrp.Po.VendorFilter" xml:space="preserve">
+    <value>Supplier filter</value>
+  </data>
+  <data name="PP.Mrp.Po.AllVendors" xml:space="preserve">
+    <value>All suppliers</value>
+  </data>
+  <data name="PP.Mrp.Po.Vendor" xml:space="preserve">
+    <value>Supplier</value>
+  </data>
+  <data name="PP.Mrp.Po.VendorPick" xml:space="preserve">
+    <value>Choose… ({0})</value>
+  </data>
+  <data name="PP.Mrp.Po.Link" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="PP.Mrp.Po.LinkPick" xml:space="preserve">
+    <value>Supplier to link…</value>
+  </data>
+  <data name="PP.Mrp.Po.LinkTitle" xml:space="preserve">
+    <value>Link a supplier to this item (same save as SCM-003)</value>
+  </data>
+  <data name="PP.Mrp.Po.NoVendor" xml:space="preserve">
+    <value>No linked supplier</value>
+  </data>
+  <data name="PP.Mrp.Po.Linked" xml:space="preserve">
+    <value>Linked {0} to {1}.</value>
+  </data>
+  <data name="PP.Mrp.Po.NoVendorRows" xml:space="preserve">
+    <value>{0} lines without supplier — left out of the order</value>
+  </data>
+  <data name="PP.Mrp.Po.ConfirmStep" xml:space="preserve">
+    <value>Confirm order ({0}/{1}) — {2}</value>
+  </data>
+  <data name="PP.Mrp.Po.DoneMulti" xml:space="preserve">
+    <value>Created {0} purchase orders: {1}. Recalculated with them as incoming.</value>
+  </data>
+  <data name="PP.Mrp.Po.Manage" xml:space="preserve">
+    <value>Manage supplier links</value>
+  </data>
+  <data name="PP.Mrp.Po.Unlink" xml:space="preserve">
+    <value>Unlink</value>
+  </data>
+  <data name="PP.Mrp.Po.UnlinkConfirm" xml:space="preserve">
+    <value>Unlink {0} from {1}? (Also applies to SCM-003)</value>
+  </data>
+  <data name="PP.Mrp.Po.Unlinked" xml:space="preserve">
+    <value>Unlinked {0} from {1}.</value>
   </data>
 </root>

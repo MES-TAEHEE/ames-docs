@@ -2,6 +2,8 @@
    「행으로 펼치기」(MrpTimelinePanel) 와 같은 데이터·규칙(PpRepository.GetMrpTimeline, MrpTimeline.Roll) — 비교용으로 탭을 나눠 둔다.
    펼침 상태는 열 단위라 모든 품번에 같이 적용된다. 읽기 전용, 저장하지 않는다.
    OrderMode(11-30, 「기간별 발주 (Jin)」 탭): 같은 표에 발주 수량·단가 칸을 더해 SCM 발주를 바로 만든다.
+   공급사(11-30, A+C): 품번 줄마다 공급사 칸 — 연결 1곳이면 자동, 여러 곳이면 줄에서 고르고, 없으면 「+ 연결」(SCM-003 과 같은 저장).
+   발주는 공급사별로 묶어 PO 를 공급사 수만큼 만든다. 위쪽 공급사 선택은 「그 공급사 품번만 보기」 필터.
    머리글 월·주·일 체크박스(11-30): 체크한 기간 끝까지(앞 기간 모두 포함)의 부족 수량으로 발주 수량을 채운다.
    저장은 SCM-001 과 같은 경로(Scm.SavePurchaseOrder + 최소 발주량 확인 + 발주 확인 팝업), 권한도 SCM-001(scm/purchase-orders) 의 E. *@
 @using System.Globalization
@@ -65,18 +67,16 @@
 
     @if (OrderMode)
     {
-        @* 발주 — 공급사를 고르면 그 공급사에 연결된 품번만 남고, 발주 수량이 있는 줄로 PO 한 건을 만든다 *@
-        var sel = OrderLines();
-        // 수량이 든 줄 — 공급사를 안 골라도 건수·금액은 보이고, 발주 버튼은 공급사를 골라야 켜진다
-        var filled = OrderRows().ToList();
-        var needVendor = string.IsNullOrEmpty(_vendor) && filled.Count > 0;
+        @* 발주 — 수량이 든 줄을 줄마다 정한 공급사로 묶어 PO 를 공급사 수만큼 만든다 *@
+        var groups   = OrderGroups();
+        var noVendor = OrderRows().Count(r => VendorOf(r.ItemNo) is null);
         <div class="mrppv-order">
             <div class="po-fields">
                 <div class="po-f">
-                    <span class="po-lb">@L["Scm.Text.Supplier"]</span>
+                    <span class="po-lb">@L["PP.Mrp.Po.VendorFilter"]</span>
                     <RadzenDropDown TValue="string" @bind-Value="_vendor" @bind-Value:after="VendorChanged" Data="_vendors" TextProperty="VendorName" ValueProperty="VendorID"
-                                    AllowFiltering="true" AllowClear="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Placeholder="@L["Scm.Text.SelectVendor"]"
-                                    Disabled="@(_busy || !_canOrder)" InputSize="InputSize.Small" class="@("ames-rz-input" + (needVendor ? " po-need" : ""))" Style="width:240px" />
+                                    AllowFiltering="true" AllowClear="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Placeholder="@L["PP.Mrp.Po.AllVendors"]"
+                                    Disabled="@_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:240px" />
                 </div>
                 <div class="po-f">
                     <span class="po-lb">@L["Scm.Text.DueDate"]</span>
@@ -100,19 +100,21 @@
                 }
             </div>
             <div class="po-act">
-                @if (needVendor)
+                @if (noVendor > 0)
                 {
-                    <span class="po-warn"><i class="rzi">info</i>@L["PP.Mrp.Po.PickVendor"]</span>
+                    <span class="po-warn"><i class="rzi">info</i>@string.Format(L["PP.Mrp.Po.NoVendorRows"].Value, noVendor)</span>
                 }
                 <div class="po-sum">
-                    <span class="po-sum-n">@filled.Count</span><span class="po-sum-u">@L["PP.Mrp.Po.Lines"]</span>
+                    <span class="po-sum-n">@groups.Count</span><span class="po-sum-u">PO</span>
                     <span class="po-sum-sep"></span>
-                    <span class="po-sum-n">@filled.Sum(r => (_qty.GetValueOrDefault(r.ItemNo) ?? 0) * PriceOf(r.ItemNo)).ToString("N2", CultureInfo.InvariantCulture)</span><span class="po-sum-u">USD</span>
+                    <span class="po-sum-n">@groups.Sum(g => g.Lines.Count)</span><span class="po-sum-u">@L["PP.Mrp.Po.Lines"]</span>
+                    <span class="po-sum-sep"></span>
+                    <span class="po-sum-n">@groups.SelectMany(g => g.Lines).Sum(x => x.Quantity * x.Price).ToString("N2", CultureInfo.InvariantCulture)</span><span class="po-sum-u">USD</span>
                 </div>
                 <RadzenButton Text="@L["PP.Mrp.Po.Fill"].Value" Icon="auto_fix_high" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" Click="FillProposals" Disabled="@(_busy || !_canOrder || _view is null)" />
                 <RadzenButton Text="@L["Btn.Reset"].Value" Icon="restart_alt" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" Click="ResetOrder" Disabled="@_busy" />
                 <RadzenButton Text="@L["PP.Mrp.Po.Place"].Value" Icon="shopping_cart" ButtonStyle="ButtonStyle.Primary"
-                              Size="ButtonSize.Small" class="ames-rz-btn" Click="PlaceOrder" Disabled="@(_busy || !_canOrder || sel.Count == 0)" />
+                              Size="ButtonSize.Small" class="ames-rz-btn" Click="PlaceOrder" Disabled="@(_busy || !_canOrder || groups.Count == 0)" />
             </div>
             <div class="po-hint">@(_canOrder ? L["PP.Mrp.Po.Hint"] : L["WH.Picking.Err.NoPermission"])</div>
         </div>
@@ -141,7 +143,8 @@
                             @if (OrderMode)
                             {
                                 <th class="mrppv-num po fix-o1" rowspan="@(depth + 1)">@L["PP.Mrp.Po.Qty"]</th>
-                                <th class="mrppv-num po fix-o2 edge" rowspan="@(depth + 1)">@L["PP.Mrp.Po.Price"]</th>
+                                <th class="mrppv-num po fix-o2" rowspan="@(depth + 1)">@L["PP.Mrp.Po.Price"]</th>
+                                <th class="mrppv-vd po fix-o3 edge" rowspan="@(depth + 1)">@L["PP.Mrp.Po.Vendor"]</th>
                             }
                         }
                         @foreach (var h in HeaderCells(rowNo, depth))
@@ -198,10 +201,77 @@
                                    value="@QtyText(item, r.Uom)" placeholder="@(why is null ? "0" : "")"
                                    @onchange="e => SetQty(item, e.Value)" />
                         </td>
-                        <td class="mrppv-num po fix-o2 edge">
+                        <td class="mrppv-num po fix-o2">
                             <input type="text" inputmode="decimal" class="mrppv-in price" disabled="@(why is not null || _busy)"
                                    value="@PriceOf(item).ToString("#,##0.####", CultureInfo.InvariantCulture)"
                                    @onchange="e => SetPrice(item, e.Value)" />
+                        </td>
+                        <td class="mrppv-vd fix-o3 edge">
+                            @if (why is null)
+                            {
+                                var vs  = _itemVendors[item].ToList();
+                                var cur = VendorOf(item);
+                                var need = cur is null && _qty.GetValueOrDefault(item) is > 0;
+                                @if (_linking == item)
+                                {
+                                    @* C — 연결 관리: 연결된 공급사마다 ✕(해제), 아래에서 새 공급사 연결. 저장·권한·감사는 SCM-003 과 같다 *@
+                                    <div class="mrppv-mng">
+                                        @foreach (var v in vs)
+                                        {
+                                            var vid = v.VendorID;
+                                            <span class="mrppv-lk @(Same(vid, cur) ? "cur" : "")">
+                                                <span class="nm" title="@vid">@v.VendorName</span>
+                                                <button type="button" class="x" disabled="@_busy" title="@L["PP.Mrp.Po.Unlink"]" @onclick="() => UnlinkVendor(item, vid)">✕</button>
+                                            </span>
+                                        }
+                                        <div class="mrppv-vd-row">
+                                            <select class="mrppv-sel link" disabled="@_busy" @onchange="e => LinkVendor(item, e.Value)" title="@L["PP.Mrp.Po.LinkTitle"]">
+                                                <option value="">@L["PP.Mrp.Po.LinkPick"]</option>
+                                                @foreach (var v in _vendors.Where(v => !vs.Any(x => Same(x.VendorID, v.VendorID))))
+                                                {
+                                                    <option value="@v.VendorID">@v.VendorName</option>
+                                                }
+                                            </select>
+                                            <button type="button" class="mrppv-vbtn" title="@L["Btn.Close"]" @onclick="() => _linking = null">✓</button>
+                                        </div>
+                                    </div>
+                                }
+                                else
+                                {
+                                <div class="mrppv-vd-row">
+                                    @if (vs.Count == 0)
+                                    {
+                                        @if (_canLink)
+                                        {
+                                            <button type="button" class="mrppv-link @(need ? "need" : "")" disabled="@_busy" title="@L["PP.Mrp.Po.LinkTitle"]" @onclick="() => _linking = item">＋ @L["PP.Mrp.Po.Link"]</button>
+                                        }
+                                        else
+                                        {
+                                            <span class="mrppv-none @(need ? "need" : "")">@L["PP.Mrp.Po.NoVendor"]</span>
+                                        }
+                                    }
+                                    else if (vs.Count == 1)
+                                    {
+                                        <span class="mrppv-vname" title="@vs[0].VendorID">@vs[0].VendorName</span>
+                                    }
+                                    else
+                                    {
+                                        @* A — 연결 공급사가 여러 곳이면 줄에서 고른다 *@
+                                        <select class="mrppv-sel @(need ? "need" : "")" disabled="@_busy" @onchange="e => SetRowVendor(item, e.Value)">
+                                            <option value="" selected="@(cur is null)">@string.Format(L["PP.Mrp.Po.VendorPick"].Value, vs.Count)</option>
+                                            @foreach (var v in vs)
+                                            {
+                                                <option value="@v.VendorID" selected="@Same(v.VendorID, cur)">@v.VendorName</option>
+                                            }
+                                        </select>
+                                    }
+                                    @if (vs.Count > 0 && _canLink)
+                                    {
+                                        <button type="button" class="mrppv-vbtn" disabled="@_busy" title="@L["PP.Mrp.Po.Manage"]" @onclick="() => _linking = item"><i class="rzi">link</i></button>
+                                    }
+                                </div>
+                                }
+                            }
                         </td>
                     }
                     @foreach (var c in leaves)
@@ -401,7 +471,12 @@
     // ── 발주(OrderMode) ─────────────────────────────────────────────
     const string AccessHref = "scm/purchase-orders";           // 발주 권한은 SCM-001 기준
     bool _canOrder;
-    string _vendor = "", _destination = "EOS · WH-01", _actor = "";
+    string _vendor = "", _destination = "EOS · WH-01", _actor = "";   // _vendor = 위쪽 필터(그 공급사 품번만 보기)
+    const string LinkHref = "scm/purchase-items";               // 품번–공급사 연결 권한은 SCM-003 기준
+    bool _canLink;
+    string? _linking;                                            // 연결 관리(연결·해제)를 연 품번
+    ILookup<string, ScmRepository.ItemVendorRow> _itemVendors = Array.Empty<ScmRepository.ItemVendorRow>().ToLookup(x => x.ItemNo, StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string, string> _rowVendor = new(StringComparer.OrdinalIgnoreCase);   // 줄에서 고른 공급사
     DateTime _due = DbClock.Today.AddDays(7);
     List<MasterDataRepository.VendorRow> _vendors = [];
     ILookup<string, string> _links = Array.Empty<(string V, string I)>().ToLookup(x => x.V, x => x.I, StringComparer.OrdinalIgnoreCase);
@@ -416,23 +491,92 @@
             await Permissions.EnsureAsync(Authentication);
             _actor = ActorCode.Of((await Authentication.GetAuthenticationStateAsync()).User);
             _canOrder = Permissions.CanEdit(AccessHref);
+            _canLink  = Permissions.CanEdit(LinkHref);
             var data = await Task.Run(() => (Vendors: MD.ListVendors(), Links: Scm.ListItemVendors(), Items: MD.ListItems()));
             _vendors = data.Vendors.Where(v => v.ActiveFlag).ToList();
-            _links = data.Links.Where(l => l.VendorActive).ToLookup(l => l.VendorID, l => l.ItemNo, StringComparer.OrdinalIgnoreCase);
+            ApplyLinks(data.Links);
             _items = data.Items.GroupBy(i => i.ItemNo, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         }
         catch (Exception ex) { Logger.LogError(ex, "MRP period order masters load failed"); _canOrder = false; ShowMsg(string.Format(L["Err.LoadFailed"].Value, ex.Message), true); }
     }
 
-    /// <summary>발주할 수 없는 이유(없으면 null) — SCM 구매계획과 같은 기준: 사용 중인 MATERIAL 품목, 수량 단위, 고른 공급사에 연결.</summary>
+    /// <summary>발주할 수 없는 이유(없으면 null) — SCM 구매계획과 같은 기준: 사용 중인 MATERIAL 품목, 수량 단위. 공급사는 줄마다 따로 정한다.</summary>
     string? NotOrderable(PpRepository.MrpTimelineRow r)
     {
         if (!_canOrder) return L["WH.Picking.Err.NoPermission"];
         if (!_items.TryGetValue(r.ItemNo, out var it) || !it.ActiveFlag || !string.Equals(it.ItemType, "MATERIAL", StringComparison.OrdinalIgnoreCase)
             || !MasterDataRepository.IsQuantityUnit(it.DefaultUOM))
             return L["PP.Mrp.Po.NotMaterial"];
-        if (!string.IsNullOrEmpty(_vendor) && !_links[_vendor].Contains(r.ItemNo, StringComparer.OrdinalIgnoreCase)) return L["PP.Mrp.Po.NoVendorLink"];
         return null;
+    }
+
+    // ── 줄별 공급사(A) · 그 자리 연결(C) ──────────────────────────────
+    static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    void ApplyLinks(IEnumerable<ScmRepository.ItemVendorRow> links)
+    {
+        var act = links.Where(l => l.VendorActive).ToList();
+        _links       = act.ToLookup(l => l.VendorID, l => l.ItemNo, StringComparer.OrdinalIgnoreCase);
+        _itemVendors = act.ToLookup(l => l.ItemNo, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>이 줄의 발주 공급사 — 줄에서 고른 것 → 위쪽 필터로 고른 공급사(연결돼 있으면) → 연결이 1곳이면 그 공급사. 못 정하면 null.</summary>
+    string? VendorOf(string item)
+    {
+        var vs = _itemVendors[item];
+        if (_rowVendor.TryGetValue(item, out var v) && vs.Any(x => Same(x.VendorID, v))) return v;
+        if (!string.IsNullOrEmpty(_vendor) && vs.Any(x => Same(x.VendorID, _vendor))) return _vendor;
+        var two = vs.Take(2).ToList();
+        return two.Count == 1 ? two[0].VendorID : null;
+    }
+
+    string VendorName(string id) => _vendors.FirstOrDefault(v => Same(v.VendorID, id))?.VendorName ?? id;
+
+    void SetRowVendor(string item, object? v)
+    {
+        var id = v?.ToString();
+        if (string.IsNullOrEmpty(id)) _rowVendor.Remove(item); else _rowVendor[item] = id;
+    }
+
+    /// <summary>「+ 연결」 — 이 품번을 고른 공급사에 연결한다(SCM-003 과 같은 Scm.LinkItemVendors·권한·감사). 연결 뒤 그 줄 공급사로 고른다.</summary>
+    async Task LinkVendor(string item, object? v)
+    {
+        var vendor = v?.ToString();
+        if (string.IsNullOrEmpty(vendor) || _busy) return;
+        _busy = true;
+        try
+        {
+            if (!await Permissions.RecheckEditAsync(Authentication, LinkHref)) { _canLink = false; ShowMsg(L["SCM.PurchaseItems.Err.NoPermission"], true); return; }
+            var changed = await Task.Run(() => Scm.LinkItemVendors(item, [vendor], _actor));
+            foreach (var id in changed)
+                Audit.Log("SCM-003", "LINK", "SCM_ItemVendor", item, null, new { ItemNo = item, VendorID = id, ActiveFlag = true });
+            ApplyLinks(await Task.Run(() => Scm.ListItemVendors()));
+            _rowVendor[item] = vendor;
+            ShowMsg(string.Format(L["PP.Mrp.Po.Linked"].Value, item, VendorName(vendor)), false);
+        }
+        catch (Exception ex) { Logger.LogError(ex, "MRP period order vendor link failed"); ShowMsg(L["Scm.Text.UnableToLinkCheckTheMATERIALItemAndActive"], true); }
+        finally { _busy = false; }
+    }
+
+    /// <summary>연결 해제 — 확인 뒤 SCM-003 과 같은 Scm.UnlinkItemVendor(비활성으로 돌림)·권한·감사. 그 줄에서 고른 공급사였으면 선택을 푼다.</summary>
+    async Task UnlinkVendor(string item, string vendor)
+    {
+        if (_busy) return;
+        if (await Dialog.Confirm(string.Format(L["PP.Mrp.Po.UnlinkConfirm"].Value, item, VendorName(vendor)), L["PP.Mrp.Po.Unlink"].Value,
+                new ConfirmOptions { OkButtonText = L["Lbl.Yes"].Value, CancelButtonText = L["Msg.No"].Value }) != true) return;
+        _busy = true;
+        try
+        {
+            if (!await Permissions.RecheckEditAsync(Authentication, LinkHref)) { _canLink = false; _linking = null; ShowMsg(L["SCM.PurchaseItems.Err.NoPermission"], true); return; }
+            if (await Task.Run(() => Scm.UnlinkItemVendor(item, vendor, _actor)))
+                Audit.Log("SCM-003", "UNLINK", "SCM_ItemVendor", item,
+                    new { ItemNo = item, VendorID = vendor, ActiveFlag = true }, new { ItemNo = item, VendorID = vendor, ActiveFlag = false });
+            ApplyLinks(await Task.Run(() => Scm.ListItemVendors()));
+            if (_rowVendor.TryGetValue(item, out var rv) && Same(rv, vendor)) _rowVendor.Remove(item);
+            ShowMsg(string.Format(L["PP.Mrp.Po.Unlinked"].Value, item, VendorName(vendor)), false);
+        }
+        catch (Exception ex) { Logger.LogError(ex, "MRP period order vendor unlink failed"); ShowMsg(L["Scm.Text.UnableToUnlink"], true); }
+        finally { _busy = false; }
     }
 
     decimal PriceOf(string item) => _price.TryGetValue(item, out var p) ? p : (_items.GetValueOrDefault(item)?.UnitCost ?? 0);
@@ -468,10 +612,10 @@
         SuggestDue();
     }
 
-    /// <summary>초기화 — 기준일 체크·발주 수량·고친 단가·공급사·납기·납품처를 처음 상태로.</summary>
+    /// <summary>초기화 — 기준일 체크·발주 수량·고친 단가·줄 공급사·공급사 필터·납기·납품처를 처음 상태로.</summary>
     void ResetOrder()
     {
-        _cutoff = null; _qty.Clear(); _price.Clear();
+        _cutoff = null; _qty.Clear(); _price.Clear(); _rowVendor.Clear(); _linking = null;
         _vendor = ""; _destination = "EOS · WH-01"; _due = DbClock.Today.AddDays(7);
         ResetPage();
     }
@@ -526,25 +670,34 @@
     IEnumerable<PpRepository.MrpTimelineRow> OrderRows()
         => Filtered.Where(r => NotOrderable(r) is null && _qty.GetValueOrDefault(r.ItemNo) is > 0);
 
-    List<ScmRepository.PurchaseLine> OrderLines()
-        => string.IsNullOrEmpty(_vendor) ? [] : OrderRows().Select((r, i) =>
-        {
-            var it = _items[r.ItemNo];
-            return new ScmRepository.PurchaseLine(i + 1, r.ItemNo, it.ItemName, it.DefaultUOM ?? "", _qty[r.ItemNo]!.Value, PriceOf(r.ItemNo), 0);
-        }).ToList();
+    sealed record OrderGroup(string Vendor, List<ScmRepository.PurchaseLine> Lines);
 
+    /// <summary>수량이 든 줄을 줄별 공급사로 묶는다 — 공급사를 못 정한 줄은 빠진다(막대에 「공급사 미지정 n건」).</summary>
+    List<OrderGroup> OrderGroups()
+        => OrderRows().Select(r => (Row: r, Vendor: VendorOf(r.ItemNo))).Where(x => x.Vendor is not null)
+            .GroupBy(x => x.Vendor!, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new OrderGroup(g.Key, g.Select((x, i) =>
+            {
+                var it = _items[x.Row.ItemNo];
+                return new ScmRepository.PurchaseLine(i + 1, x.Row.ItemNo, it.ItemName, it.DefaultUOM ?? "", _qty[x.Row.ItemNo]!.Value, PriceOf(x.Row.ItemNo), 0);
+            }).ToList()))
+            .OrderBy(g => VendorName(g.Vendor), StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    /// <summary>발주 — 최소 발주량 확인은 전체 줄 한 번, 발주 확인 팝업은 공급사마다(취소한 공급사는 건너뜀). 저장은 SCM-001 과 같은 경로.</summary>
     async Task PlaceOrder()
     {
         if (_busy || !OrderMode) return;
-        var lines = OrderLines();
-        if (string.IsNullOrEmpty(_vendor) || lines.Count == 0 || string.IsNullOrWhiteSpace(_destination) || _due.Date < DbClock.Today)
+        var groups = OrderGroups();
+        if (groups.Count == 0 || string.IsNullOrWhiteSpace(_destination) || _due.Date < DbClock.Today)
         { ShowMsg(L["Scm.Text.CheckItemDestinationQuantityPriceAndDueDate"], true); return; }
         _busy = true;
+        var made = new List<string>();
+        string? err = null;
         try
         {
-            if (!await Permissions.RecheckEditAsync(Authentication, AccessHref)) { ShowMsg(L["WH.Picking.Err.NoPermission"], true); return; }
-            var order = new ScmRepository.PurchaseOrder("", _vendor, DbClock.Today, _due.Date, _destination, "Open", "USD", lines);
-            var warnings = await Task.Run(() => Scm.GetPurchaseMinimumWarnings(lines));
+            if (!await Permissions.RecheckEditAsync(Authentication, AccessHref)) { err = L["WH.Picking.Err.NoPermission"]; return; }
+            var all = groups.SelectMany(g => g.Lines).ToList();
+            var warnings = await Task.Run(() => Scm.GetPurchaseMinimumWarnings(all));
             var approvals = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
             if (warnings.Count > 0)
             {
@@ -555,26 +708,38 @@
                 else if (action == "minimum")
                 {
                     foreach (var w in warnings) _qty[w.ItemNo] = RoundUp(w.Minimum, _items.GetValueOrDefault(w.ItemNo)?.DefaultUOM);
-                    order = order with { Lines = OrderLines() };
+                    groups = OrderGroups();
                 }
                 else return;
             }
-            var confirmed = await Dialog.OpenAsync<PurchaseOrderConfirmDialog>(L["SCM.Plan.ConfirmTitle"], new()
+            for (var i = 0; i < groups.Count; i++)
             {
-                { "Order", order }, { "VendorName", _vendors.FirstOrDefault(v => v.VendorID == order.Vendor)?.VendorName ?? order.Vendor }
-            }, new DialogOptions { Width = "min(1050px,95vw)", CloseDialogOnEsc = true, CloseDialogOnOverlayClick = false });
-            if (confirmed is not true) return;
-            if (!await Permissions.RecheckEditAsync(Authentication, AccessHref)) { ShowMsg(L["WH.Picking.Err.NoPermission"], true); return; }
-            var number = await Task.Run(() => Scm.SavePurchaseOrder(order, new Dictionary<int, string>(), _actor, approvals));
-            Audit.Created("SCM-001", "WH_PurchaseOrder", number, order with { Number = number });
-            foreach (var l in order.Lines) _qty.Remove(l.Item);
-            _busy = false;
-            await Load();                                   // 새 PO 가 입고 예정으로 들어가 부족이 다시 계산된다
-            ShowMsg(string.Format(L["PP.Mrp.Po.Done"].Value, number, order.Lines.Count), false);
+                var g = groups[i];
+                var order = new ScmRepository.PurchaseOrder("", g.Vendor, DbClock.Today, _due.Date, _destination, "Open", "USD", g.Lines);
+                var confirmed = await Dialog.OpenAsync<PurchaseOrderConfirmDialog>(
+                    string.Format(L["PP.Mrp.Po.ConfirmStep"].Value, i + 1, groups.Count, VendorName(g.Vendor)), new()
+                    {
+                        { "Order", order }, { "VendorName", VendorName(g.Vendor) }
+                    }, new DialogOptions { Width = "min(1050px,95vw)", CloseDialogOnEsc = true, CloseDialogOnOverlayClick = false });
+                if (confirmed is not true) continue;                         // 이 공급사는 건너뛴다
+                if (!await Permissions.RecheckEditAsync(Authentication, AccessHref)) { err = L["WH.Picking.Err.NoPermission"]; break; }
+                var ok = approvals.Where(a => g.Lines.Any(l => Same(l.Item, a.Key))).ToDictionary(a => a.Key, a => a.Value, StringComparer.OrdinalIgnoreCase);
+                var number = await Task.Run(() => Scm.SavePurchaseOrder(order, new Dictionary<int, string>(), _actor, ok));
+                Audit.Created("SCM-001", "WH_PurchaseOrder", number, order with { Number = number });
+                made.Add(number);
+                foreach (var l in g.Lines) _qty.Remove(l.Item);
+            }
         }
-        catch (ScmRepository.PurchaseMinimumException) { ShowMsg(L["SCM.Plan.SettingsChanged"], true); }
-        catch (Exception ex) { Logger.LogError(ex, "MRP period purchase order save failed"); ShowMsg(L["Scm.Text.SaveFailedCheckQuantityPricePrecisionDestinationMappingsAnd"], true); }
-        finally { _busy = false; }
+        catch (ScmRepository.PurchaseMinimumException) { err = L["SCM.Plan.SettingsChanged"]; }
+        catch (Exception ex) { Logger.LogError(ex, "MRP period purchase order save failed"); err = L["Scm.Text.SaveFailedCheckQuantityPricePrecisionDestinationMappingsAnd"]; }
+        finally
+        {
+            _busy = false;
+            if (made.Count > 0) await Load();                // 새 PO 가 입고 예정으로 들어가 부족이 다시 계산된다
+            var done = made.Count > 0 ? string.Format(L["PP.Mrp.Po.DoneMulti"].Value, made.Count, string.Join(", ", made)) : null;
+            if (err is not null) ShowMsg(done is null ? err : $"{done} · {err}", true);
+            else if (done is not null) ShowMsg(done, false);
+        }
     }
 
     // ── 엑셀 — 지금 보이는 열 그대로(품번 한 줄, 기간마다 재고·필요·부족) ────────

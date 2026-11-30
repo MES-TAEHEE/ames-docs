@@ -14722,16 +14722,10 @@ Tardío = no enviado y con fecha vencida
     <value>Rellenar con faltante</value>
   </data>
   <data name="PP.Mrp.Po.Hint" xml:space="preserve">
-    <value>Marque un encabezado de mes/semana/día para rellenar con el faltante hasta esa fecha (incluye periodos anteriores). Elija proveedor para ver solo sus artículos; se crea una OC (igual que SCM-001).</value>
+    <value>Marque un encabezado de mes/semana/día para rellenar con el faltante hasta esa fecha. Proveedor por línea — automático si hay uno, elegir si hay varios, «+ Vincular» si no hay. Se crea una OC por proveedor (igual que SCM-001).</value>
   </data>
   <data name="PP.Mrp.Po.NotMaterial" xml:space="preserve">
     <value>No es material comprable (MATERIAL activo con unidad de cantidad)</value>
-  </data>
-  <data name="PP.Mrp.Po.NoVendorLink" xml:space="preserve">
-    <value>Artículo no vinculado al proveedor</value>
-  </data>
-  <data name="PP.Mrp.Po.Done" xml:space="preserve">
-    <value>OC {0} creada ({1} líneas). Recalculado como por recibir.</value>
   </data>
   <data name="PP.Mrp.Po.Through" xml:space="preserve">
     <value>Faltante hasta {0}</value>
@@ -14742,7 +14736,52 @@ Tardío = no enviado y con fecha vencida
   <data name="PP.Mrp.Po.Place" xml:space="preserve">
     <value>Pedir</value>
   </data>
-  <data name="PP.Mrp.Po.PickVendor" xml:space="preserve">
-    <value>Elija un proveedor para pedir</value>
+  <data name="PP.Mrp.Po.VendorFilter" xml:space="preserve">
+    <value>Filtro de proveedor</value>
+  </data>
+  <data name="PP.Mrp.Po.AllVendors" xml:space="preserve">
+    <value>Todos los proveedores</value>
+  </data>
+  <data name="PP.Mrp.Po.Vendor" xml:space="preserve">
+    <value>Proveedor</value>
+  </data>
+  <data name="PP.Mrp.Po.VendorPick" xml:space="preserve">
+    <value>Elegir… ({0})</value>
+  </data>
+  <data name="PP.Mrp.Po.Link" xml:space="preserve">
+    <value>Vincular</value>
+  </data>
+  <data name="PP.Mrp.Po.LinkPick" xml:space="preserve">
+    <value>Proveedor a vincular…</value>
+  </data>
+  <data name="PP.Mrp.Po.LinkTitle" xml:space="preserve">
+    <value>Vincular proveedor a este artículo (igual que SCM-003)</value>
+  </data>
+  <data name="PP.Mrp.Po.NoVendor" xml:space="preserve">
+    <value>Sin proveedor vinculado</value>
+  </data>
+  <data name="PP.Mrp.Po.Linked" xml:space="preserve">
+    <value>{0} vinculado a {1}.</value>
+  </data>
+  <data name="PP.Mrp.Po.NoVendorRows" xml:space="preserve">
+    <value>{0} líneas sin proveedor — quedan fuera</value>
+  </data>
+  <data name="PP.Mrp.Po.ConfirmStep" xml:space="preserve">
+    <value>Confirmar pedido ({0}/{1}) — {2}</value>
+  </data>
+  <data name="PP.Mrp.Po.DoneMulti" xml:space="preserve">
+    <value>{0} OC creadas: {1}. Recalculado como por recibir.</value>
+  </data>
+  <data name="PP.Mrp.Po.Manage" xml:space="preserve">
+    <value>Gestionar vínculos de proveedor</value>
+  </data>
+  <data name="PP.Mrp.Po.Unlink" xml:space="preserve">
+    <value>Desvincular</value>
+  </data>
+  <data name="PP.Mrp.Po.UnlinkConfirm" xml:space="preserve">
+    <value>¿Desvincular {0} de {1}? (También se aplica en SCM-003)</value>
+  </data>
+  <data name="PP.Mrp.Po.Unlinked" xml:space="preserve">
+    <value>{0} desvinculado de {1}.</value>
   </data>
 </root>

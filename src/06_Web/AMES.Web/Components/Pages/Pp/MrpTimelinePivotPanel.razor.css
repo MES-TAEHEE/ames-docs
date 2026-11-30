@@ -125,13 +125,13 @@ html[data-theme="light"] .mrppv-scroll { --ames-frozen-bg: var(--ames-surface); 
     color: #fbbf24; background: rgba(251, 191, 36, .12); border: 1px solid rgba(251, 191, 36, .35);
 }
 .mrppv-order .po-warn .rzi { font-size: 16px; }
-.mrppv-order ::deep .po-need { box-shadow: 0 0 0 2px rgba(251, 191, 36, .6); border-radius: 4px; }
 html[data-theme="light"] .mrppv-order .po-warn { color: #92400e; background: #fef3c7; border-color: #f59e0b; }
 .mrppv-order .po-hint { flex-basis: 100%; font-size: var(--ames-fs-hint); color: var(--ames-tx-slate-400); }
 html[data-theme="light"] .mrppv-order .po-sum { background: var(--ames-surface); }
 .mrppv .fix-o1 { position: sticky; left: 478px; z-index: 2; width: 110px; min-width: 110px; background-color: var(--ames-frozen-bg); }
-.mrppv .fix-o2 { position: sticky; left: 588px; z-index: 2; width: 90px;  min-width: 90px;  background-color: var(--ames-frozen-bg); box-shadow: 4px 0 6px -4px rgba(0,0,0,.6); }
-.mrppv thead .fix-o1, .mrppv thead .fix-o2 { z-index: 4; }
+.mrppv .fix-o2 { position: sticky; left: 588px; z-index: 2; width: 90px;  min-width: 90px;  background-color: var(--ames-frozen-bg); }
+.mrppv .fix-o3 { position: sticky; left: 678px; z-index: 2; width: 170px; min-width: 170px; max-width: 170px; background-color: var(--ames-frozen-bg); box-shadow: 4px 0 6px -4px rgba(0,0,0,.6); }
+.mrppv thead .fix-o1, .mrppv thead .fix-o2, .mrppv thead .fix-o3 { z-index: 4; }
 .mrppv.order .fix-t3 { box-shadow: none; }
 .mrppv th.po { color: var(--ames-tx-blue-300); }
 .mrppv-in {
@@ -147,3 +147,43 @@ html[data-theme="light"] .mrppv-order .po-sum { background: var(--ames-surface);
 /* 발주 기준일 체크박스 — 체크한 기간까지(앞 기간 포함) 머리글을 강조 */
 .mrppv-ck { width: 13px; height: 13px; margin: 0 5px 0 2px; vertical-align: -2px; cursor: pointer; accent-color: var(--ames-tx-blue-300); }
 .mrppv th.incut { box-shadow: inset 0 -3px 0 var(--ames-tx-blue-300); color: var(--ames-tx-blue-300); background-image: linear-gradient(rgba(147,197,253,.10), rgba(147,197,253,.10)); }
+
+/* 줄별 공급사 칸(11-30) — 1곳 = 이름, 여러 곳 = 고르기, 없음 = 「+ 연결」. 수량이 있는데 공급사가 없으면 노랗게 */
+.mrppv th.mrppv-vd { text-align: left; padding-left: 8px; }
+.mrppv td.mrppv-vd { padding: 2px 6px; }
+.mrppv-vd-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.mrppv-vname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ames-tx-e5edf7); }
+.mrppv-sel {
+    flex: 1; min-width: 0; height: 24px; padding: 0 4px; font: inherit; cursor: pointer;
+    color: var(--ames-tx-e5edf7); background: rgba(255,255,255,.04); border: 1px solid var(--ames-bd-white-a08); border-radius: 4px;
+}
+.mrppv-sel option { color: var(--ames-tx-e5edf7); background: #0c182b; }
+.mrppv-sel:focus { outline: none; border-color: var(--ames-tx-blue-300); }
+.mrppv-sel.link { border-color: var(--ames-tx-blue-300); }
+.mrppv-sel.need, .mrppv-link.need, .mrppv-none.need { border-color: rgba(251, 191, 36, .7); box-shadow: 0 0 0 1px rgba(251, 191, 36, .35); }
+.mrppv-link {
+    flex: 1; height: 24px; padding: 0 8px; font: inherit; font-weight: 600; cursor: pointer; text-align: left;
+    color: var(--ames-tx-blue-300); background: rgba(147, 197, 253, .06); border: 1px dashed rgba(147, 197, 253, .45); border-radius: 4px;
+}
+.mrppv-link:hover:not(:disabled) { background: rgba(147, 197, 253, .16); }
+.mrppv-none { flex: 1; padding: 2px 6px; border: 1px dashed var(--ames-bd-white-a08); border-radius: 4px; color: var(--ames-tx-slate-400); }
+.mrppv-vbtn {
+    flex: none; width: 22px; height: 22px; padding: 0; font-size: 13px; line-height: 1; cursor: pointer;
+    color: var(--ames-tx-slate-400); background: transparent; border: 1px solid var(--ames-bd-white-a08); border-radius: 4px;
+}
+.mrppv-vbtn:hover:not(:disabled) { color: var(--ames-tx-blue-300); border-color: var(--ames-tx-blue-300); }
+html[data-theme="light"] .mrppv-sel option { color: #1e293b; background: #fff; }
+.mrppv-vbtn .rzi { font-size: 14px; vertical-align: middle; }
+/* 연결 관리 — 연결된 공급사 칩(✕ = 해제) + 새 연결 */
+.mrppv-mng { display: flex; flex-direction: column; gap: 3px; padding: 2px 0; }
+.mrppv-lk {
+    display: flex; align-items: center; gap: 4px; padding: 1px 2px 1px 8px; border-radius: 4px;
+    background: rgba(255,255,255,.05); border: 1px solid var(--ames-bd-white-a08);
+}
+.mrppv-lk.cur { border-color: rgba(147, 197, 253, .5); background: rgba(147, 197, 253, .1); }
+.mrppv-lk .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mrppv-lk .x {
+    flex: none; width: 18px; height: 18px; padding: 0; font-size: 11px; line-height: 1; cursor: pointer; border: 0; border-radius: 3px;
+    color: var(--ames-tx-slate-400); background: transparent;
+}
+.mrppv-lk .x:hover:not(:disabled) { color: #fff; background: var(--ames-tx-red-300); }

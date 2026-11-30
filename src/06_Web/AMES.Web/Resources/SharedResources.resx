@@ -14722,16 +14722,10 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
     <value>부족 수량으로 채우기</value>
   </data>
   <data name="PP.Mrp.Po.Hint" xml:space="preserve">
-    <value>월·주·일 머리글의 체크박스로 기준일을 고르면 그날까지(앞 기간 포함) 부족 수량으로 발주 수량이 채워집니다. 공급사를 고르면 그 공급사 품번만 남고 PO 1건이 만들어집니다(SCM-001 과 같은 저장).</value>
+    <value>월·주·일 머리글 체크박스로 기준일을 고르면 그날까지(앞 기간 포함) 부족 수량으로 채워집니다. 공급사는 줄마다 — 연결 1곳이면 자동, 여러 곳이면 고르고, 없으면 「+ 연결」. 발주하면 공급사별로 PO 가 만들어집니다(SCM-001 과 같은 저장).</value>
   </data>
   <data name="PP.Mrp.Po.NotMaterial" xml:space="preserve">
     <value>발주 대상 자재가 아님(MATERIAL·사용 중·수량 단위)</value>
-  </data>
-  <data name="PP.Mrp.Po.NoVendorLink" xml:space="preserve">
-    <value>고른 공급사에 연결되지 않은 품번</value>
-  </data>
-  <data name="PP.Mrp.Po.Done" xml:space="preserve">
-    <value>발주 {0} 을(를) 만들었습니다({1}건). 입고 예정에 반영해 다시 계산했습니다.</value>
   </data>
   <data name="PP.Mrp.Po.Through" xml:space="preserve">
     <value>{0} 까지 부족 기준</value>
@@ -14742,7 +14736,52 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="PP.Mrp.Po.Place" xml:space="preserve">
     <value>발주</value>
   </data>
-  <data name="PP.Mrp.Po.PickVendor" xml:space="preserve">
-    <value>공급사를 고르면 발주할 수 있습니다</value>
+  <data name="PP.Mrp.Po.VendorFilter" xml:space="preserve">
+    <value>공급사 필터</value>
+  </data>
+  <data name="PP.Mrp.Po.AllVendors" xml:space="preserve">
+    <value>전체 공급사</value>
+  </data>
+  <data name="PP.Mrp.Po.Vendor" xml:space="preserve">
+    <value>공급사</value>
+  </data>
+  <data name="PP.Mrp.Po.VendorPick" xml:space="preserve">
+    <value>선택… ({0}곳)</value>
+  </data>
+  <data name="PP.Mrp.Po.Link" xml:space="preserve">
+    <value>연결</value>
+  </data>
+  <data name="PP.Mrp.Po.LinkPick" xml:space="preserve">
+    <value>연결할 공급사…</value>
+  </data>
+  <data name="PP.Mrp.Po.LinkTitle" xml:space="preserve">
+    <value>이 품번에 공급사 연결 (SCM-003 구매 품목과 같은 저장)</value>
+  </data>
+  <data name="PP.Mrp.Po.NoVendor" xml:space="preserve">
+    <value>연결 공급사 없음</value>
+  </data>
+  <data name="PP.Mrp.Po.Linked" xml:space="preserve">
+    <value>{0} 을(를) {1} 에 연결했습니다.</value>
+  </data>
+  <data name="PP.Mrp.Po.NoVendorRows" xml:space="preserve">
+    <value>공급사 미지정 {0}건 — 발주에서 빠집니다</value>
+  </data>
+  <data name="PP.Mrp.Po.ConfirmStep" xml:space="preserve">
+    <value>발주 확인 ({0}/{1}) — {2}</value>
+  </data>
+  <data name="PP.Mrp.Po.DoneMulti" xml:space="preserve">
+    <value>PO {0}건을 만들었습니다: {1}. 입고 예정에 반영해 다시 계산했습니다.</value>
+  </data>
+  <data name="PP.Mrp.Po.Manage" xml:space="preserve">
+    <value>공급사 연결 관리 (연결·해제)</value>
+  </data>
+  <data name="PP.Mrp.Po.Unlink" xml:space="preserve">
+    <value>연결 해제</value>
+  </data>
+  <data name="PP.Mrp.Po.UnlinkConfirm" xml:space="preserve">
+    <value>{0} 과(와) {1} 의 연결을 해제할까요? (SCM-003 구매 품목에도 반영됩니다)</value>
+  </data>
+  <data name="PP.Mrp.Po.Unlinked" xml:space="preserve">
+    <value>{0} 과(와) {1} 의 연결을 해제했습니다.</value>
   </data>
 </root>
