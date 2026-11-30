@@ -34,6 +34,12 @@ public sealed class ScmPurchasePlanTests
                 INSERT WH_Inventory VALUES('FLOOR','MAT',7,NULL),('STORED','MAT',3,'WH-1'),('LINE','MAT',4,'LINE-1'),('BF-NEG','MAT',-9,NULL),('INSPECT','MAT',5,NULL);
                 CREATE TABLE FG_CustomerReturn(LotNo nvarchar(50),Status varchar(20));
                 INSERT FG_CustomerReturn VALUES('INSPECT','Inspecting');
+                CREATE TABLE MD_Vendor(VendorID varchar(20),VendorName nvarchar(100));
+                CREATE TABLE WH_PurchaseOrder(ItemNo varchar(20),PoNumber varchar(30),PoLineNo int,VendorID varchar(20),UnitCode varchar(10),
+                    OrderQty decimal(18,3),ReceivedQty decimal(18,3),DueDate date,Status varchar(30));
+                INSERT MD_Vendor VALUES('V1','Vendor 1');
+                INSERT WH_PurchaseOrder VALUES('MAT','PO-PARTIAL',1,'V1','EA',10,2,'20261201','Partial'),
+                    ('MAT','PO-CANCELLED',1,'V1','EA',100,0,'20261201','Cancelled'),('MAT','PO-DRAFT',1,'V1','EA',100,0,'20261201','Draft');
                 """);
             var root=new DirectoryInfo(AppContext.BaseDirectory);while(root is not null&&!File.Exists(Path.Combine(root.FullName,"dist","migrate_scm_purchase_policy.sql")))root=root.Parent;
             Assert.NotNull(root);Sql(File.ReadAllText(Path.Combine(root.FullName,"dist","migrate_scm_purchase_policy.sql")));
@@ -48,6 +54,8 @@ public sealed class ScmPurchasePlanTests
             Assert.Equal("MAT",material.ItemNo);Assert.True(material.Purchasable);
             Assert.Equal(38m,material.RequiredQty);Assert.Equal(14m,material.StockQty);Assert.Equal(24m,material.ShortageQty);
             Assert.Equal(30m,material.MinimumOrderQty);
+            var incoming=Assert.Single(material.IncomingOrders);
+            Assert.Equal("PO-PARTIAL",incoming.Number);Assert.Equal(8m,incoming.Remaining);
             Assert.Equal(13m,plan.Products.Single(p=>p.ItemNo=="A").PlannedQty);
             var a=Assert.Single(plan.Products.Single(p=>p.ItemNo=="A").Materials);
             Assert.Equal("MAT",a.ItemNo);Assert.Equal(26m,a.RequiredQty);

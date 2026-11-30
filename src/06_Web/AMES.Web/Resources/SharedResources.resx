@@ -14540,4 +14540,6 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.Label.NetworkConnection" xml:space="preserve"><value>Network</value></data>
   <data name="SCM.Label.DriverConnection" xml:space="preserve"><value>Driver (Windows)</value></data>
   <data name="SCM.Label.NoPrinters" xml:space="preserve"><value>No printers were found for this connection type.</value></data>
+  <data name="SCM.Plan.IncomingQty" xml:space="preserve"><value>Incoming Qty</value></data>
+  <data name="SCM.Plan.IncomingOrders" xml:space="preserve"><value>Incoming Purchase Orders</value></data>
 </root>

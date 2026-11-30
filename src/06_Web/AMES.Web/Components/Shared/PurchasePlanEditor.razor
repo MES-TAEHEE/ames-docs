@@ -61,6 +61,13 @@
                                 <RadzenDataGridColumn TItem="MaterialLine" Title='@L["Scm.Text.Unit"]' Width="65px" MinWidth="60px" TextAlign="TextAlign.Center"><Template Context="r">@UomFmt.Sym(r.Data.Unit)</Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="Required" Title='@L["SCM.Plan.PlanRequired"]' Width="125px" MinWidth="105px" TextAlign="TextAlign.Right"><HeaderTemplate><span title='@L["SCM.Plan.RequiredHelp"]'>@L["SCM.Plan.PlanRequired"]</span></HeaderTemplate><Template Context="r">@r.Required.ToString("#,##0.###")</Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="Stock" Title='@L["SCM.Plan.CurrentQty"]' Width="110px" MinWidth="100px" TextAlign="TextAlign.Right" FormatString="{0:#,##0.###}" />
+                                <RadzenDataGridColumn TItem="MaterialLine" Title='@L["SCM.Plan.IncomingQty"]' Width="145px" MinWidth="120px" TextAlign="TextAlign.Right" Sortable="false"><Template Context="r">
+                                    @if(r.Data.IncomingOrders.Count>0)
+                                    {
+                                        <RadzenButton Text="@IncomingText(r)" Icon="local_shipping" Click="()=>OpenIncoming(r)" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.ExtraSmall" class="ames-rz-btn" />
+                                    }
+                                    else{<span>0</span>}
+                                </Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="Shortage" Title='@L["SCM.Plan.ShortageQty"]' Width="120px" MinWidth="105px" TextAlign="TextAlign.Right"><HeaderTemplate><span title='@L["SCM.Plan.ShortageHelp"]'>@L["SCM.Plan.ShortageQty"]</span></HeaderTemplate><Template Context="r"><span class="@(r.Shortage>0?"purchase-plan-shortage":"")">@r.Shortage.ToString("#,##0.###")</span></Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="Minimum" Title='@L["SCM.Plan.MinimumQty"]' Width="125px" MinWidth="110px" TextAlign="TextAlign.Right"><Template Context="r">
                                     <RadzenNumeric @key='@($"Minimum-{r.ItemNo}")' TValue="decimal" Value="r.Minimum" Change="@(v=>SavePolicy(r.ItemNo,null,v))" Min="0" Max="999999999.999m" Step="0.001" Format="#,##0.###" Disabled="@(_busy||_loading)" aria-label='@($"{L["SCM.Plan.MinimumQty"]} {r.ItemNo}")' InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" />
@@ -139,6 +146,15 @@
         if(_activeTab==1 && _settingsGrid is not null)await _settingsGrid.FirstPage();
     }
     async Task ChangeCustomer(){if(!_busy&&!_loading){await Load();await ApplyFilter();}}
+    string IncomingText(MaterialLine row)=>string.Join(" · ",row.Data.IncomingOrders.GroupBy(p=>p.Unit,StringComparer.OrdinalIgnoreCase)
+        .Select(g=>UomFmt.QtyUnit(g.Sum(p=>p.Remaining),g.Key)));
+    async Task OpenIncoming(MaterialLine row)
+    {
+        await Dialog.OpenAsync<PurchaseIncomingDialog>(L["SCM.Plan.IncomingOrders"],new()
+        {
+            {"ItemNo",row.ItemNo},{"ItemName",row.ItemName},{"Orders",row.Data.IncomingOrders}
+        },new DialogOptions{Width="min(1100px,92vw)",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
+    }
     async Task OpenCoverage()
     {
         if(_busy||_loading||_plan is null||_visibleLines.Count==0)return;

@@ -14540,4 +14540,6 @@ Tardío = no enviado y con fecha vencida
   <data name="SCM.Label.NetworkConnection" xml:space="preserve"><value>Network</value></data>
   <data name="SCM.Label.DriverConnection" xml:space="preserve"><value>Driver (Windows)</value></data>
   <data name="SCM.Label.NoPrinters" xml:space="preserve"><value>No se encontraron impresoras para este tipo de conexion.</value></data>
+  <data name="SCM.Plan.IncomingQty" xml:space="preserve"><value>Cantidad pendiente</value></data>
+  <data name="SCM.Plan.IncomingOrders" xml:space="preserve"><value>Ordenes de compra pendientes</value></data>
 </root>
