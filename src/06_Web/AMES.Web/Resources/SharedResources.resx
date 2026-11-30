@@ -14742,4 +14742,7 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="PP.Mrp.Po.Place" xml:space="preserve">
     <value>발주</value>
   </data>
+  <data name="PP.Mrp.Po.PickVendor" xml:space="preserve">
+    <value>공급사를 고르면 발주할 수 있습니다</value>
+  </data>
 </root>

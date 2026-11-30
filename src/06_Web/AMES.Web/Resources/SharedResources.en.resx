@@ -14742,4 +14742,7 @@ Late = not shipped and past the requested date
   <data name="PP.Mrp.Po.Place" xml:space="preserve">
     <value>Order</value>
   </data>
+  <data name="PP.Mrp.Po.PickVendor" xml:space="preserve">
+    <value>Pick a supplier to place the order</value>
+  </data>
 </root>

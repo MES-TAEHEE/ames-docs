@@ -14742,4 +14742,7 @@ Tardío = no enviado y con fecha vencida
   <data name="PP.Mrp.Po.Place" xml:space="preserve">
     <value>Pedir</value>
   </data>
+  <data name="PP.Mrp.Po.PickVendor" xml:space="preserve">
+    <value>Elija un proveedor para pedir</value>
+  </data>
 </root>

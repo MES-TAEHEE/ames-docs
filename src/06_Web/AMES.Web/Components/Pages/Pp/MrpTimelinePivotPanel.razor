@@ -47,10 +47,12 @@
 
     @* 한 번에 펼치기 — 열 단위(모든 품번 공통) *@
     <div class="mrppv-bar">
-        <span class="dim">@L["PP.Mrp.Tl.ExpandTo"]</span>
-        <button type="button" class="mrppv-chip @(_depth == 1 ? "on" : "")" @onclick="() => ExpandTo(1)">@L["PP.Mrp.Tl.Month"]</button>
-        <button type="button" class="mrppv-chip @(_depth == 2 ? "on" : "")" @onclick="() => ExpandTo(2)">@L["PP.Mrp.Tl.Week"]</button>
-        <button type="button" class="mrppv-chip @(_depth == 3 ? "on" : "")" @onclick="() => ExpandTo(3)">@L["PP.Mrp.Tl.Day"]</button>
+        <span class="mrppv-bar-lb"><i class="rzi">unfold_more</i>@L["PP.Mrp.Tl.ExpandTo"]</span>
+        <div class="mrppv-seg" role="group">
+            <button type="button" class="mrppv-chip @(_depth == 1 ? "on" : "")" aria-pressed="@(_depth == 1)" @onclick="() => ExpandTo(1)"><i class="rzi">calendar_month</i>@L["PP.Mrp.Tl.Month"]</button>
+            <button type="button" class="mrppv-chip @(_depth == 2 ? "on" : "")" aria-pressed="@(_depth == 2)" @onclick="() => ExpandTo(2)"><i class="rzi">date_range</i>@L["PP.Mrp.Tl.Week"]</button>
+            <button type="button" class="mrppv-chip @(_depth == 3 ? "on" : "")" aria-pressed="@(_depth == 3)" @onclick="() => ExpandTo(3)"><i class="rzi">today</i>@L["PP.Mrp.Tl.Day"]</button>
+        </div>
         @if (_busy)
         {
             <span class="mrp-runbar" style="flex:1;"><span>@L["PP.Mrp.Running"]</span><RadzenProgressBar Mode="ProgressBarMode.Indeterminate" Value="100" ShowValue="false" Style="flex:1;height:8px;" /></span>
@@ -65,13 +67,16 @@
     {
         @* 발주 — 공급사를 고르면 그 공급사에 연결된 품번만 남고, 발주 수량이 있는 줄로 PO 한 건을 만든다 *@
         var sel = OrderLines();
+        // 수량이 든 줄 — 공급사를 안 골라도 건수·금액은 보이고, 발주 버튼은 공급사를 골라야 켜진다
+        var filled = OrderRows().ToList();
+        var needVendor = string.IsNullOrEmpty(_vendor) && filled.Count > 0;
         <div class="mrppv-order">
             <div class="po-fields">
                 <div class="po-f">
                     <span class="po-lb">@L["Scm.Text.Supplier"]</span>
                     <RadzenDropDown TValue="string" @bind-Value="_vendor" @bind-Value:after="VendorChanged" Data="_vendors" TextProperty="VendorName" ValueProperty="VendorID"
                                     AllowFiltering="true" AllowClear="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Placeholder="@L["Scm.Text.SelectVendor"]"
-                                    Disabled="@(_busy || !_canOrder)" InputSize="InputSize.Small" class="ames-rz-input" Style="width:240px" />
+                                    Disabled="@(_busy || !_canOrder)" InputSize="InputSize.Small" class="@("ames-rz-input" + (needVendor ? " po-need" : ""))" Style="width:240px" />
                 </div>
                 <div class="po-f">
                     <span class="po-lb">@L["Scm.Text.DueDate"]</span>
@@ -95,10 +100,14 @@
                 }
             </div>
             <div class="po-act">
+                @if (needVendor)
+                {
+                    <span class="po-warn"><i class="rzi">info</i>@L["PP.Mrp.Po.PickVendor"]</span>
+                }
                 <div class="po-sum">
-                    <span class="po-sum-n">@sel.Count</span><span class="po-sum-u">@L["PP.Mrp.Po.Lines"]</span>
+                    <span class="po-sum-n">@filled.Count</span><span class="po-sum-u">@L["PP.Mrp.Po.Lines"]</span>
                     <span class="po-sum-sep"></span>
-                    <span class="po-sum-n">@sel.Sum(x => x.Quantity * x.Price).ToString("N2", CultureInfo.InvariantCulture)</span><span class="po-sum-u">USD</span>
+                    <span class="po-sum-n">@filled.Sum(r => (_qty.GetValueOrDefault(r.ItemNo) ?? 0) * PriceOf(r.ItemNo)).ToString("N2", CultureInfo.InvariantCulture)</span><span class="po-sum-u">USD</span>
                 </div>
                 <RadzenButton Text="@L["PP.Mrp.Po.Fill"].Value" Icon="auto_fix_high" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" Click="FillProposals" Disabled="@(_busy || !_canOrder || _view is null)" />
                 <RadzenButton Text="@L["Btn.Reset"].Value" Icon="restart_alt" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" Click="ResetOrder" Disabled="@_busy" />

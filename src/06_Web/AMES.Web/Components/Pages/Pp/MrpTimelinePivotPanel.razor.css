@@ -2,13 +2,32 @@
 
 .mrp-runbar { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--ames-tx-blue-300); }
 
-.mrppv-bar { display: flex; align-items: center; gap: 6px; padding: 0 0 6px; font-size: calc(11px + var(--ames-fs-bump)); flex-wrap: wrap; }
-.mrppv-chip {
-    padding: 2px 12px; border-radius: 999px; cursor: pointer; font-size: inherit;
-    color: var(--ames-tx-93a4bd); background: rgba(255,255,255,.03); border: 1px solid var(--ames-bd-white-a08);
+/* 펼치기 단계(월·주·일) — 세그먼트 버튼, 고른 단계는 채운 파란 칸(11-30 가독성 개선) */
+.mrppv-bar { display: flex; align-items: center; gap: 10px; padding: 2px 0 8px; flex-wrap: wrap; }
+.mrppv-bar-lb { display: inline-flex; align-items: center; gap: 4px; font-size: calc(12px + var(--ames-fs-bump)); font-weight: 600; color: var(--ames-tx-slate-400); }
+.mrppv-bar-lb .rzi { font-size: 16px; }
+.mrppv-seg {
+    display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px;
+    background: rgba(0,0,0,.22); border: 1px solid var(--ames-bd-white-a08);
 }
-.mrppv-chip:hover { color: var(--ames-tx-e5edf7); }
-.mrppv-chip.on { color: var(--ames-tx-white); border-color: var(--ames-tx-blue-300); box-shadow: inset 0 -2px 0 var(--ames-tx-blue-300); }
+.mrppv-chip {
+    display: inline-flex; align-items: center; gap: 5px; min-width: 64px; justify-content: center;
+    padding: 5px 14px; border: 0; border-radius: 7px; cursor: pointer;
+    font-size: calc(13px + var(--ames-fs-bump)); font-weight: 600; letter-spacing: .02em;
+    color: var(--ames-tx-e5edf7); background: transparent; transition: background-color .15s, color .15s, box-shadow .15s;
+}
+.mrppv-chip .rzi { font-size: 16px; opacity: .8; }
+.mrppv-chip:hover:not(.on) { background: rgba(147, 197, 253, .12); color: var(--ames-tx-white); }
+.mrppv-chip:focus-visible { outline: 2px solid var(--ames-tx-blue-300); outline-offset: 1px; }
+.mrppv-chip.on {
+    color: #0b1424; background: var(--ames-tx-blue-300);
+    box-shadow: 0 1px 4px rgba(147, 197, 253, .35);
+}
+.mrppv-chip.on .rzi { opacity: 1; }
+html[data-theme="light"] .mrppv-seg { background: var(--ames-surface); border-color: rgba(0,0,0,.12); }
+html[data-theme="light"] .mrppv-chip { color: #334155; }
+html[data-theme="light"] .mrppv-chip:hover:not(.on) { background: rgba(37, 99, 235, .08); color: #1e3a8a; }
+html[data-theme="light"] .mrppv-chip.on { color: #fff; background: #2563eb; box-shadow: 0 1px 4px rgba(37, 99, 235, .35); }
 
 .mrppv-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid var(--ames-bd-white-a08); border-radius: 8px; }
 /* 고정 머리글·왼쪽 칸 배경 — --ames-frozen-bg 는 app.css 에서 Radzen 그리드 안에만 정의돼 있어 이 표에서는 비어 있었다(머리글이 투명해 목록이 비침, 11-30). 카드 안 그리드와 같은 값 */
@@ -101,6 +120,13 @@ html[data-theme="light"] .mrppv-scroll { --ames-frozen-bg: var(--ames-surface); 
 .mrppv-order .po-sum-n { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ames-tx-e5edf7); }
 .mrppv-order .po-sum-u { font-size: 11px; color: var(--ames-tx-slate-400); }
 .mrppv-order .po-sum-sep { width: 1px; height: 14px; margin: 0 6px; align-self: center; background: var(--ames-bd-white-a08); }
+.mrppv-order .po-warn {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 6px; font-weight: 600; white-space: nowrap;
+    color: #fbbf24; background: rgba(251, 191, 36, .12); border: 1px solid rgba(251, 191, 36, .35);
+}
+.mrppv-order .po-warn .rzi { font-size: 16px; }
+.mrppv-order ::deep .po-need { box-shadow: 0 0 0 2px rgba(251, 191, 36, .6); border-radius: 4px; }
+html[data-theme="light"] .mrppv-order .po-warn { color: #92400e; background: #fef3c7; border-color: #f59e0b; }
 .mrppv-order .po-hint { flex-basis: 100%; font-size: var(--ames-fs-hint); color: var(--ames-tx-slate-400); }
 html[data-theme="light"] .mrppv-order .po-sum { background: var(--ames-surface); }
 .mrppv .fix-o1 { position: sticky; left: 478px; z-index: 2; width: 110px; min-width: 110px; background-color: var(--ames-frozen-bg); }
