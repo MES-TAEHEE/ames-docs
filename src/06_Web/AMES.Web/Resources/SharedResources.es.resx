@@ -14526,7 +14526,6 @@ Tardío = no enviado y con fecha vencida
   <data name="SCM.Plan.ConfirmTitle" xml:space="preserve"><value>Confirmar orden de compra</value></data>
   <data name="SCM.Plan.ConfirmPrompt" xml:space="preserve"><value>¿Crear una orden de compra con los siguientes artículos?</value></data>
   <data name="SCM.Plan.ConfirmSave" xml:space="preserve"><value>Confirmar y guardar</value></data>
-<<<<<<< HEAD
   <data name="PP.Mrp.View.Items" xml:space="preserve">
     <value>Estado de materiales</value>
   </data>
@@ -14785,7 +14784,6 @@ Tardío = no enviado y con fecha vencida
   <data name="PP.Mrp.Po.Unlinked" xml:space="preserve">
     <value>{0} desvinculado de {1}.</value>
   </data>
-=======
   <data name="SCM.Label.Connection" xml:space="preserve"><value>Conexión</value></data>
   <data name="SCM.Label.BluetoothConnection" xml:space="preserve"><value>Bluetooth</value></data>
   <data name="SCM.Label.BrowserPrintHelp" xml:space="preserve"><value>Las conexiones USB, Network y Driver requieren Zebra Browser Print en este PC.</value></data>
@@ -14807,8 +14805,8 @@ Tardío = no enviado y con fecha vencida
   <data name="SCM.Plan.MaterialPerUnit" xml:space="preserve"><value>Material / Producto</value></data>
   <data name="SCM.Plan.SupplyPlanQty" xml:space="preserve"><value>Saldo del plan</value></data>
   <data name="SCM.Plan.BomPerUnitHelp" xml:space="preserve"><value>Consumo BOM aprobado por producto, incluyendo merma y componentes anidados.</value></data>
->>>>>>> young
-</root>
+
+
   <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">
     <value>Confirmar pedidos por proveedor</value>
   </data>
@@ -14824,3 +14822,4 @@ Tardío = no enviado y con fecha vencida
   <data name="PP.Mrp.Po.BatchFailed" xml:space="preserve">
     <value>Fallido: {0}</value>
   </data>
+</root>

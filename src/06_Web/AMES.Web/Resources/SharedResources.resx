@@ -14526,7 +14526,6 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.Plan.ConfirmTitle" xml:space="preserve"><value>Confirm Purchase Order</value></data>
   <data name="SCM.Plan.ConfirmPrompt" xml:space="preserve"><value>Create a purchase order with the following items?</value></data>
   <data name="SCM.Plan.ConfirmSave" xml:space="preserve"><value>Confirm &amp; Save</value></data>
-<<<<<<< HEAD
   <data name="PP.Mrp.View.Items" xml:space="preserve">
     <value>자재 현황</value>
   </data>
@@ -14785,7 +14784,6 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="PP.Mrp.Po.Unlinked" xml:space="preserve">
     <value>{0} 과(와) {1} 의 연결을 해제했습니다.</value>
   </data>
-=======
   <data name="SCM.Label.Connection" xml:space="preserve"><value>Connection</value></data>
   <data name="SCM.Label.BluetoothConnection" xml:space="preserve"><value>Bluetooth</value></data>
   <data name="SCM.Label.BrowserPrintHelp" xml:space="preserve"><value>USB, Network and Driver connections require Zebra Browser Print running on this PC.</value></data>
@@ -14807,8 +14805,8 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.Plan.MaterialPerUnit" xml:space="preserve"><value>Material / Product</value></data>
   <data name="SCM.Plan.SupplyPlanQty" xml:space="preserve"><value>Supply Remaining</value></data>
   <data name="SCM.Plan.BomPerUnitHelp" xml:space="preserve"><value>Approved BOM usage per product, including scrap and nested components.</value></data>
->>>>>>> young
-</root>
+
+
   <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">
     <value>업체별 발주 확인</value>
   </data>
@@ -14824,3 +14822,4 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="PP.Mrp.Po.BatchFailed" xml:space="preserve">
     <value>발주 실패: {0}</value>
   </data>
+</root>
