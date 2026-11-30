@@ -196,7 +196,7 @@ CREATE TABLE #chk (Seq int IDENTITY(1,1), Level varchar(4) NOT NULL, Area nvarch
 -- 고객 (수주 귀속 규칙 = seed_pp_customer_order_dev 와 같다)
 IF OBJECT_ID('tempdb..#cust') IS NOT NULL DROP TABLE #cust;
 CREATE TABLE #cust (CarType varchar(10) COLLATE DATABASE_DEFAULT PRIMARY KEY, CustomerID varchar(20) COLLATE DATABASE_DEFAULT NOT NULL);
-INSERT INTO #cust VALUES ('NE1A','CUS-SAV'), ('ME1A','CUS-SAV'), ('MV1A','CUS-SAV'), ('NQ5A','CUS-GEO'), ('LQ2','CUS-GEO'), ('LX3A','CUS-AUB'), ('NX5A','CUS-AUB');
+INSERT INTO #cust VALUES ('NE1A','SESV'), ('ME1A','SESV'), ('MV1A','SESV'), ('NQ5A','SEGA'), ('LQ2','SEGA'), ('LX3A','SEAU'), ('NX5A','SEAU');
 INSERT INTO #chk SELECT 'FAIL', N'Customer', CONCAT(N'MD_Customer ', c.CustomerID, N' missing or inactive - seed_md_customer_seoyon.sql')
 FROM   (SELECT DISTINCT cu.CustomerID FROM #pick p JOIN dbo.MD_Item a ON a.ItemNo = p.Assy JOIN #cust cu ON cu.CarType = a.CarType) c
 WHERE  NOT EXISTS (SELECT 1 FROM dbo.MD_Customer m WHERE m.CustomerID = c.CustomerID AND ISNULL(m.Status,'ACTIVE') = 'ACTIVE');

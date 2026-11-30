@@ -1,7 +1,8 @@
 -- ════════════════════════════════════════════════════════════════════════
 --  seed_md_customer_seoyon.sql
---  고객 마스터 = Seoyon E-Hwa Manufacturing 세 플랜트(Savannah·Georgia·Auburn) — 2026-09-30 사용자 결정.
---  · CUS-SAV·CUS-GEO·CUS-AUB 를 없으면 넣고 있으면 이름·유형을 맞춘다(개발 DB 의 CUS-GEO 는 구 'SEYON E-HWA Birmingham').
+--  고객 마스터 = Seoyon E-Hwa 플랜트 — 2026-09-30 사용자 결정, 11-30 ID 를 SAP B1 거래처 코드로(SESV·SEGA·SEAU·SEAL).
+--  · SESV·SEGA·SEAU·SEAL 을 없으면 넣고 있으면 이름·유형을 맞춘다. 옛 임시 ID(CUS-SAV·CUS-GEO·CUS-AUB)는 참조가 없으면 지운다
+--    (참조가 있는 DB 는 dist/migrate_customer_sap_codes.sql 로 옮긴 뒤).
 --  · AMES_Schema.sql 이 넣는 SEMS·SEMG(같은 두 플랜트의 옛 ID)도 지운다 — 참조가 남아 있으면 그 행만 남기고 PRINT.
 --  · 데모 OEM 고객(BYD·FORD·GM·HMMA·STEL) 삭제. 참조 행은 MD_ShipmentDest 삭제, MD_LabelTemplate 은 고객 지정 해제(NULL).
 --    수주·Forecast 가 아직 참조하는 고객(예: 복제본의 APS 테스트 수주 → CUS-BYD)은 지우지 않고 PRINT 로 남긴다 —
@@ -14,7 +15,8 @@ BEGIN TRAN;
 
 -- 삭제 후보: 데모 OEM 5곳 + 스키마 기본 시드의 옛 플랜트 ID(SEMS·SEMG). 수주·Forecast 가 참조하면 그 행은 남긴다.
 DECLARE @cand TABLE (CustomerID varchar(20) PRIMARY KEY);
-INSERT INTO @cand VALUES ('CUS-BYD'), ('CUS-FORD'), ('CUS-GM'), ('CUS-HMMA'), ('CUS-STEL'), ('SEMS'), ('SEMG');
+INSERT INTO @cand VALUES ('CUS-BYD'), ('CUS-FORD'), ('CUS-GM'), ('CUS-HMMA'), ('CUS-STEL'), ('SEMS'), ('SEMG'),
+                          ('CUS-SAV'), ('CUS-GEO'), ('CUS-AUB');   -- 11-30 SAP 거래처 코드로 통일하기 전의 임시 ID
 DECLARE @drop TABLE (CustomerID varchar(20) PRIMARY KEY);
 INSERT INTO @drop
 SELECT c.CustomerID FROM dbo.MD_Customer c JOIN @cand k ON k.CustomerID = c.CustomerID
@@ -33,12 +35,13 @@ PRINT CONCAT(N'MD_ShipmentDest 삭제: ', @@ROWCOUNT);
 DELETE FROM dbo.MD_Customer WHERE CustomerID IN (SELECT CustomerID FROM @drop);
 PRINT CONCAT(N'MD_Customer 삭제: ', @@ROWCOUNT);
 
--- 세 플랜트 upsert — 새 DB 에는 없어서 넣고, 개발 DB 에는 있어서 이름·유형만 맞춘다
+-- 플랜트 upsert — 새 DB 에는 없어서 넣고, 개발 DB 에는 있어서 이름·유형만 맞춘다
 DECLARE @plant TABLE (CustomerID varchar(20) PRIMARY KEY, CustomerCode varchar(20), CustomerName nvarchar(100));
 INSERT INTO @plant VALUES
-  ('CUS-SAV', 'SAV', N'Seoyon E-Hwa Manufacturing Savannah'),
-  ('CUS-GEO', 'GEO', N'Seoyon E-Hwa Manufacturing Georgia'),
-  ('CUS-AUB', 'AUB', N'Seoyon E-Hwa Manufacturing Auburn');
+  ('SESV', 'SESV', N'SEOYON E-HWA MANUFACTURING SAVANNAH, INC'),
+  ('SEGA', 'SEGA', N'SEOYON E-HWA INTERIOR SYSTEMS GEORGIA, INC'),
+  ('SEAU', 'SEAU', N'SEOYON E-HWA MANUFACTURING AUBURN'),
+  ('SEAL', 'SEAL', N'SEOYON E-HWA INTERIOR SYSTEMS ALABAMA, LLC');
 
 UPDATE c
 SET    CustomerName = p.CustomerName, CustomerNameEn = p.CustomerName, CustomerCode = p.CustomerCode,

@@ -17,7 +17,7 @@ public class WoFlowGraphTests
     };
 
     static WorkOrderRepository.WoTraceRow Trace(string? type, string? sref) => new(
-        "WO-1", type, sref, "SO-1", 10, "CUS-SAV", 10m, new DateTime(2026, 11, 17), 2, new DateTime(2026, 11, 17), new DateTime(2026, 11, 18), 10m, 4m, 1, 2, "Saved", new DateTime(2026, 11, 16));
+        "WO-1", type, sref, "SO-1", 10, "SESV", 10m, new DateTime(2026, 11, 17), 2, new DateTime(2026, 11, 17), new DateTime(2026, 11, 18), 10m, 4m, 1, 2, "Saved", new DateTime(2026, 11, 16));
 
     [Fact]
     public void Aps_plan_links_to_its_run_and_every_node_is_connected()

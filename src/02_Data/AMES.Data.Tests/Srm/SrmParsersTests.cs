@@ -138,12 +138,13 @@ public class SrmParsersTests
     }
 
     [Fact]
-    public void Upload_customers_are_limited_to_the_three_plants()
+    public void Upload_customers_are_active_plant_customers_from_the_master()
     {
-        Assert.True(PlantCustomers.Contains("CUS-SAV"));
-        Assert.True(PlantCustomers.Contains("cus-geo"));
-        Assert.False(PlantCustomers.Contains("CUS-BYD"));
-        Assert.False(PlantCustomers.Contains(null));
+        Assert.True(PlantCustomers.Is("PLANT", "ACTIVE"));
+        Assert.True(PlantCustomers.Is("plant ", "active"));
+        Assert.False(PlantCustomers.Is("OEM", "ACTIVE"));        // 공장이 아닌 고객
+        Assert.False(PlantCustomers.Is("PLANT", "INACTIVE"));    // 쓰지 않는 공장
+        Assert.False(PlantCustomers.Is(null, null));
     }
 
     [Fact]

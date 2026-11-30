@@ -51,7 +51,7 @@ public class PntLotRepositoryTests
         END
         """, ("@F", Fg), ("@C", Core), ("@R", Resin), ("@V", Version));
 
-    /// <summary>완제품 WO: INJ 단계(ItemNo = 코어, Closed) + PNT 단계(In Progress). 수주처 CUS-SAV 를 달면 라벨 V 토큰이 SAV.</summary>
+    /// <summary>완제품 WO: INJ 단계(ItemNo = 코어, Closed) + PNT 단계(In Progress). 수주처 SESV 를 달면 라벨 V 토큰이 SESV.</summary>
     static int InsertPntWo(AmesConnectionFactory f, string? soCustomerId = null)
     {
         using var conn = f.OpenConnection();
@@ -125,13 +125,13 @@ public class PntLotRepositoryTests
         Cleanup(f!); SeedItems(f!);
         try
         {
-            InsertPntWo(f!, soCustomerId: "CUS-SAV");
+            InsertPntWo(f!, soCustomerId: "SESV");
             var lot = new PntLotRepository(f!).CreateRawLot(PntLine, Fg, "E-PTEST");
 
             Assert.Equal("RAW", lot.ConfirmStatus);
             Assert.Equal(Fg, lot.ItemNo);
             Assert.Equal(("QTST", "T101", "FL"), (lot.Pgn, lot.Alc, lot.MountPos));
-            Assert.Equal("SAV", lot.CustomerCode);
+            Assert.Equal("SESV", lot.CustomerCode);
             Assert.Null(lot.CoreLotCode);
             Assert.Equal(Prefix, lot.LotCode.Substring(3, 2));
             Assert.Equal("PNT", Scalar<string>(f!, "SELECT ProcessCode FROM dbo.tbl_Lot WHERE LotCode = @C", ("@C", lot.LotCode)));

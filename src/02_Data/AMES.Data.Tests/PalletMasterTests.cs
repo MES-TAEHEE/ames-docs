@@ -12,10 +12,10 @@ public class PalletMasterTests
     const string Actor  = "itest-plt";
 
     [Theory]
-    [InlineData("EXTERNAL", "CUS-SAV", "CUS-SAV")]
+    [InlineData("EXTERNAL", "SESV", "SESV")]
     [InlineData("EXTERNAL", "  ",      null)]
     [InlineData("EXTERNAL", null,      null)]
-    [InlineData("INTERNAL", "CUS-SAV", null)]
+    [InlineData("INTERNAL", "SESV", null)]
     public void Only_external_pallets_keep_a_dedicated_customer(string use, string? customer, string? expected)
         => Assert.Equal(expected, MasterDataRepository.NormalizePalletCustomer(use, customer));
 

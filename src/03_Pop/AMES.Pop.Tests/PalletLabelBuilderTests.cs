@@ -6,7 +6,7 @@ namespace AMES.Pop.Tests;
 /// <summary>MD-034 팔레트 라벨 — 현장 라벨지 70×40mm(560×320 dot) 좌표, QR 내용 = 팔레트 번호.</summary>
 public class PalletLabelBuilderTests
 {
-    static readonly PalletLabel Sample = new("EOS-PLT-2611-0001", "EXTERNAL", "CUS-SAV", new DateTime(2026, 11, 6));
+    static readonly PalletLabel Sample = new("EOS-PLT-2611-0001", "EXTERNAL", "SESV", new DateTime(2026, 11, 6));
     static readonly string NL = Environment.NewLine;
 
     [Fact]
@@ -26,7 +26,7 @@ public class PalletLabelBuilderTests
     {
         var zpl = PalletLabelBuilder.Build(Sample);
         Assert.Contains($"^FO40,25{NL}^BQN,2,6,Q{NL}^FH^FDQA,EOS-PLT-2611-0001^FS", zpl);
-        Assert.Contains("^FH^FDEXTERNAL · CUS-SAV^FS", zpl);
+        Assert.Contains("^FH^FDEXTERNAL · SESV^FS", zpl);
         Assert.Contains("^FH^FD11/06/2026^FS", zpl);
         Assert.Contains($"^FO40,228{NL}^A0N,56,46{NL}^FH^FDEOS-PLT-2611-0001^FS", zpl);
     }

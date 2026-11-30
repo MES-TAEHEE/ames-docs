@@ -44,11 +44,11 @@ GO
 
 -- 라벨 V 토큰은 WO 의 수주처(PP_CustomerOrder → MD_Customer.CustomerCode) 다.
 -- 데모 IMG WO 는 수주 없이 만들어졌으므로 공장(PLANT) 고객 한 곳의 수주를 붙여 준다.
--- 사바나 공장(CUS-SAV)이 있으면 그것, 없으면 아무 PLANT 고객.
+-- 사바나 공장(SESV)이 있으면 그것, 없으면 아무 PLANT 고객.
 DECLARE @Cust varchar(20) =
     (SELECT TOP 1 CustomerID FROM dbo.MD_Customer
      WHERE  CustomerType = 'PLANT'
-     ORDER  BY CASE WHEN CustomerID = 'CUS-SAV' THEN 0 ELSE 1 END, CustomerID);
+     ORDER  BY CASE WHEN CustomerID = 'SESV' THEN 0 ELSE 1 END, CustomerID);
 IF @Cust IS NULL
     PRINT 'WARNING: no PLANT customer in MD_Customer — label V token will be empty';
 ELSE IF NOT EXISTS (SELECT 1 FROM dbo.PP_CustomerOrder WHERE SoNumber = 'SO-IMG-DEMO-001')

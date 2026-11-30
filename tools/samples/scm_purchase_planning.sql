@@ -9,8 +9,8 @@ DECLARE @Today date=CONVERT(date,SYSDATETIME());
 DECLARE @From date=DATEADD(day,1,@Today),@Until date=DATEADD(month,1,DATEADD(day,1,@Today));
 DECLARE @Prefix varchar(20)=CONCAT('TSCM-',CONVERT(char(6),@Today,12),'-');
 DECLARE @Apply bit=COALESCE(TRY_CONVERT(bit,SESSION_CONTEXT(N'AMES_SAMPLE_APPLY')),0);
-IF NOT EXISTS(SELECT 1 FROM dbo.MD_Customer WHERE CustomerID='CUS-GEO')
- OR NOT EXISTS(SELECT 1 FROM dbo.MD_Customer WHERE CustomerID='CUS-SAV')
+IF NOT EXISTS(SELECT 1 FROM dbo.MD_Customer WHERE CustomerID='SEGA')
+ OR NOT EXISTS(SELECT 1 FROM dbo.MD_Customer WHERE CustomerID='SESV')
     THROW 52020,'The Georgia and Savannah customer masters are required.',1;
 SELECT TOP(20) I.ItemNo,
     ROW_NUMBER() OVER(ORDER BY CASE WHEN I.ItemNo='M0211-P1010WK' THEN 0 ELSE 1 END,I.ItemNo) ProductNo
@@ -28,7 +28,7 @@ IF NOT EXISTS(SELECT 1 FROM #Products WHERE ItemNo='M0211-P1010WK')
     UNION ALL SELECT DATEADD(day,1,DueDate),DayNo+1 FROM Days WHERE DATEADD(day,1,DueDate)<@Until)
 SELECT CONCAT(@Prefix,CASE WHEN P.ProductNo%2=1 THEN 'G' ELSE 'S' END,RIGHT(CONCAT('0',D.DayNo),2)) SoNumber,
     CONVERT(int,P.ProductNo*10) SoLineNo,
-    CONVERT(varchar(20),CASE WHEN P.ProductNo%2=1 THEN 'CUS-GEO' ELSE 'CUS-SAV' END) CustomerID,
+    CONVERT(varchar(20),CASE WHEN P.ProductNo%2=1 THEN 'SEGA' ELSE 'SESV' END) CustomerID,
     P.ItemNo,CONVERT(decimal(18,3),20+(P.ProductNo%7)*5+(D.DayNo%5)*5) OrderQty,D.DueDate
 INTO #Plans FROM #Products P CROSS JOIN Days D OPTION(MAXRECURSION 40);
 SELECT @Apply ApplyRequested,@From FirstDeliveryDate,DATEADD(day,-1,@Until) LastDeliveryDate,

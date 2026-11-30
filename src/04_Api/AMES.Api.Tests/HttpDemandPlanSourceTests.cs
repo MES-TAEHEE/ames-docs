@@ -9,7 +9,7 @@ namespace AMES.Api.Tests;
 public class HttpDemandPlanSourceTests
 {
     static DemandPlanSource Src(string? scheme = null, string? value = null)
-        => new("SEMS", "SEMS", "CUS-SAV", "http://srm/Service/WEBSRV_INQUERY_MIP.ashx", scheme, value, "7700", "7710", "310471", "1A7700", 60, null);
+        => new("SEMS", "SEMS", "SESV", "http://srm/Service/WEBSRV_INQUERY_MIP.ashx", scheme, value, "7700", "7710", "310471", "1A7700", 60, null);
     static Dictionary<string, string> Query(HttpRequestMessage req) => QueryHelpers.ParseQuery(req.RequestUri!.Query).ToDictionary(kv => kv.Key, kv => kv.Value.ToString());
 
     [Fact]

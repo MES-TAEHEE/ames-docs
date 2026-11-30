@@ -110,7 +110,7 @@ public class EosPoMapperTests
     public void Srm_source_with_several_vendor_codes_is_a_config_error()
     {
         var r = PoSyncConfig.Resolve([
-            Row(PoSyncConfig.GroupSource, "SEMS", "CUS-SAV", "CORCD=7700;BIZCD=7710;VENDCD=310471,312598;PURC_ORG=1A7700"),
+            Row(PoSyncConfig.GroupSource, "SEMS", "SESV", "CORCD=7700;BIZCD=7710;VENDCD=310471,312598;PURC_ORG=1A7700"),
             Row(PoSyncConfig.GroupUrl,    "SEMS", desc: "http://srm/x"),
         ]);
         Assert.Empty(r.Sources);
@@ -130,15 +130,15 @@ public class EosPoMapperTests
     {
         var r = PoSyncConfig.Resolve([
             Row(PoSyncConfig.GroupGlobal, "MAX_AHEAD", attr1: "120"),
-            Row(PoSyncConfig.GroupSource, "SAV", "CUS-SAV", "TYPE=EOS;VENDCD=310471;MAX_AHEAD=90"),
+            Row(PoSyncConfig.GroupSource, "SAV", "SESV", "TYPE=EOS;VENDCD=310471;MAX_AHEAD=90"),
             Row(PoSyncConfig.GroupUrl,    "SAV", desc: "https://x/eos"),
-            Row(PoSyncConfig.GroupSource, "GEO", "CUS-GEO", "TYPE=EOS;VENDCD=309224"),
+            Row(PoSyncConfig.GroupSource, "GEO", "SEGA", "TYPE=EOS;VENDCD=309224"),
             Row(PoSyncConfig.GroupUrl,    "GEO", desc: "http://y/api"),
         ]);
         Assert.Equal(90,  r.Sources.Single(s => s.Key == "SAV").MaxAheadDays);
         Assert.Equal(120, r.Sources.Single(s => s.Key == "GEO").MaxAheadDays);
         Assert.Equal(PoSyncConfig.DefaultMaxAheadDays,
-            PoSyncConfig.Resolve([Row(PoSyncConfig.GroupSource, "GEO", "CUS-GEO", "TYPE=EOS;VENDCD=309224"),
+            PoSyncConfig.Resolve([Row(PoSyncConfig.GroupSource, "GEO", "SEGA", "TYPE=EOS;VENDCD=309224"),
                                   Row(PoSyncConfig.GroupUrl, "GEO", desc: "http://y/api")]).Sources.Single().MaxAheadDays);
     }
 
@@ -149,7 +149,7 @@ public class EosPoMapperTests
     public void Eos_source_needs_only_vendor_code_and_defaults_the_query_name()
     {
         var r = PoSyncConfig.Resolve([
-            Row(PoSyncConfig.GroupSource, "SAV", "CUS-SAV", "TYPE=EOS;VENDCD=310471;WINDOW=-7,60"),
+            Row(PoSyncConfig.GroupSource, "SAV", "SESV", "TYPE=EOS;VENDCD=310471;WINDOW=-7,60"),
             Row(PoSyncConfig.GroupUrl, "SAV", desc: "https://exapi.example/eos/api/data/Query"),
         ]);
         Assert.Empty(r.Errors);
@@ -165,9 +165,9 @@ public class EosPoMapperTests
     public void Srm_source_still_needs_all_four_parameters_and_unknown_type_is_an_error()
     {
         var r = PoSyncConfig.Resolve([
-            Row(PoSyncConfig.GroupSource, "SRM1", "CUS-SAV", "VENDCD=310471"),
+            Row(PoSyncConfig.GroupSource, "SRM1", "SESV", "VENDCD=310471"),
             Row(PoSyncConfig.GroupUrl, "SRM1", desc: "http://srm/x"),
-            Row(PoSyncConfig.GroupSource, "BAD", "CUS-SAV", "TYPE=FTP;VENDCD=1"),
+            Row(PoSyncConfig.GroupSource, "BAD", "SESV", "TYPE=FTP;VENDCD=1"),
             Row(PoSyncConfig.GroupUrl, "BAD", desc: "http://x"),
         ]);
         Assert.Empty(r.Sources);

@@ -71,7 +71,7 @@ FILES=(
   migrate_system_roles.sql            #   → 기본 역할 6개 고정 ID(ROLE-SYSADMIN·SUPERVISOR·OPERATOR·MAINTENANCE·QUALITY·PRODUCTION) — Admin 권한 시드보다 먼저(10-09)
   seed_admin_permissions.sql          #   → Admin RBAC(REA) + admin@ames.local 계정
   seed_md_code.sql                    # 마스터 공통코드
-  seed_md_customer_seoyon.sql         # 고객 마스터 = Seoyon 세 플랜트(SAV·GEO·AUB), 데모 OEM 삭제
+  seed_md_customer_seoyon.sql         # 고객 마스터 = Seoyon 플랜트(SAP 거래처 코드 SESV·SEGA·SEAU·SEAL), 데모 OEM 삭제
   seed_md_routing_step.sql            # 라우팅 템플릿(A/B) 시드 (테이블은 AMES_Schema.sql)
   seed_md_item_bom_master_list.sql    # 품목·BOM 정본 (docs/260828 BOM Master List.xlsx → tools/gen_md_item_bom_seed.py 생성) — MD_Item/MD_Bom 전체 재적재, FG_* 시드(PDA_SEED) 이전이어야 한다
   # migrate_inj_agent.sql is a legacy destructive bootstrap. Its four tables/indexes are already in AMES_Schema.sql.

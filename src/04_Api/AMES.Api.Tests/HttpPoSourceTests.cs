@@ -15,7 +15,7 @@ public class HttpPoSourceTests
     static readonly DateOnly To   = new(2026, 9, 17);
 
     static PoSyncSource Src(string url = "http://srm/Service/WEBSRV_INQUERY_PO.ashx", string? scheme = null, string? value = null)
-        => new("SEMS", "Seoyon E-Hwa Manufacturing Savannah", "CUS-SAV", url, scheme, value, "7700", "7710", "310471", "1A7700", 30, -60, 0);
+        => new("SEMS", "Seoyon E-Hwa Manufacturing Savannah", "SESV", url, scheme, value, "7700", "7710", "310471", "1A7700", 30, -60, 0);
 
     static Dictionary<string, string> Query(HttpRequestMessage req)
         => QueryHelpers.ParseQuery(req.RequestUri!.Query).ToDictionary(kv => kv.Key, kv => kv.Value.ToString());
@@ -123,7 +123,7 @@ public class HttpPoSourceTests
     }
 
     static PoSyncSource Eos(string? scheme = null, string? value = null)
-        => new("SAV", "Savannah EOS", "CUS-SAV", "https://exapi.example/eos/api/data/Query", scheme, value, "", "", "310471", "",
+        => new("SAV", "Savannah EOS", "SESV", "https://exapi.example/eos/api/data/Query", scheme, value, "", "", "310471", "",
                30, -7, 60, null, PoSyncConfig.TypeEos, "SIS.EOS_GET_PO");
 
     [Fact]

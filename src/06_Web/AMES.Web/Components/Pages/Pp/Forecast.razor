@@ -384,7 +384,7 @@
         if (!PermSvc.IsVisible(Href)) { Nav.NavigateTo("/unauthorized", replace: true); return; }
         _canEdit = PermSvc.CanEdit(Href);
 
-        try { _customers = MD.ListCustomers().Where(c => PlantCustomers.Contains(c.CustomerID)).ToList(); }
+        try { _customers = MD.ListCustomers().Where(PlantCustomers.Is).ToList(); }
         catch (Exception ex) { ShowMsg(string.Format(L["Err.LoadFailed"].Value, ex.Message), true); }
         Search();
         SearchHistory();

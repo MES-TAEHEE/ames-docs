@@ -222,7 +222,7 @@ public class ImgLotRepositoryTests
         Cleanup(f!); SeedItems(f!);
         try
         {
-            InsertImgWo(f!, soCustomerId: "CUS-SAV");
+            InsertImgWo(f!, soCustomerId: "SESV");
             var core = NewCoreCode();
             var coreId = InsertCore(f!, core, "CONFIRMED");
             var repo = new ImgLotRepository(f!);
@@ -235,7 +235,7 @@ public class ImgLotRepositoryTests
             Assert.Equal(Fg, itemNo);                       // 완제품 = WO 품번, 코어 품번이 아니다
             Assert.Equal(Fg, lot!.ItemNo);
             Assert.Equal(("QTST", "T001", "FL"), (lot.Pgn, lot.Alc, lot.MountPos));   // 완제품 속성
-            Assert.Equal("SAV", lot.CustomerCode);          // 그 WO 의 수주처
+            Assert.Equal("SESV", lot.CustomerCode);          // 그 WO 의 수주처
             Assert.Equal("RAW", lot.ConfirmStatus);
             Assert.Equal(core, lot.CoreLotCode);
             Assert.Equal(coreId, ParentOf(f!, lot.LotCode));
@@ -252,12 +252,12 @@ public class ImgLotRepositoryTests
         Cleanup(f!); SeedItems(f!);
         try
         {
-            var woSav = InsertImgWo(f!, priority: 1, soCustomerId: "CUS-SAV");
-            var woGeo = InsertImgWo(f!, priority: 5, soCustomerId: "CUS-GEO");
+            var woSav = InsertImgWo(f!, priority: 1, soCustomerId: "SESV");
+            var woGeo = InsertImgWo(f!, priority: 5, soCustomerId: "SEGA");
             var core = NewCoreCode(); InsertCore(f!, core, "CONFIRMED");
             var repo = new ImgLotRepository(f!);
             var lot = repo.CreateFromCore(core, ImgLine, "E-ITEST").Lot!;
-            Assert.Equal("SAV", lot.CustomerCode);                   // 라벨 = 발행 때 고른 WO 의 수주처
+            Assert.Equal("SESV", lot.CustomerCode);                   // 라벨 = 발행 때 고른 WO 의 수주처
 
             // 발행 뒤 다른 수주처 WO 가 앞 순위가 돼도 실적은 라벨의 수주처 WO 로 간다(10-28)
             AmesDevDb.Exec(f!, "UPDATE dbo.PP_WorkOrder SET Priority = 0 WHERE WoID = @W", ("@W", woGeo));

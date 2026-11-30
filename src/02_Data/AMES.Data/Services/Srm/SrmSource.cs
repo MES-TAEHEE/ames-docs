@@ -1,14 +1,20 @@
 namespace AMES.Data.Services.Srm;
 
 /// <summary>
-/// 서현이화 공장 고객 3곳(SAV·GEO·AUB). 업로드 화면의 고객 선택은 이 세 곳으로만 제한한다(고객이 고정이라 품번 매핑은 두지 않는다).
+/// 서연이화 공장 고객 — 업로드 화면(PP-001·PP-002)의 고객 선택은 이 고객들로만 제한한다(고객이 고정이라 품번 매핑은 두지 않는다).
+/// 11-30: 고객 ID 를 코드에 고정하지 않고 고객 마스터에서 유형 PLANT · 상태 ACTIVE 인 고객으로 고른다 — 고객 ID 가 SAP 거래처 코드로
+/// 바뀌거나(CUS-SAV → SESV) SAP 에서 새 공장 고객을 받아도 코드를 고치지 않는다.
 /// </summary>
 public static class PlantCustomers
 {
-    public static readonly IReadOnlyList<string> Ids = new[] { "CUS-SAV", "CUS-GEO", "CUS-AUB" };
+    public const string PlantType = "PLANT";
+    public const string ActiveStatus = "ACTIVE";
 
-    public static bool Contains(string? customerId) =>
-        customerId is not null && Ids.Contains(customerId, StringComparer.OrdinalIgnoreCase);
+    public static bool Is(string? customerType, string? status) =>
+        string.Equals(customerType?.Trim(), PlantType, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(status?.Trim(), ActiveStatus, StringComparison.OrdinalIgnoreCase);
+
+    public static bool Is(Repositories.MasterDataRepository.CustomerRow c) => Is(c.CustomerType, c.Status);
 }
 
 /// <summary>
