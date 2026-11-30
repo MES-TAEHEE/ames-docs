@@ -14822,4 +14822,8 @@ Tardío = no enviado y con fecha vencida
   <data name="PP.Mrp.Po.BatchFailed" xml:space="preserve">
     <value>Fallido: {0}</value>
   </data>
+  <data name="SCM.Plan.CoveragePeriods" xml:space="preserve"><value>Product Coverage Periods</value></data>
+  <data name="SCM.Plan.CoveredQuantity" xml:space="preserve"><value>Cantidad cubierta</value></data>
+  <data name="SCM.Plan.CoverageDateRange" xml:space="preserve"><value>Seleccione una fecha dentro de las próximas 52 semanas.</value></data>
+  <data name="SCM.Plan.UseCalculatedQty" xml:space="preserve"><value>Usar cantidad calculada</value></data>
 </root>

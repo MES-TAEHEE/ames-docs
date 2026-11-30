@@ -13,9 +13,6 @@
         <RadzenDataGridColumn TItem="ScmRepository.PurchaseIncomingOrder" Property="Remaining" Title='@L["SCM.Plan.IncomingQty"]' Width="145px" TextAlign="TextAlign.Right"><Template Context="p">@UomFmt.QtyUnit(p.Remaining,p.Unit)</Template></RadzenDataGridColumn>
     </Columns>
 </RadzenDataGrid>
-<RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.5rem" class="ames-modal-footer">
-    <RadzenButton Text='@L["Btn.Close"]' Click="()=>Dialog.Close()" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
-</RadzenStack>
 @code {
     [Parameter] public string ItemNo {get;set;}="";
     [Parameter] public string ItemName {get;set;}="";

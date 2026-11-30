@@ -1,4 +1,13 @@
 @page "/scm/purchase-orders"
 @rendermode AmesRender.Server
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
-<ScmPreview ScreenCode="SCM-001" Href="scm/purchase-orders" Mode="Orders" IsPortal="false" />
+@inject IStringLocalizer<SharedResources> L
+<AmesPageHeader Code="SCM-001" TitleKey="Scm.Text.PurchaseOrders" />
+<AmesTabs>
+    <AmesTab Title='@L["Scm.Text.PurchaseOrders"]'>
+        <ScmPreview ScreenCode="SCM-001" Href="scm/purchase-orders" Mode="Orders" IsPortal="false" ShowHeader="false" />
+    </AmesTab>
+    <AmesTab Title='@L["SCM.Plan.CoveragePeriods"]'>
+        <ProductCoveragePeriods />
+    </AmesTab>
+</AmesTabs>

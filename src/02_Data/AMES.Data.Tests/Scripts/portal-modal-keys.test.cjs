@@ -73,6 +73,17 @@ test('Radzen confirmation owns Escape without dismissing the underlying document
     assert.equal(m.close.clicks, 0);
 });
 
+test('SCM detail dialog owns Escape and leaves its purchase-plan parent open', () => {
+    const m = modal();
+    const dialog = { offsetParent: {}, getClientRects: () => [{}] };
+    const esc = page({ modals: [m], dialogs: [dialog], pathname: '/scm/purchase-orders' });
+    esc(); esc();
+    assert.equal(m.close.clicks, 0);
+    const parentEscape = page({ modals: [m], pathname: '/scm/purchase-orders' });
+    parentEscape();
+    assert.equal(m.close.clicks, 1);
+});
+
 test('A focused print iframe forwards Escape to its same-origin parent', () => {
     const events = [];
     const parent = { document: { dispatchEvent(e) { events.push(e); } },

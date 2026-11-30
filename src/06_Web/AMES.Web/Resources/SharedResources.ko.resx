@@ -14822,4 +14822,8 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="PP.Mrp.Po.BatchFailed" xml:space="preserve">
     <value>발주 실패: {0}</value>
   </data>
+  <data name="SCM.Plan.CoveragePeriods" xml:space="preserve"><value>Product Coverage Periods</value></data>
+  <data name="SCM.Plan.CoveredQuantity" xml:space="preserve"><value>커버 수량</value></data>
+  <data name="SCM.Plan.CoverageDateRange" xml:space="preserve"><value>현재부터 52주 이내의 날짜를 선택해주세요.</value></data>
+  <data name="SCM.Plan.UseCalculatedQty" xml:space="preserve"><value>계산 수량 사용</value></data>
 </root>

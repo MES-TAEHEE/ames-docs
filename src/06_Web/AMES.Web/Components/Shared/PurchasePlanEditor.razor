@@ -11,7 +11,7 @@
 <div class="ames-modal-bg purchase-plan-backdrop" data-no-busy>
     <div class="ames-modal purchase-plan-modal" role="dialog" aria-modal="true" aria-label='@L["SCM.Plan.Title"]'>
         <div class="ames-modal-h purchase-plan-heading">
-            <span>@L["SCM.Plan.Title"]@TitleSuffix</span>
+            <span>@L["SCM.Plan.Title"]</span>
             <RadzenButton Text='@L["Btn.Refresh"]' Icon="refresh" Click="Refresh" Disabled="@(_busy||_loading)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
         </div>
         <div class="purchase-plan-body">
@@ -43,17 +43,11 @@
                     <AmesSearchBox @bind-Value="_search" Search="ApplyFilter" Placeholder='@L["Btn.Search"]' />
                     <RadzenLabel Text='@L["Col.Customer"]' Component="PlanCustomer" />
                     <RadzenDropDown TValue="string" Name="PlanCustomer" @bind-Value="_customer" @bind-Value:after="ChangeCustomer" Data="_customers" TextProperty="Name" ValueProperty="Id" AllowFiltering="true" AllowClear="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Placeholder='@L["SCM.Plan.AllCustomers"]' Disabled="@(_busy||_loading)" InputSize="InputSize.Small" class="ames-rz-input" Style="width:220px" />
-                    @if(_activeTab==0)
-                    {
                     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="6px">
                         <RadzenCheckBox TValue="bool" @bind-Value="_shortageOnly" @bind-Value:after="ApplyFilter" Name="PurchaseShortageOnly" Disabled="_busy" />
                         <RadzenLabel Text='@L["SCM.Plan.ShortageOnly"]' Component="PurchaseShortageOnly" />
                     </RadzenStack>
-                        <RadzenButton Text='@L["SCM.Plan.DateView"]' Icon="calendar_month" Click="OpenCoverage" Disabled="@(_busy||_loading||_visibleLines.Count==0)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
-                    }
                 </RadzenStack>
-                <AmesTabs PanelClass="purchase-plan-tabpanel" ActiveIndexChanged="@(i=>_activeTab=i)">
-                    <AmesTab Title='@L["SCM.Plan.Materials"]'>
                         <RadzenDataGrid @ref="_materialGrid" TItem="MaterialLine" Data="_visibleLines" AllowColumnResize="true" AllowPaging="true" PageSize="25" AllowSorting="true" PagerHorizontalAlign="HorizontalAlign.Center" ShowPagingSummary="true" PagingSummaryFormat='@L["Pager.Summary"]' PageSizeOptions="_pageSizes" PageSizeText='@L["Pager.PageSize"]' Class="ames-rz-grid purchase-plan-materials" Density="Density.Compact" EmptyText='@L["Grid.Empty"]'>
                             <Columns>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="ItemNo" Title='@L["Col.ItemNo"]' Width="165px" MinWidth="130px"><Template Context="r"><span class="code">@r.ItemNo</span></Template></RadzenDataGridColumn>
@@ -85,22 +79,6 @@
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="Amount" Title='@L["SCM.Plan.Price"]' Width="100px" MinWidth="90px" TextAlign="TextAlign.Right" FormatString="{0:N2}" />
                             </Columns>
                         </RadzenDataGrid>
-                    </AmesTab>
-                    <AmesTab Title='@L["SCM.Plan.PeriodSettings"]'>
-                        <RadzenDataGrid @ref="_settingsGrid" TItem="ScmRepository.PurchasePlanProduct" Data="SettingsRows" AllowColumnResize="true" AllowPaging="true" PageSize="25" AllowSorting="true" PagerHorizontalAlign="HorizontalAlign.Center" ShowPagingSummary="true" PagingSummaryFormat='@L["Pager.Summary"]' PageSizeOptions="_pageSizes" PageSizeText='@L["Pager.PageSize"]' Class="ames-rz-grid purchase-plan-settings" Density="Density.Compact" EmptyText='@L["Grid.Empty"]'>
-                            <Columns>
-                                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Property="ItemNo" Title='@L["Col.ItemNo"]' Width="180px" MinWidth="150px" />
-                                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Property="ItemName" Title='@L["Col.ItemName"]' MinWidth="180px" />
-                                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Title='@L["Col.Customer"]' Width="180px" MinWidth="130px"><Template Context="p">@string.Join(", ",p.Customers)</Template></RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Property="CoverageWeeks" Title='@L["SCM.Plan.Weeks"]' Width="140px" MinWidth="125px" TextAlign="TextAlign.Right"><Template Context="p">
-                                    <RadzenNumeric TValue="int" Name='@($"Weeks-{p.ItemNo}")' Value="p.CoverageWeeks" Change="@(v=>SavePolicy(p.ItemNo,v,null))" Min="1" Max="52" Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" />
-                                </Template></RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Property="Through" Title='@L["SCM.Plan.Through"]' Width="135px" MinWidth="120px"><Template Context="p">@p.Through.ToString(DateFmt.Date)</Template></RadzenDataGridColumn>
-                                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Property="PlannedQty" Title='@L["SCM.Plan.PlannedQty"]' Width="140px" MinWidth="125px" TextAlign="TextAlign.Right" FormatString="{0:#,##0.###}" />
-                            </Columns>
-                        </RadzenDataGrid>
-                    </AmesTab>
-                </AmesTabs>
             }
             @if(_error.Length>0){<RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@_error</RadzenAlert>}
         </div>
@@ -118,12 +96,9 @@
     [Parameter] public EventCallback<string> Created {get;set;}
     [Parameter] public EventCallback Closed {get;set;}
     [Parameter] public EventCallback Manual {get;set;}
-    /// <summary>제목 뒤에 붙는 표시(비교용 — PP-005 에서 「 (Young)」). 기본은 없음.</summary>
     [Parameter] public string? TitleSuffix {get;set;}
     const string AccessHref="scm/purchase-orders";
     readonly int[] _pageSizes=[25,50,100];
-    RadzenDataGrid<ScmRepository.PurchasePlanProduct>? _settingsGrid;
-    int _activeTab;
     List<CustomerOption> _customers=[];
     RadzenDataGrid<MaterialLine>? _materialGrid;
     List<MaterialLine> _visibleLines=[];
@@ -140,12 +115,10 @@
     IEnumerable<MaterialLine> Rows=>VendorLines.Where(r=>string.IsNullOrEmpty(_customer)||_linkedItems.Contains(r.ItemNo))
         .Where(r=>!_shortageOnly||r.Shortage>0)
         .Where(r=>string.IsNullOrWhiteSpace(_search)||r.ItemNo.Contains(_search.Trim(),StringComparison.OrdinalIgnoreCase)||r.ItemName.Contains(_search.Trim(),StringComparison.OrdinalIgnoreCase));
-    IEnumerable<ScmRepository.PurchasePlanProduct> SettingsRows=>(_plan?.Products??[]).Where(p=>string.IsNullOrWhiteSpace(_search)||p.ItemNo.Contains(_search.Trim(),StringComparison.OrdinalIgnoreCase)||p.ItemName.Contains(_search.Trim(),StringComparison.OrdinalIgnoreCase));
     async Task ApplyFilter()
     {
         _visibleLines=Rows.ToList();
-        if(_activeTab==0 && _materialGrid is not null)await _materialGrid.FirstPage();
-        if(_activeTab==1 && _settingsGrid is not null)await _settingsGrid.FirstPage();
+        if(_materialGrid is not null)await _materialGrid.FirstPage();
     }
     async Task ChangeCustomer(){if(!_busy&&!_loading){await Load();await ApplyFilter();}}
     async Task OpenRequirement(MaterialLine row)
@@ -165,17 +138,6 @@
         {
             {"ItemNo",row.ItemNo},{"ItemName",row.ItemName},{"Orders",row.Data.IncomingOrders}
         },new DialogOptions{Width="min(1100px,92vw)",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
-    }
-    async Task OpenCoverage()
-    {
-        if(_busy||_loading||_plan is null||_visibleLines.Count==0)return;
-        var materialIds=_visibleLines.Select(r=>r.ItemNo).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var products=_plan.Products.Where(p=>p.Materials.Any(m=>materialIds.Contains(m.ItemNo))).ToList();
-        await Dialog.OpenAsync<PurchaseCoverageDialog>(L["SCM.Plan.DateView"],new()
-        {
-            {"Items",_visibleLines.Select(r=>new MaterialLine(r.Data,r.Quantity??0){Quantity=r.Quantity,Price=r.Price,Coverage=r.Coverage}).ToList()},
-            {"From",_plan.From},{"Through",products.Select(p=>p.Through).DefaultIfEmpty(_plan.From.AddDays(20)).Max()}
-        },new DialogOptions{Width="96vw",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
     }
     protected override async Task OnInitializedAsync()
     {
@@ -231,7 +193,7 @@
         {
             if(!await Permissions.RecheckEditAsync(Authentication,AccessHref)){_error=L["WH.Picking.Err.NoPermission"];return;}
             _policies.TryGetValue(item,out var original);
-            var policy=new ScmRepository.PurchasePolicy(item,weeks??original?.CoverageWeeks??3,minimum??original?.MinimumOrderQty??0,original?.Version??"");
+            var policy=new ScmRepository.PurchasePolicy(item,weeks??original?.CoverageWeeks??1,minimum??original?.MinimumOrderQty??0,original?.Version??"",original?.CoverageThrough,original?.CoverageQuantity);
             var version=await Task.Run(()=>Scm.SavePurchasePolicy(policy,_actor));
             Audit.Updated("SCM-001","SCM_PurchasePolicy",item,original,policy with{Version=version});
             await Load(preserveQuantities:weeks is null);

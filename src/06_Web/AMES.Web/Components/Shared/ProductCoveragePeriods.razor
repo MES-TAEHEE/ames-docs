@@ -1,0 +1,127 @@
+@inject ScmRepository Scm
+@inject PermissionService Permissions
+@inject AuthenticationStateProvider Authentication
+@inject AuditLogger Audit
+@inject IStringLocalizer<SharedResources> L
+@inject ILogger<ProductCoveragePeriods> Logger
+<div class="ames-card product-coverage">
+    <div class="ames-card-h product-coverage-heading">
+        <span>@L["SCM.Plan.CoveragePeriods"]</span>
+        <RadzenButton Text='@L["Btn.Refresh"]' Icon="refresh" Click="Load" Disabled="@(_loading||_saving)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
+    </div>
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap" Gap="12px" class="master-list-toolbar">
+        <AmesSearchBox @bind-Value="_search" Search="ApplyFilter" Placeholder='@L["Btn.Search"]' />
+        <RadzenLabel Text='@L["Col.Customer"]' Component="CoverageCustomer" />
+        <RadzenDropDown TValue="string" Name="CoverageCustomer" @bind-Value="_customer" @bind-Value:after="ApplyFilter" Data="_customers" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Placeholder='@L["SCM.Plan.AllCustomers"]' InputSize="InputSize.Small" class="ames-rz-input" Style="width:220px" />
+    </RadzenStack>
+    @if(_error.Length>0){<RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" AllowClose="true">@_error</RadzenAlert>}
+    @if(_loading && _plan is null)
+    {
+        <div class="product-coverage-loading"><RadzenProgressBarCircular Mode="ProgressBarMode.Indeterminate" ShowValue="false" Size="ProgressBarCircularSize.Small" /></div>
+    }
+    else
+    {
+        <RadzenDataGrid @ref="_grid" TItem="ScmRepository.PurchasePlanProduct" Data="Rows" IsLoading="_loading" AllowColumnResize="true" AllowPaging="true" PageSize="25" AllowSorting="true" ShowPagingSummary="true" PagingSummaryFormat='@L["Pager.Summary"]' PagerHorizontalAlign="HorizontalAlign.Center" Class="ames-rz-grid product-coverage-grid" Density="Density.Compact" EmptyText='@L["Grid.Empty"]'>
+            <Columns>
+                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Property="ItemNo" Title='@L["Col.ItemNo"]' Width="180px" Frozen="true" />
+                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Property="ItemName" Title='@L["Col.ItemName"]' Width="220px"><Template Context="p"><span class="product-coverage-name" title="@p.ItemName">@p.ItemName</span></Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Title='@L["Col.Customer"]' Width="130px"><Template Context="p">@string.Join(", ",p.Customers)</Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Property="Through" Title='@L["SCM.Plan.CoveredThrough"]' Width="170px"><Template Context="p">
+                    <RadzenDatePicker TValue="DateTime" Value="p.Through" Change="@(v=>Save(p,v))" Min="@(_plan?.From)" Max="@(_plan?.From.AddDays(363))" DateFormat="@DateFmt.Date" Disabled="@(_loading||_saving||!_canEdit)" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" aria-label='@($"{L["SCM.Plan.CoveredThrough"]} {p.ItemNo}")' />
+                </Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Property="PlannedQty" Title='@L["SCM.Plan.CoveredQuantity"]' Width="190px" TextAlign="TextAlign.Right"><Template Context="p">
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="4px">
+                        <RadzenNumeric TValue="decimal?" Value="p.PlannedQty" Change="@(v=>SaveQuantity(p,v))" Min="0" Max="999999999.999m" Step="1" Format="#,##0.###" Disabled="@(_loading||_saving||!_canEdit)" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" aria-label='@($"{L["SCM.Plan.CoveredQuantity"]} {p.ItemNo}")' />
+                        @if(p.CustomQuantity.HasValue){<RadzenButton Icon="restart_alt" Click="()=>SaveQuantity(p,null)" title='@L["SCM.Plan.UseCalculatedQty"]' Disabled="@(_loading||_saving||!_canEdit)" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />}
+                    </RadzenStack>
+                </Template></RadzenDataGridColumn>
+                @foreach(var day in _dates)
+                {
+                    var date=day;
+                    <RadzenDataGridColumn @key="date" TItem="ScmRepository.PurchasePlanProduct" Title='@date.ToString("M/d")' Width="90px" MinWidth="80px" Sortable="false" TextAlign="TextAlign.Right">
+                        <Template Context="p">
+                            <RadzenButton Text='@DailyQuantity(p,date).ToString("#,##0.###")' Click="()=>Save(p,date)" Disabled="@(_loading||_saving||!_canEdit)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class='@($"ames-rz-btn product-coverage-day {(date<=p.Through?"product-coverage-selected":"")}")' aria-pressed='@(date<=p.Through?"true":"false")' aria-label='@($"{p.ItemNo} {L["SCM.Plan.CoveredThrough"]} {date.ToString(DateFmt.Date)}")' />
+                        </Template>
+                    </RadzenDataGridColumn>
+                }
+            </Columns>
+        </RadzenDataGrid>
+    }
+</div>
+@code {
+    const string AccessHref="scm/purchase-orders";
+    ScmRepository.PurchasePlan? _plan;
+    Dictionary<string,ScmRepository.PurchasePolicy> _policies=new(StringComparer.OrdinalIgnoreCase);
+    RadzenDataGrid<ScmRepository.PurchasePlanProduct>? _grid;
+    List<DateTime> _dates=[];
+    List<string> _customers=[];
+    bool _loading=true,_saving,_canEdit;
+    string _search="",_customer="",_error="",_actor="";
+    IEnumerable<ScmRepository.PurchasePlanProduct> Rows=>(_plan?.Products??[])
+        .Where(p=>string.IsNullOrEmpty(_customer)||p.Customers.Contains(_customer,StringComparer.OrdinalIgnoreCase))
+        .Where(p=>string.IsNullOrWhiteSpace(_search)||p.ItemNo.Contains(_search.Trim(),StringComparison.OrdinalIgnoreCase)
+            ||p.ItemName.Contains(_search.Trim(),StringComparison.OrdinalIgnoreCase));
+    static decimal DailyQuantity(ScmRepository.PurchasePlanProduct product,DateTime date)=>product.SupplyDaily.Where(d=>d.Date==date).Sum(d=>d.RequiredQty);
+    protected override async Task OnInitializedAsync()
+    {
+        await Permissions.EnsureAsync(Authentication);
+        _canEdit=Permissions.CanEdit(AccessHref);
+        _actor=ActorCode.Of((await Authentication.GetAuthenticationStateAsync()).User);
+        await Load();
+    }
+    async Task ApplyFilter(){if(_grid is not null)await _grid.FirstPage();}
+    async Task Load()
+    {
+        if(_saving)return;
+        _loading=true;_error="";
+        try
+        {
+            var data=await Task.Run(()=>(Plan:Scm.GetPurchasePlan(DbClock.Today),Policies:Scm.ListPurchasePolicies()));
+            _plan=data.Plan;_policies=data.Policies.ToDictionary(p=>p.ItemNo,StringComparer.OrdinalIgnoreCase);
+            _customers=_plan.Customers;
+            _dates=_plan.Products.SelectMany(p=>p.SupplyDaily.Select(d=>d.Date))
+                .Concat(Enumerable.Range(0,7).Select(i=>_plan.From.AddDays(i))).Distinct().Order().ToList();
+        }
+        catch(Exception ex){Logger.LogError(ex,"Product coverage periods load failed");_error=L["SCM.Plan.LoadFailed"];}
+        finally{_loading=false;}
+    }
+    async Task Save(ScmRepository.PurchasePlanProduct product,DateTime? date)
+    {
+        if(_saving||_loading||date is null||_plan is null||date.Value.Date==product.Through.Date)return;
+        if(date.Value.Date<_plan.From||date.Value.Date>_plan.From.AddDays(363)){_error=L["SCM.Plan.CoverageDateRange"];return;}
+        _saving=true;_error="";
+        try
+        {
+            if(!await Permissions.RecheckEditAsync(Authentication,AccessHref)){_canEdit=false;_error=L["WH.Picking.Err.NoPermission"];return;}
+            _policies.TryGetValue(product.ItemNo,out var original);
+            var policy=new ScmRepository.PurchasePolicy(product.ItemNo,original?.CoverageWeeks??1,original?.MinimumOrderQty??0,
+                original?.Version??"",date.Value.Date);
+            var version=await Task.Run(()=>Scm.SavePurchasePolicy(policy,_actor));
+            _policies[product.ItemNo]=policy with{Version=version};
+            var qty=product.SupplyDaily.Where(d=>d.Date<=date.Value.Date).Sum(d=>d.RequiredQty);
+            _plan.Products[_plan.Products.IndexOf(product)]=product with{Through=date.Value.Date,PlannedQty=qty,CustomQuantity=null};
+            Audit.Updated("SCM-001","SCM_PurchasePolicy",product.ItemNo,original,policy with{Version=version});
+        }
+        catch(Exception ex){Logger.LogError(ex,"Product coverage date save failed");_error=L["SCM.Plan.SettingsSaveFailed"];}
+        finally{_saving=false;}
+    }
+    async Task SaveQuantity(ScmRepository.PurchasePlanProduct product,decimal? quantity)
+    {
+        if(_saving||_loading||_plan is null)return;
+        _saving=true;_error="";
+        try
+        {
+            if(!await Permissions.RecheckEditAsync(Authentication,AccessHref)){_canEdit=false;_error=L["WH.Picking.Err.NoPermission"];return;}
+            _policies.TryGetValue(product.ItemNo,out var original);
+            var policy=new ScmRepository.PurchasePolicy(product.ItemNo,original?.CoverageWeeks??1,original?.MinimumOrderQty??0,
+                original?.Version??"",product.Through,quantity);
+            var version=await Task.Run(()=>Scm.SavePurchasePolicy(policy,_actor));
+            _policies[product.ItemNo]=policy with{Version=version};
+            var calculated=product.SupplyDaily.Where(d=>d.Date<=product.Through).Sum(d=>d.RequiredQty);
+            _plan.Products[_plan.Products.IndexOf(product)]=product with{PlannedQty=quantity??calculated,CustomQuantity=quantity};
+            Audit.Updated("SCM-001","SCM_PurchasePolicy",product.ItemNo,original,policy with{Version=version});
+        }
+        catch(Exception ex){Logger.LogError(ex,"Custom coverage quantity save failed");_error=L["SCM.Plan.SettingsSaveFailed"];}
+        finally{_saving=false;}
+    }
+}

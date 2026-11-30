@@ -62,3 +62,12 @@ Plan Required 수량을 누르면 제품·고객별 적용 주수와 기간, 제
 ## 테스트 시나리오·결과서 작성 (10-29 사용자 결정)
 
 단위테스트 시나리오·결과서(구글 시트, 모든 탭 — 개요·요약·결함 목록·비고·변경 이력)에는 **커밋 해시·브랜치 이름(`dev`)·개발자별 커밋 나열(예 `dev 9f4bde94 — 29e8765a·8c067b84`)과 설명 문장의 개발 용어(code-behind·Repository/SQL·공통 서비스·Claude·로컬 IIS·개발 DB 등)를 쓰지 않는다** — 개발자가 아닌 사람도 읽는 문서다. 대상 소스는 날짜와 담당자로만 적는다(예 「2026-10-29 소스(10-29 안영훈 수정 반영)」). 판정 근거 열의 `파일:줄` 은 그대로 둔다.
+
+### SCM product coverage dates (2026-11-30)
+
+- SCM-001 uses shared AmesTabs for Purchase Orders and Product Coverage Periods. New Order contains only material purchasing; its Product Periods tab and View By Date button were removed.
+- Product Coverage Periods shows future unshipped supply-plan quantities by date. Selecting a date cell or Covered Through saves an inclusive end date, highlights its range in green, and shows covered product quantity. Unconfigured products default to today through today + 6 days. Existing explicit week policies remain until a date is selected. Expired explicit dates do not roll forward automatically.
+- `SCM_PurchasePolicy.CoverageThrough` is nullable; apply `dist/migrate_scm_purchase_coverage_date.sql` before saving exact dates. Legacy week/minimum settings remain readable and minimum changes retain the selected date. Purchase BOM calculations and Plan Required detail periods use the same end date.
+- Plan Required and Incoming detail dialogs use the Radzen header X only. The shared Escape handler defers to a visible Radzen dialog on SCM as well as Portal, preserving the purchase editor underneath.
+
+- CoverageQuantity is an optional per-product override. It changes purchase BOM demand without updating customer supply-plan rows, allocates quantities over the selected source dates/customers, and creates a planning-only demand when no source plan exists. Changing the coverage date or using the reset icon restores the calculated total. Minimum-order edits retain this override.

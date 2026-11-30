@@ -11,8 +11,7 @@
             <RadzenDataGridColumn TItem="RequirementRow" Property="ProductNo" Title='@L["Col.ItemNo"]' Width="180px" Frozen="true" />
             <RadzenDataGridColumn TItem="RequirementRow" Property="ProductName" Title='@L["Col.ItemName"]' Width="210px"><Template Context="r"><span class="purchase-requirement-name" title="@r.ProductName">@r.ProductName</span></Template></RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="RequirementRow" Property="Customer" Title='@L["Col.Customer"]' Width="130px" />
-            <RadzenDataGridColumn TItem="RequirementRow" Property="Weeks" Title='@L["SCM.Plan.Weeks"]' Width="105px" TextAlign="TextAlign.Right" />
-            <RadzenDataGridColumn TItem="RequirementRow" Title='@L["SCM.Plan.PlanPeriod"]' Width="200px"><Template Context="r">@From.ToString(DateFmt.Date) ~ @Through(r.Weeks).ToString(DateFmt.Date)</Template></RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="RequirementRow" Title='@L["SCM.Plan.PlanPeriod"]' Width="220px"><Template Context="r">@From.ToString(DateFmt.Date) ~ @Through(r).ToString(DateFmt.Date)</Template></RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="RequirementRow" Property="QtyPerUnit" Title='@L["SCM.Plan.MaterialPerUnit"]' Width="145px" TextAlign="TextAlign.Right"><HeaderTemplate><span title='@L["SCM.Plan.BomPerUnitHelp"]'>@L["SCM.Plan.MaterialPerUnit"]</span></HeaderTemplate><Template Context="r">@(r.QtyPerUnit?.ToString("#,##0.########")??"—")</Template></RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="RequirementRow" Property="Required" Title='@L["SCM.Plan.TotalRequired"]' Width="150px" TextAlign="TextAlign.Right"><Template Context="r"><strong>@Quantity(r.Required)</strong></Template><FooterTemplate><strong>@Quantity(_rows.Sum(r=>r.Required))</strong></FooterTemplate></RadzenDataGridColumn>
             @foreach(var day in _dates)
@@ -24,16 +23,13 @@
                         {
                             <div class="purchase-requirement-day" title="@Formula(value)"><span class="dim">@L["SCM.Plan.SupplyPlanQty"] @value.Plan.ToString("#,##0.###")</span><strong>@Quantity(value.Required)</strong></div>
                         }
-                        else{<span class="dim">@(date<=Through(r.Weeks)?"0":"—")</span>}
+                        else{<span class="dim">@(date<=Through(r)?"0":"—")</span>}
                     </Template>
                     <FooterTemplate><strong>@Quantity(_rows.Sum(r=>r.Daily.GetValueOrDefault(date)?.Required??0))</strong></FooterTemplate>
                 </RadzenDataGridColumn>
             }
         </Columns>
     </RadzenDataGrid>
-    <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" class="ames-modal-footer">
-        <RadzenButton Text='@L["Btn.Close"]' Click="()=>Dialog.Close()" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
-    </RadzenStack>
 </div>
 @code {
     [Parameter,EditorRequired] public ScmRepository.PurchasePlanMaterial Material {get;set;}=default!;
@@ -47,7 +43,8 @@
         public decimal Required=>Daily.Values.Sum(d=>d.Required);
         public decimal? QtyPerUnit {get{var planned=Daily.Values.Sum(d=>d.Plan);return planned>0?Required/planned:null;}}
     }
-    DateTime Through(int weeks)=>From.Date.AddDays(weeks*7-1);
+    DateTime Through(RequirementRow row)=>Products.FirstOrDefault(p=>string.Equals(p.ItemNo,row.ProductNo,StringComparison.OrdinalIgnoreCase))?.Through
+        ??From.Date.AddDays(row.Weeks*7-1);
     string Quantity(decimal qty)=>$"{qty:#,##0.###} {UomFmt.Sym(Material.Unit)}";
     string Formula(Day value)=>$"{value.Plan:#,##0.########} × {value.Required/value.Plan:#,##0.########} = {value.Required:#,##0.########}";
     protected override void OnParametersSet()
@@ -56,6 +53,6 @@
             Products.FirstOrDefault(p=>string.Equals(p.ItemNo,g.Key.ProductNo,StringComparison.OrdinalIgnoreCase))?.ItemName??g.Key.ProductNo,
             g.Key.CustomerId,g.Key.CoverageWeeks,g.GroupBy(s=>s.Date.Date).ToDictionary(d=>d.Key,d=>new Day(d.Sum(s=>s.PlannedQty),d.Sum(s=>s.RequiredQty))))).ToList();
         if(_rows.Count==0)_rows=Products.Select(p=>new RequirementRow(p.ItemNo,p.ItemName,"—",p.CoverageWeeks,[])).ToList();
-        _dates=Enumerable.Range(0,_rows.Select(r=>r.Weeks*7).DefaultIfEmpty(0).Max()).Select(i=>From.Date.AddDays(i)).ToList();
+        _dates=Enumerable.Range(0,Math.Max(0,(_rows.Select(Through).DefaultIfEmpty(From.AddDays(-1)).Max().Date-From.Date).Days+1)).Select(i=>From.Date.AddDays(i)).ToList();
     }
 }

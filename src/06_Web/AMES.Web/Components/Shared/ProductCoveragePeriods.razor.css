@@ -1,0 +1,9 @@
+.product-coverage { min-width:0; }
+.product-coverage-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.product-coverage ::deep .master-list-toolbar { margin-bottom:18px; }
+.product-coverage ::deep .product-coverage-grid { max-height:calc(100dvh - 280px); }
+.product-coverage-name { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.product-coverage ::deep .product-coverage-day { width:100%; min-width:0; justify-content:flex-end; background:transparent; box-shadow:none; }
+.product-coverage ::deep .product-coverage-selected { background:color-mix(in srgb,var(--ames-tx-green-300) 18%,transparent); color:var(--ames-tx-green-300); border:1px solid color-mix(in srgb,var(--ames-tx-green-300) 45%,transparent); font-weight:700; }
+.product-coverage ::deep .product-coverage-total { color:var(--ames-tx-green-300); }
+.product-coverage-loading { display:flex; justify-content:center; align-items:center; min-height:240px; }

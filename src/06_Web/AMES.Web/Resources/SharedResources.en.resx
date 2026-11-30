@@ -14822,4 +14822,8 @@ Late = not shipped and past the requested date
   <data name="PP.Mrp.Po.BatchFailed" xml:space="preserve">
     <value>Failed: {0}</value>
   </data>
+  <data name="SCM.Plan.CoveragePeriods" xml:space="preserve"><value>Product Coverage Periods</value></data>
+  <data name="SCM.Plan.CoveredQuantity" xml:space="preserve"><value>Covered Qty</value></data>
+  <data name="SCM.Plan.CoverageDateRange" xml:space="preserve"><value>Select a date within the next 52 weeks.</value></data>
+  <data name="SCM.Plan.UseCalculatedQty" xml:space="preserve"><value>Use calculated quantity</value></data>
 </root>
