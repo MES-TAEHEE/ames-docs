@@ -50,6 +50,12 @@
             <RadzenButton Text="@L["Btn.Search"].Value" Icon="search" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" Click="Search" />
             <RadzenButton Text="@L["PP.Forecast.Btn.Export"].Value" Icon="download"
                           ButtonStyle="ButtonStyle.Dark" Size="ButtonSize.Small" class="ames-rz-btn" Click="ExportCsv" />
+            @* 12-01 — 예측 현황도 일별 구매계획 API(EOS 주 계획 등)를 바로 받는다. 일별 탭과 같은 대화상자·권한 *@
+            @if (_canEdit)
+            {
+                <RadzenButton Text="@L["PP.DemandPlan.Btn.Api"].Value" Icon="cloud_download"
+                              ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small" class="ames-rz-btn" Click="OpenDailySync" />
+            }
         </RadzenStack>
     </div>
 
@@ -65,7 +71,7 @@
                         AllowSorting="true" EmptyText="@L["Grid.Empty"].Value" AllowColumnResize="true" Density="Density.Compact"
                         AllowFiltering="true" FilterMode="FilterMode.CheckBoxList"
                         FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
-                        class="ames-rz-grid">
+                        class="ames-rz-grid ames-row-hover">
             <Columns>
                 <RadzenDataGridColumn TItem="ItemVm" MinWidth="56px" Width="56px" Sortable="false" Filterable="false" TextAlign="TextAlign.Center" Frozen="true" Title="@L["Col.RowNo"].Value">
                     <Template Context="rn"><span class="dim">@RowNo(_gItems, rn)</span></Template>
@@ -154,7 +160,7 @@
                         AllowSorting="true" EmptyText="@L["Grid.Empty"].Value" AllowColumnResize="true" Density="Density.Compact"
                         AllowFiltering="true" FilterMode="FilterMode.CheckBoxList"
                         FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
-                        class="ames-rz-grid">
+                        class="ames-rz-grid ames-row-hover">
             <Columns>
                 <RadzenDataGridColumn TItem="DailyVm" MinWidth="56px" Width="56px" Sortable="false" Filterable="false" TextAlign="TextAlign.Center" Frozen="true" Title="@L["Col.RowNo"].Value">
                     <Template Context="rn"><span class="dim">@RowNo(_gDaily, rn)</span></Template>
@@ -233,7 +239,7 @@
     {
         <RadzenDataGrid @ref="_gRecon" Data="_recon" TItem="ReconVm" Style="height:100%"
                         AllowPaging="true" PageSize="25" PagerHorizontalAlign="HorizontalAlign.Center" PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="true" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]"
-                        AllowSorting="true" EmptyText="@L["Grid.Empty"].Value" AllowColumnResize="true" Density="Density.Compact">
+                        AllowSorting="true" EmptyText="@L["Grid.Empty"].Value" AllowColumnResize="true" Density="Density.Compact" class="ames-row-hover">
             <Columns>
                 <RadzenDataGridColumn TItem="ReconVm" MinWidth="56px" Width="56px" Sortable="false" Filterable="false" TextAlign="TextAlign.Center" Title="@L["Col.RowNo"].Value">
                     <Template Context="rn"><span class="dim">@RowNo(_gRecon, rn)</span></Template>
@@ -280,7 +286,7 @@
     {
         <RadzenDataGrid @ref="_gHist" Data="_history" TItem="PpRepository.ImportHistoryRow" Style="height:100%"
                         AllowPaging="true" PageSize="25" PagerHorizontalAlign="HorizontalAlign.Center" PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="true" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]"
-                        AllowSorting="true" EmptyText="@L["Grid.Empty"].Value" AllowColumnResize="true" Density="Density.Compact">
+                        AllowSorting="true" EmptyText="@L["Grid.Empty"].Value" AllowColumnResize="true" Density="Density.Compact" class="ames-row-hover">
             <Columns>
                 <RadzenDataGridColumn TItem="PpRepository.ImportHistoryRow" MinWidth="56px" Width="56px" Sortable="false" Filterable="false" TextAlign="TextAlign.Center" Title="@L["Col.RowNo"].Value">
                     <Template Context="rn"><span class="dim">@RowNo(_gHist, rn)</span></Template>

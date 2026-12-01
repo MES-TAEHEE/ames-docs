@@ -1572,6 +1572,15 @@ select.ames-rz-input {
     background: linear-gradient(rgba(99,179,237,.15), rgba(99,179,237,.15)), var(--ames-frozen-bg) !important;
     box-shadow: -12px 0 0 color-mix(in srgb, rgb(99,179,237) 15%, var(--ames-frozen-bg)) !important;
 }
+/* 5c. 줄무늬(12-01) — Radzen 은 홀·짝 행에 줄 색을 깔지만 고정 셀은 위에서 단색(--ames-frozen-bg)으로 덮어
+   No·오더 같은 고정 열만 줄무늬가 없었다. 고정 셀의 불투명 바탕을 그 행의 줄 색으로 바꾼다
+   (홀수 행 = 불투명 줄 색으로 변수 자체를 바꿔 틈 메우기 그림자·강조 합성도 따라가고, 짝수 행 = 반투명 줄 색을 바탕 위에 덧칠). */
+.ames-rz-grid .rz-grid-table-striped > tbody > tr:not(.rz-expanded-row-content):nth-child(odd) > td.rz-frozen-cell {
+    --ames-frozen-bg: var(--rz-grid-stripe-odd-background-color);
+}
+.ames-rz-grid .rz-grid-table-striped > tbody > tr.rz-data-row:nth-child(even):not(.rz-state-highlight):not(.ames-row-selected):not(:hover) > td.rz-frozen-cell {
+    background-image: linear-gradient(var(--rz-grid-stripe-background-color), var(--rz-grid-stripe-background-color)) !important;
+}
 
 /* 6. 페이저 — Material Symbols 폰트가 humanistic-dark-base.css에서 로드됨 */
 .ames-rz-grid .rz-pager {
@@ -4602,6 +4611,10 @@ html[data-theme="light"] .wh-location-directory-card:hover { background: rgba(37
 .ames-content:is(.ames-sec-wh, .ames-sec-fg) .ames-rz-grid .rz-data-row:nth-child(even):not(.rz-state-highlight):not(.shipping-order-selected):not(.shipping-order-unavailable) > td:not(.rz-frozen-cell) {
     background: var(--ames-bd-white-a04) !important;
 }
+/* 고정 셀은 불투명 바탕이 있어야 하므로 같은 줄 색을 바탕 위에 덧칠한다(5c 와 같은 방식) */
+.ames-content:is(.ames-sec-wh, .ames-sec-fg) .ames-rz-grid .rz-data-row:nth-child(even):not(.rz-state-highlight):not(.shipping-order-selected):not(.shipping-order-unavailable):not(:hover) > td.rz-frozen-cell {
+    background-image: linear-gradient(var(--ames-bd-white-a04), var(--ames-bd-white-a04)) !important;
+}
 .ames-content:is(.ames-sec-wh, .ames-sec-fg) .ames-rz-grid .rz-data-row:hover:not(.shipping-order-unavailable) > td {
     background: color-mix(in srgb, var(--ames-tx-blue-300) 10%, var(--ames-frozen-bg)) !important;
 }
@@ -6114,3 +6127,26 @@ html[data-theme="light"] {
     animation: ames-page-spin .8s linear infinite, ames-page-wait-in .2s ease .3s forwards;
 }
 body:has(> #ames-boot ~ :not(script):not(#blazor-error-ui):not(#components-reconnect-modal)) > #ames-boot { display: none; }
+
+/* ── 그리드 행 hover 강조(12-01) — 그리드·표를 감싼 요소나 그리드 자체에 class="ames-row-hover" 만 붙이면 마우스가 올라간 행이 밝아진다.
+   배경을 바꾸지 않고 그 위에 색을 덧칠(background-image)해서 부족(빨강)·오늘·고정 열 같은 행 색은 그대로 보인다.
+   Radzen 그리드(.rz-data-row)와 일반 표(tbody tr) 모두. 우선 PP-005 MRP 에 적용. */
+:root { --ames-row-hover: rgba(96,165,250,.16); --ames-row-hover-bar: var(--ames-tx-blue-300, #93c5fd); }
+html[data-theme="light"] { --ames-row-hover: rgba(37,99,235,.10); --ames-row-hover-bar: #2563eb; }
+.ames-row-hover.ames-row-hover tr.rz-data-row:hover > td,
+.ames-row-hover.ames-row-hover tbody > tr:hover > td,
+.ames-content.ames-sec-pp tr.rz-data-row:hover > td,
+.ames-content.ames-sec-pp tbody > tr:hover > td {
+    background-image: linear-gradient(var(--ames-row-hover), var(--ames-row-hover)) !important;
+}
+/* 첫 칸 왼쪽에 얇은 막대 — 어느 행인지 한눈에(부족 행의 빨간 막대는 hover 하는 동안만 파란 막대로 바뀐다) */
+.ames-row-hover.ames-row-hover tr.rz-data-row:hover > td:first-child,
+.ames-row-hover.ames-row-hover tbody > tr:hover > td:first-child,
+.ames-content.ames-sec-pp tr.rz-data-row:hover > td:first-child,
+.ames-content.ames-sec-pp tbody > tr:hover > td:first-child {
+    box-shadow: inset 3px 0 0 var(--ames-row-hover-bar);
+}
+/* 고정(Frozen) 첫 칸은 틈 메우기 그림자(-12px, !important)를 쓰므로 막대를 그 그림자와 합쳐 그린다 */
+:is(.ames-row-hover.ames-row-hover, .ames-content.ames-sec-pp) .ames-rz-grid tr.rz-data-row:hover > td.rz-frozen-cell:first-child {
+    box-shadow: inset 3px 0 0 var(--ames-row-hover-bar), -12px 0 0 var(--ames-frozen-bg) !important;
+}

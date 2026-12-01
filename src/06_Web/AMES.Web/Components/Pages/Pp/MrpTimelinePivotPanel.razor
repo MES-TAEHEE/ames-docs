@@ -171,7 +171,7 @@
         var leaves = Leaves();
         var depth  = leaves.Count == 0 ? 1 : leaves.Max(c => c.Depth);
         var kinds  = Kinds;
-        <table class="mrppv @(OrderMode ? "order" : "")" style="@GridVars()">
+        <table class="mrppv ames-row-hover @(OrderMode ? "order" : "")" style="@GridVars()">
             <thead>
                 @* 기간 머리글 — 펼친 열은 아래 단계 열 수만큼 넓어지고, 펼치지 않은 열은 아래로 rowspan *@
                 @for (var row = 1; row <= depth; row++)

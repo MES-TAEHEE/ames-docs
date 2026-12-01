@@ -340,3 +340,9 @@ html[data-theme="light"] .mrppv-title { color: inherit; }
 .mrppv td.fix-o0 { color: var(--ames-tx-amber-300); font-variant-numeric: tabular-nums; }
 .mrppv td.fix-o0.dim { color: var(--ames-text-dim); }
 .mrppv-in.low { border-color: var(--ames-tx-red-300) !important; color: var(--ames-tx-red-300); background: color-mix(in srgb, var(--ames-tx-red-300) 10%, transparent); }
+
+/* ── 12-01 줄무늬 — 다른 표(Radzen 그리드)와 같은 줄 색. 홀수 행 = --rz-grid-stripe-odd-background-color(불투명), 짝수 행 = 바탕 위 --rz-grid-stripe-background-color 덧칠.
+   홀수 행은 고정 칸 바탕 변수(--ames-frozen-bg)를 그 줄 색으로 바꿔 고정 칸·일반 칸이 같은 색이 되게 한다. 오늘 열 틴트·hover 덧칠은 그대로 위에 보인다. */
+.mrppv tbody tr:nth-child(odd) > td { --ames-frozen-bg: var(--rz-grid-stripe-odd-background-color); background-color: var(--ames-frozen-bg); }
+.mrppv tbody tr:nth-child(odd) > td.today { background-color: color-mix(in srgb, rgb(147, 197, 253) 7%, var(--ames-frozen-bg)); }
+.mrppv tbody tr:nth-child(even):not(:hover) > td:not(.today) { background-image: linear-gradient(var(--rz-grid-stripe-background-color), var(--rz-grid-stripe-background-color)); }
