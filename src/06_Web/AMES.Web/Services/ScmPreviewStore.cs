@@ -46,7 +46,7 @@ public sealed class ScmPreviewStore
         public decimal Amount => Lines.Sum(l => l.Amount);
         public DateTime Ordered { get; set; } = DbClock.Today;
         public DateTime Due { get; set; } = DbClock.Today.AddDays(7);
-        public string Destination { get; set; } = "EOS · WH-01";
+        public string Destination { get; set; } = "EOS";
         public string Status { get; set; } = "Draft";
         public bool Persistent { get; set; }
         public string Currency { get; set; } = "USD";

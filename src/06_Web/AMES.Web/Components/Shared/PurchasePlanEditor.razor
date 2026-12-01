@@ -103,7 +103,7 @@
     List<MaterialLine> _visibleLines=[];
     HashSet<string> _linkedItems=new(StringComparer.OrdinalIgnoreCase);
     bool _loading=true,_busy,_shortageOnly;
-    string _customer="",_vendor="",_search="",_error="",_actor="",_destination="EOS · WH-01";
+    string _customer="",_vendor="",_search="",_error="",_actor="",_destination="EOS";
     DateTime _due=DbClock.Today.AddDays(7);
     ScmRepository.PurchasePlan? _plan;
     List<MaterialLine> _lines=[];
