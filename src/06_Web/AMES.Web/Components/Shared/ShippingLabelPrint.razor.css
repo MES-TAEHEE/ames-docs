@@ -4,7 +4,6 @@
 .shipping-print-method-modal > .ames-modal-body { min-height:0; overflow:auto; }
 .shipping-print-method-modal > ::deep .ames-modal-footer { flex-shrink:0; }
 .shipping-browser-preview { overflow:auto; }
-.shipping-preview-toolbar { margin-top:16px; }
 .shipping-print-controls { padding-top:12px; border-top:1px solid var(--ames-bd-white-a12); }
 .shipping-printer-hint { font-size:.8rem; color:var(--ames-tx-slate-400); margin:8px 0 12px; }
 .shipping-zebra-preview { overflow:auto; padding:12px; margin-top:8px; background:var(--ames-sf-172238); border:1px solid var(--ames-bd-white-a12); border-radius:6px; }

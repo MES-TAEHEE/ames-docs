@@ -38,7 +38,6 @@
         @if(_previewLabels.Count>0)
         {
             <p class="shipping-printer-hint">@L["SCM.Label.BoxBothSides"]</p>
-            <div class="shipping-preview-toolbar">@L["SCM.Preview.Print.Preview"] ? @_widthInches.ToString("0.0##") ? @_heightInches.ToString("0.0##") in</div>
             @if(_layoutError.Length==0)
             {
                 <div class="shipping-zebra-preview">
