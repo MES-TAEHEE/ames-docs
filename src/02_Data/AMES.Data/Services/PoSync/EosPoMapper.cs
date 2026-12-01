@@ -51,32 +51,47 @@ public static class EosPoMapper
         }
     }
 
-    /// <summary>요청 본문 — 조회 이름과 납기일 창(yyyy-MM-dd), 결과 커서. 원격 규격 그대로(DbType 16 = 문자열, 121 = 커서).</summary>
-    public static string BuildBody(string sql, DateOnly from, DateOnly to)
+    /// <summary>
+    /// 요청 본문 — 조회 이름과 납기일 창(yyyy-MM-dd), 결과 커서. 원격 규격 그대로(DbType 16 = 문자열, 121 = 커서).
+    /// vendCd 가 있으면 <c>IN_VENDCD</c> 도 보낸다(12-01 Georgia 규격 — 원격이 그 협력사 행만 돌려준다, 협력사 코드 하나씩).
+    /// </summary>
+    public static string BuildBody(string sql, DateOnly from, DateOnly to, string? vendCd = null)
     {
+        var p = new Dictionary<string, object?>
+        {
+            ["IN_DATE_FROM"] = StringParam("IN_DATE_FROM", from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+            ["IN_DATE_TO"]   = StringParam("IN_DATE_TO",   to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+        };
+        if (!string.IsNullOrWhiteSpace(vendCd)) p["IN_VENDCD"] = StringParam("IN_VENDCD", vendCd.Trim());
+        return QueryBody(sql, p);
+    }
+
+    /// <summary>EOS 조회 API 공통 본문 — 입력 매개변수 뒤에 결과 커서(OUT_CURSOR)를 붙인다. 계획 조회(SIS.EOS_GET_PLAN)도 같은 모양.</summary>
+    public static string QueryBody(string sql, Dictionary<string, object?> parameters)
+    {
+        parameters["OUT_CURSOR"] = new Dictionary<string, object?>
+        {
+            ["Name"] = "OUT_CURSOR", ["Value"] = null, ["DbType"] = 121, ["Direction"] = 2, ["Size"] = 512,
+        };
         var body = new Dictionary<string, object?>
         {
             ["SQL"] = sql,
-            ["Parameters"] = new Dictionary<string, object?>
-            {
-                ["IN_DATE_FROM"] = Param("IN_DATE_FROM", from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
-                ["IN_DATE_TO"]   = Param("IN_DATE_TO",   to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
-                ["OUT_CURSOR"]   = new Dictionary<string, object?>
-                {
-                    ["Name"] = "OUT_CURSOR", ["Value"] = null, ["DbType"] = 121, ["Direction"] = 2, ["Size"] = 512,
-                },
-            },
+            ["Parameters"] = parameters,
             ["IsPureSQL"] = false,
             ["IsEncryptedSQL"] = false,
         };
         return JsonSerializer.Serialize(body);
-
-        static Dictionary<string, object?> Param(string name, string value)
-            => new() { ["Name"] = name, ["Value"] = value, ["DbType"] = 16, ["Direction"] = 1 };
     }
 
+    /// <summary>문자열 입력 매개변수 하나(DbType 16, Direction 1).</summary>
+    public static Dictionary<string, object?> StringParam(string name, string value)
+        => new() { ["Name"] = name, ["Value"] = value, ["DbType"] = 16, ["Direction"] = 1 };
+
     /// <summary>응답 루트가 배열이면 그대로, 객체면 첫 배열형 프로퍼티(value)를 행 목록으로 본다.</summary>
-    public static IReadOnlyList<EosPoRow> ParseRows(string json)
+    public static IReadOnlyList<EosPoRow> ParseRows(string json) => ParseRowsOf<EosPoRow>(json);
+
+    /// <summary><see cref="ParseRows"/> 와 같은 규칙으로 행 형식만 바꿔 읽는다(계획 조회 행 등).</summary>
+    public static IReadOnlyList<T> ParseRowsOf<T>(string json)
     {
         JsonDocument doc;
         try { doc = JsonDocument.Parse(json); }
@@ -91,7 +106,7 @@ public static class EosPoMapper
                      && root.EnumerateObject().FirstOrDefault(p => p.Value.ValueKind == JsonValueKind.Array) is { Value.ValueKind: JsonValueKind.Array } p)
                 arr = p.Value;
             else throw new FormatException("응답에서 행 배열을 찾지 못했습니다.");
-            return arr.Deserialize<List<EosPoRow>>(JsonOpts) ?? [];
+            return arr.Deserialize<List<T>>(JsonOpts) ?? [];
         }
     }
 

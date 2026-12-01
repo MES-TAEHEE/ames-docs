@@ -1,0 +1,94 @@
+using System.Globalization;
+using System.Text.Json;
+using AMES.Data.Services.PoSync;
+using AMES.Data.Services.Srm;
+
+namespace AMES.Data.Services.DemandPlan;
+
+/// <summary>
+/// EOS 계획 조회 API(SIS.EOS_GET_PLAN — Georgia, 12-01) 응답 한 행. 프로퍼티명은 응답 컬럼명 그대로.
+/// 품번마다 주(WEEK_NO 0~) 한 행씩 오고 <c>WEEK_START_DATE</c>(월요일)·<c>PLAN_QTY</c> 가 그 주의 계획량이다.
+/// </summary>
+public sealed record EosPlanRow(
+    string?  PLAN_DATE,
+    decimal? PLAN_SEQ,
+    string?  VENDOR_CODE,
+    string?  PART_NO,
+    string?  REQ_TYPE,
+    string?  UNIT,
+    decimal? BASE_QTY,
+    decimal? WEEK_NO,
+    string?  WEEK_START_DATE,
+    decimal? PLAN_QTY);
+
+/// <summary>
+/// EOS 계획 조회 요청 본문·응답 → <see cref="SrmMipResponse"/>(소스 TYPE=EOS). SRM MM30011 과 같은 봉투로 바꿔
+/// 그 뒤 매핑(<see cref="SrmMipMapper.Map"/>)·창 교체·모니터 기록은 SRM 과 똑같이 탄다.
+/// 주 단위 계획이라 <b>그 주 월요일(WEEK_START_DATE) 하루에 주 계획량 전부</b>를 싣는다 — 창은 첫 주 월요일 ~ 마지막 주 일요일.
+/// 같은 협력사·품번에 계획 차수(PLAN_SEQ)가 여러 개면 가장 큰 차수만 쓴다(같은 주가 두 번 더해지지 않게).
+/// </summary>
+public static class EosPlanMapper
+{
+    public const string DefaultSql = "SIS.EOS_GET_PLAN";
+
+    /// <summary>요청 본문 — 협력사 코드 하나(IN_VENDCD)와 계획 기준일(IN_PLAN_DATE, yyyy-MM-dd).</summary>
+    public static string BuildBody(string sql, string vendCd, DateOnly planDate)
+        => EosPoMapper.QueryBody(sql, new Dictionary<string, object?>
+        {
+            ["IN_VENDCD"]    = EosPoMapper.StringParam("IN_VENDCD", vendCd.Trim()),
+            ["IN_PLAN_DATE"] = EosPoMapper.StringParam("IN_PLAN_DATE", Day(planDate)),
+        });
+
+    public static IReadOnlyList<EosPlanRow> ParseRows(string json) => EosPoMapper.ParseRowsOf<EosPlanRow>(json);
+
+    /// <summary>
+    /// 우리 협력사 코드 행만 주 → 날짜 칸으로. 응답이 비면 dates 를 기준일 하나로 둔다 — 매핑 0칸이라 DB 를 건드리지 않고 OK 0건.
+    /// </summary>
+    public static SrmMipResponse ToMip(IEnumerable<EosPlanRow> rows, string vendorCodes, DateOnly planDate)
+    {
+        var vend = new HashSet<string>(SrmVendorCheck.Split(vendorCodes), StringComparer.OrdinalIgnoreCase);
+        var ours = rows.Where(r => r.VENDOR_CODE is not { } v || vend.Contains(v.Trim())).ToList();
+
+        // 협력사·품번별 최신 계획 차수만
+        var latest = ours
+            .GroupBy(r => ((r.VENDOR_CODE ?? "").Trim().ToUpperInvariant(), (r.PART_NO ?? "").Trim().ToUpperInvariant()))
+            .SelectMany(g => { var max = g.Max(r => r.PLAN_SEQ ?? 0); return g.Where(r => (r.PLAN_SEQ ?? 0) == max); })
+            .ToList();
+
+        var cells = new List<(string Part, string? Unit, DateOnly Week, decimal Qty)>();
+        foreach (var r in latest)
+            if (DateOnly.TryParseExact(r.WEEK_START_DATE?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var w))
+                cells.Add(((r.PART_NO ?? "").Trim(), r.UNIT?.Trim(), w, r.PLAN_QTY ?? 0));
+
+        var weeks = cells.Select(c => c.Week).Distinct().Order().ToList();
+        if (weeks.Count == 0)
+            return new SrmMipResponse
+            {
+                Success = true, PlanDate = Day(planDate), Dates = new() { ["D0"] = Day(planDate) }, Count = 0, Data = [],
+            };
+
+        var key = weeks.Select((w, i) => (w, i)).ToDictionary(x => x.w, x => "D" + x.i);
+        var data = cells
+            .GroupBy(c => c.Part, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new SrmMipRow
+            {
+                PARTNO = g.First().Part,
+                UNIT   = g.Select(c => c.Unit).FirstOrDefault(u => !string.IsNullOrEmpty(u)),
+                Extra  = g.GroupBy(c => c.Week).ToDictionary(
+                    w => key[w.Key] + "_PR_QTY", w => JsonSerializer.SerializeToElement(w.Sum(c => c.Qty))),
+            })
+            .ToList();
+
+        return new SrmMipResponse
+        {
+            Success  = true,
+            PlanDate = Day(planDate),
+            Dates    = key.ToDictionary(kv => kv.Value, kv => Day(kv.Key)),
+            Count    = data.Count,
+            Data     = data,
+            WindowTo = weeks[^1].AddDays(6),   // 마지막 주 일요일까지 창 교체
+        };
+    }
+
+    static string Day(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+}

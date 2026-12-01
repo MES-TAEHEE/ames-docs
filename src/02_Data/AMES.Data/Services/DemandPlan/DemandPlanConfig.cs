@@ -17,8 +17,12 @@ public sealed record DemandPlanSource(
     string VendCd,
     string PurcOrg,
     int IntervalMin,
-    int? TimeoutSec = null)
+    int? TimeoutSec = null,
+    string Type = AMES.Data.Services.PoSync.PoSyncConfig.TypeSrm,   // SRM = MM30011(GET) · EOS = EOS 계획 조회(POST, 12-01 Georgia)
+    string? Sql = null)                                              // EOS 전용 — 조회 이름(기본 SIS.EOS_GET_PLAN)
 {
+    public bool IsEos => string.Equals(Type, AMES.Data.Services.PoSync.PoSyncConfig.TypeEos, StringComparison.OrdinalIgnoreCase);
+
     public string InterfaceCode => DemandPlanConfig.InterfaceCodeFor(Key);
 }
 
@@ -41,6 +45,12 @@ public static class DemandPlanConfig
     public const string GroupUrl    = GroupGlobal + "_URL";
     public const string GroupAuth   = GroupGlobal + "_AUTH";
 
+    static readonly string[] SrmRequired = ["CORCD", "BIZCD", "VENDCD", "PURC_ORG"];
+    static readonly string[] EosRequired = ["VENDCD"];
+
+    static string TypeOf(IReadOnlyDictionary<string, string> p)
+        => p.GetValueOrDefault("TYPE") is { Length: > 0 } t ? t.Trim().ToUpperInvariant() : PoSync.PoSyncConfig.TypeSrm;
+
     public static string InterfaceCodeFor(string key) => WorkerSourceConfig.InterfaceCodeFor(MonitorCode, key);
 
     /// <summary>캐시하지 않는다 — MD-26 에서 고친 값이 다음 틱부터 바로 반영돼야 한다.</summary>
@@ -52,7 +62,13 @@ public static class DemandPlanConfig
 
     public static DemandPlanConfigResult Resolve(IReadOnlyList<WorkerCodeRow> rows)
     {
-        var w = WorkerSourceConfig.Resolve(rows, MonitorCode, DefaultIntervalMin, "CORCD", "BIZCD", "VENDCD", "PURC_ORG");
+        // TYPE=EOS(12-01 Georgia 계획 조회)는 VENDCD 만 필수 — PoSync 와 같은 규칙
+        var w = WorkerSourceConfig.Resolve(rows, MonitorCode, DefaultIntervalMin, p => TypeOf(p) switch
+        {
+            PoSync.PoSyncConfig.TypeSrm => SrmRequired,
+            PoSync.PoSyncConfig.TypeEos => EosRequired,
+            _                           => ["TYPE(SRM|EOS)"],
+        });
 
         // 고객당 소스는 1개 — 2개 이상이면 WINDOW 가 서로 덮어써 조회 구간이 흔들리므로 전부 설정 오류로 뺀다.
         var errors = new List<WorkerConfigError>(w.Errors);
@@ -70,10 +86,15 @@ public static class DemandPlanConfig
                     $"고객 {g.Key} 에 DPSYNC 소스가 2개 이상입니다 ({keysJoined}) — 고객당 1개만 허용"));
         }
 
-        var sources = w.Sources.Where(s => !dupKeys.Contains(s.Key)).Select(s => new DemandPlanSource(
-            s.Key, s.Name, s.CustomerId, s.Url, s.AuthScheme, s.AuthValue,
-            s.Params["CORCD"], s.Params["BIZCD"], s.Params["VENDCD"], s.Params["PURC_ORG"],
-            s.IntervalMin, s.TimeoutSec)).ToList();
+        var sources = w.Sources.Where(s => !dupKeys.Contains(s.Key)).Select(s =>
+        {
+            var type = TypeOf(s.Params);
+            var sql  = s.Params.GetValueOrDefault("SQL") is { Length: > 0 } q ? q : EosPlanMapper.DefaultSql;
+            return new DemandPlanSource(
+                s.Key, s.Name, s.CustomerId, s.Url, s.AuthScheme, s.AuthValue,
+                s.Params.GetValueOrDefault("CORCD") ?? "", s.Params.GetValueOrDefault("BIZCD") ?? "", s.Params["VENDCD"], s.Params.GetValueOrDefault("PURC_ORG") ?? "",
+                s.IntervalMin, s.TimeoutSec, type, type == PoSync.PoSyncConfig.TypeEos ? sql : null);
+        }).ToList();
         return new DemandPlanConfigResult(sources, errors, w.GlobalIntervalMin, w.TickSec, w.StartupDelaySec, w.TimeoutSec);
     }
 }

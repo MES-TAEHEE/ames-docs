@@ -229,4 +229,46 @@ public class HttpPoSourceTests
             () => source.FetchAsync(Eos(), new(2026, 11, 2), new(2026, 11, 3), CancellationToken.None));
         Assert.Equal(EosPoMapper.RemoteError.TooManyRows, EosPoMapper.ClassifyError(ex.Message));
     }
+
+    // 12-01 — VEND_PARAM=Y 면 협력사 코드마다 IN_VENDCD 를 넣어 따로 부르고, 응답은 그대로 우리 협력사 행만 남긴다
+    [Fact]
+    public async Task Eos_vend_param_calls_once_per_vendor_code_with_in_vendcd()
+    {
+        var sent = new List<string?>();
+        var remote = new EosVendRemote(v =>
+        {
+            sent.Add(v);
+            return $$"""{"OUT_CURSOR":[{"PO_NO":"4100187089","PO_SEQ":10.0,"VENDOR_CODE":"{{v}}","PART_NO":"P-{{v}}","PO_QTY":700.0,"DELIVERY_DATE":"2026-12-21","PO_DATE":"2026-11-25"}]}""";
+        });
+        var source = new HttpPoSource(new StubFactory(remote), new ConfigurationBuilder().Build());
+        var geo = Eos() with { Key = "GEO", VendCd = "309224,312598" };
+        geo = geo with { VendParam = true };
+
+        var rows = await source.FetchAsync(geo, new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 7), CancellationToken.None);
+
+        Assert.Equal(["309224", "312598"], sent);
+        Assert.Equal(["P-309224", "P-312598"], rows.Select(r => r.PARTNO));
+    }
+
+    [Fact]
+    public async Task Eos_without_vend_param_sends_no_vendor_code()
+    {
+        var sent = new List<string?>();
+        var remote = new EosVendRemote(v => { sent.Add(v); return """{"value":[]}"""; });
+        var source = new HttpPoSource(new StubFactory(remote), new ConfigurationBuilder().Build());
+
+        await source.FetchAsync(Eos(), new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 7), CancellationToken.None);
+
+        Assert.Equal([null], sent);
+    }
+
+    sealed class EosVendRemote(Func<string?, string> reply) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            var v = doc.RootElement.GetProperty("Parameters").TryGetProperty("IN_VENDCD", out var e) ? e.GetProperty("Value").GetString() : null;
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(reply(v), Encoding.UTF8, "application/json") };
+        }
+    }
 }

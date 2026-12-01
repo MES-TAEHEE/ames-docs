@@ -13,6 +13,8 @@ public sealed class SrmMipResponse
     [JsonPropertyName("dates")] public Dictionary<string, string>? Dates { get; set; }
     [JsonPropertyName("count")] public int? Count { get; set; }
     [JsonPropertyName("data")] public List<SrmMipRow>? Data { get; set; }
+    /// <summary>창 끝을 dates 의 마지막 날보다 늘릴 때(EOS 주 계획 — 마지막 주 일요일). 응답 JSON 에는 없다.</summary>
+    [JsonIgnore] public DateOnly? WindowTo { get; set; }
 }
 
 /// <summary>응답 데이터 행 1개. 날짜별 예정량은 `D{k}_PR_QTY`/`D{k}_PO_QTY` 로 오므로 확장 데이터로 받는다.</summary>
@@ -63,6 +65,7 @@ public static class SrmMipMapper
         if (days.Count == 0) throw new FormatException("응답 dates 에 읽을 수 있는 날짜가 없습니다.");
         var from = days.Min(x => x.Date);
         var to = days.Max(x => x.Date);
+        if (r.WindowTo is { } wt && wt > to) to = wt;
 
         var cells = new List<PpRepository.DemandPlanCell>();
         int skipped = 0, negative = 0;

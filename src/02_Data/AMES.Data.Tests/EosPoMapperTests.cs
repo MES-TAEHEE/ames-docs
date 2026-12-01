@@ -174,4 +174,32 @@ public class EosPoMapperTests
         Assert.Contains("CORCD", r.Errors.Single(e => e.Key == "SRM1").Message);
         Assert.Contains("TYPE", r.Errors.Single(e => e.Key == "BAD").Message);
     }
+
+    // 12-01 — Georgia EOS 가 IN_VENDCD 를 받는다. 소스 설명란 VEND_PARAM=Y 일 때만 보낸다(Savannah 는 그대로)
+    [Fact]
+    public void Body_adds_vendor_code_only_when_given_in_the_georgia_order()
+    {
+        using var doc = JsonDocument.Parse(EosPoMapper.BuildBody("SIS.EOS_GET_PO", new(2026, 12, 1), new(2026, 12, 31), " 312598 "));
+        var p = doc.RootElement.GetProperty("Parameters");
+        Assert.Equal(["IN_DATE_FROM", "IN_DATE_TO", "IN_VENDCD", "OUT_CURSOR"], p.EnumerateObject().Select(x => x.Name));
+        Assert.Equal("312598", p.GetProperty("IN_VENDCD").GetProperty("Value").GetString());
+        Assert.Equal(16, p.GetProperty("IN_VENDCD").GetProperty("DbType").GetInt32());
+        Assert.Equal(1, p.GetProperty("IN_VENDCD").GetProperty("Direction").GetInt32());
+
+        using var none = JsonDocument.Parse(EosPoMapper.BuildBody("SIS.EOS_GET_PO", new(2026, 12, 1), new(2026, 12, 31)));
+        Assert.False(none.RootElement.GetProperty("Parameters").TryGetProperty("IN_VENDCD", out _));
+    }
+
+    [Fact]
+    public void Vend_param_flag_is_read_for_eos_sources_only()
+    {
+        var r = PoSyncConfig.Resolve([
+            Row(PoSyncConfig.GroupSource, "GEO", "SEGA", "TYPE=EOS;VENDCD=309224,312598;VEND_PARAM=Y"),
+            Row(PoSyncConfig.GroupUrl, "GEO", desc: "http://geo/api/data/Query"),
+            Row(PoSyncConfig.GroupSource, "SEMS", "SESV", "TYPE=EOS;VENDCD=310471"),
+            Row(PoSyncConfig.GroupUrl, "SEMS", desc: "http://sav/api/data/Query"),
+        ]);
+        Assert.True(r.Sources.Single(s => s.Key == "GEO").VendParam);
+        Assert.False(r.Sources.Single(s => s.Key == "SEMS").VendParam);
+    }
 }

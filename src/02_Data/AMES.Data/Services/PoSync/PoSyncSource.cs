@@ -26,6 +26,9 @@ public sealed record PoSyncSource(
     public DateOnly? FixedFrom { get; init; }
     public DateOnly? FixedTo   { get; init; }
 
+/// <summary>EOS 전용 — 요청 본문에 IN_VENDCD 를 넣어 협력사 코드마다 따로 부른다(설명란 VEND_PARAM=Y, 12-01 Georgia 규격).</summary>
+    public bool VendParam { get; init; }
+
     public bool IsEos => string.Equals(Type, PoSyncConfig.TypeEos, StringComparison.OrdinalIgnoreCase);
 
     public string InterfaceCode => PoSyncConfig.InterfaceCodeFor(Key);

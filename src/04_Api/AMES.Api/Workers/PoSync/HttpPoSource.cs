@@ -10,7 +10,7 @@ namespace AMES.Api.Workers.PoSync;
 /// 원격은 이 6개 외의 매개변수를 400 으로 거부하므로 다른 값을 붙이지 않는다.
 /// 인증은 SW_POSYNC_AUTH(Query:{이름} / Bearer / Basic / Header:{이름}) — 테스트 서버는 Query:APIKEY.
 /// 소스 TYPE=EOS 는 Savannah EOS 조회 API — POST {URL} JSON 본문(<see cref="EosPoMapper.BuildBody"/>), 납기일 창,
-/// 응답에서 VENDCD 행만 남긴다. 인증 행이 없으면 인증 없이 부른다. 자동 실행은 창 끝 뒤로 원격에 데이터가 있는 데까지 이어 받는다(<see cref="FetchExtendingAsync"/>).
+/// 응답에서 VENDCD 행만 남긴다. 소스 설명란 VEND_PARAM=Y 면 본문에 IN_VENDCD 를 넣어 협력사 코드마다 따로 부른다(12-01 Georgia). 인증 행이 없으면 인증 없이 부른다. 자동 실행은 창 끝 뒤로 원격에 데이터가 있는 데까지 이어 받는다(<see cref="FetchExtendingAsync"/>).
 /// </summary>
 public sealed class HttpPoSource(IHttpClientFactory http, IConfiguration cfg) : IPoSource
 {
@@ -52,7 +52,9 @@ public sealed class HttpPoSource(IHttpClientFactory http, IConfiguration cfg) : 
         foreach (var (f, t) in EosPoMapper.Chunks(from, maxTo, EosPoMapper.ChunkDays))
         {
             if (f > minTo && empty >= EosPoMapper.EmptyChunksToStop) break;
-            var raw = await FetchEosChunkAsync(client, s, f, t, ct);
+            var raw = new List<EosPoRow>();
+            foreach (var vend in VendorsToSend(s))
+                raw.AddRange(await FetchEosChunkAsync(client, s, f, t, vend, ct));
             rows.AddRange(EosPoMapper.ToSrmRows(raw, s.VendCd));
             empty = raw.Count == 0 ? empty + 1 : 0;
             if (t > reached) reached = t;
@@ -61,18 +63,22 @@ public sealed class HttpPoSource(IHttpClientFactory http, IConfiguration cfg) : 
     }
 
     // 1,000행 초과(ORA-20002)면 구간을 반으로 나눠 다시 부른다 — 하루짜리도 넘으면 원격 오류 그대로 낸다
-    async Task<IReadOnlyList<EosPoRow>> FetchEosChunkAsync(HttpClient client, PoSyncSource s, DateOnly f, DateOnly t, CancellationToken ct)
+    async Task<IReadOnlyList<EosPoRow>> FetchEosChunkAsync(HttpClient client, PoSyncSource s, DateOnly f, DateOnly t, string? vend, CancellationToken ct)
     {
         try
         {
-            return EosPoMapper.ParseRows(await SendAsync(client, BuildEosRequest(s, f, t), ct));
+            return EosPoMapper.ParseRows(await SendAsync(client, BuildEosRequest(s, f, t, vend), ct));
         }
         catch (HttpRequestException ex) when (t > f && EosPoMapper.ClassifyError(ex.Message) == EosPoMapper.RemoteError.TooManyRows)
         {
             var mid = f.AddDays((t.DayNumber - f.DayNumber) / 2);
-            return [.. await FetchEosChunkAsync(client, s, f, mid, ct), .. await FetchEosChunkAsync(client, s, mid.AddDays(1), t, ct)];
+            return [.. await FetchEosChunkAsync(client, s, f, mid, vend, ct), .. await FetchEosChunkAsync(client, s, mid.AddDays(1), t, vend, ct)];
         }
     }
+
+    /// <summary>VEND_PARAM=Y 면 협력사 코드마다 한 번씩(IN_VENDCD), 아니면 협력사 지정 없이 한 번(null — 응답을 우리가 거른다).</summary>
+    internal static IReadOnlyList<string?> VendorsToSend(PoSyncSource s)
+        => s.VendParam ? [.. AMES.Data.Services.Srm.SrmVendorCheck.Split(s.VendCd)] : [null];
 
     static async Task<string> SendAsync(HttpClient client, HttpRequestMessage request, CancellationToken ct)
     {
@@ -84,7 +90,7 @@ public sealed class HttpPoSource(IHttpClientFactory http, IConfiguration cfg) : 
         return text;
     }
 
-    internal static HttpRequestMessage BuildEosRequest(PoSyncSource s, DateOnly from, DateOnly to)
+    internal static HttpRequestMessage BuildEosRequest(PoSyncSource s, DateOnly from, DateOnly to, string? vendCd = null)
     {
         var query = new List<KeyValuePair<string, string>>();
         var (header, extraHeader) = SrmAuth.Apply(query, s.AuthScheme, s.AuthValue);
@@ -93,7 +99,7 @@ public sealed class HttpPoSource(IHttpClientFactory http, IConfiguration cfg) : 
 
         var req = new HttpRequestMessage(HttpMethod.Post, url)
         {
-            Content = new StringContent(EosPoMapper.BuildBody(s.Sql ?? PoSyncConfig.DefaultEosSql, from, to),
+            Content = new StringContent(EosPoMapper.BuildBody(s.Sql ?? PoSyncConfig.DefaultEosSql, from, to, vendCd),
                 System.Text.Encoding.UTF8, "application/json"),
         };
         req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));

@@ -99,13 +99,16 @@ public static class PoSyncConfig
                 s.Params.GetValueOrDefault("CORCD") ?? "", s.Params.GetValueOrDefault("BIZCD") ?? "", s.Params["VENDCD"],
                 s.Params.GetValueOrDefault("PURC_ORG") ?? "", w.GlobalIntervalMin, from, to, w.TimeoutSec,
                 type, type == TypeEos ? sql : null)
-            { MaxAheadDays = ParseAhead(s.Params.GetValueOrDefault("MAX_AHEAD")) ?? gAhead };
+            { MaxAheadDays = ParseAhead(s.Params.GetValueOrDefault("MAX_AHEAD")) ?? gAhead, VendParam = type == TypeEos && IsYes(s.Params.GetValueOrDefault("VEND_PARAM")) };
         }).ToList();
         var errors = w.Errors.Select(e => new PoSyncConfigError(e.Key, e.Name, e.Message))
             .Concat(multiSrm.Select(s => new PoSyncConfigError(s.Key, s.Name, "TYPE=SRM 은 VENDCD 를 하나만 넣을 수 있습니다(여러 개는 TYPE=EOS 만).")))
             .ToList();
         return new PoSyncConfigResult(sources, errors, w.GlobalIntervalMin, w.TickSec, w.StartupDelaySec, w.TimeoutSec);
     }
+
+    /// <summary>Y·1·TRUE(대소문자 무시)만 참.</summary>
+    public static bool IsYes(string? s) => s?.Trim().ToUpperInvariant() is "Y" or "1" or "TRUE" or "YES";
 
     static string TypeOf(IReadOnlyDictionary<string, string> p)
         => p.GetValueOrDefault("TYPE") is { Length: > 0 } t ? t.Trim().ToUpperInvariant() : TypeSrm;
