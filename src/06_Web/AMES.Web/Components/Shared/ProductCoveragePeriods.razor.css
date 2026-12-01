@@ -1,9 +1,61 @@
 .product-coverage { min-width:0; }
 .product-coverage-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.product-coverage-count { margin-left:6px; font-weight:500; opacity:.7; font-variant-numeric:tabular-nums; }
 .product-coverage ::deep .master-list-toolbar { margin-bottom:18px; }
-.product-coverage ::deep .product-coverage-grid { max-height:calc(100dvh - 280px); }
+/* 페이징 없이 한 표 — 표 안에서만 스크롤(11-30) */
+.product-coverage ::deep .product-coverage-grid { height:calc(100dvh - 300px); min-height:320px; }
 .product-coverage-name { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.product-coverage-no { color:var(--ames-text-dim); font-variant-numeric:tabular-nums; }
 .product-coverage ::deep .product-coverage-day { width:100%; min-width:0; justify-content:flex-end; background:transparent; box-shadow:none; }
 .product-coverage ::deep .product-coverage-selected { background:color-mix(in srgb,var(--ames-tx-green-300) 18%,transparent); color:var(--ames-tx-green-300); border:1px solid color-mix(in srgb,var(--ames-tx-green-300) 45%,transparent); font-weight:700; }
 .product-coverage ::deep .product-coverage-total { color:var(--ames-tx-green-300); }
-.product-coverage-loading { display:flex; justify-content:center; align-items:center; min-height:240px; }
+.product-coverage-loading { display:flex; justify-content:center; align-items:center; gap:10px; min-height:240px; color:var(--ames-text-dim); }
+.product-coverage-sep { width:1px; height:22px; background:var(--ames-border); }
+
+/* 차종 꼬리표 */
+.product-coverage-car { display:inline-block; max-width:100%; padding:1px 8px; border-radius:10px; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    color:var(--ames-tx-violet-300); background:color-mix(in srgb,var(--ames-tx-violet-300) 14%,transparent); border:1px solid color-mix(in srgb,var(--ames-tx-violet-300) 35%,transparent); }
+
+/* 공급계획 번호 — 앞 2개만, 나머지는 +N(마우스를 올리면 전체) */
+.product-coverage-sos { display:inline-flex; align-items:center; gap:8px; white-space:nowrap; overflow:hidden; max-width:100%; }
+.product-coverage-sos .more { font-size:11px; padding:0 6px; border-radius:8px; color:var(--ames-text-dim); border:1px solid var(--ames-border); }
+
+/* 「품목 추가」로 고른 원자재 칩과, 그 원자재를 쓰는 제품 줄(주황) — 고정 열도 같이 물들도록 background-image */
+.product-coverage-chip { display:inline-flex; align-items:center; gap:6px; padding:2px 4px 2px 10px; border-radius:14px; font-size:12px;
+    color:var(--ames-tx-amber-300); background:color-mix(in srgb,var(--ames-tx-amber-400) 14%,transparent); border:1px solid color-mix(in srgb,var(--ames-tx-amber-400) 40%,transparent); }
+.product-coverage-chip .n { font-size:11px; padding:0 6px; border-radius:8px; background:color-mix(in srgb,var(--ames-tx-amber-400) 22%,transparent); font-variant-numeric:tabular-nums; }
+.product-coverage-chip button { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; padding:0; border:0; border-radius:50%; background:transparent; color:inherit; opacity:.7; cursor:pointer; }
+.product-coverage-chip button:hover { opacity:1; background:color-mix(in srgb,var(--ames-tx-amber-400) 30%,transparent); }
+.product-coverage-chip .rzi { font-size:14px; }
+.product-coverage ::deep tr.product-coverage-pinned > td { background-image:linear-gradient(color-mix(in srgb,var(--ames-tx-amber-400) 13%,transparent),color-mix(in srgb,var(--ames-tx-amber-400) 13%,transparent)); }
+.product-coverage ::deep tr.product-coverage-pinned > td:first-child { box-shadow:inset 3px 0 0 var(--ames-tx-amber-400); }
+
+/* 펼치기 화살표(No 칸) — 누르면 원자재 줄이 제품 줄 바로 아래 붙는다(11-30) */
+.product-coverage-nocell { display:inline-flex; align-items:center; justify-content:flex-end; gap:4px; width:100%; }
+.product-coverage-tg { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; padding:0; border:0; border-radius:4px;
+    background:transparent; color:var(--ames-tx-blue-300); cursor:pointer; }
+.product-coverage-tg:hover { background:color-mix(in srgb,var(--ames-tx-blue-300) 16%,transparent); }
+.product-coverage-tg .rzi { font-size:18px; transition:transform .15s; }
+.product-coverage-tg.open .rzi { transform:rotate(90deg); }
+
+/* 원자재 하위 줄 — 같은 열에 맞춰, 조금 작은 글자·옅은 배경·왼쪽 들여쓰기 */
+.product-coverage ::deep tr.product-coverage-open > td { border-bottom-color:transparent !important; }
+.product-coverage ::deep tr.product-coverage-matrow > td { padding-top:4px !important; padding-bottom:4px !important; font-size:14px !important;
+    background-image:linear-gradient(color-mix(in srgb,var(--ames-tx-blue-300) 5%,transparent),color-mix(in srgb,var(--ames-tx-blue-300) 5%,transparent)); }
+.product-coverage ::deep tr.product-coverage-matrow.hit > td { background-image:linear-gradient(color-mix(in srgb,var(--ames-tx-amber-400) 16%,transparent),color-mix(in srgb,var(--ames-tx-amber-400) 16%,transparent)); }
+.product-coverage ::deep tr.product-coverage-matrow.hit > td:first-child { box-shadow:inset 3px 0 0 var(--ames-tx-amber-400); }
+.product-coverage-matno { display:inline-block; padding-left:14px; position:relative; }
+.product-coverage-matno::before { content:"└"; position:absolute; left:0; color:var(--ames-text-dim); }
+.product-coverage-dim { color:var(--ames-text-dim); white-space:nowrap; }
+.product-coverage-short { color:var(--ames-tx-red-300); font-weight:600; }
+.product-coverage-matval { color:var(--ames-text-dim); font-variant-numeric:tabular-nums; }
+.product-coverage-matval.strong { color:var(--ames-tx-green-300); font-weight:700; }
+.product-coverage ::deep .product-coverage-day.zero { opacity:.45; font-weight:400; }
+.product-coverage ::deep tr.product-coverage-matrow .product-coverage-day { font-size:13px; min-height:26px; }
+/* 날짜 칸 숫자는 오른쪽에 붙인다 — 버튼 안 글자 상자도 오른쪽 정렬(12-01) */
+.product-coverage ::deep .rz-button.product-coverage-day { display:flex; justify-content:flex-end; align-items:center; text-align:right; padding-inline:6px; letter-spacing:0; overflow:hidden; }
+.product-coverage ::deep .rz-button.product-coverage-day .rz-button-box { display:flex; justify-content:flex-end; margin-inline-start:auto; text-align:right; }
+/* 커버 날짜·수량 입력과 원자재 재고/부족은 오른쪽 정렬, 원자재 줄 입력은 흐린 색(12-01) */
+.product-coverage-right { display:block; text-align:right; }
+.product-coverage ::deep .product-coverage-input input { text-align:right; font-variant-numeric:tabular-nums; }
+.product-coverage ::deep .product-coverage-input.mat input { color:var(--ames-tx-green-300); font-size:13px; }

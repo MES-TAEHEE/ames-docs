@@ -5,6 +5,7 @@
 @inject DialogService Dialog
 @inject IStringLocalizer<SharedResources> L
 @inject ILogger<PurchasePolicyDialog> Logger
+@inject UomFormat UomFmt
 <p><strong class="code">@ItemNo</strong> · @ItemName</p>
 @if(_loading)
 {
@@ -23,7 +24,7 @@ else
         @if(EditMinimum)
         {
             <RadzenColumn Size="12">
-                <RadzenLabel Text='@L["SCM.Plan.Minimum"]' Component="PurchaseMinimum" />
+                <RadzenLabel Text='@(L["SCM.Plan.Minimum"] + (string.IsNullOrEmpty(Unit) ? "" : $" ({UomFmt.Sym(UomFmt.OperUnit(ItemNo,Unit))})"))' Component="PurchaseMinimum" />
                 <RadzenNumeric TValue="decimal" Name="PurchaseMinimum" @bind-Value="_minimum" Min="0" Max="999999999.999m" Step="0.001" Format="#,##0.###" Disabled="_saving" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" />
             </RadzenColumn>
         }
@@ -40,6 +41,9 @@ else
     [Parameter] public string AccessHref {get;set;}="scm/purchase-orders";
     [Parameter] public bool EditWeeks {get;set;}
     [Parameter] public bool EditMinimum {get;set;}
+    /// <summary>품목 기본 UOM(저장 단위) — 주면 최소 수량을 운영용 UOM 으로 보이고 입력받아 기본 단위로 저장한다(11-30).</summary>
+    [Parameter] public string? Unit {get;set;}
+    decimal Factor=>string.IsNullOrEmpty(Unit)?1m:UomFmt.OperFactor(ItemNo,Unit);
     bool _loading=true,_saving;
     int _weeks=1;
     decimal _minimum;
@@ -51,7 +55,7 @@ else
         {
             if(!await Permissions.RecheckEditAsync(Authentication,AccessHref)){_error=L["WH.Picking.Err.NoPermission"];return;}
             _original=await Task.Run(()=>Scm.ListPurchasePolicies().FirstOrDefault(p=>p.ItemNo==ItemNo));
-            if(_original is not null){_weeks=_original.CoverageWeeks;_minimum=_original.MinimumOrderQty;}
+            if(_original is not null){_weeks=_original.CoverageWeeks;_minimum=_original.MinimumOrderQty*Factor;}
         }
         catch(Exception ex){Logger.LogError(ex,"Purchase settings load failed");_error=L["Scm.Text.UnableToLoadPleaseRetry"];}
         finally{_loading=false;}
@@ -64,7 +68,9 @@ else
         {
             if(!await Permissions.RecheckEditAsync(Authentication,AccessHref)){_error=L["WH.Picking.Err.NoPermission"];return;}
             var actor=ActorCode.Of((await Authentication.GetAuthenticationStateAsync()).User);
-            var policy=new ScmRepository.PurchasePolicy(ItemNo,_weeks,_minimum,_original?.Version??"",_original?.CoverageThrough,_original?.CoverageQuantity);
+            var minimum=Factor==1?_minimum:decimal.Round(_minimum/Factor,6);
+            if(_original is not null&&_minimum==_original.MinimumOrderQty*Factor)minimum=_original.MinimumOrderQty;   // 바꾸지 않았으면 원래 값 그대로
+            var policy=new ScmRepository.PurchasePolicy(ItemNo,_weeks,minimum,_original?.Version??"",_original?.CoverageThrough,_original?.CoverageQuantity);
             var version=await Task.Run(()=>Scm.SavePurchasePolicy(policy,actor));
             Audit.Updated("SCM-001","SCM_PurchasePolicy",ItemNo,_original,policy with{Version=version});
             Dialog.Close(true);

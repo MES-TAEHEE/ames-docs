@@ -76,8 +76,12 @@
         finally{_loading=false;}
     }
     async Task ApplyFilter(){if(_grid is not null)await _grid.FirstPage();}
-    string Quantity(ScmRepository.SupplierPendingOrder order,decimal value)=>order.IsResin&&order.Balance.Unit.Equals("KG",StringComparison.OrdinalIgnoreCase)
-        ?$"{decimal.Truncate(value):#,##0} {Uom.Sym(order.Balance.Unit)}":Uom.QtyUnit(value,order.Balance.Unit);
+    // 운영용 UOM 으로 보인다(11-30) — PO 는 기본 UOM(SAP 단위)으로 저장돼 있다
+    string Quantity(ScmRepository.SupplierPendingOrder order,decimal value)
+    {
+        var unit=Uom.OperUnit(order.PartNo,order.Balance.Unit);var qty=Uom.OperQty(order.PartNo,value,order.Balance.Unit);
+        return order.IsResin&&unit.Equals("KG",StringComparison.OrdinalIgnoreCase)?$"{decimal.Truncate(qty):#,##0} {Uom.Sym(unit)}":Uom.QtyUnit(qty,unit);
+    }
     static string DeliveryNumbers(ScmRepository.SupplierPendingOrder p)=>p.Deliveries.Count==0?"—":string.Join(", ",p.Deliveries.Select(d=>d.Number));
     string Status(string status)=>status switch{"Received"=>L["Scm.Text.Received"],"PartiallyReceived"=>L["Scm.Text.PartiallyReceived"],"Cancelled"=>L["Scm.Text.Cancelled.7cc538"],"Shipped"=>L["Scm.Text.Shipped.b0d543"],_=>L["SCM.SupplierOrders.Registered"]};
     static string Badge(string status)=>status switch{"Received"=>"ok","Cancelled"=>"bad","PartiallyReceived"=>"warn",_=>"info"};

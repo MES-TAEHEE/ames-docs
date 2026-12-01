@@ -80,7 +80,7 @@ html[data-theme="light"] .mrppv-scroll { --ames-frozen-bg: var(--ames-surface); 
 .mrppv th, .mrppv td { padding: 5px 8px; border-bottom: 1px solid var(--ames-bd-white-a06); white-space: nowrap; }
 .mrppv.resizing { user-select: none; }
 /* 고정 칸은 뒤 칸이 비치지 않게 불투명 배경 */
-.mrppv .fix, .mrppv .fix-c, .mrppv .fix-k { position: sticky; z-index: 2; background-color: var(--ames-frozen-bg); }
+.mrppv .fix, .mrppv .fix-c, .mrppv .fix-u, .mrppv .fix-k { position: sticky; z-index: 2; background-color: var(--ames-frozen-bg); }
 .mrppv thead { position: sticky; top: 0; z-index: 3; }
 .mrppv thead th {
     background: var(--ames-frozen-bg); color: var(--ames-tx-slate-400);
@@ -92,10 +92,12 @@ html[data-theme="light"] .mrppv-scroll { --ames-frozen-bg: var(--ames-surface); 
 /* 왼쪽 고정 — 품번(--pv-item) + 차종(--pv-car, 숨기면 0) + 합계 칸(--pv-num × 보이는 칸 수). 합계 칸 left 는 칸마다 inline */
 .mrppv .fix   { left: 0; width: var(--pv-item); min-width: var(--pv-item); max-width: var(--pv-item); white-space: normal; }
 .mrppv .fix-c { left: var(--pv-item); width: var(--pv-car); min-width: var(--pv-car); max-width: var(--pv-car); overflow: hidden; text-overflow: ellipsis; }
+/* 단위 열(12-01) — 품번·차종 다음 고정 칸 */
+.mrppv .fix-u { left: calc(var(--pv-item) + var(--pv-car)); width: var(--pv-uom); min-width: var(--pv-uom); max-width: var(--pv-uom); text-align: center; overflow: hidden; text-overflow: ellipsis; color: var(--ames-text-dim); }
 .mrppv .lastfix { box-shadow: 4px 0 6px -4px rgba(0,0,0,.6); }
-.mrppv thead .fix, .mrppv thead .fix-c, .mrppv thead .fix-k { z-index: 4; }
+.mrppv thead .fix, .mrppv thead .fix-c, .mrppv thead .fix-u, .mrppv thead .fix-k { z-index: 4; }
 .mrppv thead th { position: relative; }
-.mrppv thead th.fix, .mrppv thead th.fix-c, .mrppv thead th.fix-k, .mrppv thead th.fix-o1, .mrppv thead th.fix-o2, .mrppv thead th.fix-o3 { position: sticky; }
+.mrppv thead th.fix, .mrppv thead th.fix-c, .mrppv thead th.fix-u, .mrppv thead th.fix-k, .mrppv thead th.fix-o0, .mrppv thead th.fix-o1, .mrppv thead th.fix-o2, .mrppv thead th.fix-o3 { position: sticky; }
 
 /* 열 너비 손잡이 — 머리글 오른쪽 경계. 끌면 같은 종류 열(품번·차종·숫자 전체)이 함께 바뀐다 */
 .mrppv-grip { position: absolute; top: 0; right: -4px; width: 8px; height: 100%; cursor: col-resize; z-index: 5; touch-action: none; }
@@ -195,11 +197,12 @@ html[data-theme="light"] .mrppv tbody tr:hover td { background-image: linear-gra
 html[data-theme="light"] .mrppv-order .po-warn { color: #92400e; background: #fef3c7; border-color: #f59e0b; }
 .mrppv-order .po-hint { flex-basis: 100%; font-size: var(--ames-fs-hint); color: var(--ames-tx-slate-400); }
 html[data-theme="light"] .mrppv-order .po-sum { background: var(--ames-surface); }
-.mrppv { --pv-ord: calc(var(--pv-item) + var(--pv-car) + var(--pv-kinds) * var(--pv-num)); }
-.mrppv .fix-o1 { position: sticky; left: var(--pv-ord);                                  z-index: 2; width: var(--pv-oq); min-width: var(--pv-oq); max-width: var(--pv-oq); background-color: var(--ames-frozen-bg); }
-.mrppv .fix-o2 { position: sticky; left: calc(var(--pv-ord) + var(--pv-oq));               z-index: 2; width: var(--pv-op); min-width: var(--pv-op); max-width: var(--pv-op); background-color: var(--ames-frozen-bg); }
-.mrppv .fix-o3 { position: sticky; left: calc(var(--pv-ord) + var(--pv-oq) + var(--pv-op)); z-index: 2; width: var(--pv-ov); min-width: var(--pv-ov); max-width: var(--pv-ov); background-color: var(--ames-frozen-bg); overflow: visible; }
-.mrppv thead .fix-o1, .mrppv thead .fix-o2, .mrppv thead .fix-o3 { z-index: 4; }
+/* --pv-ord(발주 칸 시작 위치)는 GridVars 가 품번·차종·단위·보이는 합계 칸 너비를 더해 inline 으로 준다(12-01) */
+.mrppv .fix-o0 { position: sticky; left: var(--pv-ord);                                  z-index: 2; width: var(--pv-om); min-width: var(--pv-om); max-width: var(--pv-om); background-color: var(--ames-frozen-bg); }
+.mrppv .fix-o1 { position: sticky; left: calc(var(--pv-ord) + var(--pv-om));               z-index: 2; width: var(--pv-oq); min-width: var(--pv-oq); max-width: var(--pv-oq); background-color: var(--ames-frozen-bg); }
+.mrppv .fix-o2 { position: sticky; left: calc(var(--pv-ord) + var(--pv-om) + var(--pv-oq));               z-index: 2; width: var(--pv-op); min-width: var(--pv-op); max-width: var(--pv-op); background-color: var(--ames-frozen-bg); }
+.mrppv .fix-o3 { position: sticky; left: calc(var(--pv-ord) + var(--pv-om) + var(--pv-oq) + var(--pv-op)); z-index: 2; width: var(--pv-ov); min-width: var(--pv-ov); max-width: var(--pv-ov); background-color: var(--ames-frozen-bg); overflow: visible; }
+.mrppv thead .fix-o0, .mrppv thead .fix-o1, .mrppv thead .fix-o2, .mrppv thead .fix-o3 { z-index: 4; }
 .mrppv th.po { color: var(--ames-tx-blue-300); }
 .mrppv-in {
     width: 100%; box-sizing: border-box; text-align: right; padding: 2px 4px; font: inherit;
@@ -261,3 +264,79 @@ html[data-theme="light"] .mrppv-sel option { color: #1e293b; background: #fff; }
 .mrppv-rm { margin-left: 4px; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 3px; font-size: 11px; line-height: 1; cursor: pointer;
     color: var(--ames-tx-slate-400); background: transparent; vertical-align: middle; }
 .mrppv-rm:hover:not(:disabled) { color: #fff; background: var(--ames-tx-red-300); }
+
+/* ── 11-30 모양 맞춤 — SCM-001 「Product Coverage Periods」(Radzen 그리드 .ames-rz-grid)와 같은 글꼴·색·줄 ──
+   기능은 그대로, 보이는 것만: 머리글 = 고정폭(mono) 12px 대문자 파랑 + 옅은 파란 틴트, 본문 = 16px 밝은 글자,
+   줄 구분선·마우스 올림 색·고정 열 배경(#0c182b)을 그리드와 같게. 줄무늬는 그리드에 없어 뺀다. */
+.mrppv-heading { justify-content: space-between; gap: 12px; }
+.mrppv-count { margin-left: 2px; font-weight: 500; opacity: .7; font-variant-numeric: tabular-nums; }
+.mrppv-toolbar { margin-bottom: 18px; }
+
+.mrppv-bar { padding: 0; margin: 0 0 12px; border: 0; border-radius: 0; background: transparent; }
+html[data-theme="light"] .mrppv-bar { background: transparent; }
+
+.mrppv-scroll { border: 0; border-radius: 0; }
+.mrppv { font-family: var(--ames-font-sans); font-size: 16px; color: var(--ames-tx-e5edf7); }
+.mrppv th, .mrppv td { padding: 11px 14px; border-bottom: 1px solid var(--ames-bd-white-a04); }
+.mrppv thead th {
+    background: linear-gradient(rgba(147,197,253,.06), rgba(147,197,253,.06)), var(--ames-frozen-bg);
+    color: var(--ames-tx-blue-300); font-family: var(--ames-font-mono); font-size: 12px; font-weight: 400;
+    letter-spacing: 1.2px; text-transform: uppercase; text-align: center; padding: 10px 14px;
+    border-bottom: 1px solid rgba(147,197,253,.15);
+}
+.mrppv tr.sub th { font-size: 12px; font-weight: 400; }
+.mrppv th.tot, .mrppv th.lv1 { color: var(--ames-tx-blue-300); }
+.mrppv thead th.mrppv-grp.lv1 { background: linear-gradient(rgba(147,197,253,.10), rgba(147,197,253,.10)), var(--ames-frozen-bg); }
+.mrppv th.mrppv-grp { border-left: 1px solid rgba(147,197,253,.15); }
+.mrppv .edge { border-right: 1px solid var(--ames-bd-white-a04); }
+.mrppv td.tot { font-weight: 600; }
+.mrppv td.lv3 { color: var(--ames-tx-e5edf7); opacity: .85; }
+.mrppv .mrppv-item .code { font-family: inherit; font-weight: 400; color: var(--ames-tx-e5edf7); }
+.mrppv-name { font-size: 14px; }
+.mrppv-tg { width: 20px; height: 20px; line-height: 18px; font-size: 12px; }
+.mrppv tbody tr:nth-child(even) td { background-image: none; }
+.mrppv tbody tr:hover td { background-image: linear-gradient(rgba(99,179,237,.08), rgba(99,179,237,.08)); }
+.mrppv .lastfix { box-shadow: 5px 0 5px -5px rgba(0,0,0,.35); }
+.mrppv-in, .mrppv-sel, .mrppv-link { font-size: 14px; }
+.mrppv td.mrppv-vd, .mrppv td.fix-o1, .mrppv td.fix-o2 { padding-top: 6px; padding-bottom: 6px; }
+.mrppv-in { height: 30px; }
+.mrppv-sel, .mrppv-link { height: 30px; }
+
+/* 발주 막대 — 그라데이션 상자 대신 카드와 같은 톤의 얇은 테두리 */
+.mrppv-order { margin: 0 0 12px; border: 1px solid var(--ames-bd-white-a06); border-left: 1px solid var(--ames-bd-white-a06); border-radius: 6px; background: transparent; }
+
+html[data-theme="light"] .mrppv thead th { background: var(--ames-surface-3); border-bottom-color: var(--ames-border); }
+html[data-theme="light"] .mrppv { color: inherit; }
+html[data-theme="light"] .mrppv .mrppv-item .code, html[data-theme="light"] .mrppv td.lv3 { color: inherit; }
+html[data-theme="light"] .mrppv th, html[data-theme="light"] .mrppv td { border-bottom-color: var(--ames-border-soft); }
+html[data-theme="light"] .mrppv tbody tr:hover td { background-image: linear-gradient(rgba(37,99,235,.06), rgba(37,99,235,.06)); }
+html[data-theme="light"] .mrppv-order { border-color: var(--ames-border); }
+html[data-theme="light"] .mrppv tbody tr:nth-child(even) td { background-image: none; }
+
+/* ── 12-01 상단 정리 — 제목·조회·내보내기 한 줄, 보기 막대·발주 막대 한 줄씩, 설명은 ⓘ 툴팁. 표가 더 많이 보이도록 줄 높이·여백을 줄인다 ── */
+.mrppv-top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin: 0 0 8px; }
+.mrppv-title { font-size: 15px; font-weight: 700; color: var(--ames-tx-e5edf7); white-space: nowrap; margin-right: 4px; }
+html[data-theme="light"] .mrppv-title { color: inherit; }
+.mrppv-range { display: inline-flex; align-items: center; gap: 4px; }
+.mrppv-top-r { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.mrppv-asof { font-size: 12px; color: var(--ames-text-dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mrppv-info { display: inline-flex; align-items: center; color: var(--ames-text-dim); cursor: help; }
+.mrppv-info .rzi { font-size: 18px; }
+.mrppv-info:hover { color: var(--ames-tx-blue-300); }
+.mrppv-bar { margin: 0 0 6px; gap: 6px 10px; }
+.mrppv-bar-lb { cursor: help; }
+.mrppv-tgl { height: 26px; padding: 0 9px; }
+.mrppv-order { padding: 6px 10px; margin: 0 0 6px; align-items: center; gap: 6px 12px; }
+.mrppv-order .po-fields { align-items: center; gap: 8px; }
+.mrppv-order .po-date { gap: 3px; }
+.mrppv-order .po-date .po-lb { margin-right: 2px; font-size: 12px; }
+.mrppv-order .po-warn.bad { color: var(--ames-tx-red-300); border-color: color-mix(in srgb, var(--ames-tx-red-300) 50%, transparent); background: color-mix(in srgb, var(--ames-tx-red-300) 12%, transparent); }
+/* 표 줄 — 11px → 7px, 머리글 10px → 7px */
+.mrppv th, .mrppv td { padding: 7px 10px; }
+.mrppv thead th { padding: 7px 10px; }
+.mrppv td.mrppv-vd, .mrppv td.fix-o1, .mrppv td.fix-o2 { padding-top: 3px; padding-bottom: 3px; }
+.mrppv-in, .mrppv-sel, .mrppv-link { height: 28px; }
+/* 최소 주문수량 칸·미만 입력 */
+.mrppv td.fix-o0 { color: var(--ames-tx-amber-300); font-variant-numeric: tabular-nums; }
+.mrppv td.fix-o0.dim { color: var(--ames-text-dim); }
+.mrppv-in.low { border-color: var(--ames-tx-red-300) !important; color: var(--ames-tx-red-300); background: color-mix(in srgb, var(--ames-tx-red-300) 10%, transparent); }

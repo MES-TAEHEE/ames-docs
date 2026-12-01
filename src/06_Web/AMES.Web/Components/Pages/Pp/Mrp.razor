@@ -24,8 +24,7 @@
     <button type="button" class="ames-tab @(_viewMode == "items" ? "on" : "")" @onclick='() => _viewMode = "items"'>@L["PP.Mrp.View.Items"]</button>
     <button type="button" class="ames-tab @(_viewMode == "pivot" ? "on" : "")" @onclick='() => _viewMode = "pivot"'>@L["PP.Mrp.View.PeriodCols"] (Jin)</button>
     <button type="button" class="ames-tab @(_viewMode == "order" ? "on" : "")" @onclick='() => _viewMode = "order"'>@L["PP.Mrp.View.PeriodOrder"] (Jin)</button>
-    @* 비교용(11-29) — Young 의 SCM 구매계획(SCM-001 「신규 발주」 팝업)을 같은 화면에서 탭으로 연다. 결정 뒤 정리 *@
-    <button type="button" class="ames-tab @(_viewMode == "young" ? "on" : "")" @onclick="OpenYoungPlan">@L["SCM.Plan.Title"] (Young)</button>
+    @* 「공급계획 기준 구매발주 (Young)」 비교 탭은 11-30 사용자 요청으로 뺐다 — 그 기능은 SCM-001 발주 관리에서 쓴다 *@
     @* 작업 결과 알림 — 탭 줄 오른쪽 끝(화면 구조를 밀지 않는다, 11-30). 기간별 탭의 알림도 여기로 받는다 *@
     <div class="ames-tabstrip-end">
         @if (!string.IsNullOrEmpty(_msg))
@@ -43,18 +42,6 @@
 else if (_viewMode == "order")
 {
     <MrpTimelinePivotPanel OrderMode="true" Notify="PanelMsg" />
-}
-else if (_viewMode == "young")
-{
-    <div class="ames-card ames-card-fill">
-        <div class="ames-card-h">▼ @L["SCM.Plan.Title"] (Young)</div>
-        <div class="dim" style="padding:8px 0;">SCM-001 발주 관리 「신규 발주」의 구매계획 화면을 그대로 띄웁니다. 여기서 저장하면 실제로 발주가 만들어집니다.</div>
-        <div><RadzenButton Text="@($"{L["SCM.Plan.Title"]} (Young)")" Icon="open_in_new" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" class="ames-rz-btn" Click="() => _showYoung = true" /></div>
-    </div>
-    @if (_showYoung)
-    {
-        <PurchasePlanEditor TitleSuffix=" (Young)" Created="YoungPlanCreated" Closed="() => _showYoung = false" Manual="() => _showYoung = false" />
-    }
 }
 else
 {
@@ -136,13 +123,13 @@ else
                 </Template>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="PpRepository.MrpMaterialRow" MinWidth="120px" Property="Required" Title="@L["PP.Mrp.Col.Required"].Value" TextAlign="TextAlign.Right" Width="120px">
-                <Template Context="r">@Q(r.Required, r.Uom) <span class="dim">@UomFmt.Sym(r.Uom)</span></Template>
+                <Template Context="r">@QO(r.ItemNo, r.Required, r.Uom) <span class="dim">@UomFmt.Sym(UomFmt.OperUnit(r.ItemNo, r.Uom))</span></Template>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="PpRepository.MrpMaterialRow" MinWidth="130px" Property="Stock" Title="@L["PP.Mrp.Col.Stock"].Value" TextAlign="TextAlign.Right" Width="130px">
-                <Template Context="r">@Q(r.Stock, r.Uom)</Template>
+                <Template Context="r">@QO(r.ItemNo, r.Stock, r.Uom)</Template>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="PpRepository.MrpMaterialRow" MinWidth="110px" Property="OnOrder" Title="@L["PP.Mrp.Col.OnOrder"].Value" TextAlign="TextAlign.Right" Width="110px">
-                <Template Context="r">@(r.OnOrder == 0 ? "—" : Q(r.OnOrder, r.Uom))</Template>
+                <Template Context="r">@(r.OnOrder == 0 ? "—" : QO(r.ItemNo, r.OnOrder, r.Uom))</Template>
             </RadzenDataGridColumn>
             @* 발주중 내역(11-27) — 발주중 = 미입고 + PR 요청. 11-27 전 실행은 내역이 없어 「—」 *@
             <RadzenDataGridColumn TItem="PpRepository.MrpMaterialRow" MinWidth="100px" Title="@L["PP.Mrp.Col.PoOrder"].Value" TextAlign="TextAlign.Right" Width="100px" Sortable="false">
@@ -161,9 +148,9 @@ else
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="PpRepository.MrpMaterialRow" MinWidth="190px" Property="Shortage" Title="@L["PP.Mrp.Col.Shortage"].Value" TextAlign="TextAlign.Right" Width="190px">
                 <Template Context="r">
-                    @if (r.Shortage > 0) { <span class="mrp-neg">−@Q(r.Shortage, r.Uom) @UomFmt.Sym(r.Uom)</span> }
+                    @if (r.Shortage > 0) { <span class="mrp-neg">−@QO(r.ItemNo, r.Shortage, r.Uom) @UomFmt.Sym(UomFmt.OperUnit(r.ItemNo, r.Uom))</span> }
                     else if (r.Shortage == 0) { <span class="dim" style="font-weight:700;">±0</span> }
-                    else { <span class="mrp-pos">+@Q(-r.Shortage, r.Uom) @UomFmt.Sym(r.Uom)</span> }
+                    else { <span class="mrp-pos">+@QO(r.ItemNo, -r.Shortage, r.Uom) @UomFmt.Sym(UomFmt.OperUnit(r.ItemNo, r.Uom))</span> }
                 </Template>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="PpRepository.MrpMaterialRow" MinWidth="70px" Property="LeadTimeDays" Title="@L["PP.Mrp.Col.LeadTime"].Value" TextAlign="TextAlign.Center" Width="70px">
@@ -206,9 +193,9 @@ else
         <div class="ames-modal ames-modal-wide" @onmousedown:stopPropagation @onclick:stopPropagation>
             <div class="ames-modal-h">@L["PP.Mrp.Col.Material"] <span class="code" style="font-weight:400;font-size:.9em;">@_sel.ItemNo</span> <span class="dim" style="font-weight:400;font-size:.9em;">@_sel.ItemName</span></div>
             <div class="mrp-dgrid">
-                <div class="mrp-dt"><div class="mrp-dl">@L["PP.Mrp.Detail.Required"]</div><div class="mrp-dv">@Q(_sel.Required, _sel.Uom) @UomFmt.Sym(_sel.Uom)</div></div>
-                <div class="mrp-dt"><div class="mrp-dl">@L["PP.Mrp.Detail.Available"]</div><div class="mrp-dv">@Q(_sel.Stock + _sel.OnOrder, _sel.Uom) @UomFmt.Sym(_sel.Uom)</div></div>
-                <div class="mrp-dt"><div class="mrp-dl">@L["PP.Mrp.Col.Shortage"]</div><div class="mrp-dv @(_sel.Shortage > 0 ? "neg" : "pos")">@Signed(-_sel.Shortage, _sel.Uom) @UomFmt.Sym(_sel.Uom)</div></div>
+                <div class="mrp-dt"><div class="mrp-dl">@L["PP.Mrp.Detail.Required"]</div><div class="mrp-dv">@QO(_sel.ItemNo, _sel.Required, _sel.Uom) @UomFmt.Sym(UomFmt.OperUnit(_sel.ItemNo, _sel.Uom))</div></div>
+                <div class="mrp-dt"><div class="mrp-dl">@L["PP.Mrp.Detail.Available"]</div><div class="mrp-dv">@QO(_sel.ItemNo, _sel.Stock + _sel.OnOrder, _sel.Uom) @UomFmt.Sym(UomFmt.OperUnit(_sel.ItemNo, _sel.Uom))</div></div>
+                <div class="mrp-dt"><div class="mrp-dl">@L["PP.Mrp.Col.Shortage"]</div><div class="mrp-dv @(_sel.Shortage > 0 ? "neg" : "pos")">@SignedO(_sel.ItemNo, -_sel.Shortage, _sel.Uom) @UomFmt.Sym(UomFmt.OperUnit(_sel.ItemNo, _sel.Uom))</div></div>
                 <div class="mrp-dt"><div class="mrp-dl">@L["PP.Mrp.Detail.LeadTime"]</div><div class="mrp-dv">@(_sel.LeadTimeDays is { } lt ? string.Format(L["PP.Mrp.Unit.Days"].Value, lt) : "—")</div></div>
             </div>
             <div class="mrp-dsub">@L["PP.Mrp.Detail.Wos"]</div>
@@ -222,7 +209,7 @@ else
             }
             @if (_sel.IsShort)
             {
-                <div class="mrp-hint neg">⚠ @string.Format(L["PP.Mrp.Detail.HintShort"].Value, Q(_sel.Shortage, _sel.Uom), _sel.Uom, _sel.OrderDue?.ToString(DateFmt.Date) ?? "—", _sel.LeadTimeDays?.ToString() ?? "—")</div>
+                <div class="mrp-hint neg">⚠ @string.Format(L["PP.Mrp.Detail.HintShort"].Value, QO(_sel.ItemNo, _sel.Shortage, _sel.Uom), UomFmt.Sym(UomFmt.OperUnit(_sel.ItemNo, _sel.Uom)), _sel.OrderDue?.ToString(DateFmt.Date) ?? "—", _sel.LeadTimeDays?.ToString() ?? "—")</div>
             }
             else if (_sel.PrId is not null)
             {
@@ -232,10 +219,10 @@ else
             @if (_sel.OnOrderBreak is { } bk)
             {
                 <div class="mrp-dgrid" style="margin-top:10px;">
-                    <div class="mrp-dt"><div class="mrp-dl">@L["PP.Mrp.Col.PoOrder"]</div><div class="mrp-dv">@Q(bk.PoOrder, _sel.Uom)</div></div>
-                    <div class="mrp-dt"><div class="mrp-dl">@L["PP.Mrp.Col.PoReceived"]</div><div class="mrp-dv pos">@Q(bk.PoReceived, _sel.Uom)</div></div>
-                    <div class="mrp-dt"><div class="mrp-dl">@L["PP.Mrp.Col.PoOpen"]</div><div class="mrp-dv">@Q(bk.PoOpen, _sel.Uom)</div></div>
-                    <div class="mrp-dt"><div class="mrp-dl">@L["PP.Mrp.Col.PrOpen"]</div><div class="mrp-dv">@Q(bk.PrOpen, _sel.Uom)</div></div>
+                    <div class="mrp-dt"><div class="mrp-dl">@L["PP.Mrp.Col.PoOrder"]</div><div class="mrp-dv">@QO(_sel.ItemNo, bk.PoOrder, _sel.Uom)</div></div>
+                    <div class="mrp-dt"><div class="mrp-dl">@L["PP.Mrp.Col.PoReceived"]</div><div class="mrp-dv pos">@QO(_sel.ItemNo, bk.PoReceived, _sel.Uom)</div></div>
+                    <div class="mrp-dt"><div class="mrp-dl">@L["PP.Mrp.Col.PoOpen"]</div><div class="mrp-dv">@QO(_sel.ItemNo, bk.PoOpen, _sel.Uom)</div></div>
+                    <div class="mrp-dt"><div class="mrp-dl">@L["PP.Mrp.Col.PrOpen"]</div><div class="mrp-dv">@QO(_sel.ItemNo, bk.PrOpen, _sel.Uom)</div></div>
                 </div>
             }
 
@@ -496,11 +483,6 @@ else
     List<PpRepository.MrpPoLine> _selPos = new();
     List<PpRepository.MrpReceipt> _selRcv = new();
     string _viewMode = "items";
-    bool _showYoung;
-
-    void OpenYoungPlan() { _viewMode = "young"; _showYoung = true; }
-
-    void YoungPlanCreated(string number) { _showYoung = false; ShowMsg($"PO {number}", false); }
 
     void OpenDetail(PpRepository.MrpMaterialRow r)
     {
@@ -516,7 +498,7 @@ else
     }
 
     string BreakQ(PpRepository.MrpMaterialRow r, Func<PpRepository.MrpOnOrderBreak, decimal> pick)
-        => r.OnOrderBreak is { } b ? (pick(b) is var v && v == 0 ? "—" : Q(v, r.Uom)) : "—";
+        => r.OnOrderBreak is { } b ? (pick(b) is var v && v == 0 ? "—" : QO(r.ItemNo, v, r.Uom)) : "—";
 
     // PP-006 과 같은 상태 색
     static string PrStCls(string? s) => AMES.Data.Services.PrStatusRules.Normalize(s) switch
@@ -625,6 +607,9 @@ else
     // 자재 수량은 그 자재의 단위 자릿수로, 단위가 섞이거나 모르는 값(WO 수량·선택 합계)은 단위 없이 필요한 자릿수만
     string Q(decimal v, string? uom = null) => UomFmt.Qty(v, uom);
     string Signed(decimal v, string? uom) => v > 0 ? "+" + Q(v, uom) : v < 0 ? "−" + Q(-v, uom) : "±0";
+    // 운영용 UOM(12-01) — 자재 수량은 품목의 운영 단위(예: G → KG)로, 소수는 있을 때만. 일괄 구매요청 팝업은 기본 단위 그대로
+    string QO(string item, decimal v, string? uom) => UomFormat.Plain(UomFmt.OperQty(item, v, uom));
+    string SignedO(string item, decimal v, string? uom) => v > 0 ? "+" + QO(item, v, uom) : v < 0 ? "−" + QO(item, -v, uom) : "±0";
 
     string StText(PpRepository.MrpMaterialRow r) =>
         r.PrId is not null ? L["PP.Mrp.St.Pr"] : r.Shortage > 0 ? L["PP.Mrp.St.Short"] : r.Shortage == 0 ? L["PP.Mrp.St.Balanced"] : L["PP.Mrp.St.Ok"];

@@ -1,5 +1,6 @@
 using AMES.Contracts.Formatting;
 using AMES.Data.Repositories;
+using AMES.Data.Services;
 
 namespace AMES.Web.Services;
 
@@ -14,6 +15,8 @@ public sealed class UomFormat(MasterDataRepository md, ILogger<UomFormat> logger
     readonly object _gate = new();
     UomPrecisionMap? _map;
     Dictionary<string, string> _symbols = new(StringComparer.OrdinalIgnoreCase);
+    UomConversion _conversion = new([]);
+    Dictionary<string, string> _itemOper = new(StringComparer.OrdinalIgnoreCase);
     DateTime _loadedAt;
 
     UomPrecisionMap Map()
@@ -29,6 +32,9 @@ public sealed class UomFormat(MasterDataRepository md, ILogger<UomFormat> logger
                 _symbols = rows.Where(u => !string.IsNullOrWhiteSpace(u.Symbol))
                                .GroupBy(u => u.UOMCode.Trim(), StringComparer.OrdinalIgnoreCase)
                                .ToDictionary(g => g.Key, g => g.First().Symbol!.Trim(), StringComparer.OrdinalIgnoreCase);
+                _conversion = new UomConversion(rows);
+                try { _itemOper = md.ListItemOperUoms(); }
+                catch (Exception ex) { logger.LogWarning(ex, "Item operational UOM load failed"); }   // OperUOM 컬럼 전(마이그레이션 전)이면 기본 단위 그대로
                 _map = new UomPrecisionMap(rows
                     .Where(u => u.DecimalPrec is not null)
                     .Select(u => KeyValuePair.Create(u.UOMCode, u.DecimalPrec!.Value)));
@@ -44,6 +50,43 @@ public sealed class UomFormat(MasterDataRepository md, ILogger<UomFormat> logger
     }
 
     public void Invalidate() { lock (_gate) { _map = null; } }
+
+    /// <summary>단위 환산(MD_Uom 기준 단위·계수, 11-30) — 같은 5분 캐시. 운영용 UOM 표시·입력에 쓴다.</summary>
+    public UomConversion Conversion { get { Map(); return _conversion; } }
+
+    /// <summary>
+    /// 품목의 운영 단위(11-30) — 품목에 운영용 UOM 이 있고 저장 단위(unit)와 호환되면 그 단위, 아니면 저장 단위 그대로.
+    /// SCM 화면이 저장값(기본 UOM = SAP 단위)을 운영 단위로 보일 때 쓴다. 품목 저장 직후엔 <see cref="Invalidate"/>.
+    /// </summary>
+    public string OperUnit(string? item, string? unit)
+    {
+        Map();
+        if (string.IsNullOrWhiteSpace(item) || string.IsNullOrWhiteSpace(unit)) return unit ?? "";
+        return _itemOper.TryGetValue(item.Trim(), out var oper) && _conversion.CanConvert(unit, oper) ? oper : unit;
+    }
+
+    /// <summary>운영 단위 수량 = 저장 수량 × 이 값(운영 단위가 같으면 1).</summary>
+    public decimal OperFactor(string? item, string? unit)
+    {
+        var oper = OperUnit(item, unit);
+        return string.Equals(oper, unit, StringComparison.OrdinalIgnoreCase) ? 1m : _conversion.Factor(unit!, oper);
+    }
+
+    /// <summary>저장값을 운영 단위로 — 수량.</summary>
+    public decimal OperQty(string? item, decimal qty, string? unit) => qty * OperFactor(item, unit);
+
+    /// <summary>저장값을 운영 단위로 — 단위당 가격(수량과 반대로 나눈다).</summary>
+    public decimal OperPrice(string? item, decimal price, string? unit) => price / OperFactor(item, unit);
+
+    /// <summary>"수량 기호" 를 운영 단위로.</summary>
+    public string OperQtyUnit(string? item, decimal qty, string? unit)
+    {
+        var oper = OperUnit(item, unit);
+        return QtyUnit(OperQty(item, qty, unit), oper);
+    }
+
+    /// <summary>단위 없이 숫자만 — 천 단위 구분, 소수는 있을 때만(최대 3자리). 단위는 따로 「단위」 열에 보일 때(12-01).</summary>
+    public static string Plain(decimal value) => decimal.Round(value, 3).ToString("#,##0.###", System.Globalization.CultureInfo.InvariantCulture);
 
     public int? Digits(string? unit) => Map().Digits(unit);
 

@@ -62,7 +62,7 @@
                                 </Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="Shortage" Title='@L["SCM.Plan.ShortageQty"]' Width="120px" MinWidth="105px" TextAlign="TextAlign.Right"><HeaderTemplate><span title='@L["SCM.Plan.ShortageHelp"]'>@L["SCM.Plan.ShortageQty"]</span></HeaderTemplate><Template Context="r"><span class="@(r.Shortage>0?"purchase-plan-shortage":"")">@r.QuantityText(r.Shortage)</span></Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="Minimum" Title='@L["SCM.Plan.MinimumQty"]' Width="125px" MinWidth="110px" TextAlign="TextAlign.Right"><Template Context="r">
-                                    <RadzenNumeric @key='@($"Minimum-{r.ItemNo}")' TValue="decimal" Value="@(r.WholeQuantity?decimal.Truncate(r.Minimum):r.Minimum)" Change="@(v=>SaveMinimum(r,v))" Min="0" Max="999999999.999m" Step="0.001" Format="@r.QuantityFormat" Disabled="@(_busy||_loading)" aria-label='@($"{L["SCM.Plan.MinimumQty"]} {r.ItemNo}")' InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" />
+                                    <RadzenNumeric @key='@($"Minimum-{r.ItemNo}")' TValue="decimal" Value="@(r.WholeQuantity?decimal.Truncate(r.Minimum):r.Minimum)" Change="@(v=>SaveMinimum(r,v))" Min="0" Max="999999999.999m" Step="0.001" Format="@r.QuantityFormat" Disabled="@(_busy||_loading||_savingMinimum)" aria-label='@($"{L["SCM.Plan.MinimumQty"]} {r.ItemNo}")' InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" />
                                 </Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Title='@L["SCM.Plan.OrderQty"]' Width="125px" MinWidth="110px" TextAlign="TextAlign.Right"><Template Context="r">
                                     @if(r.Data.Purchasable)
@@ -102,7 +102,7 @@
     RadzenDataGrid<MaterialLine>? _materialGrid;
     List<MaterialLine> _visibleLines=[];
     HashSet<string> _linkedItems=new(StringComparer.OrdinalIgnoreCase);
-    bool _loading=true,_busy,_shortageOnly;
+    bool _loading=true,_busy,_shortageOnly,_savingMinimum;
     string _customer="",_vendor="",_search="",_error="",_actor="",_destination="EOS · WH-01";
     DateTime _due=DbClock.Today.AddDays(7);
     ScmRepository.PurchasePlan? _plan;
@@ -151,7 +151,8 @@
         _loading=true;_error="";
         try
         {
-            var data=await Task.Run(()=>(Plan:Scm.GetPurchasePlan(DbClock.Today,_customer),Vendors:MD.ListVendors(),Links:Scm.ListItemVendors(),Customers:MD.ListCustomers()));
+            var data=await Task.Run(()=>(Plan:Scm.GetPurchasePlan(DbClock.Today,_customer),Vendors:MD.ListVendors(),Links:Scm.ListItemVendors(),Customers:MD.ListCustomers(),
+                OperUoms:MD.ListItems().Where(i=>!string.IsNullOrWhiteSpace(i.OperUOM)).ToDictionary(i=>i.ItemNo,i=>i.OperUOM!,StringComparer.OrdinalIgnoreCase)));
             _plan=data.Plan;
             _customers=[new("",L["SCM.Plan.AllCustomers"]),.._plan.Customers.Select(id=>
             {
@@ -163,10 +164,15 @@
             _links=data.Links.Where(l=>l.VendorActive).ToLookup(l=>l.VendorID,l=>l.ItemNo,StringComparer.OrdinalIgnoreCase);
             var previous=_lines.ToDictionary(r=>r.ItemNo,StringComparer.OrdinalIgnoreCase);
             var through=_plan.Products.Select(p=>p.Through).DefaultIfEmpty(_plan.From.AddDays(20)).Max();
-            _lines=_plan.Materials.Select(m=>
+            _lines=_plan.Materials.Select(baseMaterial=>
             {
+                // 운영용 UOM(11-30) — 품목에 정해 두면 그 단위로 환산해 보이고 입력받는다(저장은 기본 UOM = SAP 단위)
+                var oper=UomFmt.Conversion.Operational(baseMaterial.Unit,data.OperUoms.GetValueOrDefault(baseMaterial.ItemNo));
+                var m=ToOperational(baseMaterial,oper);
                 var row=new MaterialLine(m,RoundQty(Math.Max(0,m.ShortageQty),m.Unit,m.IsResin&&string.Equals(m.Unit,"KG",StringComparison.OrdinalIgnoreCase)))
                 {
+                    Base=baseMaterial,
+                    Factor=string.Equals(m.Unit,baseMaterial.Unit,StringComparison.OrdinalIgnoreCase)?1:UomFmt.Conversion.Factor(baseMaterial.Unit,m.Unit),
                     Coverage=PurchasePlanCalculator.Coverage(m.Daily,_plan.From,through).ToDictionary(d=>d.Date)
                 };
                 if(preserveQuantities && previous.TryGetValue(m.ItemNo,out var old)){row.Quantity=old.Quantity;row.Price=old.Price;}
@@ -186,18 +192,21 @@
     async Task Close(){if(!_busy)await Closed.InvokeAsync();}
     async Task SaveMinimum(MaterialLine row,decimal minimum)
     {
-        if(_busy||_loading||minimum==row.Minimum)return;
-        _busy=true;_error="";
+        if(_busy||_loading||_savingMinimum||minimum==row.Minimum)return;
+        // 화면 전체를 잠그거나 다시 불러오지 않는다 — 최소 발주는 표시·경고에만 쓰여 그 줄만 고치면 된다(전체 재조회는 표가 깜빡인다, 12-01)
+        _savingMinimum=true;_error="";
         try
         {
             if(!await Permissions.RecheckEditAsync(Authentication,AccessHref)){_error=L["WH.Picking.Err.NoPermission"];return;}
-            var saved=await Task.Run(()=>MD.UpdateItemPoMinStock(row.ItemNo,minimum,row.Minimum,_actor));
+            var baseMinimum=row.ToBaseQty(minimum);
+            var saved=await Task.Run(()=>MD.UpdateItemPoMinStock(row.ItemNo,baseMinimum,row.Base.MinimumOrderQty,_actor));
             if(!saved){_error=L["SCM.Plan.SettingsChanged"];return;}
-            Audit.Updated("SCM-001","MD_Item",row.ItemNo,new{PoMinStock=row.Minimum},new{PoMinStock=minimum});
-            await Load(preserveQuantities:true);
+            Audit.Updated("SCM-001","MD_Item",row.ItemNo,new{PoMinStock=row.Base.MinimumOrderQty},new{PoMinStock=baseMinimum});
+            row.Base=row.Base with{MinimumOrderQty=baseMinimum};
+            row.Data=row.Data with{MinimumOrderQty=row.ToOperQty(baseMinimum)};
         }
         catch(Exception ex){Logger.LogError(ex,"Purchase minimum save failed");_error=L["SCM.Plan.SettingsSaveFailed"];}
-        finally{_busy=false;}
+        finally{_savingMinimum=false;}
     }
     async Task Save()
     {
@@ -209,32 +218,33 @@
             var selected=VendorLines.Where(r=>r.Data.Purchasable && r.Quantity>0).ToList();
             if(string.IsNullOrEmpty(_vendor)||selected.Count==0||string.IsNullOrWhiteSpace(_destination)||_due.Date<DbClock.Today)
             {_error=L["Scm.Text.CheckItemDestinationQuantityPriceAndDueDate"];return;}
-            var lines=selected.Select((r,i)=>new ScmRepository.PurchaseLine(i+1,r.ItemNo,r.ItemName,r.Data.Unit,r.Quantity!.Value,r.Price,0)).ToList();
+            var lines=selected.Select((r,i)=>r.ToBaseLine(i+1)).ToList();
             var order=new ScmRepository.PurchaseOrder("",_vendor,DbClock.Today,_due.Date,_destination,"Open","USD",lines);
             var warnings=await Task.Run(()=>Scm.GetPurchaseMinimumWarnings(lines));
-            var approvals=new Dictionary<string,decimal>(StringComparer.OrdinalIgnoreCase);
-            if(warnings.Count>0)
+            if(warnings.Count>0)   // 최소 주문수량 미만은 발주할 수 없다(12-01) — 최소 수량으로 올리거나 취소
             {
-                var choice=await Dialog.OpenAsync<PurchaseMinimumDialog>(L["SCM.Plan.MinimumTitle"],new(){{"Items",warnings}},new DialogOptions{Width="850px",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
+                var shown=warnings.Select(w=>selected.FirstOrDefault(r=>r.ItemNo==w.ItemNo) is {} r?w with{Quantity=r.ToOperQty(w.Quantity),Minimum=r.ToOperQty(w.Minimum)}:w).ToList();
+                var choice=await Dialog.OpenAsync<PurchaseMinimumDialog>(L["SCM.Plan.MinimumTitle"],new(){{"Items",shown}},new DialogOptions{Width="850px",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
                 if(choice is not string action)return;
-                if(action=="keep")foreach(var w in warnings)approvals[w.ItemNo]=w.Minimum;
-                else if(action=="minimum")
+                if(action=="minimum")
                 {
                     foreach(var w in warnings)
                     {
-                        var row=selected.First(r=>r.ItemNo==w.ItemNo);row.Quantity=RoundQty(w.Minimum,row.Data.Unit,row.WholeQuantity);
+                        var row=selected.First(r=>r.ItemNo==w.ItemNo);row.Quantity=RoundQty(row.ToOperQty(w.Minimum),row.Data.Unit,row.WholeQuantity);
                     }
-                    order=order with{Lines=selected.Select((r,i)=>new ScmRepository.PurchaseLine(i+1,r.ItemNo,r.ItemName,r.Data.Unit,r.Quantity!.Value,r.Price,0)).ToList()};
+                    order=order with{Lines=selected.Select((r,i)=>r.ToBaseLine(i+1)).ToList()};
                 }
                 else return;
             }
+            // 확인 창은 화면에서 넣은 운영 단위로 보이고, 저장은 기본 단위(order)로 한다
+            var shownOrder=order with{Lines=selected.Select((r,i)=>new ScmRepository.PurchaseLine(i+1,r.ItemNo,r.ItemName,r.Data.Unit,r.Quantity!.Value,r.Price,0)).ToList()};
             var confirmed=await Dialog.OpenAsync<PurchaseOrderConfirmDialog>(L["SCM.Plan.ConfirmTitle"],new()
             {
-                {"Order",order},{"VendorName",_vendors.FirstOrDefault(v=>v.VendorID==order.Vendor)?.VendorName??order.Vendor}
+                {"Order",shownOrder},{"VendorName",_vendors.FirstOrDefault(v=>v.VendorID==order.Vendor)?.VendorName??order.Vendor}
             },new DialogOptions{Width="min(1050px,95vw)",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
             if(confirmed is not true)return;
             if(!await Permissions.RecheckEditAsync(Authentication,AccessHref)){_error=L["WH.Picking.Err.NoPermission"];return;}
-            var number=await Task.Run(()=>Scm.SavePurchaseOrder(order,new Dictionary<int,string>(),_actor,approvals));
+            var number=await Task.Run(()=>Scm.SavePurchaseOrder(order,new Dictionary<int,string>(),_actor));
             Audit.Created("SCM-001","WH_PurchaseOrder",number,order with{Number=number});
             await Created.InvokeAsync(number);
         }
@@ -242,10 +252,42 @@
         catch(Exception ex){Logger.LogError(ex,"Supply-plan purchase order save failed");_error=L["Scm.Text.SaveFailedCheckQuantityPricePrecisionDestinationMappingsAnd"];}
         finally{_busy=false;}
     }
+    /// <summary>
+    /// 기본 UOM(SAP 단위) 계획 줄을 운영용 UOM 으로(11-30) — 수량은 곱하고 단위당 가격은 나눈다. 같은 단위면 그대로.
+    /// 입고 예정 PO 는 그 PO 단위가 운영 단위와 호환될 때만 바꾼다(아니면 원래 단위로 따로 보인다).
+    /// </summary>
+    ScmRepository.PurchasePlanMaterial ToOperational(ScmRepository.PurchasePlanMaterial m,string oper)
+    {
+        var conv=UomFmt.Conversion;
+        if(string.Equals(m.Unit,oper,StringComparison.OrdinalIgnoreCase)||!conv.CanConvert(m.Unit,oper))return m;
+        var f=conv.Factor(m.Unit,oper);
+        return m with
+        {
+            Unit=oper,RequiredQty=m.RequiredQty*f,StockQty=m.StockQty*f,ShortageQty=m.ShortageQty*f,MinimumOrderQty=m.MinimumOrderQty*f,
+            UnitCost=conv.ConvertPrice(m.UnitCost,m.Unit,oper),
+            Daily=m.Daily.Select(d=>d with{RequiredQty=d.RequiredQty*f}).ToList(),
+            RequirementSources=m.RequirementSources.Select(r=>r with{RequiredQty=r.RequiredQty*f}).ToList(),
+            IncomingOrders=m.IncomingOrders.Select(p=>
+            {
+                if(!conv.CanConvert(p.Unit,oper))return p;
+                var pf=conv.Factor(p.Unit,oper);
+                return p with{Unit=oper,Ordered=p.Ordered*pf,Received=p.Received*pf,ShippedRemaining=p.ShippedRemaining*pf};
+            }).ToList()
+        };
+    }
     public sealed record CustomerOption(string Id,string Name);
     public sealed class MaterialLine(ScmRepository.PurchasePlanMaterial data,decimal proposed)
     {
-        public ScmRepository.PurchasePlanMaterial Data {get;}=data;
+        public ScmRepository.PurchasePlanMaterial Data {get;set;}=data;
+        /// <summary>기본 UOM(SAP 단위) 그대로의 계획 줄 — 저장(PO·최소 발주)은 이 단위로.</summary>
+        public ScmRepository.PurchasePlanMaterial Base {get;set;}=data;
+        public decimal ToBaseQty(decimal operQty)=>Factor==1?operQty:decimal.Round(operQty/Factor,6);
+        public decimal ToOperQty(decimal baseQty)=>baseQty*Factor;
+        /// <summary>운영 단위 수량 = 기본 단위 수량 × 이 값(같은 단위면 1).</summary>
+        public decimal Factor {get;init;}=1;
+        /// <summary>PO 줄 — 운영 단위로 넣은 수량·단가를 기본 단위로 바꾼다(단가 소수 8자리).</summary>
+        public ScmRepository.PurchaseLine ToBaseLine(int id)=>new(id,ItemNo,ItemName,Base.Unit,ToBaseQty(Quantity!.Value),
+            Factor==1?Price:decimal.Round(Price*Factor,8),0);
         public Dictionary<DateTime,PurchasePlanCalculator.CoverageDay> Coverage {get;init;}=[];
         public bool WholeQuantity=>Data.IsResin&&string.Equals(Data.Unit,"KG",StringComparison.OrdinalIgnoreCase);
         public string QuantityFormat=>WholeQuantity?"#,##0":"#,##0.###";

@@ -33,33 +33,42 @@
 }
 
 <div class="ames-card ames-card-fill">
-    <div class="ames-card-h" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span style="white-space:nowrap;">▼ @(OrderMode ? L["PP.Mrp.View.PeriodOrder"] : L["PP.Mrp.View.PeriodCols"]) (Jin) · @Filtered.Count @L["Lbl.Items"]@(_view is not null && Filtered.Count < _view.Rows.Count ? $" / {L["Lbl.TotalOf"]} {_view.Rows.Count}" : "")</span>
-        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
-            <RadzenLabel Text="@L["PP.Mrp.Tl.From"]" />
+    @* 머리·조회 줄 — 12-01 정리: 제목·조회 조건·내보내기를 한 줄에, 보기 설정(+발주 조건)을 한 줄에. 설명 문구는 ⓘ 툴팁으로 *@
+    <div class="mrppv-top">
+        <span class="mrppv-title">@(OrderMode ? L["PP.Mrp.View.PeriodOrder"] : L["PP.Mrp.View.PeriodCols"])<span class="mrppv-count"> · @Filtered.Count.ToString("N0")@(_view is not null && Filtered.Count < _view.Rows.Count ? $" / {_view.Rows.Count:N0}" : "")</span></span>
+        <AmesSearchBox @bind-Value="_search" Search="ResetPage" Placeholder="@L["PP.Mrp.Ph.Search"]" />
+        <span class="mrppv-range">
             <RadzenDatePicker NavigationMode="DatePickerNavigationMode.DropDown" TValue="DateTime" @bind-Value="_from" DateFormat="@DateFmt.Date"
-                              InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px" Disabled="@_busy" />
-            <RadzenLabel Text="@L["PP.Mrp.Tl.To"]" />
+                              InputSize="InputSize.Small" class="ames-rz-input" Style="width:125px" Disabled="@_busy" title="@L["PP.Mrp.Tl.From"]" />
+            <span class="dim">~</span>
             <RadzenDatePicker NavigationMode="DatePickerNavigationMode.DropDown" TValue="DateTime" @bind-Value="_to" DateFormat="@DateFmt.Date"
-                              InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px" Disabled="@_busy" />
-            <RadzenButton Text="@L["Btn.Search"].Value" Icon="search" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" class="ames-rz-btn" Click="Load" Disabled="@_busy" />
-            <RadzenLabel Text="@L["PP.Mrp.Scope"]" />
-            <RadzenDropDown @bind-Value="_scope" @bind-Value:after="ResetPage" Data="@ScopeOptions" TextProperty="Text" ValueProperty="Value"
-                            InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px" />
-            <RadzenLabel Text="@L["Col.CarType"]" />
-            <RadzenDropDown TValue="string" @bind-Value="_car" @bind-Value:after="ResetPage" Data="@CarOptions" AllowClear="true"
-                            AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Placeholder="@L["PP.Mrp.Pv.AllCars"]"
-                            InputSize="InputSize.Small" class="ames-rz-input" Style="width:140px" />
-            <RadzenTextBox @bind-Value="_search" @bind-Value:after="ResetPage" Placeholder="@L["PP.Mrp.Ph.Search"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:180px" />
-            <RadzenButton Text="@L["PP.Mrp.Btn.Export"].Value" Icon="download" ButtonStyle="ButtonStyle.Dark" Size="ButtonSize.Small" class="ames-rz-btn" Click="ExportXlsx" Disabled="@(_view is null)" />
-        </RadzenStack>
+                              InputSize="InputSize.Small" class="ames-rz-input" Style="width:125px" Disabled="@_busy" title="@L["PP.Mrp.Tl.To"]" />
+        </span>
+        <RadzenButton Text="@L["Btn.Search"].Value" Icon="search" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" class="ames-rz-btn" Click="Load" Disabled="@_busy" />
+        <RadzenDropDown @bind-Value="_scope" @bind-Value:after="ResetPage" Data="@ScopeOptions" TextProperty="Text" ValueProperty="Value" title="@L["PP.Mrp.Scope"]"
+                        InputSize="InputSize.Small" class="ames-rz-input" Style="width:120px" />
+        <RadzenDropDown TValue="string" @bind-Value="_car" @bind-Value:after="ResetPage" Data="@CarOptions" AllowClear="true" title="@L["Col.CarType"]"
+                        AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Placeholder="@L["PP.Mrp.Pv.AllCars"]"
+                        InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px" />
+        <span class="mrppv-top-r">
+            @if (_busy)
+            {
+                <span class="mrp-runbar"><span>@L["PP.Mrp.Running"]</span><RadzenProgressBar Mode="ProgressBarMode.Indeterminate" Value="100" ShowValue="false" Style="width:120px;height:6px;" /></span>
+            }
+            else if (_view is not null)
+            {
+                <span class="mrppv-asof">@L["PP.Mrp.Tl.AsOf"] @_view.AsOf.ToString(DateFmt.DateTime)</span>
+            }
+            <span class="mrppv-info" title="@L["PP.Mrp.Pv.Hint"]"><i class="rzi">info</i></span>
+            <RadzenButton Text="@L["PP.Mrp.Btn.Export"].Value" Icon="download" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" Click="ExportXlsx" Disabled="@(_view is null)" />
+        </span>
     </div>
 
-    @* 보기 막대 — 한 번에 펼치기(열 단위, 모든 품번 공통) · 보일 열 · 촘촘히 · 너비 초기화 *@
+    @* 보기 막대 — 한 번에 펼치기(열 단위, 모든 품번 공통) · 보일 열 · 빈 날짜 빼기. 묶음 이름은 아이콘 + 툴팁 *@
     <div class="mrppv-bar">
         <div class="mrppv-grp-b">
-            <span class="mrppv-bar-lb"><i class="rzi">unfold_more</i>@L["PP.Mrp.Tl.ExpandTo"]</span>
-            <div class="mrppv-seg" role="group">
+            <span class="mrppv-bar-lb" title="@L["PP.Mrp.Tl.ExpandTo"]"><i class="rzi">unfold_more</i></span>
+            <div class="mrppv-seg" role="group" aria-label="@L["PP.Mrp.Tl.ExpandTo"]">
                 <button type="button" class="mrppv-chip @(_depth == 1 ? "on" : "")" aria-pressed="@(_depth == 1)" @onclick="() => ExpandTo(1)"><i class="rzi">calendar_month</i>@L["PP.Mrp.Tl.Month"]</button>
                 <button type="button" class="mrppv-chip @(_depth == 2 ? "on" : "")" aria-pressed="@(_depth == 2)" @onclick="() => ExpandTo(2)"><i class="rzi">date_range</i>@L["PP.Mrp.Tl.Week"]</button>
                 <button type="button" class="mrppv-chip @(_depth == 3 ? "on" : "")" aria-pressed="@(_depth == 3)" @onclick="() => ExpandTo(3)"><i class="rzi">today</i>@L["PP.Mrp.Tl.Day"]</button>
@@ -67,8 +76,8 @@
         </div>
         <span class="mrppv-vsep"></span>
         <div class="mrppv-grp-b">
-            <span class="mrppv-bar-lb"><i class="rzi">view_column</i>@L["PP.Mrp.Pv.ShowCols"]</span>
-            <div class="mrppv-tgls" role="group">
+            <span class="mrppv-bar-lb" title="@L["PP.Mrp.Pv.ShowCols"]"><i class="rzi">view_column</i></span>
+            <div class="mrppv-tgls" role="group" aria-label="@L["PP.Mrp.Pv.ShowCols"]">
                 <label class="mrppv-tgl car @(_view_.Car ? "on" : "")">
                     <input type="checkbox" checked="@_view_.Car" @onchange='e => SetShow("car", e.Value is true)' /><span class="dot"></span>@L["Col.CarType"]
                 </label>
@@ -91,49 +100,32 @@
                 @if (_view_.HideEmpty && _hiddenCount > 0) { <span class="cnt">@_hiddenCount</span> }
             </label>
         </div>
-        @if (_busy)
-        {
-            <span class="mrp-runbar" style="flex:1;"><span>@L["PP.Mrp.Running"]</span><RadzenProgressBar Mode="ProgressBarMode.Indeterminate" Value="100" ShowValue="false" Style="flex:1;height:8px;" /></span>
-        }
-    </div>
-    <div class="dim" style="font-size:var(--ames-fs-hint);padding:0 0 6px;">
-        📅 @L["PP.Mrp.Pv.Hint"]
-        @if (_view is not null) { <span> · @L["PP.Mrp.Tl.AsOf"] @_view.AsOf.ToString(DateFmt.DateTime)</span> }
     </div>
 
     @if (OrderMode)
     {
-        @* 발주 — 수량이 든 줄을 줄마다 정한 공급사로 묶어 PO 를 공급사 수만큼 만든다 *@
+        @* 발주 — 수량이 든 줄을 줄마다 정한 공급사로 묶어 PO 를 공급사 수만큼 만든다. 12-01: 한 줄, 이름표는 입력칸 안(placeholder)·툴팁 *@
         var groups   = OrderGroups();
         var noVendor = OrderItems().Count(i => VendorOf(i) is null);
+        var belowMoq = OrderItems().Count(BelowMoq);
         <div class="mrppv-order">
             <div class="po-fields">
-                <div class="po-f">
-                    <span class="po-lb">@L["PP.Mrp.Po.VendorFilter"]</span>
-                    <RadzenDropDown TValue="string" @bind-Value="_vendor" @bind-Value:after="VendorChanged" Data="_vendors" TextProperty="VendorName" ValueProperty="VendorID"
-                                    AllowFiltering="true" AllowClear="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Placeholder="@L["PP.Mrp.Po.AllVendors"]"
-                                    Disabled="@_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:240px" />
-                </div>
-                <div class="po-f">
+                <RadzenDropDown TValue="string" @bind-Value="_vendor" @bind-Value:after="VendorChanged" Data="_vendors" TextProperty="VendorName" ValueProperty="VendorID"
+                                AllowFiltering="true" AllowClear="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Placeholder="@L["PP.Mrp.Po.AllVendors"]"
+                                title="@L["PP.Mrp.Po.VendorFilter"]" Disabled="@_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:200px" />
+                <div class="po-date" title="@L["Scm.Text.DueDate"]">
                     <span class="po-lb">@L["Scm.Text.DueDate"]</span>
-                    <div class="po-date">
-                        <button type="button" class="po-step" title="-1" @onclick="() => ShiftDue(-1)" disabled="@(_busy || !_canOrder || _due.Date <= DbClock.Today)">‹</button>
-                        <RadzenDatePicker TValue="DateTime" @bind-Value="_due" DateFormat="@DateFmt.Date" Min="DbClock.Today" Disabled="@(_busy || !_canOrder)" InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px" />
-                        <button type="button" class="po-step" title="+1" @onclick="() => ShiftDue(1)" disabled="@(_busy || !_canOrder)">›</button>
-                    </div>
+                    <button type="button" class="po-step" title="-1" @onclick="() => ShiftDue(-1)" disabled="@(_busy || !_canOrder || _due.Date <= DbClock.Today)">‹</button>
+                    <RadzenDatePicker TValue="DateTime" @bind-Value="_due" DateFormat="@DateFmt.Date" Min="DbClock.Today" Disabled="@(_busy || !_canOrder)" InputSize="InputSize.Small" class="ames-rz-input" Style="width:125px" />
+                    <button type="button" class="po-step" title="+1" @onclick="() => ShiftDue(1)" disabled="@(_busy || !_canOrder)">›</button>
                 </div>
-                <div class="po-f">
-                    <span class="po-lb">@L["Scm.Text.Destination"]</span>
-                    <RadzenTextBox @bind-Value="_destination" MaxLength="200" Disabled="@(_busy || !_canOrder)" InputSize="InputSize.Small" class="ames-rz-input" Style="width:160px" />
-                </div>
-                <div class="po-f">
-                    <span class="po-lb">@L["PP.Mrp.Po.AddItem"]</span>
-                    @* 표에 없는 원자재도 발주 — 사용 중인 MATERIAL·수량 단위 품목에서 검색해 고른다 *@
-                    <RadzenDropDown TValue="string" @bind-Value="_addPick" @bind-Value:after="AddExtra" Data="_addable" TextProperty="Text" ValueProperty="Value"
-                                    AllowFiltering="true" AllowVirtualization="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" FilterOperator="StringFilterOperator.Contains"
-                                    Placeholder="@L["PP.Mrp.Po.AddPick"]" Disabled="@(_busy || !_canOrder || _view is null)"
-                                    InputSize="InputSize.Small" class="ames-rz-input" Style="width:260px" />
-                </div>
+                <RadzenTextBox @bind-Value="_destination" MaxLength="200" Disabled="@(_busy || !_canOrder)" Placeholder="@L["Scm.Text.Destination"]" title="@L["Scm.Text.Destination"]"
+                               InputSize="InputSize.Small" class="ames-rz-input" Style="width:150px" />
+                @* 표에 없는 원자재도 발주 — 사용 중인 MATERIAL·수량 단위 품목에서 검색해 고른다 *@
+                <RadzenDropDown TValue="string" @bind-Value="_addPick" @bind-Value:after="AddExtra" Data="_addable" TextProperty="Text" ValueProperty="Value"
+                                AllowFiltering="true" AllowVirtualization="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" FilterOperator="StringFilterOperator.Contains"
+                                Placeholder="@($"+ {L["PP.Mrp.Po.AddItem"]}")" title="@L["PP.Mrp.Po.AddPick"]" Disabled="@(_busy || !_canOrder || _view is null)"
+                                InputSize="InputSize.Small" class="ames-rz-input" Style="width:220px" />
                 @if (_cutoff is { } cut)
                 {
                     <span class="po-chip">
@@ -144,6 +136,10 @@
                 }
             </div>
             <div class="po-act">
+                @if (belowMoq > 0)
+                {
+                    <span class="po-warn bad" title="@L["PP.Mrp.Po.BelowMoqTip"]"><i class="rzi">block</i>@string.Format(L["PP.Mrp.Po.BelowMoqRows"].Value, belowMoq)</span>
+                }
                 @if (noVendor > 0)
                 {
                     <span class="po-warn"><i class="rzi">info</i>@string.Format(L["PP.Mrp.Po.NoVendorRows"].Value, noVendor)</span>
@@ -155,12 +151,12 @@
                     <span class="po-sum-sep"></span>
                     <span class="po-sum-n">@groups.SelectMany(g => g.Lines).Sum(x => x.Quantity * x.Price).ToString("N2", CultureInfo.InvariantCulture)</span><span class="po-sum-u">USD</span>
                 </div>
+                <span class="mrppv-info" title="@(_canOrder ? L["PP.Mrp.Po.Hint"] : L["WH.Picking.Err.NoPermission"])"><i class="rzi">info</i></span>
                 <RadzenButton Text="@L["PP.Mrp.Po.Fill"].Value" Icon="auto_fix_high" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" Click="FillProposals" Disabled="@(_busy || !_canOrder || _view is null)" />
                 <RadzenButton Text="@L["Btn.Reset"].Value" Icon="restart_alt" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" Click="ResetOrder" Disabled="@_busy" />
                 <RadzenButton Text="@L["PP.Mrp.Po.Place"].Value" Icon="shopping_cart" ButtonStyle="ButtonStyle.Primary"
                               Size="ButtonSize.Small" class="ames-rz-btn" Click="PlaceOrder" Disabled="@(_busy || !_canOrder || groups.Count == 0)" />
             </div>
-            <div class="po-hint">@(_canOrder ? L["PP.Mrp.Po.Hint"] : L["WH.Picking.Err.NoPermission"])</div>
         </div>
     }
 
@@ -189,9 +185,12 @@
                             {
                                 <th class="mrppv-car fix-c" rowspan="@(depth + 1)">@L["Col.CarType"]<span class="mrppv-grip" data-k="car" title="@L["PP.Mrp.Pv.WidthTip"]"></span></th>
                             }
-                            <th class="mrppv-grp tot fix-k edge @(OrderMode ? "" : "lastfix")" colspan="@kinds.Count" rowspan="@depth" style="@TotLeft(0)">@L["PP.Mrp.Pv.Total"]<span class="mrppv-grip" data-k="num" data-span="@kinds.Count" title="@L["PP.Mrp.Pv.WidthTip"]"></span></th>
+                            @* 단위 열(12-01) — 운영용 UOM(예: KG). 숫자 칸에는 숫자만 *@
+                            <th class="mrppv-uom fix-u" rowspan="@(depth + 1)">@L["Col.Uom"]<span class="mrppv-grip" data-k="uom" title="@L["PP.Mrp.Pv.WidthTip"]"></span></th>
+                            <th class="mrppv-grp tot fix-k edge @(OrderMode ? "" : "lastfix")" colspan="@kinds.Count" rowspan="@depth" style="@TotLeft(0)">@L["PP.Mrp.Pv.Total"]<span class="mrppv-grip" data-k="@string.Join(' ', kinds.Select(TotKey))" title="@L["PP.Mrp.Pv.WidthTip"]"></span></th>
                             @if (OrderMode)
                             {
+                                <th class="mrppv-num po fix-o0" rowspan="@(depth + 1)" title="@L["PP.Mrp.Po.MoqTip"]">@L["SCM.Plan.Minimum"]<span class="mrppv-grip" data-k="om" title="@L["PP.Mrp.Pv.WidthTip"]"></span></th>
                                 <th class="mrppv-num po fix-o1" rowspan="@(depth + 1)">@L["PP.Mrp.Po.Qty"]<span class="mrppv-grip" data-k="oq" title="@L["PP.Mrp.Pv.WidthTip"]"></span></th>
                                 <th class="mrppv-num po fix-o2" rowspan="@(depth + 1)">@L["PP.Mrp.Po.Price"]<span class="mrppv-grip" data-k="op" title="@L["PP.Mrp.Pv.WidthTip"]"></span></th>
                                 <th class="mrppv-vd po fix-o3 edge lastfix" rowspan="@(depth + 1)">@L["PP.Mrp.Po.Vendor"]<span class="mrppv-grip" data-k="ov" title="@L["PP.Mrp.Pv.WidthTip"]"></span></th>
@@ -213,7 +212,7 @@
                                 }
                                 <span class="mrppv-period">@PeriodLabel(h.Node)</span>
                                 @* 기간 머리글을 끌면 그 안의 숫자 칸 수로 나눠 숫자 열 너비가 바뀐다 *@
-                                <span class="mrppv-grip" data-k="num" data-span="@(h.Leaves * kinds.Count)" title="@L["PP.Mrp.Pv.WidthTip"]"></span>
+                                <span class="mrppv-grip" data-c="@string.Join(' ', ColsUnder(leaves, h.Node, kinds))" title="@L["PP.Mrp.Pv.WidthTip"]"></span>
                             </th>
                         }
                     </tr>
@@ -223,7 +222,7 @@
                     {
                         var k = kinds[i]; var last = i == kinds.Count - 1;
                         <th class="mrppv-num tot fix-k @(last ? "edge" : "") @(last && !OrderMode ? "lastfix" : "")" style="@TotLeft(i)" title="@KindTip(k)">
-                            <span class="kd @KindCls(k)">@KindLabel(k)</span><span class="mrppv-grip" data-k="num" title="@L["PP.Mrp.Pv.WidthTip"]"></span>
+                            <span class="kd @KindCls(k)">@KindLabel(k)</span><span class="mrppv-grip" data-k="@TotKey(k)" title="@L["PP.Mrp.Pv.WidthTip"]"></span>
                         </th>
                     }
                     @foreach (var c in leaves)
@@ -232,8 +231,9 @@
                         @for (var i = 0; i < kinds.Count; i++)
                         {
                             var k = kinds[i];
-                            <th class="mrppv-num @hc @(i == kinds.Count - 1 ? "edge" : "")" title="@KindTip(k)">
-                                <span class="kd @KindCls(k)">@KindLabel(k)</span><span class="mrppv-grip" data-k="num" title="@L["PP.Mrp.Pv.WidthTip"]"></span>
+                            var cid = ColId(c, k);
+                            <th class="mrppv-num @hc @(i == kinds.Count - 1 ? "edge" : "")" title="@KindTip(k)" data-c="@cid" style="@ColW(cid)">
+                                <span class="kd @KindCls(k)">@KindLabel(k)</span><span class="mrppv-grip" data-c="@cid" title="@L["PP.Mrp.Pv.WidthTip"]"></span>
                             </th>
                         }
                     }
@@ -250,7 +250,7 @@
                         var ex = rowItem;
                         <td class="mrppv-item fix" title="@L["PP.Mrp.Po.ExtraTip"]">
                             <span class="mrppv-add">@L["PP.Mrp.Po.Added"]</span>
-                            <span class="code" data-item="@ex">@ex</span> <span class="dim">@UomFmt.Sym(uom)</span>
+                            <span class="code" data-item="@ex">@ex</span>
                             <button type="button" class="mrppv-rm" disabled="@_busy" title="@L["PP.Mrp.Po.RemoveExtra"]" @onclick="() => RemoveExtra(ex)">✕</button>
                             @if (_items.GetValueOrDefault(ex)?.ItemName is { Length: > 0 } nm) { <div class="dim mrppv-name">@nm</div> }
                         </td>
@@ -258,7 +258,7 @@
                     else
                     {
                         <td class="mrppv-item fix">
-                            <span class="code" data-item="@r.ItemNo">@r.ItemNo</span> <span class="dim">@UomFmt.Sym(r.Uom)</span>
+                            <span class="code" data-item="@r.ItemNo">@r.ItemNo</span>
                             @if (!string.IsNullOrEmpty(r.ItemName)) { <div class="dim mrppv-name">@r.ItemName</div> }
                             @if (r.Data.FirstShortStart is { } fs) { <div class="mrp-neg mrppv-name">⚠ @string.Format(L["PP.Mrp.Tl.ShortFrom"].Value, fs.ToString(DateFmt.Date))</div> }
                         </td>
@@ -267,24 +267,28 @@
                     {
                         <td class="mrppv-car fix-c">@if (CarOf(rowItem) is { Length: > 0 } car) { <span class="mrppv-cartag" title="@car">@car</span> }</td>
                     }
+                    <td class="mrppv-uom fix-u">@UomFmt.Sym(OU(rowItem, uom))</td>
                     @for (var i = 0; i < kinds.Count; i++)
                     {
                         var k = kinds[i]; var last = i == kinds.Count - 1; var tn = r?.Tree;
                         <td class="mrppv-num tot fix-k @(last ? "edge" : "") @(last && !OrderMode ? "lastfix" : "") @(IsNeg(tn, k) ? "neg" : "")" style="@TotLeft(i)"
-                            title="@(tn is null ? null : Tip(tn, uom))">@Val(tn, k, uom)</td>
+                            title="@(tn is null ? null : Tip(tn, rowItem, uom))">@Val(tn, k, rowItem, uom)</td>
                     }
                     @if (OrderMode)
                     {
                         var item = rowItem;
                         var why  = NotOrderable(item);
-                        <td class="mrppv-num po fix-o1" title="@why">
-                            <input type="text" inputmode="decimal" class="mrppv-in @(_qty.GetValueOrDefault(item) is > 0 ? "has" : "")" disabled="@(why is not null || _busy)"
-                                   value="@QtyText(item, uom)" placeholder="@(why is null ? "0" : "")"
+                        var moq  = MoqOf(item);
+                        var low  = BelowMoq(item);
+                        <td class="mrppv-num po fix-o0 @(moq > 0 ? "" : "dim")">@(moq > 0 ? UomFormat.Plain(moq) : "—")</td>
+                        <td class="mrppv-num po fix-o1" title="@(why ?? (low ? string.Format(L["PP.Mrp.Po.BelowMoq"].Value, UomFormat.Plain(moq)) : null))">
+                            <input type="text" inputmode="decimal" class="mrppv-in @(_qty.GetValueOrDefault(item) is > 0 ? "has" : "") @(low ? "low" : "")" disabled="@(why is not null || _busy)"
+                                   value="@QtyText(item)" placeholder="@(why is null ? "0" : "")"
                                    @onchange="e => SetQty(item, e.Value)" />
                         </td>
                         <td class="mrppv-num po fix-o2">
                             <input type="text" inputmode="decimal" class="mrppv-in price" disabled="@(why is not null || _busy)"
-                                   value="@PriceOf(item).ToString("#,##0.####", CultureInfo.InvariantCulture)"
+                                   value="@PriceOf(item).ToString("#,##0.####", CultureInfo.InvariantCulture)" title="@($"/ {UomFmt.Sym(OU(item, uom))}")"
                                    @onchange="e => SetPrice(item, e.Value)" />
                         </td>
                         <td class="mrppv-vd fix-o3 edge">
@@ -359,11 +363,12 @@
                     {
                         var n = r is null ? null : MapOf(r).GetValueOrDefault(c.Key);
                         var cls = HeadCls(c.Node);
-                        var tip = n is null ? null : Tip(n, uom);
+                        var tip = n is null ? null : Tip(n, rowItem, uom);
                         @for (var i = 0; i < kinds.Count; i++)
                         {
                             var k = kinds[i];
-                            <td class="mrppv-num @cls @(i == kinds.Count - 1 ? "edge" : "") @(IsNeg(n, k) ? "neg" : "")" title="@tip">@Val(n, k, uom)</td>
+                            var cid = ColId(c, k);
+                            <td class="mrppv-num @cls @(i == kinds.Count - 1 ? "edge" : "") @(IsNeg(n, k) ? "neg" : "")" title="@tip" data-c="@cid" style="@ColW(cid)">@Val(n, k, rowItem, uom)</td>
                         }
                     }
                 </tr>
@@ -452,7 +457,8 @@
     enum Kind { Stock, Need, Short }
     static readonly Kind[] AllKinds = [Kind.Stock, Kind.Need, Kind.Short];
     const string ViewKey = "ames.pp005.pivot.view";
-    const int DefItemW = 220, DefCarW = 90, DefNumW = 86, DefOqW = 110, DefOpW = 90, DefOvW = 170;
+    const int DefUomW = 64;
+    const int DefItemW = 240, DefCarW = 96, DefNumW = 100, DefOmW = 100, DefOqW = 120, DefOpW = 100, DefOvW = 190;   // 11-30 본문 16px(Radzen 그리드와 같은 글자)에 맞춰 넓힘
 
     sealed class ViewPrefs
     {
@@ -464,6 +470,10 @@
         public int ItemW { get; set; } = DefItemW;
         public int CarW { get; set; } = DefCarW;
         public int NumW { get; set; } = DefNumW;
+        public int UomW { get; set; } = DefUomW;
+        /// <summary>칸별 너비(12-01) — t-stock·t-need·t-short(합계), c-시작-끝-종류(기간 칸). 없으면 NumW.</summary>
+        public Dictionary<string, int> Cols { get; set; } = new();
+        public int OmW { get; set; } = DefOmW;      // 최소 주문수량(12-01)
         public int OqW { get; set; } = DefOqW;      // 발주 수량
         public int OpW { get; set; } = DefOpW;      // 단가
         public int OvW { get; set; } = DefOvW;      // 공급사
@@ -479,18 +489,38 @@
     string KindLabel(Kind k) => k switch { Kind.Stock => L["PP.Mrp.Tl.Col.Stock"], Kind.Need => L["PP.Mrp.Tl.Col.Need"], _ => L["PP.Mrp.Tl.Col.Short"] };
     string KindTip(Kind k) => k switch { Kind.Stock => L["PP.Mrp.Tl.Tip.Stock"], Kind.Need => L["PP.Mrp.Tl.Tip.Need"], _ => L["PP.Mrp.Tl.Tip.Short"] };
 
-    string Val(MrpTimeline.PeriodNode? n, Kind k, string? uom) => n is null ? "" : k switch
+    string Val(MrpTimeline.PeriodNode? n, Kind k, string item, string? uom) => n is null ? "" : k switch
     {
-        Kind.Stock => Num(n.Opening, uom),
-        Kind.Need  => Num(n.Required, uom),
-        _          => Short(n, uom),
+        Kind.Stock => Num(n.Opening, item, uom),
+        Kind.Need  => Num(n.Required, item, uom),
+        _          => Short(n, item, uom),
     };
     static bool IsNeg(MrpTimeline.PeriodNode? n, Kind k) => k == Kind.Short && n is { IsShort: true };
 
-    /// <summary>고정 열 위치 — 너비는 CSS 변수라 머리글 경계를 끄는 동안(JS)에도 고정 열이 같이 움직인다.</summary>
-    string GridVars() => $"--pv-item:{_view_.ItemW}px;--pv-car:{(_view_.Car ? _view_.CarW : 0)}px;--pv-num:{_view_.NumW}px;--pv-kinds:{Kinds.Count};" +
-                         $"--pv-oq:{_view_.OqW}px;--pv-op:{_view_.OpW}px;--pv-ov:{_view_.OvW}px;";
-    static string TotLeft(int i) => $"left:calc(var(--pv-item) + var(--pv-car) + {i} * var(--pv-num));";
+    /// <summary>고정 열 위치 — 너비는 CSS 변수라 머리글 경계를 끄는 동안(JS)에도 고정 열이 같이 움직인다.
+    /// 12-01: 합계 칸은 종류마다(--pv-t-stock·need·short), 기간 칸은 칸마다(data-c) 너비를 따로 — 끈 칸만 바뀐다.</summary>
+    string GridVars()
+    {
+        var tot = string.Concat(AllKinds.Select(k => $"--pv-{TotKey(k)}:{Wid(TotKey(k))}px;"));
+        var ord = string.Concat(Kinds.Select(k => $" + var(--pv-{TotKey(k)})"));
+        return $"--pv-item:{_view_.ItemW}px;--pv-car:{(_view_.Car ? _view_.CarW : 0)}px;--pv-uom:{_view_.UomW}px;--pv-num:{_view_.NumW}px;--pv-kinds:{Kinds.Count};{tot}" +
+               $"--pv-ord:calc(var(--pv-item) + var(--pv-car) + var(--pv-uom){ord});" +
+               $"--pv-om:{_view_.OmW}px;--pv-oq:{_view_.OqW}px;--pv-op:{_view_.OpW}px;--pv-ov:{_view_.OvW}px;";
+    }
+    string TotLeft(int i)
+    {
+        var ks = Kinds; var k = ks[i];
+        var left = string.Concat(ks.Take(i).Select(x => $" + var(--pv-{TotKey(x)})"));
+        var w = $"var(--pv-{TotKey(k)})";
+        return $"left:calc(var(--pv-item) + var(--pv-car) + var(--pv-uom){left});width:{w};min-width:{w};max-width:{w};";
+    }
+    static string TotKey(Kind k) => "t-" + KindKey(k);
+    /// <summary>기간 칸 id — 기간(시작~끝)·종류. 저장된 너비를 찾고, 끄는 동안 JS 가 같은 id 칸만 바꾼다.</summary>
+    static string ColId(Col c, Kind k) => $"c-{c.Node.Start:yyyyMMdd}-{c.Node.End:yyyyMMdd}-{KindKey(k)}";
+    static IEnumerable<string> ColsUnder(List<Col> leaves, MrpTimeline.PeriodNode h, List<Kind> kinds)
+        => leaves.Where(c => c.Node.Start >= h.Start && c.Node.End <= h.End).SelectMany(c => kinds.Select(k => ColId(c, k)));
+    int Wid(string key) => _view_.Cols.TryGetValue(key, out var w) ? w : _view_.NumW;
+    string ColW(string id) { var w = Wid(id); return $"width:{w}px;min-width:{w}px;max-width:{w}px;"; }
 
     async Task SetShow(string key, bool on)
     {
@@ -506,23 +536,37 @@
         await SaveView();
     }
 
-    /// <summary>머리글 경계를 끌어 놓으면 JS 가 부른다 — kind = item·car·num·oq(발주 수량)·op(단가)·ov(공급사).</summary>
+    /// <summary>머리글 경계를 끌어 놓으면 JS 가 부른다 — 끈 칸들의 키와 새 너비(0 = 더블클릭, 기본 너비로).
+    /// 키 = item·car·uom·oq(발주 수량)·op(단가)·ov(공급사)·t-종류(합계 칸)·c-시작-끝-종류(기간 칸).</summary>
     [JSInvokable]
-    public async Task SetWidth(string kind, int px)
+    public async Task SetWidths(Dictionary<string, int> widths)
+    {
+        foreach (var (k, px) in widths)
+        {
+            if (k.StartsWith("t-") || k.StartsWith("c-"))
+            {
+                if (px <= 0) _view_.Cols.Remove(k); else _view_.Cols[k] = Math.Clamp(px, 40, 400);
+            }
+            else ApplyWidth(k, px);
+        }
+        await SaveView();
+        StateHasChanged();
+    }
+
+    void ApplyWidth(string kind, int px)
     {
         // px <= 0 = 손잡이 더블클릭 — 기본 너비로
         switch (kind)
         {
+            case "uom":  _view_.UomW  = px <= 0 ? DefUomW  : Math.Clamp(px, 40, 160); break;
             case "item": _view_.ItemW = px <= 0 ? DefItemW : Math.Clamp(px, 120, 520); break;
             case "car":  _view_.CarW  = px <= 0 ? DefCarW  : Math.Clamp(px, 50, 240); break;
             case "num":  _view_.NumW  = px <= 0 ? DefNumW  : Math.Clamp(px, 52, 200); break;
+            case "om":   _view_.OmW   = px <= 0 ? DefOmW   : Math.Clamp(px, 60, 200); break;
             case "oq":   _view_.OqW   = px <= 0 ? DefOqW   : Math.Clamp(px, 70, 240); break;
             case "op":   _view_.OpW   = px <= 0 ? DefOpW   : Math.Clamp(px, 60, 200); break;
             case "ov":   _view_.OvW   = px <= 0 ? DefOvW   : Math.Clamp(px, 110, 360); break;
-            default: return;
         }
-        await SaveView();
-        StateHasChanged();
     }
 
     async Task SaveView()
@@ -542,6 +586,11 @@
                 if (!p.Stock && !p.Need && !p.Short) p.Short = true;
                 p.ItemW = Math.Clamp(p.ItemW, 120, 520); p.CarW = Math.Clamp(p.CarW, 50, 240); p.NumW = Math.Clamp(p.NumW, 52, 200);
                 p.OqW = Math.Clamp(p.OqW, 70, 240); p.OpW = Math.Clamp(p.OpW, 60, 200); p.OvW = Math.Clamp(p.OvW, 110, 360);
+                p.UomW = p.UomW <= 0 ? DefUomW : Math.Clamp(p.UomW, 40, 160);
+                p.Cols ??= new();
+                // 지난 기간 칸 너비는 버린다(c-시작-끝-종류)
+                var today = DbClock.Today.ToString("yyyyMMdd");
+                foreach (var key in p.Cols.Keys.Where(k => k.StartsWith("c-") && k.Split('-') is { Length: 4 } a && string.CompareOrdinal(a[2], today) < 0).ToList()) p.Cols.Remove(key);
                 _view_ = p;
                 StateHasChanged();
             }
@@ -700,13 +749,17 @@
         _                       => n.Start.ToString("MM-dd ddd"),
     };
 
-    string Q(decimal v, string? uom) => UomFmt.Qty(v, uom);
-    string Num(decimal? v, string? uom) => v is { } x ? (x == 0 ? "—" : Q(x, uom)) : "";
-    string Short(MrpTimeline.PeriodNode n, string? uom) => n.Shortage is { } s ? (s > 0 ? "−" + Q(s, uom) : "—") : "";
+    // 운영용 UOM(12-01) — 계획 값은 기본 UOM(SAP 단위), 화면은 품목의 운영 단위(예: G → KG). 소수는 있을 때만(최대 3자리)
+    string BaseUom(string item, string? uom) => _items.GetValueOrDefault(item)?.DefaultUOM ?? uom ?? "";
+    string OU(string item, string? uom) => UomFmt.OperUnit(item, BaseUom(item, uom));
+    decimal OF(string item, string? uom) => UomFmt.OperFactor(item, BaseUom(item, uom));
+    string Q(decimal v, string item, string? uom) => UomFormat.Plain(v * OF(item, uom));
+    string Num(decimal? v, string item, string? uom) => v is { } x ? (x == 0 ? "—" : Q(x, item, uom)) : "";
+    string Short(MrpTimeline.PeriodNode n, string item, string? uom) => n.Shortage is { } s ? (s > 0 ? "−" + Q(s, item, uom) : "—") : "";
 
     /// <summary>칸에 마우스를 올리면 입고 예정·입고 실적·기말 예상 재고를 보인다(열 탭은 세 칸만 두므로).</summary>
-    string Tip(MrpTimeline.PeriodNode n, string? uom)
-        => $"{L["PP.Mrp.Tl.Row.Incoming"]} {Num(n.Incoming, uom)} · {L["PP.Mrp.Tl.Row.Received"]} {(n.Received != 0 ? Q(n.Received, uom) : "—")} · {L["PP.Mrp.Tl.Col.Closing"]} {Num(n.Closing, uom)}";
+    string Tip(MrpTimeline.PeriodNode n, string item, string? uom)
+        => $"{L["PP.Mrp.Tl.Row.Incoming"]} {Num(n.Incoming, item, uom)} · {L["PP.Mrp.Tl.Row.Received"]} {(n.Received != 0 ? Q(n.Received, item, uom) : "—")} · {L["PP.Mrp.Tl.Col.Closing"]} {Num(n.Closing, item, uom)} {UomFmt.Sym(OU(item, uom))}";
 
     // ── 발주(OrderMode) ─────────────────────────────────────────────
     const string AccessHref = "scm/purchase-orders";           // 발주 권한은 SCM-001 기준
@@ -869,17 +922,27 @@
         finally { _busy = false; }
     }
 
-    decimal PriceOf(string item) => _price.TryGetValue(item, out var p) ? p : (_items.GetValueOrDefault(item)?.UnitCost ?? 0);
+    // 발주 수량·단가는 운영 단위로 들고 있다가(12-01) 저장할 때만 기본 단위(SAP)로 바꾼다 — ToBaseLine
+    decimal PriceOf(string item) => _price.TryGetValue(item, out var p) ? p : (_items.GetValueOrDefault(item)?.UnitCost ?? 0) / OF(item, null);
+    ScmRepository.PurchaseLine ToBaseLine(ScmRepository.PurchaseLine l)
+    {
+        var f = OF(l.Item, null);
+        return f == 1 ? l : l with { Unit = BaseUom(l.Item, l.Unit), Quantity = decimal.Round(l.Quantity / f, 6), Price = decimal.Round(l.Price * f, 8) };
+    }
 
     static decimal? Parse(object? v)
         => decimal.TryParse(v?.ToString()?.Replace(",", "").Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var d) && d >= 0 ? d : null;
 
-    /// <summary>발주 수량 표시 — 천 단위 구분(1,234.5), 소수 자리는 단위 자릿수까지.</summary>
-    string QtyText(string item, string? uom)
+    /// <summary>발주 수량 표시(운영 단위) — 천 단위 구분(1,234.5), 소수는 있을 때만.</summary>
+    string QtyText(string item) => _qty.GetValueOrDefault(item) is { } q ? UomFormat.Plain(q) : "";
+
+    /// <summary>최소 주문수량(12-01) — MD_Item.PoMinStock(기본 단위)을 운영 단위로. 0 = 제한 없음.</summary>
+    decimal MoqOf(string item) => (_items.GetValueOrDefault(item)?.PoMinStock ?? 0) * OF(item, null);
+    /// <summary>수량이 최소 주문수량보다 적은가 — 저장(SavePurchaseOrder)과 같은 기준(기본 단위, 소수 6자리)으로 본다.</summary>
+    bool BelowMoq(string item)
     {
-        if (_qty.GetValueOrDefault(item) is not { } q) return "";
-        var digits = Math.Clamp(UomFmt.Digits(_items.GetValueOrDefault(item)?.DefaultUOM ?? uom) ?? 3, 0, 3);
-        return q.ToString("#,##0" + (digits > 0 ? "." + new string('#', digits) : ""), CultureInfo.InvariantCulture);
+        var min = _items.GetValueOrDefault(item)?.PoMinStock ?? 0;
+        return min > 0 && _qty.GetValueOrDefault(item) is decimal q && q > 0 && decimal.Round(q / OF(item, null), 6) < min;
     }
 
     void SetQty(string item, object? v) => _qty[item] = Parse(v) is { } d && d > 0 ? d : null;
@@ -898,7 +961,7 @@
         ClearMrpQty();
         foreach (var r in _view.Rows)
             if (ShortThrough(r) is decimal s and > 0 && NotOrderable(r.ItemNo) is null)
-                _qty[r.ItemNo] = RoundUp(s, _items.GetValueOrDefault(r.ItemNo)?.DefaultUOM ?? r.Uom);
+                _qty[r.ItemNo] = Math.Max(RoundUp(s * OF(r.ItemNo, r.Uom), OU(r.ItemNo, r.Uom)), RoundUp(MoqOf(r.ItemNo), OU(r.ItemNo, r.Uom)));   // 최소 주문수량 이상(12-01)
         SuggestDue();
     }
 
@@ -973,7 +1036,7 @@
             .Select(g => new OrderGroup(g.Key, g.Select((x, i) =>
             {
                 var it = _items[x.Item];
-                return new ScmRepository.PurchaseLine(i + 1, x.Item, it.ItemName, it.DefaultUOM ?? "", _qty[x.Item]!.Value, PriceOf(x.Item), 0);
+                return new ScmRepository.PurchaseLine(i + 1, x.Item, it.ItemName, OU(x.Item, it.DefaultUOM), _qty[x.Item]!.Value, PriceOf(x.Item), 0);
             }).ToList()))
             .OrderBy(g => VendorName(g.Vendor), StringComparer.CurrentCultureIgnoreCase).ToList();
 
@@ -990,18 +1053,16 @@
         try
         {
             if (!await Permissions.RecheckEditAsync(Authentication, AccessHref)) { err = L["WH.Picking.Err.NoPermission"]; return; }
-            var all = groups.SelectMany(g => g.Lines).ToList();
+            var all = groups.SelectMany(g => g.Lines).Select(ToBaseLine).ToList();
             var warnings = await Task.Run(() => Scm.GetPurchaseMinimumWarnings(all));
-            var approvals = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
-            if (warnings.Count > 0)
+            if (warnings.Count > 0)   // 최소 주문수량 미만은 발주할 수 없다(12-01) — 최소 수량으로 올리거나 취소
             {
-                var choice = await Dialog.OpenAsync<PurchaseMinimumDialog>(L["SCM.Plan.MinimumTitle"], new() { { "Items", warnings } },
+                var choice = await Dialog.OpenAsync<PurchaseMinimumDialog>(L["SCM.Plan.MinimumTitle"], new() { { "Items", warnings.Select(w => w with { Quantity = w.Quantity * OF(w.ItemNo, null), Minimum = w.Minimum * OF(w.ItemNo, null) }).ToList() } },
                     new DialogOptions { Width = "850px", CloseDialogOnEsc = true, CloseDialogOnOverlayClick = false });
                 if (choice is not string action) return;
-                if (action == "keep") foreach (var w in warnings) approvals[w.ItemNo] = w.Minimum;
-                else if (action == "minimum")
+                if (action == "minimum")
                 {
-                    foreach (var w in warnings) _qty[w.ItemNo] = RoundUp(w.Minimum, _items.GetValueOrDefault(w.ItemNo)?.DefaultUOM);
+                    foreach (var w in warnings) _qty[w.ItemNo] = RoundUp(w.Minimum * OF(w.ItemNo, null), OU(w.ItemNo, null));
                     groups = OrderGroups();
                 }
                 else return;
@@ -1020,9 +1081,9 @@
             {
                 try
                 {
-                    var ok = approvals.Where(a => order.Lines.Any(l => Same(l.Item, a.Key))).ToDictionary(a => a.Key, a => a.Value, StringComparer.OrdinalIgnoreCase);
-                    var number = await Task.Run(() => Scm.SavePurchaseOrder(order, new Dictionary<int, string>(), _actor, ok));
-                    Audit.Created("SCM-001", "WH_PurchaseOrder", number, order with { Number = number });
+                    var baseOrder = order with { Lines = order.Lines.Select(ToBaseLine).ToList() };
+                    var number = await Task.Run(() => Scm.SavePurchaseOrder(baseOrder, new Dictionary<int, string>(), _actor));
+                    Audit.Created("SCM-001", "WH_PurchaseOrder", number, baseOrder with { Number = number });
                     made.Add(number);
                     foreach (var l in order.Lines) { _qty.Remove(l.Item); _extra.RemoveAll(x => Same(x, l.Item)); }
                 }
@@ -1061,11 +1122,12 @@
         foreach (var r in Filtered)
         {
             var map = MapOf(r);
-            var row = new List<object?> { r.ItemNo, r.ItemName, CarOf(r.ItemNo), r.Uom, r.Tree.Opening, r.Tree.Required, r.Tree.Shortage };
+            var f = OF(r.ItemNo, r.Uom);
+            var row = new List<object?> { r.ItemNo, r.ItemName, CarOf(r.ItemNo), OU(r.ItemNo, r.Uom), r.Tree.Opening * f, r.Tree.Required * f, r.Tree.Shortage * f };
             foreach (var c in leaves)
             {
                 var n = map.GetValueOrDefault(c.Key);
-                row.AddRange([n?.Opening, n?.Required, n?.Shortage]);
+                row.AddRange([n?.Opening * f, n?.Required * f, n?.Shortage * f]);
             }
             data.Add(row);
         }

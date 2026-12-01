@@ -106,6 +106,9 @@
             <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" Property="DefaultUOM" Title="@L["Col.Uom"]" TextAlign="TextAlign.Center" Width="80px" MinWidth="80px">
                 <Template Context="item"><span class="code dim">@UomFmt.Sym(item.DefaultUOM)</span></Template>
             </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" Property="OperUOM" Title="@L["MD.Items.Col.OperUom"]" TextAlign="TextAlign.Center" Width="90px" MinWidth="80px">
+                <Template Context="item"><span class="code dim">@(string.IsNullOrEmpty(item.OperUOM) ? "—" : UomFmt.Sym(item.OperUOM))</span></Template>
+            </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" Property="RoutingType" Title="@L["Col.Routing"]" TextAlign="TextAlign.Center" Width="100px" MinWidth="100px">
                 <Template Context="item"><span class="pill @Ui.RoutingClass(item.RoutingType)">@(item.RoutingType ?? "—")</span></Template>
             </RadzenDataGridColumn>
@@ -174,13 +177,14 @@
             <div class="ames-modal-h">@L["MD.Items.Title"] — @L["Modal.Create"]</div>
 
             <RadzenRow Gap="8px">
-                <RadzenColumn Size="6">
-                    <RadzenLabel Text='@(L["MD.Items.Lbl.ItemNo"] + "  " + L["MD.Items.Lbl.ItemNoHint"])' />
+                <RadzenColumn Size="3">
+                    <RadzenLabel Text='@L["MD.Items.Lbl.ItemNo"]' title='@L["MD.Items.Lbl.ItemNoHint"]' />@Hint(L["MD.Items.Lbl.ItemNoHint"])
                     <RadzenTextBox @bind-Value="_f.ItemNo" MaxLength="20" AutoComplete="false" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
                 </RadzenColumn>
-                <RadzenColumn Size="6">
+                @NameField()
+                <RadzenColumn Size="3">
                     <RadzenLabel Text='@(L["MD.Items.Lbl.Uom"] + " (UOM)")' />
-                    <RadzenDropDown AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" @bind-Value="_f.Uom" Data="@UomOptions" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Opt.Select"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+                    <RadzenDropDown AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" @bind-Value="_f.Uom" @bind-Value:after="OnUomChanged" Data="@UomOptions" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Opt.Select"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
                 </RadzenColumn>
             </RadzenRow>
 
@@ -207,21 +211,14 @@
             <div class="ames-modal-h">@L["MD.Items.Title"] — @L["Modal.Edit"] <span class="code" style="font-weight:400;font-size:.9em;">@_f.ItemNo</span>@if (_sel?.SAPFlag == true) { <span class="pill info" style="margin-left:6px;font-size:.72em;" title="@L["Lbl.SapData"]">SAP</span> }</div>
 
             <RadzenRow Gap="8px">
-                <RadzenColumn Size="6">
+                <RadzenColumn Size="3">
                     <RadzenLabel Text="@L["MD.Items.Lbl.ItemNo"]" />
                     <RadzenTextBox Value="@_f.ItemNo" Disabled="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
                 </RadzenColumn>
-                <RadzenColumn Size="6">
-                    <RadzenLabel Text='@(L["MD.Items.Lbl.Uom"] + " (UOM)")' />
-                    <RadzenDropDown AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" @bind-Value="_f.Uom" Data="@UomOptions" TextProperty="Text" ValueProperty="Value" Disabled="@_uomInUse" title="@(_uomInUse ? L["MD.Items.Hint.UomLocked"].Value : "")" Placeholder="@L["Opt.Select"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
-                    @if (_uomInUse)
-                    {
-                        <div class="dim" style="font-size:.78em;margin-top:2px;">🔒 @L["MD.Items.Hint.UomLocked"]</div>
-                    }
-                    else
-                    {
-                        <div class="dim" style="font-size:.78em;margin-top:2px;">@L["MD.Items.Hint.UomSyncsBom"]</div>
-                    }
+                @NameField()
+                <RadzenColumn Size="3">
+                    <RadzenLabel Text='@(L["MD.Items.Lbl.Uom"] + " (UOM)" + (UomLocked ? " 🔒" : ""))' title="@UomTip" />@Hint(UomTip)
+                    <RadzenDropDown AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" @bind-Value="_f.Uom" @bind-Value:after="OnUomChanged" Data="@UomOptions" TextProperty="Text" ValueProperty="Value" Disabled="@UomLocked" title="@UomTip" Placeholder="@L["Opt.Select"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
                 </RadzenColumn>
             </RadzenRow>
 
@@ -334,6 +331,14 @@
     private IEnumerable<DropDownItem> ProcureFilterOptions => _procureItems.Where(c => c.UseFlag).Select(c => new DropDownItem { Value = c.CodeValue ?? "", Text = MasterDataRepository.LocalName(c) });
     private IEnumerable<DropDownItem> RoutingOptions => _routingItems.Where(r => r.UseFlag).Select(r => new DropDownItem { Value = r.CodeValue ?? "", Text = $"[{r.CodeValue}] {MasterDataRepository.LocalName(r)}" });
     private IEnumerable<DropDownItem> UomOptions => _uomList.Where(u => u.ActiveFlag && MasterDataRepository.IsQuantityUnit(u.UOMCode)).Select(u => new DropDownItem { Value = u.UOMCode ?? "", Text = u.UOMCode + (string.IsNullOrEmpty(u.UOMName) ? "" : $"  ({u.UOMName})") });
+    // 운영용 UOM(11-30) — 기본 UOM 과 호환되는 단위(MD_Uom 같은 기준 단위)만. 기본 UOM 자신은 빼고(비우면 기본 UOM 을 쓴다)
+    private IEnumerable<DropDownItem> OperUomOptions => string.IsNullOrEmpty(_f.Uom) ? [] :
+        _uomList.Where(u => u.ActiveFlag && MasterDataRepository.IsQuantityUnit(u.UOMCode)
+                            && !string.Equals(u.UOMCode, _f.Uom, StringComparison.OrdinalIgnoreCase)
+                            && UomFmt.Conversion.CanConvert(_f.Uom, u.UOMCode))
+                .Select(u => new DropDownItem { Value = u.UOMCode ?? "", Text = $"{u.UOMCode}  (1 {u.UOMCode} = {UomFmt.Conversion.Factor(u.UOMCode!, _f.Uom):0.######} {_f.Uom})" });
+    // 기본 UOM 을 바꾸면 호환되지 않는 운영용 UOM 은 지운다
+    void OnUomChanged() { if (!string.IsNullOrEmpty(_f.OperUom) && !UomFmt.Conversion.CanConvert(_f.Uom, _f.OperUom)) _f.OperUom = ""; }
     // 상태 필터: 공통코드 ACTIVE_FLAG (ACTIVE/INACTIVE)
     private IEnumerable<DropDownItem> ActiveFilterOptions =>
         _activeFlagItems.Where(a => a.UseFlag).Select(a => new DropDownItem { Value = a.CodeValue ?? "", Text = MasterDataRepository.LocalName(a) });
@@ -428,6 +433,7 @@
             RoutingType  = r.RoutingType ?? "",
             MinStock     = r.MinStock ?? 0,
             PoMinStock   = r.PoMinStock,
+            OperUom      = r.OperUOM ?? "",
             MaxStock     = r.MaxStock ?? 0,
             SafetyStock  = r.SafetyStock ?? 0,
             UnitCost     = r.UnitCost ?? 0,
@@ -447,9 +453,20 @@
         _confirmDelete = false; _modalErr = ""; _deleteBlocked = ""; _modal = "edit";
     }
 
-    // 재고·실적이 있는 품목은 기본 단위를 바꿀 수 없다(10-20) — 수정 창의 단위를 끄고, 저장소(UpdateItem)도 거부한다
+    // 재고·실적이 있는 품목(10-20)과 SAP 연동 품목(SAPFlag, 12-01)은 기본 단위를 바꿀 수 없다 — 수정 창의 단위를 끄고, 저장소(UpdateItem)도 거부한다
     bool _uomInUse;
-    void OnCategoryChanged(){if(!_uomInUse&&string.Equals(_f.ItemCategory,"RESIN",StringComparison.OrdinalIgnoreCase))_f.Uom="KG";}
+    bool UomLocked => _uomInUse || _sel?.SAPFlag == true;
+    string UomTip => _sel?.SAPFlag == true ? L["MD.Items.Hint.UomSapLocked"] : _uomInUse ? L["MD.Items.Hint.UomLocked"] : L["MD.Items.Hint.UomSyncsBom"];
+    /// <summary>설명은 칸 아래 글 대신 ⓘ 툴팁(12-01).</summary>
+    RenderFragment Hint(string tip) => @<span class="dim" title="@tip" style="cursor:help;margin-left:4px;vertical-align:middle;"><i class="rzi" style="font-size:15px;vertical-align:middle;">info</i></span>;
+    // 새 레진은 기본 UOM G(SAP 단위), 운영용 UOM KG(11-30) — 저장은 G, SCM 은 KG 로 보이고 입력받는다
+    void OnCategoryChanged()
+    {
+        if ((_modal == "edit" && UomLocked) || !string.Equals(_f.ItemCategory, "RESIN", StringComparison.OrdinalIgnoreCase)) return;
+        _f.Uom = "G";
+        if (string.IsNullOrEmpty(_f.OperUom) && UomFmt.Conversion.CanConvert("G", "KG")) _f.OperUom = "KG";
+        OnUomChanged();
+    }
 
     void CloseModal() { _modal = ""; _modalErr = ""; _confirmDelete = false; _deleteBlocked = ""; }
 
@@ -473,8 +490,9 @@
                 Nz(_f.MinStock), Nz(_f.MaxStock), Nz(_f.SafetyStock), Nz(_f.UnitCost),
                 N(_f.Pgn), N(_f.Alc), N(_f.DrawingNo),
                 _f.PalletQty, _f.ToteFlag ? null : _f.MaxPalletQty, _f.ToteFlag,
-                _f.ActiveFlag, _actor, _f.ScanRequired, N(_f.ProcureType), _f.IssueAddPct, _f.MrpAllowPct, _f.PoMinStock);
+                _f.ActiveFlag, _actor, _f.ScanRequired, N(_f.ProcureType), _f.IssueAddPct, _f.MrpAllowPct, _f.PoMinStock, _f.OperUom ?? "");
             Audit.Created("MD-003", "MD_Item", no, _f);
+            UomFmt.Invalidate();   // 운영용 UOM 캐시(SCM 환산)를 바로 새로
             CloseModal(); await ReloadRestorePage();
             ShowMsg(string.Format(L["MD.Items.Ok.Created"].Value, no), false);
         }
@@ -487,7 +505,7 @@
         if (!_canEdit) return;
         _modalErr = "";
         if (string.IsNullOrWhiteSpace(_f.ItemName)) { _modalErr = L["MD.Items.Err.NameRequired"]; return; }
-        if (_uomInUse) _f.Uom = _sel?.DefaultUOM ?? _f.Uom;
+        if (UomLocked) _f.Uom = _sel?.DefaultUOM ?? _f.Uom;
         _busy = true;
         try
         {
@@ -497,15 +515,16 @@
                 Nz(_f.MinStock), Nz(_f.MaxStock), Nz(_f.SafetyStock), Nz(_f.UnitCost),
                 N(_f.Pgn), N(_f.Alc), N(_f.DrawingNo),
                 _f.PalletQty, _f.ToteFlag ? null : _f.MaxPalletQty, _f.ToteFlag,
-                _f.ActiveFlag, _actor, _f.ScanRequired, _f.ProcureType ?? "", _f.IssueAddPct ?? 0, _f.MrpAllowPct ?? 0, _f.PoMinStock);
+                _f.ActiveFlag, _actor, _f.ScanRequired, _f.ProcureType ?? "", _f.IssueAddPct ?? 0, _f.MrpAllowPct ?? 0, _f.PoMinStock, _f.OperUom ?? "");
             Audit.Updated("MD-003", "MD_Item", _f.ItemNo, _sel, _f);
+            UomFmt.Invalidate();   // 운영용 UOM 캐시(SCM 환산)를 바로 새로
             if (bomLines > 0)
                 Audit.Log("MD-003", "BOM_UOM_SYNC", "MD_Bom", _f.ItemNo, new { CompItemNo = _f.ItemNo, UOM = _sel?.DefaultUOM }, new { CompItemNo = _f.ItemNo, UOM = N(_f.Uom), Lines = bomLines });
             CloseModal(); await ReloadRestorePage();
             ShowMsg(string.Format(L["MD.Items.Ok.Updated"].Value, _f.ItemNo)
                     + (bomLines > 0 ? " " + string.Format(L["MD.Items.Ok.BomUomSynced"].Value, bomLines, UomFmt.Sym(N(_f.Uom) ?? "")) : ""), false);
         }
-        catch (MasterDataRepository.ItemUomLockedException) { _uomInUse = true; _f.Uom = _sel?.DefaultUOM ?? ""; _modalErr = L["MD.Items.Hint.UomLocked"]; }
+        catch (MasterDataRepository.ItemUomLockedException) { _uomInUse = true; _f.Uom = _sel?.DefaultUOM ?? ""; _modalErr = UomTip; }
         catch (Exception ex) { _modalErr = ex.Message; }
         finally { _busy = false; }
     }
@@ -554,13 +573,16 @@
         _ = Task.Delay(4000).ContinueWith(_ => { _msg = ""; InvokeAsync(StateHasChanged); });
     }
 
+    // 12-01 화면 정리 — 4칸 격자: 1줄(창) 품번·품명·단위, 2줄 차종·조달·도면·운영용 UOM(단위 바로 아래). 10줄 → 7줄
+    RenderFragment NameField() =>
+    @<RadzenColumn Size="6">
+                    <RadzenLabel Text="@L["MD.Items.Lbl.ItemName"]" />
+                    <RadzenTextBox @bind-Value="_f.ItemName" MaxLength="80" AutoComplete="false" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+    </RadzenColumn>;
+
     RenderFragment ItemFormFields() =>
     @<div>
-        <RadzenRow Gap="8px" Style="margin-top:6px;">
-            <RadzenColumn Size="6">
-                <RadzenLabel Text="@L["MD.Items.Lbl.ItemName"]" />
-                <RadzenTextBox @bind-Value="_f.ItemName" MaxLength="80" AutoComplete="false" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
-            </RadzenColumn>
+        <RadzenRow Gap="8px" Style="margin-top:4px;">
             <RadzenColumn Size="3">
                 <RadzenLabel Text="@L["MD.Items.Lbl.CarType"]" />
                 <RadzenTextBox @bind-Value="_f.CarType" Placeholder="LQ2" MaxLength="10" AutoComplete="false" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
@@ -569,9 +591,16 @@
                 <RadzenLabel Text="@L["MD.Items.Col.ProcureType"]" />
                 <RadzenDropDown @bind-Value="_f.ProcureType" Data="@ProcureOptions" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Opt.Select"]" AllowClear="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
             </RadzenColumn>
+            <RadzenColumn Size="3">
+                <RadzenLabel Text="@L["MD.Items.Lbl.DrawingNo"]" />
+                <RadzenTextBox @bind-Value="_f.DrawingNo" MaxLength="30" AutoComplete="false" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+            </RadzenColumn>
+            <RadzenColumn Size="3">
+                <RadzenLabel Text='@L["MD.Items.Lbl.OperUom"]' title='@L["MD.Items.Hint.OperUom"]' />@Hint(L["MD.Items.Hint.OperUom"])
+                <RadzenDropDown AllowClear="true" @bind-Value="_f.OperUom" Data="@OperUomOptions" TextProperty="Text" ValueProperty="Value" Placeholder="@(string.IsNullOrEmpty(_f.Uom) ? L["Opt.Select"].Value : UomFmt.Sym(_f.Uom))" Disabled="@(string.IsNullOrEmpty(_f.Uom))" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+            </RadzenColumn>
         </RadzenRow>
-
-        <RadzenRow Gap="8px" Style="margin-top:6px;">
+        <RadzenRow Gap="8px" Style="margin-top:4px;">
             <RadzenColumn Size="3">
                 <RadzenLabel Text="@L["MD.Items.Lbl.ItemType"]" />
                 <RadzenDropDown @bind-Value="_f.ItemType" Data="@ItemTypeOptions" Change="@(_ => OnItemTypeChanged())" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Opt.Select"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
@@ -592,8 +621,7 @@
                 <RadzenDropDown @bind-Value="_f.RoutingType" Data="@RoutingOptions" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Opt.Select"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
             </RadzenColumn>
         </RadzenRow>
-
-        <RadzenRow Gap="8px" Style="margin-top:6px;">
+        <RadzenRow Gap="8px" Style="margin-top:4px;">
             <RadzenColumn Size="3">
                 <RadzenLabel Text="@L["MD.Items.Lbl.SafetyStock"]" />
                 <RadzenNumeric TValue="decimal" @bind-Value="_f.SafetyStock" Min="0" Step="0.0001" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
@@ -607,78 +635,51 @@
                 <RadzenNumeric TValue="decimal" @bind-Value="_f.MaxStock" Min="0" Step="0.0001" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
             </RadzenColumn>
             <RadzenColumn Size="3">
-                <RadzenLabel Text="@L["MD.Items.PoMinStock"]" Component="ItemPoMinStock" />
+                <RadzenLabel Text="@L["MD.Items.PoMinStock"]" Component="ItemPoMinStock" title="@L["PP.Mrp.Po.MoqTip"]" />@Hint(L["PP.Mrp.Po.MoqTip"])
                 <RadzenNumeric TValue="decimal" Name="ItemPoMinStock" @bind-Value="_f.PoMinStock" Min="0" Max="999999999.999m" Step="0.000001" Format="#,##0.######" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
             </RadzenColumn>
         </RadzenRow>
-
-        <RadzenRow Gap="8px" Style="margin-top:6px;">
-            <RadzenColumn Size="4">
+        <RadzenRow Gap="8px" Style="margin-top:4px;">
+            <RadzenColumn Size="3">
                 <RadzenLabel Text="@L["MD.Items.Lbl.UnitCost"]" />
                 <RadzenNumeric TValue="decimal" @bind-Value="_f.UnitCost" Min="0" Step="0.01" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
             </RadzenColumn>
-            <RadzenColumn Size="4">
+            <RadzenColumn Size="3">
                 <RadzenLabel Text="@L["Col.PGN"]" />
                 <RadzenTextBox @bind-Value="_f.Pgn" MaxLength="4" AutoComplete="false" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
             </RadzenColumn>
-            <RadzenColumn Size="4">
+            <RadzenColumn Size="3">
                 <RadzenLabel Text="@L["Col.ALC"]" />
                 <RadzenTextBox @bind-Value="_f.Alc" MaxLength="10" AutoComplete="false" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
             </RadzenColumn>
-        </RadzenRow>
-
-        <RadzenRow Gap="8px" Style="margin-top:6px;">
-            <RadzenColumn Size="12">
-                <RadzenLabel Text="@L["MD.Items.Lbl.DrawingNo"]" />
-                <RadzenTextBox @bind-Value="_f.DrawingNo" MaxLength="30" AutoComplete="false" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
-            </RadzenColumn>
-        </RadzenRow>
-
-        <RadzenRow Gap="8px" Style="margin-top:6px;">
-            <RadzenColumn Size="6">
-                <RadzenLabel Text="@L["MD.Items.Col.IssueAddPct"]" />
+            <RadzenColumn Size="3">
+                <RadzenLabel Text="@L["MD.Items.Col.IssueAddPct"]" title="@L["MD.Items.Hint.Allowance"]" />@Hint(L["MD.Items.Hint.Allowance"])
                 <RadzenNumeric TValue="decimal?" @bind-Value="_f.IssueAddPct" Min="0" Max="@MasterDataRepository.AllowancePctMax" Step="0.5" Format="0.##" Placeholder="0" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
             </RadzenColumn>
-            <RadzenColumn Size="6">
-                <RadzenLabel Text="@L["MD.Items.Col.MrpAllowPct"]" />
+        </RadzenRow>
+        <RadzenRow Gap="8px" Style="margin-top:4px;">
+            <RadzenColumn Size="3">
+                <RadzenLabel Text="@L["MD.Items.Col.MrpAllowPct"]" title="@L["MD.Items.Hint.Allowance"]" />@Hint(L["MD.Items.Hint.Allowance"])
                 <RadzenNumeric TValue="decimal?" @bind-Value="_f.MrpAllowPct" Min="0" Max="@MasterDataRepository.AllowancePctMax" Step="0.5" Format="0.##" Placeholder="0" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
             </RadzenColumn>
-        </RadzenRow>
-        <RadzenRow Gap="8px" Style="margin-top:2px;">
-            <RadzenColumn Size="12">
-                <RadzenLabel Text="@L["MD.Items.Hint.Allowance"]" class="dim" Style="display:block;" />
-            </RadzenColumn>
-        </RadzenRow>
-
-        <RadzenRow Gap="8px" Style="margin-top:6px;">
-            <RadzenColumn Size="4">
-                <RadzenLabel Text="@L["MD.Items.Col.PalletQty"]" />
+            <RadzenColumn Size="3">
+                <RadzenLabel Text="@L["MD.Items.Col.PalletQty"]" title="@L["MD.Items.Lbl.PalletQty"]" />@Hint(L["MD.Items.Lbl.PalletQty"])
                 <RadzenNumeric TValue="int?" @bind-Value="_f.PalletQty" Min="1" Placeholder="—" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
             </RadzenColumn>
-            <RadzenColumn Size="4">
+            <RadzenColumn Size="3">
                 <RadzenLabel Text="@L["MD.Items.Col.MaxPalletQty"]" />
                 <RadzenNumeric TValue="int?" @bind-Value="_f.MaxPalletQty" Min="1" Disabled="@_f.ToteFlag" Placeholder="—" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
             </RadzenColumn>
-            <RadzenColumn Size="4">
-                <RadzenLabel Text="@L["MD.Items.Col.Tote"]" Component="ItemChkTote" />
+            <RadzenColumn Size="3">
+                <RadzenLabel Text="@L["MD.Items.Col.Tote"]" Component="ItemChkTote" title="@L["MD.Items.Hint.Tote"]" />@Hint(L["MD.Items.Hint.Tote"])
                 <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Style="height:32px;">
                     <RadzenCheckBox TValue="bool" @bind-Value="_f.ToteFlag" Change="@(v => { if (v) _f.MaxPalletQty = null; })" Name="ItemChkTote" />
-                    <RadzenLabel Text="@L["MD.Items.Hint.Tote"]" Component="ItemChkTote" class="dim" style="cursor:pointer;" />
                 </RadzenStack>
             </RadzenColumn>
         </RadzenRow>
-
-        <RadzenRow Gap="8px" Style="margin-top:2px;">
-            <RadzenColumn Size="12">
-                <RadzenLabel Text="@L["MD.Items.Lbl.PalletQty"]" class="dim" Style="display:block;" />
-            </RadzenColumn>
-        </RadzenRow>
-
-        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.75rem" Style="margin-top:6px;">
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.75rem" Wrap="FlexWrap.Wrap" Style="margin-top:6px;">
             <RadzenCheckBox TValue="bool" @bind-Value="_f.ScanRequired" Name="ItemChkCaseBoxScan" />
-            <RadzenLabel Text="@L["MD.Items.ScanRequired"]" Component="ItemChkCaseBoxScan" style="cursor:pointer;" />
-        </RadzenStack>
-        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.75rem" Style="margin-top:6px;">
+            <RadzenLabel Text="@L["MD.Items.ScanRequired"]" Component="ItemChkCaseBoxScan" style="cursor:pointer;margin-right:16px;" />
             <RadzenCheckBox TValue="bool" @bind-Value="_f.ActiveFlag" Name="ItemChkActive" />
             <RadzenLabel Text="@L["Lbl.Active"]" Component="ItemChkActive" style="cursor:pointer;" />
         </RadzenStack>
@@ -791,6 +792,7 @@
         public bool    InjFlag      { get; set; }
         public string  CarType      { get; set; } = "";
         public string  Uom          { get; set; } = "";
+        public string  OperUom      { get; set; } = "";
         public string  RoutingType  { get; set; } = "";
         public decimal MinStock     { get; set; }
         public decimal PoMinStock   { get; set; }

@@ -1,46 +1,127 @@
+@implements IDisposable
 @inject ScmRepository Scm
+@inject MasterDataRepository MD
 @inject PermissionService Permissions
 @inject AuthenticationStateProvider Authentication
 @inject AuditLogger Audit
+@inject UomFormat UomFmt
 @inject IStringLocalizer<SharedResources> L
 @inject ILogger<ProductCoveragePeriods> Logger
 <div class="ames-card product-coverage">
     <div class="ames-card-h product-coverage-heading">
-        <span>@L["SCM.Plan.CoveragePeriods"]</span>
-        <RadzenButton Text='@L["Btn.Refresh"]' Icon="refresh" Click="Load" Disabled="@(_loading||_saving)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
+        <span>@L["SCM.Plan.CoveragePeriods"]@if(_plan is not null){<span class="product-coverage-count">@Count</span>}</span>
+        <RadzenButton Text='@L["Btn.Refresh"]' Icon="refresh" Click="Refresh" Disabled="@(_loading||_saving)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
     </div>
     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap" Gap="12px" class="master-list-toolbar">
-        <AmesSearchBox @bind-Value="_search" Search="ApplyFilter" Placeholder='@L["Btn.Search"]' />
+        <AmesSearchBox @bind-Value="_search" Search="Rebuild" Placeholder='@L["SCM.Plan.SearchAll"]' />
         <RadzenLabel Text='@L["Col.Customer"]' Component="CoverageCustomer" />
-        <RadzenDropDown TValue="string" Name="CoverageCustomer" @bind-Value="_customer" @bind-Value:after="ApplyFilter" Data="_customers" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Placeholder='@L["SCM.Plan.AllCustomers"]' InputSize="InputSize.Small" class="ames-rz-input" Style="width:220px" />
+        <RadzenDropDown TValue="string" Name="CoverageCustomer" @bind-Value="_customer" @bind-Value:after="Rebuild" Data="_customers" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Placeholder='@L["SCM.Plan.AllCustomers"]' InputSize="InputSize.Small" class="ames-rz-input" Style="width:200px" />
+        <RadzenLabel Text='@L["Col.CarType"]' Component="CoverageCar" />
+        <RadzenDropDown TValue="string" Name="CoverageCar" @bind-Value="_car" @bind-Value:after="Rebuild" Data="_cars" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Placeholder='@L["SCM.Plan.AllCars"]' InputSize="InputSize.Small" class="ames-rz-input" Style="width:150px" />
+        @* 전체 펴기·접기(12-01) — 원자재가 있는 제품 줄을 한 번에 *@
+        <RadzenButton Text='@L["ItemPeek.ExpandAll"]' Icon="unfold_more" Click="ExpandAll" Disabled="@(_plan is null)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
+        <RadzenButton Text='@L["ItemPeek.CollapseAll"]' Icon="unfold_less" Click="CollapseAll" Disabled="@(_expanded.Count==0)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
+        <span class="product-coverage-sep"></span>
+        <RadzenDropDown TValue="string" @bind-Value="_addPick" @bind-Value:after="AddPinned" Data="_addable" TextProperty="Text" ValueProperty="Value"
+                        AllowFiltering="true" AllowVirtualization="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" FilterOperator="StringFilterOperator.Contains"
+                        Placeholder='@L["SCM.Plan.AddProduct"]' Disabled="@(_plan is null)" title='@L["SCM.Plan.AddProductTip"]'
+                        InputSize="InputSize.Small" class="ames-rz-input product-coverage-add" Style="width:300px" />
+        @foreach(var m in _pinMats)
+        {
+            var mat=m;
+            <span class="product-coverage-chip" title='@string.Format(L["SCM.Plan.PinnedByTip"].Value,mat,UsedBy(mat))'>
+                <span data-item="@mat">@mat</span><span class="n">@UsedBy(mat)</span>
+                <button type="button" title='@L["SCM.Plan.RemovePinned"]' aria-label='@($"{L["SCM.Plan.RemovePinned"]} {mat}")' @onclick="()=>RemovePinned(mat)"><i class="rzi">close</i></button>
+            </span>
+        }
     </RadzenStack>
     @if(_error.Length>0){<RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" AllowClose="true">@_error</RadzenAlert>}
-    @if(_loading && _plan is null)
+    @if(_plan is null)
     {
-        <div class="product-coverage-loading"><RadzenProgressBarCircular Mode="ProgressBarMode.Indeterminate" ShowValue="false" Size="ProgressBarCircularSize.Small" /></div>
+        <div class="product-coverage-loading">
+            @if(_loading){<RadzenProgressBarCircular Mode="ProgressBarMode.Indeterminate" ShowValue="false" Size="ProgressBarCircularSize.Small" /><span>@L["SCM.Plan.Loading"]</span>}
+        </div>
     }
     else
     {
-        <RadzenDataGrid @ref="_grid" TItem="ScmRepository.PurchasePlanProduct" Data="Rows" IsLoading="_loading" AllowColumnResize="true" AllowPaging="true" PageSize="25" AllowSorting="true" ShowPagingSummary="true" PagingSummaryFormat='@L["Pager.Summary"]' PagerHorizontalAlign="HorizontalAlign.Center" Class="ames-rz-grid product-coverage-grid" Density="Density.Compact" EmptyText='@L["Grid.Empty"]'>
+        @* 원자재는 같은 표의 하위 줄 — 제품 줄 바로 아래 붙고, 충당 가능일·커버 수량·날짜 열이 위 제품 줄과 그대로 맞는다(11-30) *@
+        <RadzenDataGrid @ref="_grid" TItem="Row" Data="_rows" IsLoading="_loading" AllowColumnResize="true" AllowSorting="false" RowRender="RowRender"
+                        Class="ames-rz-grid product-coverage-grid" Density="Density.Compact" EmptyText='@L["Grid.Empty"]'>
             <Columns>
-                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Property="ItemNo" Title='@L["Col.ItemNo"]' Width="180px" Frozen="true" />
-                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Property="ItemName" Title='@L["Col.ItemName"]' Width="220px"><Template Context="p"><span class="product-coverage-name" title="@p.ItemName">@p.ItemName</span></Template></RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Title='@L["Col.Customer"]' Width="130px"><Template Context="p">@string.Join(", ",p.Customers)</Template></RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Property="Through" Title='@L["SCM.Plan.CoveredThrough"]' Width="170px"><Template Context="p">
-                    <RadzenDatePicker TValue="DateTime" Value="p.Through" Change="@(v=>Save(p,v))" Min="@(_plan?.From)" Max="@(_plan?.From.AddDays(363))" DateFormat="@DateFmt.Date" Disabled="@(_loading||_saving||!_canEdit)" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" aria-label='@($"{L["SCM.Plan.CoveredThrough"]} {p.ItemNo}")' />
+                <RadzenDataGridColumn TItem="Row" Property="No" Title="No" Width="72px" Frozen="true" TextAlign="TextAlign.Right"><Template Context="r">
+                    @if(r.IsMat){}
+                    else
+                    {
+                        <span class="product-coverage-nocell">
+                            @if(r.P.Materials.Count>0)
+                            {
+                                var open=_expanded.Contains(r.P.ItemNo);
+                                <button type="button" class="product-coverage-tg @(open?"open":"")" aria-expanded='@(open?"true":"false")' title='@L["SCM.Plan.ShowMaterials"]' aria-label='@($"{L["SCM.Plan.ShowMaterials"]} {r.P.ItemNo}")' @onclick="()=>Toggle(r.P.ItemNo)"><i class="rzi">chevron_right</i></button>
+                            }
+                            <span class="product-coverage-no">@r.No</span>
+                        </span>
+                    }
                 </Template></RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="ScmRepository.PurchasePlanProduct" Property="PlannedQty" Title='@L["SCM.Plan.CoveredQuantity"]' Width="190px" TextAlign="TextAlign.Right"><Template Context="p">
-                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="4px">
-                        <RadzenNumeric TValue="decimal?" Value="p.PlannedQty" Change="@(v=>SaveQuantity(p,v))" Min="0" Max="999999999.999m" Step="1" Format="#,##0.###" Disabled="@(_loading||_saving||!_canEdit)" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" aria-label='@($"{L["SCM.Plan.CoveredQuantity"]} {p.ItemNo}")' />
-                        @if(p.CustomQuantity.HasValue){<RadzenButton Icon="restart_alt" Click="()=>SaveQuantity(p,null)" title='@L["SCM.Plan.UseCalculatedQty"]' Disabled="@(_loading||_saving||!_canEdit)" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />}
-                    </RadzenStack>
+                <RadzenDataGridColumn TItem="Row" Property="ItemNo" Title='@L["Col.ItemNo"]' Width="170px" Frozen="true"><Template Context="r">
+                    @if(r.IsMat){<span class="product-coverage-matno" data-item="@r.C!.ItemNo">@r.C!.ItemNo</span>}
+                    else{<span data-item="@r.P.ItemNo">@r.P.ItemNo</span>}
+                </Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Row" Property="ItemName" Title='@L["Col.ItemName"]' Width="210px"><Template Context="r">
+                    @{var nm=r.IsMat?r.M?.ItemName:r.P.ItemName;}
+                    <span class="product-coverage-name" title="@nm">@nm</span>
+                </Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Row" Property="Car" Title='@L["Col.CarType"]' Width="96px"><Template Context="r">
+                    @if(!r.IsMat&&r.Car.Length>0){<span class="product-coverage-car" title="@r.Car">@r.Car</span>}
+                </Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Row" Property="PlanNoText" Title='@L["SCM.Plan.PlanNo"]' Width="190px"><Template Context="r">
+                    @if(r.IsMat)
+                    {
+                        <span class="product-coverage-dim" title='@L["SCM.Plan.MaterialPerUnit"]'>@L["SCM.Plan.MaterialPerUnit"] @N(OQ(r.M,r.C!.PerUnit))</span>
+                    }
+                    else
+                    {
+                        <span class="product-coverage-sos" title="@r.PlanNoTip">
+                            @foreach(var o in r.P.Orders.Take(2)){<SoLink SoId="@o.SoId" SoNumber="@o.SoNumber" SoLineNo="@o.SoLineNo" ShowLine="true" />}
+                            @if(r.P.Orders.Count>2){<span class="more">+@(r.P.Orders.Count-2)</span>}
+                        </span>
+                    }
+                </Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Row" Property="CustomerText" Title='@L["Col.Customer"]' Width="120px"><Template Context="r">
+                    @if(r.IsMat)
+                    {
+                        <span class="product-coverage-dim product-coverage-right" title='@($"{L["SCM.Plan.Stock"]} / {L["SCM.Plan.TotalShortage"]}")'>@(r.M is null?"—":N(OQ(r.M,r.M.StockQty)))@if(r.M is {ShortageQty:>0} sm){<span class="product-coverage-short"> −@N(OQ(sm,sm.ShortageQty))</span>}</span>
+                    }
+                    else{@r.CustomerText}
+                </Template></RadzenDataGridColumn>
+                @* 단위 열(12-01) — 원자재는 운영용 UOM(예: KG), 제품은 품목 기본 UOM. 수량 칸에는 숫자만 보인다 *@
+                <RadzenDataGridColumn TItem="Row" Title='@L["Col.Uom"]' Width="70px" TextAlign="TextAlign.Center"><Template Context="r">
+                    <span class="@(r.IsMat?"product-coverage-dim":"")">@(r.IsMat?UomFmt.Sym(OU(r.M)):UomFmt.Sym(_uomOf.GetValueOrDefault(r.P.ItemNo)))</span>
+                </Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Row" Property="Through" Title='@L["SCM.Plan.CoveredThrough"]' Width="160px" TextAlign="TextAlign.Right"><Template Context="r">
+                    @* 원자재 줄도 직접 고친다(12-01) — 기간 끝은 부모 제품의 값이므로 그 제품에 저장된다 *@
+                    @{
+                        <RadzenDatePicker TValue="DateTime" Value="r.P.Through" Change="@(v=>Save(r.P.ItemNo,v))" Min="@(_plan?.From)" Max="@(_plan?.From.AddDays(363))" DateFormat="@DateFmt.Date" Disabled="@(_loading||!_canEdit)" InputSize="InputSize.Small" class='@($"ames-rz-input product-coverage-input {(r.IsMat?"mat":"")}")' Style="width:100%" aria-label='@($"{L["SCM.Plan.CoveredThrough"]} {(r.IsMat?r.C!.ItemNo:r.P.ItemNo)}")' />
+                    }
+                </Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Row" Property="PlannedQty" Title='@L["SCM.Plan.CoveredQuantity"]' Width="180px" TextAlign="TextAlign.Right"><Template Context="r">
+                    @* 원자재 수량을 넣으면 제품 수량 = 원자재 수량(기본 단위) ÷ 제품당 소요 로 바꿔 저장한다(12-01) *@
+                    @if(r.IsMat){<RadzenNumeric TValue="decimal?" Value="@(decimal.Round(OQ(r.M,r.C!.PerUnit*r.P.PlannedQty),3))" Change="@(v=>SaveMaterialQuantity(r,v))" Min="0" Max="999999999.999m" Step="1" Format="#,##0.###" Disabled="@(_loading||!_canEdit||r.C!.PerUnit<=0)" InputSize="InputSize.Small" class="ames-rz-input product-coverage-input mat" Style="width:100%" title='@L["SCM.Plan.SupplyMaterialQty"]' aria-label='@($"{L["SCM.Plan.SupplyMaterialQty"]} {r.C!.ItemNo}")' />}
+                    else
+                    {
+                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="4px">
+                            <RadzenNumeric TValue="decimal?" Value="r.P.PlannedQty" Change="@(v=>SaveQuantity(r.P.ItemNo,v))" Min="0" Max="999999999.999m" Step="1" Format="#,##0.###" Disabled="@(_loading||!_canEdit)" InputSize="InputSize.Small" class="ames-rz-input product-coverage-input" Style="width:100%" aria-label='@($"{L["SCM.Plan.CoveredQuantity"]} {r.P.ItemNo}")' />
+                            @if(r.P.CustomQuantity.HasValue){<RadzenButton Icon="restart_alt" Click="()=>SaveQuantity(r.P.ItemNo,null)" title='@L["SCM.Plan.UseCalculatedQty"]' Disabled="@(_loading||!_canEdit)" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />}
+                        </RadzenStack>
+                    }
                 </Template></RadzenDataGridColumn>
                 @foreach(var day in _dates)
                 {
                     var date=day;
-                    <RadzenDataGridColumn @key="date" TItem="ScmRepository.PurchasePlanProduct" Title='@date.ToString("M/d")' Width="90px" MinWidth="80px" Sortable="false" TextAlign="TextAlign.Right">
-                        <Template Context="p">
-                            <RadzenButton Text='@DailyQuantity(p,date).ToString("#,##0.###")' Click="()=>Save(p,date)" Disabled="@(_loading||_saving||!_canEdit)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class='@($"ames-rz-btn product-coverage-day {(date<=p.Through?"product-coverage-selected":"")}")' aria-pressed='@(date<=p.Through?"true":"false")' aria-label='@($"{p.ItemNo} {L["SCM.Plan.CoveredThrough"]} {date.ToString(DateFmt.Date)}")' />
+                    <RadzenDataGridColumn @key="date" TItem="Row" Title='@date.ToString("M/d")' Width="90px" MinWidth="80px" TextAlign="TextAlign.Right">
+                        <Template Context="r">
+                            @{var on=date<=r.P.Through;var q=r.IsMat?DailyQuantity(r.P,date)*r.C!.PerUnit:DailyQuantity(r.P,date);}
+                            <RadzenButton Text='@N(r.IsMat?OQ(r.M,q):q)' Click="()=>Save(r.P.ItemNo,date)" Disabled="@(_loading||!_canEdit)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base"
+                                          class='@($"ames-rz-btn product-coverage-day {(on?"product-coverage-selected":"")} {(r.IsMat&&q==0?"zero":"")}")' aria-pressed='@(on?"true":"false")' aria-label='@($"{(r.IsMat?r.C!.ItemNo:r.P.ItemNo)} {L["SCM.Plan.CoveredThrough"]} {date.ToString(DateFmt.Date)}")' />
                         </Template>
                     </RadzenDataGridColumn>
                 }
@@ -49,45 +130,230 @@
     }
 </div>
 @code {
+    // 원자재 수량은 운영용 UOM 으로 보인다(11-30) — 계획 값은 기본 UOM(SAP 단위)
+    string OU(ScmRepository.PurchasePlanMaterial? m)=>UomFmt.OperUnit(m?.ItemNo,m?.Unit);
+    decimal OQ(ScmRepository.PurchasePlanMaterial? m,decimal q)=>UomFmt.OperQty(m?.ItemNo,q,m?.Unit);
+    // 수량 글자 — 소수는 있을 때만(최대 3자리), 단위는 「단위」 열에(12-01)
+    static string N(decimal q)=>decimal.Round(q,3).ToString("#,##0.###");
     const string AccessHref="scm/purchase-orders";
+
+    /// <summary>표 한 줄 — 품번마다 같은 객체를 다시 쓴다(펼침 상태가 저장·검색 뒤에도 유지되도록 참조가 같아야 한다).</summary>
+    public sealed class Row
+    {
+        public Row(ScmRepository.PurchasePlanProduct p){P=p;}
+        /// <summary>원자재 하위 줄 — P = 부모 제품, C = 그 제품의 BOM 원자재, M = 원자재 마스터·재고.</summary>
+        public Row(ScmRepository.PurchasePlanProduct p,ScmRepository.PurchasePlanComponent c,ScmRepository.PurchasePlanMaterial? m){P=p;C=c;M=m;}
+        public ScmRepository.PurchasePlanProduct P {get;set;}
+        public ScmRepository.PurchasePlanComponent? C {get;}
+        public ScmRepository.PurchasePlanMaterial? M {get;}
+        public bool IsMat=>C is not null;
+        public bool Hit {get;set;}
+        public int No {get;set;}
+        public string Car {get;set;}="";
+        public bool Pinned {get;set;}
+        public string CustomerText {get;set;}="";
+        public string PlanNoText {get;set;}="";
+        public string PlanNoTip {get;set;}="";
+        // 정렬용
+        public string ItemNo=>P.ItemNo;
+        public string ItemName=>P.ItemName;
+        public DateTime Through=>P.Through;
+        public decimal PlannedQty=>P.PlannedQty;
+    }
+    public sealed class Opt { public string Text {get;set;}=""; public string Value {get;set;}=""; }
+
     ScmRepository.PurchasePlan? _plan;
     Dictionary<string,ScmRepository.PurchasePolicy> _policies=new(StringComparer.OrdinalIgnoreCase);
-    RadzenDataGrid<ScmRepository.PurchasePlanProduct>? _grid;
+    Dictionary<string,string> _carOf=new(StringComparer.OrdinalIgnoreCase);
+    Dictionary<string,string> _uomOf=new(StringComparer.OrdinalIgnoreCase);
+    Dictionary<string,ScmRepository.PurchasePlanMaterial> _mats=new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string,Row> _rowOf=new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string,Row> _matRowOf=new(StringComparer.OrdinalIgnoreCase);
+    readonly HashSet<string> _expanded=new(StringComparer.OrdinalIgnoreCase);
+    RadzenDataGrid<Row>? _grid;
+    List<Row> _rows=[];
     List<DateTime> _dates=[];
-    List<string> _customers=[];
-    bool _loading=true,_saving,_canEdit;
-    string _search="",_customer="",_error="",_actor="";
-    IEnumerable<ScmRepository.PurchasePlanProduct> Rows=>(_plan?.Products??[])
-        .Where(p=>string.IsNullOrEmpty(_customer)||p.Customers.Contains(_customer,StringComparer.OrdinalIgnoreCase))
-        .Where(p=>string.IsNullOrWhiteSpace(_search)||p.ItemNo.Contains(_search.Trim(),StringComparison.OrdinalIgnoreCase)
-            ||p.ItemName.Contains(_search.Trim(),StringComparison.OrdinalIgnoreCase));
+    List<string> _customers=[],_cars=[];
+    List<Opt> _addable=[];
+    readonly List<string> _pinMats=[];            // 「품목 추가」로 고른 원자재 — 이 원자재를 쓰는 제품을 맨 위에 고정·펼침
+    bool _loading=true,_saving,_canEdit,_disposed;
+    (string Item,DateTime Date)? _pendingDate;
+    string _search="",_customer="",_car="",_error="",_actor="";
+    string? _addPick;
+    readonly CancellationTokenSource _cts=new();
+
+    int _shownCount;
+    string Count=>_shownCount==(_plan?.Products.Count??0)?$" · {_shownCount:N0}":$" · {_shownCount:N0} / {_plan?.Products.Count??0:N0}";
     static decimal DailyQuantity(ScmRepository.PurchasePlanProduct product,DateTime date)=>product.SupplyDaily.Where(d=>d.Date==date).Sum(d=>d.RequiredQty);
-    protected override async Task OnInitializedAsync()
+    string CarOf(string item)=>_carOf.GetValueOrDefault(item)??"";
+    static bool Uses(ScmRepository.PurchasePlanProduct p,string mat)=>p.Materials.Any(m=>string.Equals(m.ItemNo,mat,StringComparison.OrdinalIgnoreCase));
+    int UsedBy(string mat)=>_plan?.Products.Count(p=>Uses(p,mat))??0;
+
+    // 화면을 먼저 그리고 데이터는 뒤에서 불러온다 — 탭을 열 때 공급 계획 계산이 끝날 때까지 멈춰 있지 않게(11-30)
+    protected override void OnInitialized()=>_=InitAsync();
+
+    async Task InitAsync()
     {
-        await Permissions.EnsureAsync(Authentication);
-        _canEdit=Permissions.CanEdit(AccessHref);
-        _actor=ActorCode.Of((await Authentication.GetAuthenticationStateAsync()).User);
-        await Load();
+        try
+        {
+            await Permissions.EnsureAsync(Authentication);
+            _canEdit=Permissions.CanEdit(AccessHref);
+            _actor=ActorCode.Of((await Authentication.GetAuthenticationStateAsync()).User);
+            // 차종(품목 마스터)과 공급 계획을 동시에 — 차종이 늦어도 표는 먼저 보인다
+            var items=Task.Run(()=>MD.ListItems(),_cts.Token);
+            await Load();
+            var list=await items;
+            if(_disposed)return;
+            _carOf=list.Where(i=>!string.IsNullOrWhiteSpace(i.CarType)).GroupBy(i=>i.ItemNo,StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g=>g.Key,g=>g.First().CarType!.Trim(),StringComparer.OrdinalIgnoreCase);
+            _uomOf=list.Where(i=>!string.IsNullOrWhiteSpace(i.DefaultUOM)).GroupBy(i=>i.ItemNo,StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g=>g.Key,g=>g.First().DefaultUOM!.Trim(),StringComparer.OrdinalIgnoreCase);
+            Rebuild();
+            await InvokeAsync(StateHasChanged);
+        }
+        catch(OperationCanceledException){}
+        catch(Exception ex)
+        {
+            if(_disposed)return;
+            Logger.LogError(ex,"Product coverage periods init failed");_error=L["SCM.Plan.LoadFailed"];_loading=false;
+            await InvokeAsync(StateHasChanged);
+        }
     }
-    async Task ApplyFilter(){if(_grid is not null)await _grid.FirstPage();}
+
+    Task Refresh()=>Load();
+
     async Task Load()
     {
         if(_saving)return;
         _loading=true;_error="";
+        await InvokeAsync(StateHasChanged);
         try
         {
-            var data=await Task.Run(()=>(Plan:Scm.GetPurchasePlan(DbClock.Today),Policies:Scm.ListPurchasePolicies()));
+            var data=await Task.Run(()=>(Plan:Scm.GetPurchasePlan(DbClock.Today),Policies:Scm.ListPurchasePolicies()),_cts.Token);
+            if(_disposed)return;
             _plan=data.Plan;_policies=data.Policies.ToDictionary(p=>p.ItemNo,StringComparer.OrdinalIgnoreCase);
+            _mats=_plan.Materials.GroupBy(m=>m.ItemNo,StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.First(),StringComparer.OrdinalIgnoreCase);
             _customers=_plan.Customers;
             _dates=_plan.Products.SelectMany(p=>p.SupplyDaily.Select(d=>d.Date))
                 .Concat(Enumerable.Range(0,7).Select(i=>_plan.From.AddDays(i))).Distinct().Order().ToList();
+            _pinMats.RemoveAll(m=>!_plan.Products.Any(p=>Uses(p,m)));
+            Rebuild();
         }
-        catch(Exception ex){Logger.LogError(ex,"Product coverage periods load failed");_error=L["SCM.Plan.LoadFailed"];}
-        finally{_loading=false;}
+        catch(OperationCanceledException){}
+        catch(Exception ex){if(!_disposed){Logger.LogError(ex,"Product coverage periods load failed");_error=L["SCM.Plan.LoadFailed"];}}
+        finally{_loading=false;if(!_disposed)await InvokeAsync(StateHasChanged);}
     }
-    async Task Save(ScmRepository.PurchasePlanProduct product,DateTime? date)
+
+    /// <summary>조회 조건(검색·고객·차종)을 다시 적용한다. 검색은 보이는 모든 항목 — 품번·품명·차종·공급계획 번호·고객·기간 끝 날짜·수량.</summary>
+    void Rebuild()
     {
-        if(_saving||_loading||date is null||_plan is null||date.Value.Date==product.Through.Date)return;
+        if(_plan is null){_rows=[];return;}
+        var products=_plan.Products;
+        var term=_search.Trim();
+        bool Match(Row r)
+        {
+            if(term.Length==0)return true;
+            var p=r.P;
+            bool Has(string? s)=>!string.IsNullOrEmpty(s)&&s.Contains(term,StringComparison.OrdinalIgnoreCase);
+            return Has(p.ItemNo)||Has(p.ItemName)||Has(r.Car)||Has(r.PlanNoTip)||p.Customers.Any(Has)
+                ||Has(p.Through.ToString(DateFmt.Date))||Has(p.Through.ToString("yyyy-MM-dd"))||Has(p.Through.ToString("M/d"))
+                ||Has(p.PlannedQty.ToString("#,##0.###"))||Has(p.PlannedQty.ToString("0.###"));
+        }
+        // 같은 품번이면 같은 Row 객체를 고쳐 쓴다 — Radzen 은 펼친 줄을 객체 참조로 기억한다
+        var live=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(var p in products)
+        {
+            live.Add(p.ItemNo);
+            if(!_rowOf.TryGetValue(p.ItemNo,out var row))_rowOf[p.ItemNo]=row=new Row(p);
+            row.P=p;row.Car=CarOf(p.ItemNo);row.CustomerText=string.Join(", ",p.Customers);
+            row.PlanNoText=string.Join(", ",p.Orders.Select(o=>o.SoNumber).Where(n=>n.Length>0).Distinct(StringComparer.OrdinalIgnoreCase));
+            row.PlanNoTip=string.Join("\n",p.Orders.Select(o=>$"{o.SoNumber}{(o.SoLineNo is int l?$"-{l}":"")}  {o.DueDate.ToString(DateFmt.Date)}  {o.Quantity:#,##0.###}  {o.CustomerId}"));
+            row.Pinned=_pinMats.Any(m=>Uses(p,m));
+        }
+        foreach(var k in _rowOf.Keys.Where(k=>!live.Contains(k)).ToList())_rowOf.Remove(k);
+        var all=products.Select(p=>_rowOf[p.ItemNo]).ToList();
+        var pinnedRows=all.Where(r=>r.Pinned);
+        var rest=all.Where(r=>!r.Pinned)
+            .Where(r=>string.IsNullOrEmpty(_customer)||r.P.Customers.Contains(_customer,StringComparer.OrdinalIgnoreCase))
+            .Where(r=>string.IsNullOrEmpty(_car)||string.Equals(r.Car,_car,StringComparison.OrdinalIgnoreCase))
+            .Where(Match);
+        var shown=pinnedRows.Concat(rest).ToList();
+        for(var i=0;i<shown.Count;i++)shown[i].No=i+1;   // No = 지금 보이는 제품 순서(고정 줄 포함, 원자재 줄은 번호 없음)
+        _shownCount=shown.Count;
+        // 펼친 제품 바로 아래에 원자재 줄을 끼운다 — 고른(고정) 원자재가 맨 위
+        var pinMats=new HashSet<string>(_pinMats,StringComparer.OrdinalIgnoreCase);
+        _rows=[];
+        foreach(var r in shown)
+        {
+            _rows.Add(r);
+            if(!_expanded.Contains(r.P.ItemNo))continue;
+            foreach(var c in r.P.Materials.OrderBy(c=>pinMats.Contains(c.ItemNo)?0:1).ThenBy(c=>c.ItemNo,StringComparer.OrdinalIgnoreCase))
+            {
+                // 원자재 줄도 같은 객체를 다시 쓴다 — 새 객체면 표가 그 줄을 지우고 다시 그려 날짜·수량을 바꿀 때마다 깜빡인다(12-01)
+                var key=$"{r.P.ItemNo}|{c.ItemNo}";var m=_mats.GetValueOrDefault(c.ItemNo);
+                if(!_matRowOf.TryGetValue(key,out var mr)||!ReferenceEquals(mr.C,c)||!ReferenceEquals(mr.M,m))_matRowOf[key]=mr=new Row(r.P,c,m);
+                mr.P=r.P;mr.Hit=pinMats.Contains(c.ItemNo);
+                _rows.Add(mr);
+            }
+        }
+        _cars=_carOf.Count==0?[]:all.Select(r=>r.Car).Where(c=>c.Length>0).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        // 「품목 추가」 = 공급계획 제품이 쓰는 원자재만 — 고르면 그 원자재를 쓰는 제품을 맨 위에 고정한다
+        var pinned=new HashSet<string>(_pinMats,StringComparer.OrdinalIgnoreCase);
+        _addable=products.SelectMany(p=>p.Materials.Select(m=>m.ItemNo)).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(m=>!pinned.Contains(m)).Order(StringComparer.OrdinalIgnoreCase).Select(m=>
+            {
+                var name=_mats.GetValueOrDefault(m)?.ItemName??"";
+                return new Opt{Value=m,Text=$"{m} · {name} · {string.Format(L["SCM.Plan.UsedByCount"].Value,UsedBy(m))}"};
+            }).ToList();
+    }
+
+    void RowRender(RowRenderEventArgs<Row> args)
+    {
+        if(args.Data is not {} r)return;
+        var cls=r.IsMat?(r.Hit?"product-coverage-matrow hit":"product-coverage-matrow"):(r.Pinned?"product-coverage-pinned":"");
+        if(!r.IsMat&&_expanded.Contains(r.P.ItemNo))cls+=" product-coverage-open";
+        if(cls.Trim().Length>0)args.Attributes["class"]=cls.Trim();
+    }
+
+    /// <summary>화살표 — 그 제품의 원자재 줄을 바로 아래에 펼치거나 접는다.</summary>
+    void Toggle(string item)
+    {
+        if(!_expanded.Remove(item))_expanded.Add(item);
+        Rebuild();
+    }
+
+    void ExpandAll()
+    {
+        foreach(var p in _plan?.Products.Where(p=>p.Materials.Count>0)??[])_expanded.Add(p.ItemNo);
+        Rebuild();
+    }
+
+    void CollapseAll(){_expanded.Clear();Rebuild();}
+
+    /// <summary>「품목 추가」 — 고른 원자재를 쓰는 제품을 맨 위에 고정하고 펼쳐서 그 원자재 줄을 강조한다.</summary>
+    void AddPinned()
+    {
+        var mat=_addPick;_addPick=null;
+        if(string.IsNullOrEmpty(mat)||_pinMats.Contains(mat,StringComparer.OrdinalIgnoreCase))return;
+        _pinMats.Insert(0,mat);
+        foreach(var p in _plan?.Products.Where(p=>Uses(p,mat))??[])_expanded.Add(p.ItemNo);
+        Rebuild();
+    }
+
+    void RemovePinned(string mat)
+    {
+        _pinMats.RemoveAll(m=>string.Equals(m,mat,StringComparison.OrdinalIgnoreCase));
+        Rebuild();
+    }
+
+    ScmRepository.PurchasePlanProduct? Find(string item)=>_plan?.Products.FirstOrDefault(p=>string.Equals(p.ItemNo,item,StringComparison.OrdinalIgnoreCase));
+
+    async Task Save(string itemNo,DateTime? date)
+    {
+        var product=Find(itemNo);
+        // 저장 중에 누른 날짜는 버리지 않고 끝난 뒤 이어서 저장한다 — 저장 동안 표를 잠그지 않으므로(잠그면 깜빡인다, 12-01)
+        if(_saving&&date is not null){_pendingDate=(itemNo,date.Value);return;}
+        if(_saving||_loading||date is null||_plan is null||product is null||date.Value.Date==product.Through.Date)return;
         if(date.Value.Date<_plan.From||date.Value.Date>_plan.From.AddDays(363)){_error=L["SCM.Plan.CoverageDateRange"];return;}
         _saving=true;_error="";
         try
@@ -101,13 +367,17 @@
             var qty=product.SupplyDaily.Where(d=>d.Date<=date.Value.Date).Sum(d=>d.RequiredQty);
             _plan.Products[_plan.Products.IndexOf(product)]=product with{Through=date.Value.Date,PlannedQty=qty,CustomQuantity=null};
             Audit.Updated("SCM-001","SCM_PurchasePolicy",product.ItemNo,original,policy with{Version=version});
+            Rebuild();
         }
         catch(Exception ex){Logger.LogError(ex,"Product coverage date save failed");_error=L["SCM.Plan.SettingsSaveFailed"];}
         finally{_saving=false;}
+        if(_pendingDate is {} next&&!_disposed){_pendingDate=null;await Save(next.Item,next.Date);}
     }
-    async Task SaveQuantity(ScmRepository.PurchasePlanProduct product,decimal? quantity)
+
+    async Task SaveQuantity(string itemNo,decimal? quantity)
     {
-        if(_saving||_loading||_plan is null)return;
+        var product=Find(itemNo);
+        if(_saving||_loading||_plan is null||product is null)return;
         _saving=true;_error="";
         try
         {
@@ -120,8 +390,21 @@
             var calculated=product.SupplyDaily.Where(d=>d.Date<=product.Through).Sum(d=>d.RequiredQty);
             _plan.Products[_plan.Products.IndexOf(product)]=product with{PlannedQty=quantity??calculated,CustomQuantity=quantity};
             Audit.Updated("SCM-001","SCM_PurchasePolicy",product.ItemNo,original,policy with{Version=version});
+            Rebuild();
         }
         catch(Exception ex){Logger.LogError(ex,"Custom coverage quantity save failed");_error=L["SCM.Plan.SettingsSaveFailed"];}
         finally{_saving=false;}
     }
+
+    /// <summary>원자재 줄 수량 입력(12-01) — 운영 단위 수량을 기본 단위로 되돌린 뒤 제품당 소요로 나눠 제품 커버 수량으로 저장한다.</summary>
+    Task SaveMaterialQuantity(Row r,decimal? quantity)
+    {
+        if(r.C is not {PerUnit:>0} c)return Task.CompletedTask;
+        if(quantity is null)return SaveQuantity(r.P.ItemNo,null);
+        var f=UomFmt.OperFactor(r.M?.ItemNo,r.M?.Unit);
+        var baseQty=f is 0?quantity.Value:quantity.Value/f;
+        return SaveQuantity(r.P.ItemNo,decimal.Round(baseQty/c.PerUnit,3));
+    }
+
+    public void Dispose(){_disposed=true;_cts.Cancel();_cts.Dispose();}
 }

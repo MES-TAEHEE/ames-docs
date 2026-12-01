@@ -14,8 +14,15 @@ public sealed partial class ScmRepository
         public List<PurchasePlanCalculator.DailyDemand> Daily {get;init;}=[];
         public List<PurchasePlanCalculator.DailyDemand> SupplyDaily {get;init;}=[];
         public decimal? CustomQuantity {get;init;}
+        /// <summary>이 제품의 공급계획 줄(수주 번호·라인·고객·납기·미출하 잔량) — 납기 순(11-30).</summary>
+        public List<PurchasePlanOrder> Orders {get;init;}=[];
     }
-    public sealed record PurchasePlanComponent(string ItemNo,decimal RequiredQty);
+    public sealed record PurchasePlanOrder(int SoId,string SoNumber,int? SoLineNo,string CustomerId,DateTime DueDate,decimal Quantity);
+    public sealed record PurchasePlanComponent(string ItemNo,decimal RequiredQty)
+    {
+        /// <summary>제품 1개당 원자재 소요(BOM 환산, 불량률 포함) — 화면에서 수량을 바꾸면 이것 × 수량으로 다시 센다.</summary>
+        public decimal PerUnit {get;init;}
+    }
     public sealed record PurchasePlanRequirementSource(string ProductNo,string CustomerId,int CoverageWeeks,DateTime Date,
         decimal PlannedQty,decimal RequiredQty);
     public sealed record PurchasePlanMaterial(string ItemNo,string ItemName,string Unit,decimal RequiredQty,decimal StockQty,
@@ -61,8 +68,10 @@ public sealed partial class ScmRepository
         using var c=factory.OpenConnection();
         var names=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         var orders=new List<PurchasePlanCalculator.Demand>();
+        var soInfo=new Dictionary<int,(string Number,int? Line)>();
         using(var cmd=new SqlCommand("""
-            SELECT S.SoID,S.ItemNo,COALESCE(I.ItemName,S.ItemNo),S.OrderQty-ISNULL(S.ShippedQty,0),S.RequestedDeliveryDate,COALESCE(S.CustomerID,'')
+            SELECT S.SoID,S.ItemNo,COALESCE(I.ItemName,S.ItemNo),S.OrderQty-ISNULL(S.ShippedQty,0),S.RequestedDeliveryDate,COALESCE(S.CustomerID,''),
+                COALESCE(S.SoNumber,''),S.SoLineNo
             FROM dbo.PP_CustomerOrder S LEFT JOIN dbo.MD_Item I ON I.ItemNo=S.ItemNo
             WHERE S.RequestedDeliveryDate>=@Today AND S.RequestedDeliveryDate<DATEADD(week,52,@Today)
               AND S.OrderQty>ISNULL(S.ShippedQty,0)
@@ -72,7 +81,11 @@ public sealed partial class ScmRepository
         {
             cmd.Parameters.Add("@Today",SqlDbType.Date).Value=today;
             using var r=cmd.ExecuteReader();
-            while(r.Read()){names[r.GetString(1)]=r.GetString(2);orders.Add(new(r.GetInt32(0),r.GetString(1),r.GetDecimal(3),r.GetDateTime(4),r.GetString(5)));}
+            while(r.Read())
+            {
+                names[r.GetString(1)]=r.GetString(2);orders.Add(new(r.GetInt32(0),r.GetString(1),r.GetDecimal(3),r.GetDateTime(4),r.GetString(5)));
+                soInfo[r.GetInt32(0)]=(r.GetString(6),r.IsDBNull(7)?null:r.GetInt32(7));
+            }
         }
         var bom=new List<MrpCalculator.BomLine>();
         using(var cmd=new SqlCommand(PpRepository.EffectiveBomSql,c))
@@ -100,7 +113,6 @@ public sealed partial class ScmRepository
             {
                 var item=r.GetString(0);metadata[item]=(r.GetString(1),r.IsDBNull(2)?"":r.GetString(2),r.GetDecimal(3),r.GetBoolean(4),string.Equals(r.GetString(8),"RESIN",StringComparison.OrdinalIgnoreCase),r.GetDecimal(9));
                 stocks[item]=new(item,r.GetDecimal(5),0,null);
-                if(r.GetBoolean(7) && r.GetString(6) is "ASSY" or "SUB")names.TryAdd(item,r.GetString(1));
             }
         }
         var customers=new Dictionary<string,List<string>>(StringComparer.OrdinalIgnoreCase);
@@ -126,7 +138,9 @@ public sealed partial class ScmRepository
         var result=PurchasePlanCalculator.Calculate(orders,bom,stocks,weeks,today,through);
         var byProduct=orders.ToLookup(o=>o.ItemNo,StringComparer.OrdinalIgnoreCase);
         var supplyByProduct=supplyOrders.ToLookup(o=>o.ItemNo,StringComparer.OrdinalIgnoreCase);
-        var products=names.Where(p=>string.IsNullOrEmpty(customerId)||customers.GetValueOrDefault(p.Key)?.Contains(customerId,StringComparer.OrdinalIgnoreCase)==true).OrderBy(p=>p.Key,StringComparer.OrdinalIgnoreCase).Select(p=>
+        // 제품 목록 = 공급계획(PP_CustomerOrder 미출하 잔량, 오늘~52주)에 있는 품번만(11-30) — 전에는 활성 ASSY·SUB 품목 전체를 더해
+        // 계획이 없는 품목(로컬 303개·운영 309개, 사출 코어 SUB 포함)까지 기간 설정 목록에 나왔다.
+        var products=names.Where(p=>supplyByProduct.Contains(p.Key)).OrderBy(p=>p.Key,StringComparer.OrdinalIgnoreCase).Select(p=>
         {
             var count=weeks.GetValueOrDefault(p.Key,1);var until=PurchasePlanCalculator.CoverageThrough(p.Key,weeks,today,through).AddDays(1);
             var quantity=byProduct[p.Key].Where(o=>o.DueDate<until).Sum(o=>o.Quantity);
@@ -141,7 +155,12 @@ public sealed partial class ScmRepository
                     .Select(g=>new PurchasePlanCalculator.DailyDemand(g.Key,g.Sum(o=>o.Quantity))).ToList(),
                 Daily=byProduct[p.Key].Where(o=>o.DueDate<until).GroupBy(o=>o.DueDate.Date)
                     .OrderBy(g=>g.Key).Select(g=>new PurchasePlanCalculator.DailyDemand(g.Key,g.Sum(o=>o.Quantity))).ToList(),
-                Materials=components.Select(m=>new PurchasePlanComponent(m.ItemNo,m.Required*quantity)).ToList()
+                Materials=components.Select(m=>new PurchasePlanComponent(m.ItemNo,m.Required*quantity){PerUnit=m.Required}).ToList(),
+                Orders=supplyByProduct[p.Key].OrderBy(o=>o.DueDate).ThenBy(o=>o.SoId).Select(o=>
+                {
+                    var so=soInfo.GetValueOrDefault(o.SoId);
+                    return new PurchasePlanOrder(o.SoId,so.Number??"",so.Line,o.CustomerId,o.DueDate.Date,o.Quantity);
+                }).ToList()
             };
         }).ToList();
         var requirements=result.Materials.ToDictionary(m=>m.ItemNo,StringComparer.OrdinalIgnoreCase);

@@ -316,7 +316,7 @@ public sealed class MasterDataRepository
                    RoutingType, MinStock, MaxStock, SafetyStock, UnitCost,
                    PGN, ALC, DrawingNo, PalletQty, MaxPalletQty, ToteFlag, ScanRequired,
                    ISNULL(ActiveFlag,1) AS ActiveFlag, IssueAddPct, MrpAllowPct, ProcureType, SAPFlag,
-                   CreatedBy, CreatedTS, ModifiedBy, ModifiedTS, PoMinStock
+                   CreatedBy, CreatedTS, ModifiedBy, ModifiedTS, PoMinStock, OperUOM
             FROM   dbo.MD_Item
             """ + " WHERE 1=1" + (string.IsNullOrWhiteSpace(search) ? "" :
             " AND (ItemNo LIKE @S OR ItemName LIKE @S OR ItemCategory LIKE @S OR CarType LIKE @S OR PGN LIKE @S OR ALC LIKE @S)") +
@@ -355,7 +355,8 @@ public sealed class MasterDataRepository
             r["ProcureType"]   as string,
             r["IssueAddPct"]   is decimal ia ? ia : null,
             r["MrpAllowPct"]   is decimal ma ? ma : null,
-            r["PoMinStock"]    is decimal po ? po : 0), p);
+            r["PoMinStock"]    is decimal po ? po : 0,
+            r["OperUOM"]       as string), p);
     }
 
     public bool UpdateMaterialUnitCost(string itemNo, decimal unitCost, decimal? originalCost, string modifiedBy)
@@ -375,6 +376,12 @@ public sealed class MasterDataRepository
         ColumnParams.Add(cmd, "@By",       "MD_Item.ModifiedBy", modifiedBy);
         return cmd.ExecuteNonQuery() == 1;
     }
+
+    /// <summary>운영용 UOM 이 있는 품목만(품번 → 운영용 UOM, 11-30) — 화면 환산용(UomFormat 이 5분 캐시).</summary>
+    public Dictionary<string, string> ListItemOperUoms()
+        => Query("SELECT ItemNo, OperUOM FROM dbo.MD_Item WHERE NULLIF(LTRIM(RTRIM(OperUOM)), '') IS NOT NULL",
+                 r => (Item: r.GetString(0), Oper: r.GetString(1).Trim()))
+           .ToDictionary(x => x.Item, x => x.Oper, StringComparer.OrdinalIgnoreCase);
 
     public bool ItemExists(string itemNo)
     {
@@ -416,18 +423,19 @@ public sealed class MasterDataRepository
         decimal? unitCost, string? pgn, string? alc, string? drawingNo,
         int? palletQty, int? maxPalletQty, bool toteFlag,
         bool activeFlag, string createdBy, bool scanRequired = false, string? procureType = null,
-        decimal? issueAddPct = null, decimal? mrpAllowPct = null, decimal? poMinStock = null)
+        decimal? issueAddPct = null, decimal? mrpAllowPct = null, decimal? poMinStock = null, string? operUom = null)
     {
         ValidateQuantityUnit(defaultUom);
         ValidatePoMinStock(poMinStock);
+        operUom = NormalizeOperUom(defaultUom, operUom);
         Exec("""
             INSERT INTO dbo.MD_Item
                    (ItemNo,ItemName,ItemType,ItemCategory,InjFlag,CarType,DefaultUOM,
                     RoutingType,MinStock,MaxStock,SafetyStock,UnitCost,
-                    PGN,ALC,DrawingNo,PalletQty,MaxPalletQty,ToteFlag,ActiveFlag,CreatedBy,CreatedTS,ScanRequired,IssueAddPct,MrpAllowPct,ProcureType,PoMinStock)
+                    PGN,ALC,DrawingNo,PalletQty,MaxPalletQty,ToteFlag,ActiveFlag,CreatedBy,CreatedTS,ScanRequired,IssueAddPct,MrpAllowPct,ProcureType,PoMinStock,OperUOM)
             VALUES (@No,@Name,@Type,@Cat,@Inj,@Car,@Uom,
                     @Route,@Min,@Max,@Safe,@Cost,
-                    @PGN,@ALC,@Draw,@Pallet,@MaxPallet,@Tote,@Active,@By,SYSDATETIME(),@BoxScan,@IssuePct,@MrpPct,@Proc,@PoMin)
+                    @PGN,@ALC,@Draw,@Pallet,@MaxPallet,@Tote,@Active,@By,SYSDATETIME(),@BoxScan,@IssuePct,@MrpPct,@Proc,@PoMin,@OperUom)
             """,
             ("@No", "MD_Item.ItemNo", itemNo),   ("@Name", "MD_Item.ItemName", itemName),
             ("@Type", "MD_Item.ItemType", itemType), ("@Cat", "MD_Item.ItemCategory", itemCategory), ("@Car", "MD_Item.CarType", carType),
@@ -440,7 +448,8 @@ public sealed class MasterDataRepository
             ("@By", "MD_Item.CreatedBy", createdBy), ("@BoxScan", "MD_Item.ScanRequired", scanRequired),
             ("@IssuePct", "MD_Item.IssueAddPct", NormalizeAllowancePct(issueAddPct, nameof(issueAddPct))),
             ("@MrpPct", "MD_Item.MrpAllowPct", NormalizeAllowancePct(mrpAllowPct, nameof(mrpAllowPct))),
-            ("@Proc", "MD_Item.ProcureType", NormalizeProcureType(procureType)), ("@PoMin", "MD_Item.PoMinStock", poMinStock??0));
+            ("@Proc", "MD_Item.ProcureType", NormalizeProcureType(procureType)), ("@PoMin", "MD_Item.PoMinStock", poMinStock??0),
+            ("@OperUom", "MD_Item.OperUOM", string.IsNullOrEmpty(operUom) ? null : operUom));
     }
 
     // SAPFlag 는 쓰지 않는다(SAP 수신만 쓴다). procureType·두 비율이 null 이면 저장된 값을 그대로 둔다(값을 넘기지 않는 저장 경로가 지우지 않게)
@@ -452,13 +461,14 @@ public sealed class MasterDataRepository
         decimal? unitCost, string? pgn, string? alc, string? drawingNo,
         int? palletQty, int? maxPalletQty, bool toteFlag,
         bool activeFlag, string modifiedBy, bool scanRequired = false, string? procureType = null,
-        decimal? issueAddPct = null, decimal? mrpAllowPct = null, decimal? poMinStock = null)
+        decimal? issueAddPct = null, decimal? mrpAllowPct = null, decimal? poMinStock = null, string? operUom = null)
     {
         ValidateQuantityUnit(defaultUom);
         ValidatePoMinStock(poMinStock);
+        operUom = NormalizeOperUom(defaultUom, operUom);
         try { return UpdateItemCore(itemNo, itemName, itemType, itemCategory, injFlag, carType, defaultUom, routingType, minStock, maxStock, safetyStock,
                                     unitCost, pgn, alc, drawingNo, palletQty, maxPalletQty, toteFlag, activeFlag, modifiedBy, scanRequired,
-                                    procureType, issueAddPct, mrpAllowPct, poMinStock); }
+                                    procureType, issueAddPct, mrpAllowPct, poMinStock, operUom); }
         catch (SqlException ex) when (ex.Number == 51832) { throw new ItemUomLockedException(itemNo); }
     }
 
@@ -468,7 +478,7 @@ public sealed class MasterDataRepository
         decimal? unitCost, string? pgn, string? alc, string? drawingNo,
         int? palletQty, int? maxPalletQty, bool toteFlag,
         bool activeFlag, string modifiedBy, bool scanRequired, string? procureType,
-        decimal? issueAddPct, decimal? mrpAllowPct, decimal? poMinStock)
+        decimal? issueAddPct, decimal? mrpAllowPct, decimal? poMinStock, string? operUom)
     {
         return Convert.ToInt32(ExecScalar($"""
             SET NOCOUNT ON;
@@ -477,8 +487,8 @@ public sealed class MasterDataRepository
             DECLARE @OldUom varchar(10) = (SELECT DefaultUOM FROM dbo.MD_Item WITH (UPDLOCK, HOLDLOCK) WHERE ItemNo = @No);
             IF EXISTS (SELECT 1 FROM dbo.MD_Item mi
                        WHERE mi.ItemNo = @No AND ISNULL(mi.DefaultUOM, '') <> ISNULL(@Uom, '')
-                         AND {ItemStockOrResultSql("mi.ItemNo")})
-                THROW 51832, 'Item unit is locked: the item has stock or production records.', 1;
+                         AND (ISNULL(mi.SAPFlag, 0) = 1 OR {ItemStockOrResultSql("mi.ItemNo")}))
+                THROW 51832, 'Item unit is locked: SAP item, or the item has stock or production records.', 1;
             UPDATE dbo.MD_Item
             SET    ItemName=@Name, ItemType=@Type,
                    ItemCategory=@Cat, InjFlag=@Inj, CarType=@Car, DefaultUOM=@Uom, RoutingType=@Route,
@@ -488,6 +498,7 @@ public sealed class MasterDataRepository
                    ActiveFlag=@Active, ProcureType=CASE WHEN @Proc IS NULL THEN ProcureType ELSE NULLIF(@Proc, '') END,
                    {(issueAddPct is null ? "" : "IssueAddPct=@IssuePct, ")}{(mrpAllowPct is null ? "" : "MrpAllowPct=@MrpPct, ")}
                    {(poMinStock is null ? "" : "PoMinStock=@PoMin, ")}
+                   {(operUom is null ? "" : "OperUOM=NULLIF(@OperUom, ''), ")}
                    ModifiedBy=@By, ModifiedTS=SYSDATETIME()
             WHERE  ItemNo=@No;
             DECLARE @BomLines int = 0;
@@ -512,7 +523,22 @@ public sealed class MasterDataRepository
             ("@Proc", "MD_Item.ProcureType", procureType is null ? null : NormalizeProcureType(procureType) ?? ""),
             ("@IssuePct", "MD_Item.IssueAddPct", NormalizeAllowancePct(issueAddPct, nameof(issueAddPct))),
             ("@MrpPct", "MD_Item.MrpAllowPct", NormalizeAllowancePct(mrpAllowPct, nameof(mrpAllowPct))),
-            ("@PoMin", "MD_Item.PoMinStock", poMinStock)));
+            ("@PoMin", "MD_Item.PoMinStock", poMinStock),
+            ("@OperUom", "MD_Item.OperUOM", operUom)));
+    }
+
+    /// <summary>
+    /// 운영용 UOM(MD_Item.OperUOM, 11-30) 저장값 — null 은 「바꾸지 않음」(수정)·「없음」(등록), 빈 값·기본 UOM 과 같은 값은 ""(지움 = 기본 UOM 그대로 씀).
+    /// 기본 UOM 과 호환되지 않는 단위(<see cref="Services.UomConversion"/>)는 거부한다 — 예) 기본 G 면 KG·G 만.
+    /// </summary>
+    string? NormalizeOperUom(string? defaultUom, string? operUom)
+    {
+        if (operUom is null) return null;
+        var oper = operUom.Trim().ToUpperInvariant();
+        if (oper.Length == 0 || string.Equals(oper, defaultUom?.Trim(), StringComparison.OrdinalIgnoreCase)) return "";
+        if (!new Services.UomConversion(ListUoms(includeRetired: true)).CanConvert(defaultUom, oper))
+            throw new ArgumentException($"Operational unit {oper} is not convertible from the default unit {defaultUom}.");
+        return oper;
     }
 
     public static void ValidatePoMinStock(decimal? value)
@@ -538,9 +564,9 @@ public sealed class MasterDataRepository
         return cmd.ExecuteNonQuery()==1;
     }
 
-    /// <summary>재고·실적이 있는 품목의 기본 단위를 바꾸려 했다(10-20).</summary>
+    /// <summary>재고·실적이 있는 품목(10-20)이나 SAP 연동 품목(SAPFlag, 12-01)의 기본 단위를 바꾸려 했다.</summary>
     public sealed class ItemUomLockedException(string itemNo)
-        : InvalidOperationException($"The unit of item {itemNo} cannot change: the item has stock or production records.")
+        : InvalidOperationException($"The unit of item {itemNo} cannot change: SAP item, or the item has stock or production records.")
     {
         public string ItemNo { get; } = itemNo;
     }
@@ -1148,7 +1174,7 @@ public sealed class MasterDataRepository
         bool ActiveFlag,
         string? CreatedBy, DateTime? CreatedTS,
         string? ModifiedBy, DateTime? ModifiedTS, bool ScanRequired = false, bool SAPFlag = false, string? ProcureType = null,
-        decimal? IssueAddPct = null, decimal? MrpAllowPct = null, decimal PoMinStock = 0);
+        decimal? IssueAddPct = null, decimal? MrpAllowPct = null, decimal PoMinStock = 0, string? OperUOM = null);
 
     public record CodeItemRow(
         string CodeID, string? GroupCode, string? CodeValue,

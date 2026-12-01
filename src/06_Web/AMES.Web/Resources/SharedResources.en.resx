@@ -14541,8 +14541,6 @@ Late = not shipped and past the requested date
   <data name="SCM.Plan.SettingsSaveFailed" xml:space="preserve"><value>Unable to save settings. Check the values and item status, then refresh.</value></data>
   <data name="SCM.Plan.SettingsChanged" xml:space="preserve"><value>Minimum order settings changed. Review the quantities and save again.</value></data>
   <data name="SCM.Plan.MinimumTitle" xml:space="preserve"><value>Confirm Minimum Order Quantity</value></data>
-  <data name="SCM.Plan.MinimumPrompt" xml:space="preserve"><value>Some quantities are below the minimum. Continue with the entered quantities or apply the minimum order quantities.</value></data>
-  <data name="SCM.Plan.KeepQuantity" xml:space="preserve"><value>Keep Entered Quantities</value></data>
   <data name="SCM.Plan.UseMinimum" xml:space="preserve"><value>Apply Minimum Quantities</value></data>
   <data name="SCM.Plan.ShortageOnly" xml:space="preserve"><value>Shortage only</value></data>
   <data name="SCM.Plan.CurrentQty" xml:space="preserve"><value>Current Qty</value></data>
@@ -14821,6 +14819,21 @@ Late = not shipped and past the requested date
   <data name="PP.Mrp.Po.Unlinked" xml:space="preserve">
     <value>Unlinked {0} from {1}.</value>
   </data>
+  <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">
+    <value>Confirm purchase orders by supplier</value>
+  </data>
+  <data name="PP.Mrp.Po.BatchPrompt" xml:space="preserve">
+    <value>Orders are split by supplier. Check the suppliers to order and place them all at once. One PO is created per supplier.</value>
+  </data>
+  <data name="PP.Mrp.Po.BatchSelectAll" xml:space="preserve">
+    <value>Select all</value>
+  </data>
+  <data name="PP.Mrp.Po.BatchConfirm" xml:space="preserve">
+    <value>Place {0} orders</value>
+  </data>
+  <data name="PP.Mrp.Po.BatchFailed" xml:space="preserve">
+    <value>Failed: {0}</value>
+  </data>
   <data name="PP.Mrp.Po.AddItem" xml:space="preserve">
     <value>Add item</value>
   </data>
@@ -14857,26 +14870,11 @@ Late = not shipped and past the requested date
   <data name="PP.Mrp.Pv.HideEmptyTip" xml:space="preserve">
     <value>Hide date (week/month) columns where no visible item has need, incoming or receipts.</value>
   </data>
-  <data name="PP.Mrp.Po.BatchTitle" xml:space="preserve">
-    <value>Confirm purchase orders by supplier</value>
-  </data>
-  <data name="PP.Mrp.Po.BatchPrompt" xml:space="preserve">
-    <value>Orders are split by supplier. Check the suppliers to order and place them all at once. One PO is created per supplier.</value>
-  </data>
-  <data name="PP.Mrp.Po.BatchSelectAll" xml:space="preserve">
-    <value>Select all</value>
-  </data>
-  <data name="PP.Mrp.Po.BatchConfirm" xml:space="preserve">
-    <value>Place {0} orders</value>
-  </data>
-  <data name="PP.Mrp.Po.BatchFailed" xml:space="preserve">
-    <value>Failed: {0}</value>
-  </data>
   <data name="PP.Mrp.Pv.AllCars" xml:space="preserve">
     <value>All car types</value>
   </data>
   <data name="MD.Items.PoMinStock" xml:space="preserve">
-    <value>PO MIN STOCK</value>
+    <value>Min Order Qty</value>
   </data>
   <data name="Print.GeneralPrinter" xml:space="preserve"><value>General Printer</value></data>
   <data name="Print.ZebraPrinter" xml:space="preserve"><value>Zebra Printer</value></data>
@@ -14922,5 +14920,68 @@ Late = not shipped and past the requested date
   </data>
   <data name="SCM.SupplierOrders.Title" xml:space="preserve">
     <value>Supplier Orders</value>
+  </data>
+  <data name="SCM.Plan.SearchAll" xml:space="preserve">
+    <value>Search item, name, car type, plan no., customer, date or qty</value>
+  </data>
+  <data name="SCM.Plan.AllCars" xml:space="preserve">
+    <value>All car types</value>
+  </data>
+  <data name="SCM.Plan.AddProduct" xml:space="preserve">
+    <value>Pin products by material</value>
+  </data>
+  <data name="SCM.Plan.AddProductTip" xml:space="preserve">
+    <value>Pick a raw material to pin and expand the supply-plan products that use it. They stay visible regardless of filters and after refresh.</value>
+  </data>
+  <data name="SCM.Plan.RemovePinned" xml:space="preserve">
+    <value>Unpin</value>
+  </data>
+  <data name="SCM.Plan.Loading" xml:space="preserve">
+    <value>Loading supply plan…</value>
+  </data>
+  <data name="SCM.Plan.PinnedByTip" xml:space="preserve">
+    <value>Pinned {1} products that use {0}.</value>
+  </data>
+  <data name="SCM.Plan.UsedByCount" xml:space="preserve">
+    <value>{0} products</value>
+  </data>
+  <data name="SCM.Plan.PlanNo" xml:space="preserve">
+    <value>Supply Plan No.</value>
+  </data>
+  <data name="SCM.Plan.SupplyMaterialQty" xml:space="preserve">
+    <value>Required for supply</value>
+  </data>
+  <data name="SCM.Plan.TotalShortage" xml:space="preserve">
+    <value>Total shortage</value>
+  </data>
+  <data name="SCM.Plan.ShowMaterials" xml:space="preserve">
+    <value>Show/hide materials</value>
+  </data>
+  <data name="MD.Items.Lbl.OperUom" xml:space="preserve">
+    <value>Operational UOM</value>
+  </data>
+  <data name="MD.Items.Hint.OperUom" xml:space="preserve">
+    <value>Unit shown and entered in SCM. Storage and SAP use the default UOM. Only units convertible from the default UOM (e.g. G ↔ KG).</value>
+  </data>
+  <data name="MD.Items.Col.OperUom" xml:space="preserve">
+    <value>Oper. UOM</value>
+  </data>
+  <data name="MD.Items.Hint.UomSapLocked" xml:space="preserve">
+    <value>The unit cannot change: this item is linked to SAP (SAP sets the unit).</value>
+  </data>
+  <data name="PP.Mrp.Po.MoqTip" xml:space="preserve">
+    <value>Minimum order quantity (item master). Orders below it cannot be placed. 0 = no limit.</value>
+  </data>
+  <data name="PP.Mrp.Po.BelowMoq" xml:space="preserve">
+    <value>Below the minimum order quantity ({0}); cannot be ordered.</value>
+  </data>
+  <data name="PP.Mrp.Po.BelowMoqRows" xml:space="preserve">
+    <value>{0} below MOQ</value>
+  </data>
+  <data name="PP.Mrp.Po.BelowMoqTip" xml:space="preserve">
+    <value>Lines below the minimum order quantity cannot be ordered. Placing the order offers to raise them to the minimum.</value>
+  </data>
+  <data name="SCM.Plan.MinimumPrompt" xml:space="preserve">
+    <value>Items below the minimum order quantity cannot be ordered. Raise them to the minimum or cancel.</value>
   </data>
 </root>

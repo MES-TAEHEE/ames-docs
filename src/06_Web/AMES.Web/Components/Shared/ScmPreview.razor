@@ -517,7 +517,7 @@
                     <table class="ames-table scm-lines">
                         <thead><tr>
                             <th>#</th><th>@L["Scm.Text.OrderItemMATERIAL"]</th>
-                            <th>@L["Scm.Text.Unit"]</th><th>@L["Col.Quantity"]</th>
+                            <th>@L["Scm.Text.Unit"]</th><th class="num" title='@L["PP.Mrp.Po.MoqTip"]'>@L["SCM.Plan.Minimum"]</th><th>@L["Col.Quantity"]</th>
                             <th>@L["Scm.Text.UnitPriceUSD"]</th>
                             <th class="num">@L["Scm.Text.AmountUSD"]</th><th></th>
                         </tr></thead>
@@ -535,7 +535,9 @@
                                     <div class="dim">@line.Name</div>
                                 </td>
                                 <td class="scm-unit" data-label='@L["Scm.Text.Unit"]'>@UomFmt.Sym(line.Unit)</td>
-                                <td><RadzenNumeric TValue="decimal" @bind-Value="line.Quantity" Min="0.001m" Step="1" aria-label='@($"{L["Col.Quantity"]} {line.Id}")' InputSize="InputSize.Small" class="ames-rz-input" Style="width:100px;" /></td>
+                                @{ var moq = LineMoq(line); var low = moq > 0 && line.Quantity > 0 && decimal.Round(line.Quantity / line.OperFactor, 6) < MaterialMoq(line.Item); }
+                                <td class="num scm-moq @(moq > 0 ? "" : "dim")" data-label='@L["SCM.Plan.Minimum"]'>@(moq > 0 ? UomFormat.Plain(moq) : "—")</td>
+                                <td title="@(low ? string.Format(L["PP.Mrp.Po.BelowMoq"].Value, UomFormat.Plain(moq)) : null)"><RadzenNumeric TValue="decimal" @bind-Value="line.Quantity" Min="0.001m" Step="1" aria-label='@($"{L["Col.Quantity"]} {line.Id}")' InputSize="InputSize.Small" class='@($"ames-rz-input {(low ? "scm-qty-low" : "")}")' Style="width:100px;" /></td>
                                 <td><RadzenNumeric TValue="decimal" @bind-Value="line.Price" Min="0" Step="0.01" Format="#,##0.00##" aria-label='@($"{L["Scm.Text.UnitPrice"]} {line.Id}")' InputSize="InputSize.Small" class="ames-rz-input" Style="width:100px;" /></td>
                                 <td class="num">@line.Amount.ToString("N2")</td>
                                 <td><RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Text" Size="ButtonSize.Small" Click="@(() => RemoveLine(line))" Disabled="@(_edit.Lines.Count == 1)" title='@L["Scm.Text.Remove"]' class="ames-rz-btn" /></td>
@@ -1008,20 +1010,27 @@
     {
         if (_edit?.Lines.Count > 1) _edit.Lines.Remove(line);
     }
+    // 최소 주문수량(12-01) — MD_Item.PoMinStock(기본 단위). 화면은 운영 단위, 미만이면 발주할 수 없다(저장소도 거부)
+    decimal MaterialMoq(string? item) => _materials.Find(x => x.ItemNo == item)?.PoMinStock ?? 0;
+    decimal LineMoq(ScmPreviewStore.OrderLine line) => MaterialMoq(line.Item) * line.OperFactor;
+
     async Task SelectMaterial(ScmPreviewStore.OrderLine line)
     {
         var item=_materials.Find(x=>x.ItemNo==line.Item);
         line.Name=item?.ItemName ?? "";
-        line.Unit=item?.DefaultUOM ?? "";
-        line.Price=item?.UnitCost ?? 0m;
+        // 운영용 UOM 으로 입력받는다(11-30) — 저장은 기본 UOM(BaseUnit)으로 되돌린다(ToDatabase)
+        line.BaseUnit=item?.DefaultUOM ?? "";
+        line.OperFactor=UomFmt.OperFactor(item?.ItemNo,line.BaseUnit);
+        line.Unit=UomFmt.OperUnit(item?.ItemNo,line.BaseUnit);
+        line.Price=(item?.UnitCost ?? 0m)/line.OperFactor;
         if(item is null || _edit is null)return;
-        var editor=_edit;var vendor=editor.Vendor;var itemNo=line.Item;var unit=line.Unit;
+        var editor=_edit;var vendor=editor.Vendor;var itemNo=line.Item;var unit=line.BaseUnit;var factor=line.OperFactor;
         _priceLoading.Add(line);
         var initialPrice=line.Price;
         try
         {
             var price=await Task.Run(()=>Scm.FindPurchasePrice(vendor,itemNo,unit));
-            if(_edit==editor && editor.Vendor==vendor && line.Item==itemNo && line.Unit==unit && line.Price==initialPrice)line.Price=price ?? item.UnitCost ?? 0m;
+            if(_edit==editor && editor.Vendor==vendor && line.Item==itemNo && line.BaseUnit==unit && line.Price==initialPrice)line.Price=(price ?? item.UnitCost ?? 0m)/factor;
         }
         catch(Exception ex){Logger.LogWarning(ex,"SCM price lookup failed");_error=L["SCM.Preview.Err.LastPrice"];}
         finally{_priceLoading.Remove(line);}
@@ -1049,8 +1058,9 @@
                 _error = $"{order.Lines.IndexOf(line) + 1}: " + L["Scm.Text.CheckVendorLinkedMATERIALItemPositiveQuantityAndNon"];
                 return false;
             }
-            if (!string.Equals(line.Unit,item.DefaultUOM,StringComparison.OrdinalIgnoreCase))
-            { _error=L["SCM.Preview.Err.UnitChangedFmt", line.Item, line.Unit, item.DefaultUOM ?? ""]; return false; }
+            var dbUnit=string.IsNullOrEmpty(line.BaseUnit)?line.Unit:line.BaseUnit;
+            if (!string.Equals(dbUnit,item.DefaultUOM,StringComparison.OrdinalIgnoreCase))
+            { _error=L["SCM.Preview.Err.UnitChangedFmt", line.Item, dbUnit, item.DefaultUOM ?? ""]; return false; }
             line.Name = item.ItemName;
         }
         return true;
@@ -1116,20 +1126,20 @@
             var isNew = string.IsNullOrEmpty(_edit.Number);
             var draft=ToDatabase(_edit); var versions=new Dictionary<int,string>(_edit.Versions);
             var warnings=await Task.Run(()=>Scm.GetPurchaseMinimumWarnings(draft.Lines));
-            var approvals=new Dictionary<string,decimal>(StringComparer.OrdinalIgnoreCase);
-            if(warnings.Count>0)
+            if(warnings.Count>0)   // 최소 주문수량 미만은 발주할 수 없다(12-01) — 최소 수량으로 올리거나 취소
             {
-                var choice=await Dialog.OpenAsync<PurchaseMinimumDialog>(L["SCM.Plan.MinimumTitle"],new(){{"Items",warnings}},new DialogOptions{Width="850px",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
+                // 경고는 기본 단위 — 운영 단위로 보이고(11-30), 최소 수량으로 올릴 때도 운영 단위로 더한다
+                var shown=warnings.Select(w=>_edit.Lines.FirstOrDefault(l=>l.Item==w.ItemNo) is {} l?w with{Quantity=w.Quantity*l.OperFactor,Minimum=w.Minimum*l.OperFactor}:w).ToList();
+                var choice=await Dialog.OpenAsync<PurchaseMinimumDialog>(L["SCM.Plan.MinimumTitle"],new(){{"Items",shown}},new DialogOptions{Width="850px",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
                 if(choice is not string action)return;
-                if(action=="keep")foreach(var w in warnings)approvals[w.ItemNo]=w.Minimum;
-                else if(action=="minimum")
+                if(action=="minimum")
                 {
-                    foreach(var w in warnings)_edit.Lines.First(l=>l.Item==w.ItemNo).Quantity+=w.Minimum-w.Quantity;
+                    foreach(var w in warnings){var l=_edit.Lines.First(x=>x.Item==w.ItemNo);l.Quantity+=(w.Minimum-w.Quantity)*l.OperFactor;}
                     draft=ToDatabase(_edit);
                 }
                 else return;
             }
-            number = await Task.Run(()=>Scm.SavePurchaseOrder(draft, versions, _actor,approvals));
+            number = await Task.Run(()=>Scm.SavePurchaseOrder(draft, versions, _actor));
             _edit.Number = number;
             _edit.Status = "Open";
             if (isNew) Audit.Created(ScreenCode, "WH_PurchaseOrder", number, ToDatabase(_edit));
@@ -1172,8 +1182,35 @@
     string _actor = "";
     string? _portalUserId;
     List<ScmPreviewStore.Order> _dbOrders = new();
+    // 내부 SCM 은 운영용 UOM 으로 보이고 입력받으므로(11-30) DB 로 보낼 때 PO 단위(기본 UOM = SAP 단위)로 되돌린다 — 수량 ÷ 계수, 단가 × 계수
     static ScmRepository.PurchaseOrder ToDatabase(ScmPreviewStore.Order o) => new(o.Number,o.Vendor,o.Ordered,o.Due,o.Destination,o.Status,o.Currency,
-        o.Lines.Select(l => new ScmRepository.PurchaseLine(l.Id,l.Item,l.Name,l.Unit,l.Quantity,l.Price,l.Received)).ToList(),DataIssue:o.DataIssue);
+        o.Lines.Select(l => l.OperFactor==1 || string.IsNullOrEmpty(l.BaseUnit)
+            ? new ScmRepository.PurchaseLine(l.Id,l.Item,l.Name,l.Unit,l.Quantity,l.Price,l.Received)
+            : new ScmRepository.PurchaseLine(l.Id,l.Item,l.Name,l.BaseUnit,decimal.Round(l.Quantity/l.OperFactor,6),decimal.Round(l.Price*l.OperFactor,8),
+                decimal.Round(l.Received/l.OperFactor,6))).ToList(),DataIssue:o.DataIssue);
+    /// <summary>
+    /// 읽어 온 PO 줄·납품을 운영용 UOM 으로(11-30, 내부 SCM 만 — 포탈은 공급사가 PO 단위로 납품하므로 그대로).
+    /// 품목에 운영용 UOM 이 없거나 PO 단위와 호환되지 않으면 그대로.
+    /// </summary>
+    void ToOperationalUnits()
+    {
+        foreach(var line in _dbOrders.SelectMany(o=>o.Lines))
+        {
+            var f=UomFmt.OperFactor(line.Item,line.Unit);
+            line.BaseUnit=line.Unit;line.OperFactor=f;
+            if(f==1)continue;
+            var oper=UomFmt.OperUnit(line.Item,line.Unit);
+            if(string.Equals(line.MasterUnit,line.Unit,StringComparison.OrdinalIgnoreCase))line.MasterUnit=oper;
+            line.Unit=oper;line.Quantity*=f;line.Price/=f;line.Received*=f;line.DeliveryReceived*=f;
+            line.ShippedQuantity*=f;line.RegisteredDelivery*=f;line.PendingDelivery*=f;line.PreparedQuantity*=f;
+        }
+        foreach(var d in Store.Deliveries)
+        {
+            var f=UomFmt.OperFactor(d.Item,d.Unit);
+            if(f==1)continue;
+            d.Unit=UomFmt.OperUnit(d.Item,d.Unit);d.Quantity*=f;d.Received*=f;
+        }
+    }
     ScmRepository.PurchaseOrderFilter? CurrentFilter() => IsPortal ? null : new(_search,_vendor,_creator,_from,_to);
     (List<ScmRepository.PurchaseOrder> Orders,List<ScmRepository.SupplierDelivery> Deliveries,Dictionary<int,decimal> Prepared) ReadOrderData(ScmRepository.PurchaseOrderFilter? filter=null)
     {
@@ -1211,6 +1248,7 @@
                     line.ReceivedAt=active.Where(d=>d.Received>0).Max(d=>d.LastReceivedAt);
                     line.PreparedQuantity=data.Prepared.GetValueOrDefault(line.PoID);
                 }
+            if(!IsPortal)ToOperationalUnits();
             _selected = _dbOrders.Find(o => o.Number == selectedNumber);
     }
     bool ReloadOrders(string? selectedNumber = null)

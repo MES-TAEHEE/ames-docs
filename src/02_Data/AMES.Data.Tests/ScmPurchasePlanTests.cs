@@ -22,8 +22,8 @@ public sealed class ScmPurchasePlanTests
                 CREATE TABLE MD_Item(ItemNo varchar(20) PRIMARY KEY,ItemName nvarchar(100),ItemType varchar(20),DefaultUOM varchar(10),UnitCost decimal(18,4),ActiveFlag bit);
                 INSERT MD_Item VALUES('A','Assembly A','ASSY','EA',0,1),('B','Assembly B','ASSY','EA',0,1),('NOBOM','No BOM','ASSY','EA',0,1),('MAT','Material','MATERIAL','EA',2,1),
                     ('UNUSED','No demand','MATERIAL','EA',1,1),('INACTIVE','Inactive material','MATERIAL','EA',1,0);
-                CREATE TABLE PP_CustomerOrder(SoID int PRIMARY KEY,ItemNo varchar(20),OrderQty decimal(18,3),ShippedQty decimal(18,3),RequestedDeliveryDate datetime2,Status varchar(20),CustomerID varchar(20));
-                INSERT PP_CustomerOrder VALUES(1,'A',10,2,'20261129','Confirmed','GEO'),(2,'A',5,0,'20261219','Open','GEO'),(3,'A',100,0,'20261220','Open','GEO'),
+                CREATE TABLE PP_CustomerOrder(SoID int PRIMARY KEY,ItemNo varchar(20),OrderQty decimal(18,3),ShippedQty decimal(18,3),RequestedDeliveryDate datetime2,Status varchar(20),CustomerID varchar(20),SoNumber varchar(20) NULL,SoLineNo int NULL);
+                INSERT PP_CustomerOrder(SoID,ItemNo,OrderQty,ShippedQty,RequestedDeliveryDate,Status,CustomerID) VALUES(1,'A',10,2,'20261129','Confirmed','GEO'),(2,'A',5,0,'20261219','Open','GEO'),(3,'A',100,0,'20261220','Open','GEO'),
                     (4,'B',4,0,'20261205','Open','SAV'),(5,'B',100,0,'20261206','Open','SAV'),(6,'B',50,0,'20261130','Cancelled','SAV'),(7,'A',50,50,'20261130','Shipped','GEO'),
                     (8,'NOBOM',1,0,'20261130','Open','SAV'),(9,'A',50,0,'20261128','Open','GEO');
                 CREATE TABLE MD_BomVersion(VersionID varchar(20),Status varchar(20),EffFrom date,EffTo date);
@@ -59,9 +59,10 @@ public sealed class ScmPurchasePlanTests
             Assert.Equal("PO-PARTIAL",incoming.Number);Assert.Equal(8m,incoming.Remaining);
             Assert.Equal(13m,plan.Products.Single(p=>p.ItemNo=="A").PlannedQty);
             var a=Assert.Single(plan.Products.Single(p=>p.ItemNo=="A").Materials);
-            Assert.Equal("MAT",a.ItemNo);Assert.Equal(26m,a.RequiredQty);
+            Assert.Equal("MAT",a.ItemNo);Assert.Equal(26m,a.RequiredQty);Assert.Equal(2m,a.PerUnit);
             var product=plan.Products.Single(p=>p.ItemNo=="A");
             Assert.Equal(13m,product.Daily.Sum(d=>d.RequiredQty));
+            Assert.Equal(new[]{1,2,3},product.Orders.Select(o=>o.SoId));Assert.Equal(8m,product.Orders[0].Quantity);
             Assert.Equal(8m,product.Daily.Single(d=>d.Date==new DateTime(2026,11,29)).RequiredQty);
             Assert.Equal(16m,material.Daily.Single(d=>d.Date==new DateTime(2026,11,29)).RequiredQty);
             Assert.Equal(12m,Assert.Single(plan.Products.Single(p=>p.ItemNo=="B").Materials).RequiredQty);
@@ -87,7 +88,7 @@ public sealed class ScmPurchasePlanTests
             var warning=Assert.Single(repo.GetPurchaseMinimumWarnings([new(1,"MAT","Material","EA",12,2,0),new(2,"MAT","Material","EA",12,2,0)]));
             Assert.Equal(24m,warning.Quantity);Assert.Equal(30m,warning.Minimum);
             Assert.Empty(repo.GetPurchaseMinimumWarnings([new(1,"MAT","Material","EA",30,2,0)]));
-            Sql("INSERT PP_CustomerOrder VALUES(10,'A',1,0,'20261130','Open','SAV');");
+            Sql("INSERT PP_CustomerOrder(SoID,ItemNo,OrderQty,ShippedQty,RequestedDeliveryDate,Status,CustomerID) VALUES(10,'A',1,0,'20261130','Open','SAV');");
             var sharedProduct=repo.GetPurchasePlan(new DateTime(2026,11,29),"SAV");
             Assert.Equal(2m,sharedProduct.Products.Single(p=>p.ItemNo=="A").Materials.Single().RequiredQty);
             Assert.Equal(14m,sharedProduct.Materials.Single(m=>m.ItemNo=="MAT").RequiredQty);

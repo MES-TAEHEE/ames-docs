@@ -68,10 +68,8 @@ public sealed class ScmPurchaseOrderSaveTests
             var minimum=Assert.Throws<ScmRepository.PurchaseMinimumException>(()=>repository.SavePurchaseOrder(order,new Dictionary<int,string>(),"tester"));
             Assert.Equal(100m,Assert.Single(minimum.Items).Minimum);
             Assert.Equal(originalCount,Count("SELECT COUNT(*) FROM WH_PurchaseOrder"));
-            repository.SavePurchaseOrder(order,new Dictionary<int,string>(),"tester",new Dictionary<string,decimal>{{"PART-1",100}});
-            Assert.Equal(originalCount+2,Count("SELECT COUNT(*) FROM WH_PurchaseOrder"));
             repository.SavePurchasePolicy(new("PART-1",3,110,policyVersion),"tester");
-            Assert.Throws<ScmRepository.PurchaseMinimumException>(()=>repository.SavePurchaseOrder(order,new Dictionary<int,string>(),"tester",new Dictionary<string,decimal>{{"PART-1",100}}));
+            Assert.Throws<ScmRepository.PurchaseMinimumException>(()=>repository.SavePurchaseOrder(order,new Dictionary<int,string>(),"tester"));
             var atMinimum=order with{Lines=[order.Lines[0] with{Quantity=110},order.Lines[1]]};
             repository.SavePurchaseOrder(atMinimum,new Dictionary<int,string>(),"tester");
             Assert.Equal(1,Count("SELECT COUNT(*) FROM WH_PurchaseOrder WHERE ItemNo='PART-1' AND OrderQty=110"));

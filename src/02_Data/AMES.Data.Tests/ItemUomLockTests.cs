@@ -61,4 +61,27 @@ public class ItemUomLockTests
         }
         finally { Cleanup(f!); }
     }
+
+    // 12-01 — SAP 연동 품목(SAPFlag=1)은 재고·실적이 없어도 기본 단위를 바꿀 수 없다(단위는 SAP 기준). 다른 값 수정은 그대로
+    [SkippableFact]
+    public void Unit_locks_for_sap_items_even_without_stock()
+    {
+        Skip.If(Environment.GetEnvironmentVariable("AMES_TEST_CONN") is null, WriteSkip);
+        var f = TryFactory(); Skip.If(f is null, WriteSkip);
+        var md = new MasterDataRepository(f!);
+        try
+        {
+            Cleanup(f!);
+            md.InsertItem(Item, "itest item uom", "MATERIAL", null, false, null, "G", null, null, null, null, null, null, null, null,
+                null, null, false, true, Actor);
+            Exec(f!, "UPDATE dbo.MD_Item SET SAPFlag = 1 WHERE ItemNo = @I", ("@I", Item));
+
+            Assert.False(md.ItemUomInUse(Item));                // 재고·실적은 없다
+            Assert.Throws<MasterDataRepository.ItemUomLockedException>(() => Update(md, "KG"));
+            Assert.Equal("G", Uom(f!));
+            Update(md, "G", "itest item uom sap");              // 단위 그대로 다른 값 수정은 된다
+            Assert.Equal("itest item uom sap", Scalar(f!, "SELECT ItemName FROM dbo.MD_Item WHERE ItemNo = @I", ("@I", Item)) as string);
+        }
+        finally { Cleanup(f!); }
+    }
 }

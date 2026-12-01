@@ -25,6 +25,14 @@ New Order는 기본 80vw×80dvh로 열고 긴 컬럼명은 두 줄까지 표시�
 
 Plan Required 수량을 누르면 제품·고객별 적용 주수와 기간, 제품당 BOM 자재 소요, 날짜별 공급계획 잔량과 자재 소요를 가로 날짜 컬럼으로 보여준다. 날짜별·전체 합계는 기존 계산의 WoDemand에 원천 공급계획을 연결하여 구하며 BOM을 별도로 재계산하지 않는다. 공급계획은 미출하 잔량이고, BOM 불량률·하위 구성품을 반영한 환산값과 날짜별 산식을 확인할 수 있다. 각 제품의 적용 기간 밖은 —로 표시한다.
 
+### 제품별 기간 설정 탭 — 공급계획 품번만·공급계획 번호·원자재 펼치기·원자재로 고정 (11-30)
+
+- 제품 목록은 **공급계획(`PP_CustomerOrder` 미출하 잔량, 오늘~52주) 품번만**이다(`ScmRepository.GetPurchasePlan` — 전에는 활성 ASSY·SUB 품목 전체를 더해 계획 없는 품목이 로컬 303개·운영 309개 섞였다). 계획 없는 품목은 소요가 0 이라 구매자재 계산은 달라지지 않는다.
+- `PurchasePlanProduct.Orders`(수주 번호·라인·고객·납기·잔량, 납기 순)와 `PurchasePlanComponent.PerUnit`(제품 1개당 원자재, BOM 환산) 을 같이 넘긴다. 정본 테스트 `ScmPurchasePlanTests`(`AMES_TEST_SQLSERVER` — 임시 DB).
+- `ProductCoveragePeriods`: 페이징 없이 한 표(표 안 스크롤), 탭을 열면 화면부터 그리고 공급 계획·품목 마스터(차종)를 뒤에서 함께 읽는다(탭을 떠나면 취소). 열 = No(지금 보이는 순서)·품번·품명·차종·**공급계획 번호**(`SoLink` 앞 2개 + `+N`, 마우스를 올리면 전체)·고객·기간 끝·수량·날짜별. 검색창은 품번·품명·차종·공급계획 번호·고객·기간 끝 날짜·수량을 모두 찾고, 차종 드롭다운이 있다.
+- 줄마다 No 칸의 **펼치기 화살표** — 그 제품의 BOM 원자재를 **같은 표의 하위 줄**로 제품 줄 바로 아래 붙인다(빈칸 없음, 열이 그대로 맞음): 품번(└)·품명·단위(차종 칸)·제품당 소요(공급계획 번호 칸)·재고/전체 부족(고객 칸)·충당 가능일(제품과 같은 날)·커버 수량 칸 = 공급 소요(제품당 × 지금 수량)·날짜 칸 = 그날 공급계획 × 제품당 소요(기간 안 초록, 누르면 공급 기간 끝을 그날로 저장). 하위 줄이 섞이므로 열 정렬은 끈다.
+- 「원자재로 제품 고정」(품목 추가) — 공급계획 제품이 쓰는 원자재만 고를 수 있고, 고르면 그 원자재를 쓰는 제품을 맨 위에 고정·펼치고 그 원자재 줄을 강조한다(주황, 조회 조건과 상관없이 보이고 새로 고침에도 유지, 칩 ✕ 로 해제).
+
 ## 외부 개방 화면 (Partner Portal, `/portal`) — AMES.Web
 
 같은 AMES.Web 안에서 외부 사용자에게 특정 화면만 여는 구조(09-23). 정본은 `Services/PortalAuth.cs`, 화면은 `Components/Pages/Portal/`.
@@ -82,5 +90,6 @@ Plan Required 수량을 누르면 제품·고객별 적용 주수와 기간, 제
 ### Supplier orders and Item Master purchase minimum (2026-11-30)
 
 - Supplier Orders is a single Radzen grid grouped by supplier, expanded initially. There is no supplier sidebar. PO rows retain their exact PO-line-to-DLN links and open the delivery-note details on click; only lines with an unshipped balance are listed.
-- `MD_Item.PoMinStock` is the canonical purchase minimum, labeled `PO MIN STOCK` in the Item Master list, create/edit form and Excel template. Item Master and the PO editor both save this same value; purchasing calculations and below-minimum validation read it. It is separate from inventory `MinStock`. Coverage edits do not overwrite it. The legacy policy minimum remains for older schemas.
+- `MD_Item.PoMinStock` is the canonical purchase minimum, labeled 「최소 주문수량」(was `PO MIN STOCK`, renamed 12-01) in the Item Master list, create/edit form and Excel template. Item Master and the PO editor both save this same value; purchasing calculations and below-minimum validation read it. It is separate from inventory `MinStock`. Coverage edits do not overwrite it. The legacy policy minimum remains for older schemas.
 - Applied `migrate_item_po_min_stock.sql` to the local clone and `172.29.3.21\MES / AMES`. The one-time migration copied all four local policy settings; the operating DB had no legacy policy table, so the new values default to zero. Inventory and existing item stock/unit/price fields were unchanged. Both runs verified idempotence. Operating backup: `C:\Users\Young\Documents\AMES-Archives\Item-PoMinStock-20261130-130701-Production`. Web deployment is separate.
+- 최소 주문수량은 강제(12-01): `SavePurchaseOrder` 는 줄 수량(기본 단위)이 `PoMinStock` 보다 적으면 항상 `PurchaseMinimumException` — 예외 승인(옛 `minimumApprovals`·「입력 수량으로 진행」)은 없앴다. 화면(SCM-001 공급계획 발주 `PurchasePlanEditor`·PO 편집 `ScmPreview`·PP-005 「기간별 발주」)은 미만이면 `PurchaseMinimumDialog` 로 「최소 주문수량 적용」 또는 취소만 고른다. PP-005 「기간별 발주」는 발주 수량 앞에 「최소 주문수량」 고정 열(운영 단위)을 두고, 미만 수량 칸은 빨강·발주 막대에 「최소 주문수량 미만 n건」, 「부족 수량 채우기」는 최소 주문수량 이상으로 채운다. SCM PO 편집 줄 표에도 같은 열·빨강 표시.

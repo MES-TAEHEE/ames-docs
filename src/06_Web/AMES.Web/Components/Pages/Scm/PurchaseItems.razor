@@ -52,7 +52,7 @@
                     <Template Context="row"><span class="dim">@(row.ItemCategory ?? "—")</span></Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" MinWidth="65px" Property="DefaultUOM" Title="@L["Scm.Text.Unit"]" TextAlign="TextAlign.Center" Width="75px">
-                    <Template Context="row"><span class="dim">@(UomFmt.Sym(row.DefaultUOM) ?? "—")</span></Template>
+                    <Template Context="row"><span class="dim">@(UomFmt.Sym(UomFmt.OperUnit(row.ItemNo,row.DefaultUOM)) ?? "—")</span></Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" Width="260px" MinWidth="180px" Title="@L["Scm.Text.LinkedVendors"]" Sortable="false">
                     <Template Context="row">
@@ -63,10 +63,10 @@
                     </Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" MinWidth="100px" Title='@L["SCM.Plan.Minimum"]' Width="110px" TextAlign="TextAlign.Right" Sortable="false">
-                    <Template Context="row">@((_policies.GetValueOrDefault(row.ItemNo)?.MinimumOrderQty??0).ToString("#,##0.###"))</Template>
+                    <Template Context="row">@UomFmt.OperQty(row.ItemNo,_policies.GetValueOrDefault(row.ItemNo)?.MinimumOrderQty??0,row.DefaultUOM).ToString("#,##0.###")</Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" MinWidth="100px" Property="UnitCost" Title="@L["Scm.Text.UnitCost"]" Width="115px" TextAlign="TextAlign.Right">
-                    <Template Context="row">@((row.UnitCost ?? 0).ToString("#,##0.00##"))</Template>
+                    <Template Context="row">@UomFmt.OperPrice(row.ItemNo,row.UnitCost ?? 0,row.DefaultUOM).ToString("#,##0.00##")</Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="MasterDataRepository.ItemRow" MinWidth="100px" Property="ActiveFlag" Title="@L["Scm.Text.Active"]" TextAlign="TextAlign.Center" Width="100px">
                     <Template Context="row"><span class="pill @(row.ActiveFlag ? "ok" : "bad")">@(row.ActiveFlag ? L["Scm.Text.Active"] : L["Scm.Text.Inactive"])</span></Template>
@@ -90,7 +90,7 @@
                 <div class="ames-modal-h">@L["Scm.Text.PurchaseItemVendors"] <span class="code" style="font-weight:400;font-size:.9em;">@_edit.ItemNo</span></div>
                 <div class="pi-dgrid">
                     <div class="pi-dt"><div class="pi-dl">@L["Scm.Text.ItemName"]</div><div class="pi-dv">@_edit.ItemName</div></div>
-                    <div class="pi-dt"><div class="pi-dl">@L["Scm.Text.Unit"]</div><div class="pi-dv">@(UomFmt.Sym(_edit.DefaultUOM) ?? "—")</div></div>
+                    <div class="pi-dt"><div class="pi-dl">@L["Scm.Text.Unit"]</div><div class="pi-dv">@(UomFmt.Sym(UomFmt.OperUnit(_edit.ItemNo,_edit.DefaultUOM)) ?? "—")</div></div>
                     <div class="pi-dt"><div class="pi-dl">@L["Scm.Text.LinkedVendors"]</div><div class="pi-dv">@Links(_edit.ItemNo).Count()</div></div>
                 </div>
                 <RadzenStack Gap="0.5rem">
@@ -205,7 +205,7 @@
         _busy=true;
         try
         {
-            var changed=await Dialog.OpenAsync<PurchasePolicyDialog>(L["SCM.Plan.Settings"],new(){{"ItemNo",row.ItemNo},{"ItemName",row.ItemName},{"EditMinimum",true},{"AccessHref",Href}},new DialogOptions{Width="440px",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
+            var changed=await Dialog.OpenAsync<PurchasePolicyDialog>(L["SCM.Plan.Settings"],new(){{"ItemNo",row.ItemNo},{"ItemName",row.ItemName},{"EditMinimum",true},{"Unit",row.DefaultUOM},{"AccessHref",Href}},new DialogOptions{Width="440px",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
             if(changed is true)await Reload();
         }
         finally{_busy=false;}

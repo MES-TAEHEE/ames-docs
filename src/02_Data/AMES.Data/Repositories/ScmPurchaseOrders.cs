@@ -128,8 +128,8 @@ public sealed partial class ScmRepository
         return orders.Values.ToList();
     }
 
-    public string SavePurchaseOrder(PurchaseOrder order, IReadOnlyDictionary<int,string> expectedVersions, string actor,
-        IReadOnlyDictionary<string,decimal>? minimumApprovals=null)
+    /// <summary>최소 주문수량(MD_Item.PoMinStock)보다 적은 줄이 있으면 저장하지 않는다(12-01 — 예외 승인 없음).</summary>
+    public string SavePurchaseOrder(PurchaseOrder order, IReadOnlyDictionary<int,string> expectedVersions, string actor)
     {
         ValidateOrderValues(order);
         var number = string.IsNullOrEmpty(order.Number) ? ReservePurchaseOrderNumber() : order.Number;
@@ -140,8 +140,7 @@ public sealed partial class ScmRepository
             throw new InvalidOperationException("Only unreceived drafts may be edited.");
         if (existing.Count > 0) EnsureNoInboundReferences(conn, tx, number);
         ValidateOrderMasters(conn, tx, order);
-        var minimums=ReadPurchaseMinimums(conn,tx,order.Lines)
-            .Where(w=>minimumApprovals is null || !minimumApprovals.TryGetValue(w.ItemNo,out var approved) || approved!=w.Minimum).ToList();
+        var minimums=ReadPurchaseMinimums(conn,tx,order.Lines);
         if(minimums.Count>0)throw new PurchaseMinimumException(minimums);
         foreach (var line in order.Lines)
         {
@@ -277,7 +276,8 @@ public sealed partial class ScmRepository
             order.Ordered.Year < 1900 || order.Due < order.Ordered || order.Lines.Count == 0 ||
             order.Lines.Select(x => x.Id).Distinct().Count() != order.Lines.Count || order.Lines.Any(x => x.Id <= 0 ||
                 !MasterDataRepository.IsQuantityUnit(x.Unit) || x.Quantity <= 0 || x.Quantity > 999999999.999m || decimal.Round(x.Quantity,string.Equals(x.Unit,"KG",StringComparison.OrdinalIgnoreCase)?6:3) != x.Quantity ||
-                x.Price < 0 || x.Price > 9999999999.9999m || decimal.Round(x.Price,4) != x.Price))
+                // 단가 소수 8자리(11-30, UnitPrice decimal(18,8)) — 운영 단위(KG) 단가를 기본 단위(G)로 바꿔 저장해도 금액이 그대로
+                x.Price < 0 || x.Price > 9999999999.99999999m || decimal.Round(x.Price,8) != x.Price))
             throw new ArgumentException("Invalid order fields, quantity or price precision.");
     }
 

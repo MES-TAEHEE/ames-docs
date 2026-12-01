@@ -184,6 +184,7 @@ FILES=(
   migrate_scm_purchase_coverage_quantity.sql # Optional covered product quantity
   migrate_resin_kg_precision.sql # Preserve resin kg quantities; data conversion is a separate opt-in script
   migrate_item_po_min_stock.sql # Item Master purchase minimum; preserve existing settings
+  migrate_item_oper_uom.sql # MD_Item.OperUOM 운영용 UOM(SAP 기본 UOM 과 호환되는 단위, SCM 표시·입력, 11-30), 감사 컬럼 정렬 앞
   # Fresh schema includes the actual-shipment customer-return contract.
   migrate_wh_fg_scm_column_lengths.sql # WH/FG/SCM keys and 20-byte actor codes
   migrate_fg_location_type.sql # FG-area locations use the explicit FG location type

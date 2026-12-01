@@ -44,7 +44,7 @@
             <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Line.OrderNumber" Title='@L["SCM.Preview.Col.PoNo"]' Width="160px" />
             <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Line.PartNo" Title='@L["Col.ItemNo"]' Width="155px" />
             <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Line.PartName" Title='@L["Col.ItemName"]' MinWidth="180px"><Template Context="r"><span class="delivery-part-name" title="@r.Line.PartName">@r.Line.PartName</span></Template></RadzenDataGridColumn>
-            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Item.Quantity" Title='@L["Col.Quantity"]' Width="115px" TextAlign="TextAlign.Right"><Template Context="r">@Uom.QtyUnit(r.Item.Quantity,r.Line.Unit)</Template></RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Item.Quantity" Title='@L["Col.Quantity"]' Width="115px" TextAlign="TextAlign.Right"><Template Context="r">@Uom.OperQtyUnit(r.Line.PartNo,r.Item.Quantity,r.Line.Unit)</Template></RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Note.ShipDate" Title='@L["SCM.DeliveryProgress.ShipDate"]' Width="115px"><Template Context="r">@r.Note.ShipDate?.ToString(DateFmt.Date)</Template></RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Note.DeliveryDate" Title='@L["Scm.Text.DeliveryDate"]' Width="120px"><Template Context="r">@r.Note.DeliveryDate.ToString(DateFmt.Date)</Template></RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="DeliveryItemRow" Property="Item.ReceivedAt" Title='@L["SCM.Progress.ReceivedAt"]' Width="190px"><Template Context="r">@(r.Item.ReceivedAt?.ToString(DateFmt.DateTimeSec) ?? "—")</Template></RadzenDataGridColumn>
@@ -63,7 +63,7 @@
                     <Columns>
                         <RadzenDataGridColumn TItem="UnitItemRow" Property="Line.PartNo" Title='@L["Col.ItemNo"]' Width="170px" />
                         <RadzenDataGridColumn TItem="UnitItemRow" Property="Line.PartName" Title='@L["Col.ItemName"]' MinWidth="220px" />
-                        <RadzenDataGridColumn TItem="UnitItemRow" Property="Item.Quantity" Title='@L["Col.Quantity"]' Width="120px" TextAlign="TextAlign.Right"><Template Context="row">@Uom.QtyUnit(row.Item.Quantity,row.Line.Unit)</Template></RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="UnitItemRow" Property="Item.Quantity" Title='@L["Col.Quantity"]' Width="120px" TextAlign="TextAlign.Right"><Template Context="row">@Uom.OperQtyUnit(row.Line.PartNo,row.Item.Quantity,row.Line.Unit)</Template></RadzenDataGridColumn>
                         <RadzenDataGridColumn TItem="UnitItemRow" Property="Item.Received" Title='@L["Col.Status"]' Width="185px"><Template Context="row"><span class="pill receipt-status @Badge(ItemStatus(selected,row.Item,row.Line.Cancelled))">@Status(ItemStatus(selected,row.Item,row.Line.Cancelled))</span></Template></RadzenDataGridColumn>
                         <RadzenDataGridColumn TItem="UnitItemRow" Property="Item.ReceivedAt" Title='@L["SCM.Progress.ReceivedAt"]' Width="200px"><Template Context="row">@(row.Item.ReceivedAt?.ToString(DateFmt.DateTimeSec) ?? "—")</Template></RadzenDataGridColumn>
                         <RadzenDataGridColumn TItem="UnitItemRow" Property="Line.OrderNumber" Title='@L["SCM.Preview.Col.PoNo"]' Width="175px" />

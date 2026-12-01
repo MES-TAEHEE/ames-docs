@@ -82,18 +82,18 @@
                         else { <span class="mrptl-tg-sp"></span> }
                         @if (n.Level == MrpTimeline.Level.Total)
                         {
-                            <span class="code" data-item="@r.ItemNo">@r.ItemNo</span> <span class="dim">@UomFmt.Sym(r.Uom)</span>
+                            <span class="code" data-item="@r.ItemNo">@r.ItemNo</span> <span class="dim">@UomFmt.Sym(UomFmt.OperUnit(r.ItemNo, r.Uom))</span>
                             @if (!string.IsNullOrEmpty(r.ItemName)) { <span class="dim mrptl-name"> · @r.ItemName</span> }
                             <div class="mrptl-meta">
                                 @if (r.WoCount > 0) { <span>@string.Format(L["PP.Mrp.Tl.Wos"].Value, r.WoCount)</span> }
                                 @if (r.Data.FirstShortStart is { } fs) { <span class="mrp-neg">⚠ @string.Format(L["PP.Mrp.Tl.ShortFrom"].Value, fs.ToString(DateFmt.Date))</span> }
                                 @if (r.Data.OverdueRequired != 0 || r.Data.OverdueIncoming != 0)
                                 {
-                                    <span class="warn">@string.Format(L["PP.Mrp.Tl.Overdue"].Value, Q(r.Data.OverdueRequired, r.Uom), Q(r.Data.OverdueIncoming, r.Uom))</span>
+                                    <span class="warn">@string.Format(L["PP.Mrp.Tl.Overdue"].Value, Q(r.Data.OverdueRequired, r.ItemNo, r.Uom), Q(r.Data.OverdueIncoming, r.ItemNo, r.Uom))</span>
                                 }
                                 @if (r.Data.AfterRequired != 0 || r.Data.AfterIncoming != 0)
                                 {
-                                    <span>@string.Format(L["PP.Mrp.Tl.After"].Value, Q(r.Data.AfterRequired, r.Uom), Q(r.Data.AfterIncoming, r.Uom))</span>
+                                    <span>@string.Format(L["PP.Mrp.Tl.After"].Value, Q(r.Data.AfterRequired, r.ItemNo, r.Uom), Q(r.Data.AfterIncoming, r.ItemNo, r.Uom))</span>
                                 }
                             </div>
                         }
@@ -102,12 +102,12 @@
                             <span class="mrptl-period">@PeriodLabel(n)</span>
                         }
                     </td>
-                    <td class="mrptl-num key">@Num(n.Opening, r.Uom)</td>
-                    <td class="mrptl-num key">@Num(n.Required, r.Uom)</td>
-                    <td class="mrptl-num key @(n.IsShort ? "neg" : "")">@(n.Shortage is { } s ? (s > 0 ? "−" + Q(s, r.Uom) : "—") : "")</td>
-                    <td class="mrptl-num inc">@Num(n.Incoming, r.Uom)</td>
-                    <td class="mrptl-num rcv">@(n.Received != 0 ? Q(n.Received, r.Uom) : (n.HasPlan ? "—" : ""))</td>
-                    <td class="mrptl-num proj @(n.Closing < 0 ? "neg" : "")">@Num(n.Closing, r.Uom)</td>
+                    <td class="mrptl-num key">@Num(n.Opening, r.ItemNo, r.Uom)</td>
+                    <td class="mrptl-num key">@Num(n.Required, r.ItemNo, r.Uom)</td>
+                    <td class="mrptl-num key @(n.IsShort ? "neg" : "")">@(n.Shortage is { } s ? (s > 0 ? "−" + Q(s, r.ItemNo, r.Uom) : "—") : "")</td>
+                    <td class="mrptl-num inc">@Num(n.Incoming, r.ItemNo, r.Uom)</td>
+                    <td class="mrptl-num rcv">@(n.Received != 0 ? Q(n.Received, r.ItemNo, r.Uom) : (n.HasPlan ? "—" : ""))</td>
+                    <td class="mrptl-num proj @(n.Closing < 0 ? "neg" : "")">@Num(n.Closing, r.ItemNo, r.Uom)</td>
                 </tr>
             }
             </tbody>
@@ -248,8 +248,9 @@
         _                       => n.Start.ToString("MM-dd ddd"),
     };
 
-    string Q(decimal v, string? uom) => UomFmt.Qty(v, uom);
-    string Num(decimal? v, string? uom) => v is { } x ? (x == 0 ? "—" : Q(x, uom)) : "";
+    // 운영용 UOM(12-01) — 품목의 운영 단위(예: G → KG)로, 소수는 있을 때만
+    string Q(decimal v, string item, string? uom) => UomFormat.Plain(UomFmt.OperQty(item, v, uom));
+    string Num(decimal? v, string item, string? uom) => v is { } x ? (x == 0 ? "—" : Q(x, item, uom)) : "";
 
     // ── 엑셀 — 모든 단계(합계·월·주·일)를 한 시트에 ─────────────────────
     async Task ExportXlsx()

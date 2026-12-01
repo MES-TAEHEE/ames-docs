@@ -15498,3 +15498,10 @@ BEGIN CATCH
 END CATCH;
 
 GO
+-- MD_Item.OperUOM 운영용 UOM(11-30, migrate_item_oper_uom.sql) — SAP 기본 UOM 과 호환되는 단위, SCM 표시·입력
+IF COL_LENGTH('dbo.MD_Item', 'OperUOM') IS NULL
+    ALTER TABLE dbo.MD_Item ADD OperUOM varchar(10) COLLATE DATABASE_DEFAULT NULL;
+GO
+IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.WH_PurchaseOrder') AND name = 'UnitPrice' AND scale < 8)
+    ALTER TABLE dbo.WH_PurchaseOrder ALTER COLUMN UnitPrice decimal(18,8) NULL;
+GO

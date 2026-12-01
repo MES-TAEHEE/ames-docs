@@ -904,6 +904,13 @@
     }
 
     // 라인 단위 = 구성품의 기본 단위(10-23) — 입력받지 않고 저장소가 품목에서 읽어 저장한다. 여기서는 보이기·감사 기록용
+    /// <summary>운영용 UOM(12-01) — 기본 UOM 과 다를 때만(같으면 null).</summary>
+    string? OperOf(string? item, string? uom)
+    {
+        if (string.IsNullOrWhiteSpace(item) || string.IsNullOrWhiteSpace(uom)) return null;
+        var op = UomFmt.OperUnit(item, uom);
+        return string.Equals(op, uom, StringComparison.OrdinalIgnoreCase) ? null : op;
+    }
     string CompUom => _itemList.FirstOrDefault(i => string.Equals(i.ItemNo, _fl.CompItemNo, StringComparison.OrdinalIgnoreCase))?.DefaultUOM ?? "";
 
     async Task SaveLineCreate()
@@ -1116,6 +1123,15 @@
                 <RadzenDataGridColumn TItem="MasterDataRepository.BomRow" Property="UOM" Title="@L["Col.Uom"]" TextAlign="TextAlign.Center" Width="60px" MinWidth="60px">
                     <Template Context="line"><span class="dim">@UomFmt.Sym(line.UOM)</span></Template>
                 </RadzenDataGridColumn>
+                @* 운영 UOM(12-01) — 품목에 운영용 UOM 이 있으면 소요량을 그 단위로도(예: 20 G → 0.02 KG). SCM·MRP 화면이 쓰는 단위 *@
+                <RadzenDataGridColumn TItem="MasterDataRepository.BomRow" Title="@L["MD.Items.Col.OperUom"]" TextAlign="TextAlign.Right" Width="120px" MinWidth="90px">
+                    <Template Context="line">
+                        @if (OperOf(line.CompItemNo, line.UOM) is { } op)
+                        {
+                            <span class="code">@UomFormat.Plain(UomFmt.OperQty(line.CompItemNo, line.QtyPer ?? 0m, line.UOM))</span> <span class="dim">@UomFmt.Sym(op)</span>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="MasterDataRepository.BomRow" Property="ScrapPct" Title="@L["Col.ScrapPct"]" TextAlign="TextAlign.Right" Width="100px" MinWidth="100px">
                     <Template Context="line"><span class="code dim">@(line.ScrapPct?.ToString("N2"))</span></Template>
                 </RadzenDataGridColumn>
@@ -1214,7 +1230,12 @@
                 <RadzenNumeric TValue="decimal" @bind-Value="_fl.ScrapPct" Min="0" Step="0.01" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
             </RadzenColumn>
         </RadzenRow>
-        <div class="dim" style="font-size:.78em;margin-top:4px;">🔒 @L["MD.Bom.Hint.UomFromItem"]</div>
+        <div class="dim" style="font-size:.78em;margin-top:4px;">🔒 @L["MD.Bom.Hint.UomFromItem"]
+            @if (OperOf(_fl.CompItemNo, CompUom) is { } fop)
+            {
+                <span> · @L["MD.Items.Col.OperUom"]: @UomFormat.Plain(UomFmt.OperQty(_fl.CompItemNo, _fl.QtyPer, CompUom)) @UomFmt.Sym(fop)</span>
+            }
+        </div>
 
         <RadzenRow Gap="8px" Style="margin-top:6px;">
             <RadzenColumn Size="4">
