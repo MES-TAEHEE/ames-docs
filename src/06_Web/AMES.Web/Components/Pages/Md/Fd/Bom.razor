@@ -1016,23 +1016,38 @@
         "VersionID" => "VersionID", "RootItemNo" => L["Col.RootItemNo"], "VersionNo" => L["Col.VersionNo"],
         "EffFrom" => L["Col.StartDate"], "EffTo" => L["Col.EndDate"], "ChangeType" => L["Col.ChangeType"], "ChangeReason" => L["Col.ChangeReason"],
         "Status" => L["Col.Status"], "CompItemNo" => L["Col.ComponentItem"], "QtyPer" => L["MD.Bom.Col.QtyPer"],
-        "UOM" => L["Col.Uom"], "ScrapPct" => L["Col.ScrapPct"], "Position" => L["Col.Seq"], "Note" => L["Col.Note"], _ => key,
+        "UOM" => L["Col.Uom"], "ScrapPct" => L["Col.ScrapPct"], "Position" => L["Col.Seq"], "Note" => L["Col.Note"],
+        "RootItemName" => L["Col.ItemName"], "SAPFlag" => L["Col.Sap"], "BOMLevel" => L["Col.Level"], "ParentItemNo" => L["Col.ParentItem"],
+        "CompItemName" => L["Col.ItemName"], "OperQty" => L["MD.Items.Col.OperUom"], "OperUOM" => L["MD.Items.Col.OperUom"], "LineActive" => L["Col.Status"], _ => key,
     };
 
-    // 지금 좌측 목록(검색·필터 적용)의 버전과 활성 구성 라인을 올리기 양식 그대로 내려받는다. 상태 열은 참고용(올릴 때 읽지 않음)
+    // 지금 좌측 목록(검색·필터 적용)의 버전과 활성 구성 라인을 내려받는다 — 열은 화면 표 순서(12-01):
+    //   좌측 버전 목록(최상위 품번·버전·품명·VersionID·시작일·종료일·SAP·상태) + 버전 머리의 변경 유형·사유,
+    //   이어서 구성 라인 표(레벨·상위 품목·구성품·품명·소요량·UOM·운영 UOM 수량·단위·로스율·순서·비고·상태).
+    //   머리글 키로 다시 올릴 수 있다 — 품명·SAP·상태·레벨·상위 품목·운영 UOM 은 참고용(올리면 읽지 않음)
     async Task ExcelDownload()
     {
-        var headers = AMES.Data.Services.BomImport.Keys.Select(k => AMES.Data.Services.MasterExcel.Header(ExcelLabel(k), k)).ToList();
+        string[] keys =
+        [
+            "RootItemNo", "VersionNo", "RootItemName", "VersionID", "EffFrom", "EffTo", "SAPFlag", "Status", "ChangeType", "ChangeReason",
+            "BOMLevel", "ParentItemNo", "CompItemNo", "CompItemName", "QtyPer", "UOM", "OperQty", "OperUOM", "ScrapPct", "Position", "Note", "LineActive",
+        ];
+        var headers = keys.Select(k => AMES.Data.Services.MasterExcel.Header(ExcelLabel(k), k)).ToList();
         List<MasterDataRepository.BomRow> all;
         try { all = await Task.Run(() => MD.ListAllBomLines()); } catch (Exception ex) { ShowMsg(ex.Message, true); return; }
         var byVer = all.Where(l => l.ActiveFlag).GroupBy(l => l.VersionID ?? "").ToDictionary(g => g.Key, g => g.ToList());
         var data = new List<IReadOnlyList<object?>>();
         foreach (var v in _versions)
         {
-            object?[] Head() => [v.VersionID, v.RootItemNo, v.VersionNo, v.EffFrom?.ToString("yyyy-MM-dd"), v.EffTo?.ToString("yyyy-MM-dd"),
-                                 v.ChangeType, v.ChangeReason, v.Status];
-            if (!byVer.TryGetValue(v.VersionID, out var lines) || lines.Count == 0) { data.Add([.. Head(), null, null, null, null, null, null]); continue; }
-            foreach (var l in lines) data.Add([.. Head(), l.CompItemNo, l.QtyPer, l.UOM, l.ScrapPct, l.Position, l.Note]);
+            object?[] Head() => [v.RootItemNo, v.VersionNo, v.RootItemName, v.VersionID, v.EffFrom?.ToString("yyyy-MM-dd"), v.EffTo?.ToString("yyyy-MM-dd"),
+                                 v.SAPFlag ? 1 : 0, v.Status, v.ChangeType, v.ChangeReason];
+            if (!byVer.TryGetValue(v.VersionID, out var lines) || lines.Count == 0) { data.Add([.. Head(), .. new object?[12]]); continue; }
+            foreach (var l in lines)
+            {
+                var op = OperOf(l.CompItemNo, l.UOM);
+                data.Add([.. Head(), l.BOMLevel, l.ParentItemNo, l.CompItemNo, l.CompItemName, l.QtyPer, l.UOM,
+                          op is null ? null : decimal.Round(UomFmt.OperQty(l.CompItemNo, l.QtyPer ?? 0m, l.UOM), 6), op, l.ScrapPct, l.Position, l.Note, l.ActiveFlag ? 1 : 0]);
+            }
         }
         var bytes = AMES.Web.Services.XlsxWriter.Build(L["MD.Bom.Title"].Value, headers, data);
         await JS.InvokeVoidAsync("amesDownload", $"BOM_{DbClock.Now:yyyyMMdd_HHmmss}.xlsx", Convert.ToBase64String(bytes),
