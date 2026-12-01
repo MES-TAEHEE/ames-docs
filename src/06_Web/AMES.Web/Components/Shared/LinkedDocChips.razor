@@ -4,13 +4,15 @@
 @inject AMES.Data.Repositories.PpRepository Pp
 @inject IStringLocalizer<SharedResources> L
 
-@if (_docs.Count > 0)
+@{
+    var docs = HideCurrent ? _docs.Where(d => !IsCurrent(d)).ToList() : _docs;
+}
+@if (docs.Count > 0)
 {
     <div class="ldc" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:10px;">
-        @foreach (var d in _docs)
+        @foreach (var d in docs)
         {
-            var current = (d.Kind == "WO" && string.Equals(d.Number, WoNumber, StringComparison.OrdinalIgnoreCase))
-                       || (d.Kind == "SHIP" && string.Equals(d.Number, OrderNo, StringComparison.OrdinalIgnoreCase));
+            var current = IsCurrent(d);
             <span class="ipk-chip" style="display:inline-flex;align-items:center;gap:8px;@(current ? "border-color:var(--ames-tx-blue-300);font-weight:700;" : "")">
                 <span class="dim">@(d.Kind == "WO" ? L["PP.WorkOrder.Trace.Wo"] : L["RPT.OnTime.Detail.ShipOrder"])</span>
                 @if (current) { <span class="code">@d.Number</span> }
@@ -25,6 +27,12 @@
 @code {
     [Parameter] public string? WoNumber { get; set; }
     [Parameter] public string? OrderNo { get; set; }
+    /// <summary>지금 보고 있는 문서 칩은 빼고 다른 문서만 — 팝업 제목줄에 이미 번호·상태가 있을 때(WO 팝업, 12-01).</summary>
+    [Parameter] public bool HideCurrent { get; set; }
+
+    bool IsCurrent(AMES.Data.Repositories.PpRepository.OrderLinkRow d)
+        => (d.Kind == "WO" && string.Equals(d.Number, WoNumber, StringComparison.OrdinalIgnoreCase))
+           || (d.Kind == "SHIP" && string.Equals(d.Number, OrderNo, StringComparison.OrdinalIgnoreCase));
 
     List<AMES.Data.Repositories.PpRepository.OrderLinkRow> _docs = new();
     string? _loadedFor;

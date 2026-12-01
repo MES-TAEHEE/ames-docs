@@ -2706,6 +2706,48 @@
   <data name="PP.WoDetail.PalletLog.ClickTip" xml:space="preserve">
     <value>눌러서 LOT 상세 보기</value>
   </data>
+  <data name="PP.WoDetail.Hourly.Title" xml:space="preserve">
+    <value>시간별 생산</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.Unit.Auto" xml:space="preserve">
+    <value>자동</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.Unit.Hour" xml:space="preserve">
+    <value>시간</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.Unit.Day" xml:space="preserve">
+    <value>일</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.Total" xml:space="preserve">
+    <value>합계 / 지시</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.Gap" xml:space="preserve">
+    <value>{0} 생산 없음</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.None" xml:space="preserve">
+    <value>아직 생산 실적이 없습니다.</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.Hint" xml:space="preserve">
+    <value>숫자 = 그 시간의 양품, ▲ = 불량. 칸을 누르면 실적·LOT 상세, 공정 이름을 누르면 그 공정 전체 기간을 봅니다.</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.RowTip" xml:space="preserve">
+    <value>눌러서 이 공정 전체 실적 보기</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.Results" xml:space="preserve">
+    <value>실적</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.DefectCode" xml:space="preserve">
+    <value>불량 코드</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.Disposition" xml:space="preserve">
+    <value>처리</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.Plan" xml:space="preserve">
+    <value>계획</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.PlanHint" xml:space="preserve">
+    <value>「/숫자」 = 계획(라인 슬롯을 시간마다 나눈 값), 주황 밑줄 = 끝난 시간인데 계획보다 적음.</value>
+  </data>
   <data name="PP.WoDetail.Flow.Warehouse" xml:space="preserve">
     <value>창고</value>
   </data>
@@ -2720,6 +2762,15 @@
   </data>
   <data name="PP.WoDetail.Flow.MoveCount" xml:space="preserve">
     <value>건</value>
+  </data>
+  <data name="PP.WoDetail.Flow.Group.Plan" xml:space="preserve">
+    <value>계획</value>
+  </data>
+  <data name="PP.WoDetail.Flow.Group.Prod" xml:space="preserve">
+    <value>생산</value>
+  </data>
+  <data name="PP.WoDetail.Flow.Group.Logi" xml:space="preserve">
+    <value>물류</value>
   </data>
   <data name="PP.WoDetail.Flow.Fit" xml:space="preserve">
     <value>전체 보기</value>

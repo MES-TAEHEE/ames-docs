@@ -1,4 +1,7 @@
-// AMES.Web 의 작업지시 팝업 「흐름」 보기 — React Flow(https://reactflow.dev, MIT)로 수주 → 계획 → WO → 단계 → 슬롯 → 실적을 그린다.
+// AMES.Web 의 작업지시 팝업 「흐름」 보기 — React Flow(https://reactflow.dev, MIT)로 세 묶음을 그린다(12-01 정리):
+//   계획(수주 ↓ 계획 ↓ WO) → 생산(공정 단계, 단계마다 슬롯·실적·LOT 칩) → 물류(팔레트 → 창고 → 출고 → 고객).
+//   묶음 상자는 노드가 아니라 Lanes(ViewportPortal)가 같은 group 노드들의 처음 자리(data.ox·oy)와 실제 크기(measured)를 감싸 그린다.
+//   노드는 묶이지 않는다 — 끌어 옮겨도 상자는 처음 배치 자리에 그대로(12-01 2차 사용자 요청), 노드 크기를 바꾸면 그만큼만 상자가 맞춘다.
 // Blazor 가 JS interop 으로 render(elementId, graph) → update(elementId, graph)(실시간 갱신) → dispose(elementId) 를 부른다.
 //  · 사용자가 옮긴 노드 위치와 화면 위치·배율은 update 가 건드리지 않는다(데이터만 바꾼다).
 //  · 진행 중(status 'cur') 노드는 펄스 테두리·「● 진행 중」 배지로 부각하고, 「진행 중 보기」 버튼이 그 노드로 화면을 맞춘다.
@@ -6,7 +9,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ReactFlow, ReactFlowProvider, Background, Controls, MiniMap, Handle, Panel, Position, MarkerType, NodeResizer,
-  useNodesState, useEdgesState, useReactFlow,
+  useNodesState, useEdgesState, useReactFlow, useNodes, ViewportPortal,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
@@ -35,6 +38,8 @@ const EDGE = {                                                               // 
 // const MINIMAP = { show: true };                                              // 오른쪽 아래 미니맵
 const MINIMAP = { show: true, position: 'bottom-right', width: 100, height: 50, maskColor: 'rgba(0,0,0,0.5)' };
 const INITIAL_FIT_DELAYS_MS = [200, 700];                                    // 팝업이 열리며 크기가 잡힌 뒤 처음 맞추는 시각(두 번)
+const LANE = { pad: 22, head: 26 };                                          // 묶음 상자 — 노드와의 여백, 위쪽 이름 칸 높이
+const GROUP_COLOR = { plan: '#a78bfa', prod: '#fbbf24', logi: '#2dd4bf' };   // 묶음 상자 색(테두리·이름)
 // ───────────────────────────────────────────────────────────────────────────────
 
 const KIND_COLOR = { so: '#38bdf8', plan: '#a78bfa', wo: '#34d399', step: '#fbbf24', slot: '#60a5fa', result: '#f472b6', pallet: '#fb923c', wh: '#2dd4bf', ship: '#4ade80', arrive: '#e879f9' };
@@ -112,12 +117,36 @@ function WoNode({ id, data, selected }) {
 }
 const nodeTypes = { wo: WoNode };
 
+// 묶음 상자 — 같은 group 노드들의 처음 자리(ox·oy, 옮겨도 그대로)와 실제 크기를 감싼다. 노드보다 뒤(z-index -1), 마우스는 통과
+function Lanes({ groups }) {
+  const nodes = useNodes();
+  if (!groups || !groups.length) return null;
+  return (
+    <ViewportPortal>
+      {groups.map(g => {
+        const ns = nodes.filter(n => n.data?.group === g.id && n.measured?.width);
+        if (!ns.length) return null;
+        const x0 = Math.min(...ns.map(n => n.data.ox)) - LANE.pad;
+        const y0 = Math.min(...ns.map(n => n.data.oy)) - LANE.pad - LANE.head;
+        const x1 = Math.max(...ns.map(n => n.data.ox + n.measured.width)) + LANE.pad;
+        const y1 = Math.max(...ns.map(n => n.data.oy + n.measured.height)) + LANE.pad;
+        return (
+          <div key={g.id} className="ames-flow-lane"
+               style={{ transform: `translate(${x0}px, ${y0}px)`, width: x1 - x0, height: y1 - y0, '--lane': GROUP_COLOR[g.id] ?? '#64748b' }}>
+            <span className="ames-flow-lane-label">{g.label}</span>
+          </div>
+        );
+      })}
+    </ViewportPortal>
+  );
+}
+
 function theme() { return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'; }
 
 const toNode = (n, prev, hostId) => ({
   id: n.id, type: 'wo', position: prev ? prev.position : { x: n.x, y: n.y },   // 사용자가 옮긴 자리를 유지
   data: { kind: n.kind, kindLabel: n.kindLabel, title: n.title, lines: n.lines, status: n.status, statusLabel: n.statusLabel,
-          progress: n.progress, operatorRows: n.operatorRows, chips: n.chips, titleKey: n.titleKey, lineKeys: n.lineKeys, hostId, userW: prev?.data?.userW, userH: prev?.data?.userH, href: n.href, linkText: n.linkText },
+          progress: n.progress, operatorRows: n.operatorRows, chips: n.chips, titleKey: n.titleKey, lineKeys: n.lineKeys, group: n.group, ox: n.x, oy: n.y, hostId, userW: prev?.data?.userW, userH: prev?.data?.userH, href: n.href, linkText: n.linkText },
   zIndex: n.status === 'cur' ? 10 : 0,
   // 사용자가 조절한 폭·높이(userW·userH)만 실시간 갱신에도 유지한다 — 측정된 값을 붙들면 내용이 늘어나도 노드가 커지지 않는다
   style: { width: prev?.data?.userW ?? (n.kind === 'step' ? NODE_W.step : NODE_W.default), ...(prev?.data?.userH ? { height: prev.data.userH } : {}) },
@@ -137,6 +166,7 @@ const CHIPS_SHOWN = 6;          // LOT 칩을 처음 몇 개까지 보일지(나
 function Flow({ elementId, graph, labels }) {
   const [nodes, setNodes, onNodesChange] = useNodesState(graph.nodes.map(n => toNode(n, undefined, elementId)));
   const [edges, setEdges, onEdgesChange] = useEdgesState(graph.edges.map(toEdge));
+  const [groups, setGroups] = useState(graph.groups || []);
   const { fitView } = useReactFlow();
   const [fs, setFs] = useState(false);
   const curIds = useRef([]);
@@ -147,10 +177,11 @@ function Flow({ elementId, graph, labels }) {
       setGraph: g => {
         setNodes(prev => g.nodes.map(n => toNode(n, prev.find(p => p.id === n.id), elementId)));
         setEdges(g.edges.map(toEdge));
+        setGroups(g.groups || []);
       },
     });
     return () => handles.delete(elementId);
-  }, [elementId, setNodes, setEdges]);
+  }, [elementId, setNodes, setEdges, setGroups]);
 
   // 전체화면 — 흐름 영역(호스트 div)만 브라우저 전체화면으로 올린다. ESC·버튼으로 나오면 화면을 다시 맞춘다
   useEffect(() => {
@@ -218,6 +249,7 @@ function Flow({ elementId, graph, labels }) {
                nodesDraggable={true} panOnDrag={true} zoomOnScroll={true} zoomOnPinch={true} zoomOnDoubleClick={true}
                nodesConnectable={false} elementsSelectable={true} minZoom={ZOOM.min} maxZoom={ZOOM.max}
                proOptions={{ hideAttribution: false }}>
+      <Lanes groups={groups} />
       {GRID.show ? <Background variant={GRID.variant} gap={GRID.gap} color={GRID.color} size={GRID.size} /> : null}
       <Controls showInteractive={false} />
       {MINIMAP.show ? <MiniMap pannable zoomable position={MINIMAP.position} style={{ width: MINIMAP.width, height: MINIMAP.height }} maskColor={MINIMAP.maskColor} nodeColor={n => STATUS_COLOR[n.data?.status] ?? KIND_COLOR[n.data?.kind] ?? '#64748b'} /> : null}

@@ -10,164 +10,169 @@
 @using AMES.Data.Services
 
 @* 작업지시 한 건의 내용·현재 상태·계획 → 실행 연결을 보여 주는 팝업. 수주(PP-002)·APS 등 WO 번호가 보이는 화면에서 연다. *@
-<div class="@(_mode == "flow" ? "ames-flow-fill" : null)" style="min-width:640px;font-size:1em;@(_mode == "flow" ? "display:flex;flex-direction:column;" : "")">
+<div class="wod-root @(_mode == "flow" ? "ames-flow-fill" : null)" style="min-width:640px;font-size:1em;@(_mode == "flow" ? "display:flex;flex-direction:column;" : "")">
 @if (_wo is null)
 {
     <div class="dim" style="padding:12px;">@L["PP.WoDetail.NotFound"]</div>
 }
 else
 {
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
-        <span class="pill @StatusClass(_wo.Status)">@_wo.Status</span>
-        <span class="pill info">@SourceText()</span>
-        @if (_wo.TerminalLock is { Length: > 0 }) { <span class="pill warn" title="@L["PP.WoDetail.Lock"]">🔒 @_wo.TerminalLock</span> }
+    @* 머리 — 왼쪽에 상세/흐름 전환(아이콘 세그먼트)과 모두 펼치기/접기(상세 보기만), 오른쪽에 터미널 잠금.
+       상태·생성 출처·수주 번호는 제목줄(WoDetailTitle)에 있다 *@
+    <div class="wod-head">
+        <span class="wod-tools">
+            <span class="wod-seg" role="tablist">
+                <button type="button" role="tab" class="@(_mode == "detail" ? "on" : null)" @onclick="@(() => OnModeChanged("detail"))"><i class="rzi">view_agenda</i>@L["PP.WoDetail.Mode.Detail"]</button>
+                <button type="button" role="tab" class="@(_mode == "flow" ? "on" : null)" @onclick="@(() => OnModeChanged("flow"))"><i class="rzi">account_tree</i>@L["PP.WoDetail.Mode.Flow"]</button>
+            </span>
+            @if (_mode == "detail")
+            {
+                var allOpen = AllOpen;
+                <button type="button" class="wod-tbtn" @onclick="() => SetAll(!allOpen)" title="@(allOpen ? L["ItemPeek.CollapseAll"] : L["ItemPeek.ExpandAll"])">
+                    <i class="rzi">@(allOpen ? "unfold_less" : "unfold_more")</i>@(allOpen ? L["ItemPeek.CollapseAll"] : L["ItemPeek.ExpandAll"])
+                </button>
+            }
+        </span>
+        @if (_wo.TerminalLock is { Length: > 0 }) { <span class="pill warn" style="margin-left:auto;" title="@L["PP.WoDetail.Lock"]">🔒 @_wo.TerminalLock</span> }
     </div>
 
-    <LinkedDocChips WoNumber="@_wo.WoNumber" />
-
-    <div style="margin-bottom:10px;">
-        <RadzenSelectBar TValue="string" Value="@_mode" ValueChanged="@OnModeChanged" Size="ButtonSize.Small">
-            <Items>
-                <RadzenSelectBarItem Text="@L["PP.WoDetail.Mode.Detail"].Value" Value="@("detail")" />
-                <RadzenSelectBarItem Text="@L["PP.WoDetail.Mode.Flow"].Value" Value="@("flow")" />
-            </Items>
-        </RadzenSelectBar>
-    </div>
+    @* 같은 수주의 다른 WO·출하 오더만(지금 WO 칩은 제목줄과 겹쳐 뺀다) *@
+    <LinkedDocChips WoNumber="@_wo.WoNumber" HideCurrent="true" />
 
     @if (_mode == "flow")
     {
-        <link rel="stylesheet" href="@(Nav.BaseUri)js/wo-flow/wo-flow.css" />
-        @* <div id="@_flowId" class="ames-flow-host" style="flex:1 1 0;min-height:440px;width:100%;"></div> *@
+        <link rel="stylesheet" href="@(Nav.BaseUri)js/wo-flow/wo-flow.css?v=20261203" />
         <div id="@_flowId" class="ames-flow-host" style="flex:1 1 0;min-height:440px;width:100%;"></div>
         <div class="dim" style="font-size:.8em;margin-top:4px;">@(_live ? "● " : "")@string.Format(L["PP.WoDetail.Flow.Live"].Value, RefreshSec, _updatedAt.ToString("HH:mm:ss"))</div>
         @if (!string.IsNullOrEmpty(_flowError)) { <div style="color:var(--ames-tx-red-400);">@_flowError</div> }
     }
     else
     {
-    <div class="ipk-top" style="margin-bottom:12px;">
-        <div class="ipk-stock">
-            <div class="ipk-tl">@L["Col.Progress"]</div>
-            <div class="ipk-big">@((int)_wo.ProgressPct)<span class="ipk-unit">%</span></div>
-            <RadzenProgressBar Value="@Math.Min(100d, (double)_wo.ProgressPct)" ShowValue="false" Style="height:8px;" />
-            <div class="ipk-stock-sub">@L["Col.Order"] @_wo.OrderQty.ToString("#,0")
-                <span class="ipk-sep">·</span> @L["PP.WoDetail.Done"] @_wo.CompletedQty.ToString("#,0")
-                <span class="ipk-sep">·</span> @L["PP.WoDetail.Open"] @_wo.OpenQty.ToString("#,0")</div>
+    @* 요약(12-01 간략화) — 진척 한 줄 + 핵심 5칸. SAP SO 는 수주 줄, 금형은 금형 줄로 옮겨 중복을 없앴다 *@
+    <div class="wod-sum">
+        <div class="wod-prog" title="@L["Col.Order"] @_wo.OrderQty.ToString("#,0") · @L["PP.WoDetail.Done"] @_wo.CompletedQty.ToString("#,0") · @L["PP.WoDetail.Open"] @_wo.OpenQty.ToString("#,0")">
+            <b class="wod-pct">@((int)_wo.ProgressPct)%</b>
+            <RadzenProgressBar Value="@Math.Min(100d, (double)_wo.ProgressPct)" ShowValue="false" Style="height:6px;flex:1;" />
+            <span class="dim">@_wo.CompletedQty.ToString("#,0") / @_wo.OrderQty.ToString("#,0")</span>
         </div>
-        <div class="ipk-info">
-            <div class="ipk-k">@L["Col.PartNo"]</div><div class="ipk-v code" data-item="@_wo.ItemNo">@_wo.ItemNo</div>
-            <div class="ipk-k">@L["PP.PlanConfirm.Col.Due"]</div><div class="ipk-v">@(_wo.DueDate?.ToString(DateFmt.Date) ?? "—")</div>
-            <div class="ipk-k"></div><div class="ipk-v dim" style="font-weight:400;">@_wo.ItemName</div>
-            <div class="ipk-k">@L["PP.WorkOrder.Detail.ProdDeadline"]</div><div class="ipk-v">@(_wo.ProdDeadline?.ToString(DateFmt.Date) ?? "—")</div>
-            <div class="ipk-k">@L["PP.WorkOrder.Detail.Reservation"]</div><div class="ipk-v">@(_wo.Status is "In Progress" or "Closed" ? L["PP.WorkOrder.Detail.Reserved"].Value : L["PP.WorkOrder.Detail.NotReserved"].Value)</div>
-            <div class="ipk-k">SAP SO</div><div class="ipk-v">@(_wo.SoNumber ?? "—")</div>
-            <div class="ipk-k">@L["PP.WoDetail.Priority"]</div><div class="ipk-v">@_wo.Priority</div>
-            <div class="ipk-k">@L["Col.Routing"]</div><div class="ipk-v">@(_wo.RoutingType ?? "INJ") · @(_wo.RouteLines ?? "—")</div>
-            <div class="ipk-k">@L["PP.WoDetail.Mold"]</div><div class="ipk-v">@(_wo.MoldId ?? "—")</div>
+        <div class="wod-kv">
+            <span><i>@L["Col.PartNo"]</i> <b class="code" data-item="@_wo.ItemNo">@_wo.ItemNo</b> <span class="dim">@_wo.ItemName</span></span>
+            <span><i>@L["PP.PlanConfirm.Col.Due"]</i> <b>@(_wo.DueDate?.ToString(DateFmt.Date) ?? "—")</b></span>
+            <span><i>@L["PP.WorkOrder.Detail.ProdDeadline"]</i> @(_wo.ProdDeadline?.ToString(DateFmt.Date) ?? "—")</span>
+            <span><i>@L["Col.Routing"]</i> @(_wo.RoutingType ?? "INJ") · @(_wo.RouteLines ?? "—")</span>
+            <span><i>@L["PP.WoDetail.Priority"]</i> @_wo.Priority</span>
         </div>
     </div>
 
-    @* 금형 정보 — WO 에 금형이 정해졌으면 그 금형, 없으면(조립 등) 이 WO 의 품번·공정 품번을 찍는 금형 *@
-    @if (_moldInfo.Count > 0)
-    {
-        <div class="ipk-sub">@L["PP.WoDetail.MoldInfo"]@(_moldByItem ? " · " + L["PP.WoDetail.MoldInfo.ByItem"].Value : "") · @_moldInfo.Count</div>
-        <div style="margin:4px 0 12px;">
-            @foreach (var m in _moldInfo) { <MoldInfoCard Row="m" /> }
-        </div>
-    }
-
-    <div class="ipk-sub">@L["PP.WoDetail.Order.Title"]</div>
-    @if (_order is { } od)
-    {
-        var remain = Math.Max(0m, od.OrderQty - od.ShippedQty);
-        <div class="ipk-info wod-order" style="margin:4px 0 12px;">
-            <div class="ipk-k">@L["PP.WoDetail.Order.SoNo"]</div><div class="ipk-v code">@od.SoNumber@(od.SoLineNo is int sl ? "-" + sl : "")  <span class="pill info">@od.Status</span></div>
-            <div class="ipk-k">@L["Col.Customer"]</div><div class="ipk-v">@od.CustomerId <span class="dim">@od.CustomerName</span></div>
-            <div class="ipk-k">@L["Col.PartNo"]</div><div class="ipk-v"><span class="code" data-item="@od.ItemNo">@od.ItemNo</span> <span class="dim">@od.ItemName</span></div>
-            <div class="ipk-k">@L["PP.WoDetail.Order.OrderDate"]</div><div class="ipk-v">@(od.OrderDate?.ToString(DateFmt.Date) ?? "—")</div>
-            <div class="ipk-k">@L["PP.WoDetail.Order.Requested"]</div><div class="ipk-v"><b>@(od.RequestedDeliveryDate?.ToString(DateFmt.Date) ?? "—")</b></div>
-            <div class="ipk-k">@L["PP.WoDetail.Order.Promised"]</div><div class="ipk-v">@(od.PromisedDate?.ToString(DateFmt.Date) ?? "—")</div>
-            <div class="ipk-k">@L["PP.WoDetail.Order.Qty"]</div><div class="ipk-v"><b>@od.OrderQty.ToString("#,0")</b> <span class="dim">· @L["PP.WoDetail.Order.Shipped"] @od.ShippedQty.ToString("#,0") · @L["PP.WoDetail.Order.Remain"] @remain.ToString("#,0")</span></div>
-            <div class="ipk-k" style="grid-column:1;">@L["PP.WoDetail.Order.Issued"]</div><div class="ipk-v" style="white-space:normal;grid-column: span 3;">@od.WoQtyTotal.ToString("#,0") <span class="dim">(@string.Format(L["PP.WoDetail.Order.WoCountFmt"].Value, od.WoCount) · @L["PP.WoDetail.Order.ThisWo"] @od.ThisWoQty.ToString("#,0"))</span>
-                @if (od.WoQtyTotal < remain + od.ShippedQty) { <span class="pill warn">@string.Format(L["PP.WoDetail.Order.NotIssuedFmt"].Value, (od.OrderQty - od.WoQtyTotal).ToString("#,0"))</span> }</div>
-        </div>
-    }
-    else
-    {
-        <div class="dim" style="margin:4px 0 12px;">@L["PP.WoDetail.Order.None"]</div>
-    }
-
-    <div class="ipk-sub">@L["PP.WoDetail.Steps"] · @_steps.Count</div>
-    @if (_steps.Count == 0)
-    {
-        <div class="dim" style="margin:4px 0 12px;">—</div>
-    }
-    else
-    {
-        <div class="ipk-tree wod-tree" style="margin:4px 0 12px;">
-            <div class="ipk-row wod-row ipk-head">
-                <span>@L["PP.WoDetail.Step"]</span><span>@L["Col.Line"]</span><span>@L["Col.PartNo"]</span><span>@L["Col.Status"]</span><span>@L["PP.WoDetail.Operator"]</span><span class="r">@L["PP.WoDetail.Done"]</span>
-            </div>
-            @foreach (var s in _steps)
-            {
-                <div class="ipk-row wod-row">
-                    <span>@s.StepSeq · @s.ProcessCode</span>
-                    <span>@(s.LineId ?? "—")</span>
-                    <span class="code">@s.ItemNo</span>
-                    <span><span class="pill @StatusClass(s.Status)">@s.Status</span></span>
-                    <span>@OperatorCell(s.LineId)</span>
-                    <span class="r">@s.CompletedQty.ToString("#,0") / @_wo.OrderQty.ToString("#,0")</span>
+    @* 수주·금형·계획 — 한 줄 요약, 수주·금형은 눌러서 펼친다 *@
+    <div class="wod-folds">
+        @if (_order is { } od)
+        {
+            var remain = Math.Max(0m, od.OrderQty - od.ShippedQty);
+            var notIssued = od.WoQtyTotal < remain + od.ShippedQty;
+            <div class="wod-fold @(_openOrder ? "open" : null)">
+                <div class="wod-fold-sum" @onclick="() => _openOrder = !_openOrder">
+                    <i>@L["PP.WoDetail.Order.Title"]</i>
+                    <b class="code">@od.SoNumber@(od.SoLineNo is int sl ? "-" + sl : "")</b>
+                    <span>@od.CustomerId <span class="dim">@od.CustomerName</span></span>
+                    <span class="dim">· @L["PP.WoDetail.Order.Requested"]</span> <b>@(od.RequestedDeliveryDate?.ToString(DateFmt.Date) ?? "—")</b>
+                    <span class="dim">· @L["PP.WoDetail.Order.Shipped"] @od.ShippedQty.ToString("#,0") / @od.OrderQty.ToString("#,0")</span>
+                    @if (notIssued) { <span class="pill warn">@string.Format(L["PP.WoDetail.Order.NotIssuedFmt"].Value, (od.OrderQty - od.WoQtyTotal).ToString("#,0"))</span> }
                 </div>
-            }
-        </div>
-    }
-
-    <div class="ipk-sub">@L["PP.WoDetail.Flow.Pallet"] · @_pallets.Count</div>
-    @if (_pallets.Count == 0)
-    {
-        <div class="dim" style="margin:4px 0 12px;">@L["PP.WoDetail.Pallet.None"]</div>
-    }
-    else
-    {
-        <div class="ipk-tree wod-tree" style="margin:4px 0 12px;">
-            <div class="ipk-row wod-prow ipk-head">
-                <span>@L["PP.WoDetail.Pallet.Stage"]</span><span>@L["PP.WoDetail.Flow.Pallet"]</span><span class="r">@L["Col.Qty"]</span><span class="r">@L["PP.WoDetail.Pallet.LotCount"]</span><span>@L["Col.Location"]</span><span>@L["Col.Status"]</span>
+                @if (_openOrder)
+                {
+                <div class="ipk-info wod-order">
+                    <div class="ipk-k">@L["Col.Status"]</div><div class="ipk-v"><span class="pill info">@od.Status</span></div>
+                    <div class="ipk-k">@L["Col.PartNo"]</div><div class="ipk-v"><span class="code" data-item="@od.ItemNo">@od.ItemNo</span> <span class="dim">@od.ItemName</span></div>
+                    <div class="ipk-k">@L["PP.WoDetail.Order.OrderDate"]</div><div class="ipk-v">@(od.OrderDate?.ToString(DateFmt.Date) ?? "—")</div>
+                    <div class="ipk-k">@L["PP.WoDetail.Order.Promised"]</div><div class="ipk-v">@(od.PromisedDate?.ToString(DateFmt.Date) ?? "—")</div>
+                    <div class="ipk-k">@L["PP.WoDetail.Order.Qty"]</div><div class="ipk-v"><b>@od.OrderQty.ToString("#,0")</b> <span class="dim">· @L["PP.WoDetail.Order.Shipped"] @od.ShippedQty.ToString("#,0") · @L["PP.WoDetail.Order.Remain"] @remain.ToString("#,0")</span></div>
+                    <div class="ipk-k">@L["PP.WoDetail.Order.Issued"]</div><div class="ipk-v" style="white-space:normal;">@od.WoQtyTotal.ToString("#,0") <span class="dim">(@string.Format(L["PP.WoDetail.Order.WoCountFmt"].Value, od.WoCount) · @L["PP.WoDetail.Order.ThisWo"] @od.ThisWoQty.ToString("#,0"))</span></div>
+                </div>
+                }
             </div>
+        }
+        else
+        {
+            <div class="wod-fold wod-line"><i>@L["PP.WoDetail.Order.Title"]</i> @(_wo.SoNumber is { Length: > 0 } so ? so : L["PP.WoDetail.Order.None"].Value)</div>
+        }
+
+        @* 금형 — WO 에 금형이 정해졌으면 그 금형, 없으면(조립 등) 이 WO 의 품번·공정 품번을 찍는 금형 *@
+        @if (_moldInfo.Count > 0)
+        {
+            <div class="wod-fold @(_openMold ? "open" : null)">
+                <div class="wod-fold-sum" @onclick="() => _openMold = !_openMold">
+                    <i>@L["PP.WoDetail.Mold"]</i>
+                    @foreach (var m in _moldInfo.Take(3))
+                    {
+                        var pct = MoldUsageRules.Usage(m.CurrentShots, m.RatedShots);
+                        var grade = MoldUsageRules.Grade(pct, m.ThresholdLevel);
+                        <span class="wod-mold"><b class="code">@m.MoldID</b>@if (pct is { } u) { <span class="pill @(grade == MoldUsageRules.Critical ? "bad" : grade == MoldUsageRules.Warning ? "warn" : "ok") mic-pill">Shot @MoldUsageRules.Shown(u).ToString("N0")%</span> }</span>
+                    }
+                    @if (_moldInfo.Count > 3) { <span class="dim">+@(_moldInfo.Count - 3)</span> }
+                    @if (_moldByItem) { <span class="dim">· @L["PP.WoDetail.MoldInfo.ByItem"]</span> }
+                </div>
+                @if (_openMold) { <div class="wod-fold-body">@foreach (var m in _moldInfo) { <MoldInfoCard Row="m" /> }</div> }
+            </div>
+        }
+        else
+        {
+            <div class="wod-fold wod-line"><i>@L["PP.WoDetail.Mold"]</i> @(_wo.MoldId ?? "—")</div>
+        }
+
+        @if (_trace is { } t)
+        {
+            <div class="wod-fold wod-line">
+                <i>@L["PP.WorkOrder.Trace.Plan"]</i>
+                @if (t.SourceType == "APS" && int.TryParse(t.SourceRef, out var runId))
+                {
+                    <a href="/pp/aps-plan?run=@runId" @onclick="Dialog.Close">APS @L["PP.WorkOrder.Trace.Run"] #@runId</a>
+                    <span class="dim">@(t.ApsStatus ?? "")</span>
+                }
+                else { <span>@SourceText() @(t.SourceRef is { Length: > 0 } ? "· " + t.SourceRef : "")</span> }
+                <span class="dim">· @L["PP.WorkOrder.Trace.Slots"] @t.SlotCount · @t.SlotQty.ToString("#,0") EA@(t.SlotFrom is not null ? " · " + t.SlotFrom.Value.ToString(DateFmt.Date) + (t.SlotTo != t.SlotFrom ? " ~ " + t.SlotTo?.ToString(DateFmt.Date) : "") : "")</span>
+            </div>
+        }
+    </div>
+
+    @* 시간별 생산(12-01) — 공정 단계 표 대신. 행 = 단계(라인마다 색), 열 = 시간·교대·일, 칸을 누르면 실적·LOT 상세 *@
+    <WoHourlyTable WoId="@_wo.WoId" OrderQty="@_wo.OrderQty" Steps="@_steps" Cells="@_hourly" Operators="@OperatorTip" @bind-Open="_openHourly" />
+
+    @* 팔레트 — 현재 상태는 칩 한 줄(팔레트 · 수량 · 위치/출하, 접어도 보인다), 이력은 표(제목을 눌러 접기). 이력은 LOT 별 연속 거래를 한 줄로 묶고(PalletEventRules) 줄을 누르면 LOT 상세 팝업 *@
+    <div class="ipk-sub wod-sec @(_openPallet ? "open" : null)" title="@L["PP.WoDetail.PalletLog.Hint"]" @onclick="() => _openPallet = !_openPallet">@L["PP.WoDetail.PalletLog.Title"] · @_palletEvents.Count</div>
+    @if (_pallets.Count > 0)
+    {
+        <div class="wod-pchips">
             @foreach (var p in _pallets)
             {
-                <div class="ipk-row wod-prow">
-                    <span>@p.Stage</span>
-                    <span class="code">@p.PalletNo</span>
-                    <span class="r">@(p.Shipped ? "—" : p.Qty.ToString("#,0"))</span>
-                    <span class="r">@p.LotCount.ToString("#,0")</span>
-                    <span>@(p.Shipped || p.Stage != "WH" ? "—" : string.IsNullOrEmpty(p.LocationNo) ? L["PP.WoDetail.Flow.PalletUnplaced"].Value : p.LocationNo)</span>
-                    <span>@if (p.Shipped) { <span class="pill ok">@L["PP.WoDetail.Flow.PalletShipped"]@(p.ShippedAt is DateTime sa ? " " + sa.ToString(DateFmt.Date) : "")</span> }</span>
-                </div>
+                <span class="wod-pchip @(p.Shipped ? "ship" : null)" title="@p.Stage · @p.LotCount LOT">
+                    <b class="code">@p.PalletNo</b>
+                    @if (p.Shipped) { <span>✔ @L["PP.WoDetail.Flow.PalletShipped"]@(p.ShippedAt is DateTime sa ? " " + sa.ToString("MM-dd") : "")</span> }
+                    else
+                    {
+                        <span>@p.Qty.ToString("#,0")</span>
+                        <span class="dim">@(p.Stage != "WH" ? p.Stage : string.IsNullOrEmpty(p.LocationNo) ? L["PP.WoDetail.Flow.PalletUnplaced"].Value : p.LocationNo)</span>
+                    }
+                </span>
             }
         </div>
     }
-
-    @* 팔레트 이력 — 생산 적재·입고 → 창고 적치·위치 이동 → 출하 확정 → 납품 고객. LOT 별 연속 거래는 한 줄로 묶고(PalletEventRules) 줄을 누르면 LOT 상세 팝업 *@
-    <div class="ipk-sub">@L["PP.WoDetail.PalletLog.Title"] · @_palletEvents.Count</div>
     @if (_palletEvents.Count == 0)
     {
         <div class="dim" style="margin:4px 0 12px;">@L["PP.WoDetail.PalletLog.None"]</div>
     }
-    else
+    else if (_openPallet)
     {
-        <div class="ipk-tree wod-tree" style="margin:4px 0 4px;">
-            <div class="ipk-row wod-erow ipk-head">
-                <span>@L["PP.WoDetail.PalletLog.At"]</span><span>@L["PP.WoDetail.Flow.Pallet"]</span><span>@L["PP.WoDetail.PalletLog.Kind"]</span><span>@L["Col.Location"]</span><span class="r">@L["Col.Qty"]</span><span>@L["PP.WoDetail.PalletLog.Ref"]</span><span>@L["PP.WoDetail.Operator"]</span>
-            </div>
+        <div class="ipk-tree wod-tree" style="margin:4px 0 12px;">
             @foreach (var e in _palletEvents)
             {
-                <div class="ipk-row wod-erow wod-click @(e.Kind == "SHIP" ? "wod-ship" : null)" title="@L["PP.WoDetail.PalletLog.ClickTip"]" @onclick="() => OpenPalletEvent(e)">
-                    <span class="dim">@e.At.ToString(DateFmt.Date) @e.At.ToString("HH:mm")@(e.EndAt is DateTime en ? (en.Date == e.At.Date ? "~" + en.ToString("HH:mm") : "~" + en.ToString("MM-dd HH:mm")) : "")</span>
+                <div class="ipk-row wod-erow wod-click @(e.Kind == "SHIP" ? "wod-ship" : null)" @onclick="() => OpenPalletEvent(e)"
+                     title="@PalletTip(e)">
+                    <span class="dim">@e.At.ToString("MM-dd HH:mm")@(e.EndAt is DateTime en ? (en.Date == e.At.Date ? "~" + en.ToString("HH:mm") : "~" + en.ToString("MM-dd HH:mm")) : "")</span>
                     <span class="code">@(e.PalletNo.Length == 0 ? "—" : e.PalletNo)</span>
                     <span><span class="pill @EventClass(e.Kind)">@EventName(e)</span></span>
-                    <span>@if (e.FromLocation is { } fr) { <span class="dim">@fr → </span> }@(e.Location ?? "—")</span>
-                    <span class="r">@(e.Qty is decimal q ? q.ToString("#,0") : "—") <span class="dim">(@e.LotCount LOT)</span></span>
-                    <span>@EventRef(e)</span>
-                    <span>@(string.IsNullOrEmpty(e.Actor) ? "—" : Actors.Display(e.Actor))@(e.ActorCount > 1 ? $" +{e.ActorCount - 1}" : "")</span>
+                    <span>@if (e.FromLocation is { } fr) { <span class="dim">@fr → </span> }@(e.Kind == "SHIP" ? EventRef(e) : e.Location ?? "—")</span>
+                    <span class="r">@(e.Qty is decimal q ? q.ToString("#,0") : "—") <span class="dim">· @e.LotCount LOT</span></span>
                 </div>
             }
             @* 납품 고객 — 어느 고객에게 가는지만(출하된 고객, 출하 전이면 수주 고객). 도착 확인 프로세스는 미정 *@
@@ -176,31 +181,9 @@ else
                 <div class="ipk-row wod-erow">
                     <span class="dim">→</span><span></span>
                     <span><span class="pill info">@L["PP.WoDetail.Flow.Arrive"]</span></span>
-                    <span style="grid-column: span 4;">@string.Join(", ", dest)</span>
+                    <span style="grid-column: span 2;">@string.Join(", ", dest)</span>
                 </div>
             }
-        </div>
-        <div class="dim" style="font-size:.8em;margin-bottom:12px;">@L["PP.WoDetail.PalletLog.Hint"]</div>
-    }
-
-    @if (_trace is { } t)
-    {
-        <div class="ipk-sub">@L["PP.WorkOrder.Trace.Title"]</div>
-        <div class="ipk-info wod-trace" style="margin-top:4px;">
-            <div class="ipk-k">@L["PP.WorkOrder.Trace.Plan"]</div>
-            <div class="ipk-v" style="white-space:normal;">
-                @if (t.SourceType == "APS" && int.TryParse(t.SourceRef, out var runId))
-                {
-                    <a href="/pp/aps-plan?run=@runId" @onclick="Dialog.Close">APS @L["PP.WorkOrder.Trace.Run"] #@runId</a>
-                    <span class="dim"> · @(t.ApsStatus ?? "—")</span>
-                }
-                else { <span>@SourceText() @(t.SourceRef is { Length: > 0 } ? "· " + t.SourceRef : "")</span> }
-            </div>
-            <div class="ipk-k">@L["PP.WorkOrder.Trace.Slots"]</div>
-            <div class="ipk-v" style="white-space:normal;">@t.SlotCount @L["PP.WorkOrder.Trace.SlotUnit"] · @t.SlotQty.ToString("#,0") EA
-                @if (t.SlotFrom is not null) { <span class="dim"> · @t.SlotFrom.Value.ToString(DateFmt.Date)@(t.SlotTo != t.SlotFrom ? " ~ " + t.SlotTo?.ToString(DateFmt.Date) : "")</span> }</div>
-            <div class="ipk-k">@L["PP.WorkOrder.Trace.Result"]</div>
-            <div class="ipk-v" style="white-space:normal;grid-column: span 3;">@L["PP.WorkOrder.Trace.Good"] @t.GoodQty.ToString("#,0") · @L["PP.WorkOrder.Trace.Defect"] @t.DefectCount · LOT @t.LotCount</div>
         </div>
     }
     }
@@ -236,7 +219,7 @@ else
         _flowPending = false;
         try
         {
-            _mod ??= await JS.InvokeAsync<IJSObjectReference>("import", $"{Nav.BaseUri}js/wo-flow/wo-flow.js?v=20261201");
+            _mod ??= await JS.InvokeAsync<IJSObjectReference>("import", $"{Nav.BaseUri}js/wo-flow/wo-flow.js?v=20261203");
             var graph = BuildGraph();
             await _mod.InvokeVoidAsync("render", _flowId, graph, new { fit = L["PP.WoDetail.Flow.Fit"].Value, running = L["PP.WoDetail.Flow.ShowRunning"].Value, hint = L["PP.WoDetail.Flow.Hint"].Value, fullscreen = L["PP.WoDetail.Flow.Fullscreen"].Value, exitFullscreen = L["PP.WoDetail.Flow.ExitFullscreen"].Value }, _self ??= DotNetObjectReference.Create(this));
             StartLive();
@@ -284,6 +267,7 @@ else
             _stepTrace = Wos.ListStepTrace(wo.WoId); _stations = Wos.ListStepStations(wo.WoId);
             _pallets = Wos.ListWoPallets(wo.WoId);
             _palletEvents = Wos.ListWoPalletEvents(wo.WoId);
+            _hourly = Wos.ListWoHourly(wo.WoId);
             _order = Wos.GetWoOrderInfo(WoNumber);
             _updatedAt = DateTime.Now;
             _live = _steps.Any(s => s.Status == "In Progress") || wo.Status == "In Progress";
@@ -302,7 +286,8 @@ else
         L["PP.WoDetail.Flow.Done"].Value, L["PP.WoDetail.Flow.Running"].Value, L["PP.WoDetail.Flow.Waiting"].Value, L["PP.WoDetail.Flow.Cancelled"].Value,
         L["PP.WoDetail.Flow.Pallet"].Value, L["PP.WoDetail.Flow.PalletUnit"].Value, L["PP.WoDetail.Flow.PalletShipped"].Value, L["PP.WoDetail.Flow.PalletUnplaced"].Value,
         L["PP.WoDetail.Flow.Warehouse"].Value, L["PP.WoDetail.Flow.Ship"].Value, L["PP.WoDetail.Flow.Arrive"].Value,
-        L["PP.WoDetail.Flow.NotShipped"].Value, L["PP.WoDetail.Flow.MoveCount"].Value),
+        L["PP.WoDetail.Flow.NotShipped"].Value, L["PP.WoDetail.Flow.MoveCount"].Value,
+        L["PP.WoDetail.Flow.Group.Plan"].Value, L["PP.WoDetail.Flow.Group.Prod"].Value, L["PP.WoDetail.Flow.Group.Logi"].Value),
         OperatorTexts(), _lots, _stepTrace, _pallets, _stations, _palletEvents, _order?.CustomerName);
 
     // 납품 고객 표시 — 출하된 고객, 없으면 수주 고객. 수주 고객이면 이름을 붙인다
@@ -392,20 +377,20 @@ else
         return min >= 60 ? $"{min / 60}{L["PP.WoDetail.Unit.Hour"].Value} {min % 60}{L["PP.WoDetail.Unit.Min"].Value}" : $"{min}{L["PP.WoDetail.Unit.Min"].Value}";
     }
 
-    // 공정 표 담당자 칸 — 한 사람이 한 줄
-    RenderFragment OperatorCell(string? lineId) => builder =>
-    {
-        var map = OperatorTexts();
-        if (lineId is null || !map.TryGetValue(lineId, out var rows)) { builder.AddMarkupContent(0, "<span class=\"dim\">—</span>"); return; }
-        var seq = 1;
-        foreach (var r in rows)
-        {
-            builder.OpenElement(seq++, "div");
-            builder.AddAttribute(seq++, "class", r.Live ? "wod-op-live" : "dim");
-            builder.AddContent(seq++, (r.Live ? "● " : "") + r.Text);
-            builder.CloseElement();
-        }
-    };
+    // 접기 상태(12-01) — 수주·금형은 처음에 접고, 시간별 생산·팔레트 이력은 펼친다. 머리의 「모두 펼치기/접기」가 한 번에 바꾼다.
+    bool _openOrder, _openMold, _openHourly = true, _openPallet = true;
+    bool AllOpen => (_order is null || _openOrder) && (_moldInfo.Count == 0 || _openMold) && _openHourly && (_palletEvents.Count == 0 || _openPallet);
+    void SetAll(bool open) => _openOrder = _openMold = _openHourly = _openPallet = open;
+
+    // 팔레트 이력 줄 마우스 글 — 담당(+N)과 「눌러서 LOT 상세 보기」
+    string PalletTip(AMES.Data.Repositories.WorkOrderRepository.WoPalletEvent e)
+        => (string.IsNullOrEmpty(e.Actor) ? "" : $"{Actors.Display(e.Actor)}{(e.ActorCount > 1 ? $" +{e.ActorCount - 1}" : "")} · ") + L["PP.WoDetail.PalletLog.ClickTip"].Value;
+
+    // 시간별 표 담당자 —행에 마우스를 올리면 보이는 글(한 사람이 한 줄)과 지금 작업 중인지
+    (string Text, bool Live)? OperatorTip(string lineId)
+        => OperatorTexts().TryGetValue(lineId, out var rows) && rows.Count > 0
+            ? (string.Join("\n", rows.Select(r => (r.Live ? "● " : "") + r.Text)), rows.Any(r => r.Live))
+            : null;
 
     // 흐름 화면의 「양품」·공정별 줄을 누르면 JS 가 부른다 — 팝업을 닫고 그 작업지시의 생산품(LOT) 전체 화면으로 넘어간다
     [JSInvokable]
@@ -440,6 +425,7 @@ else
     List<AMES.Data.Repositories.WorkOrderRepository.WoLotRow> _lots = new();   // 흐름 보기 LOT 칩
     List<AMES.Data.Repositories.WorkOrderRepository.WoPalletRow> _pallets = new();   // 흐름 보기 팔레트
     List<AMES.Data.Repositories.WorkOrderRepository.WoPalletEvent> _palletEvents = new();   // 팔레트 이력(창고 이동·출하)
+    List<AMES.Data.Repositories.WorkOrderRepository.WoHourCell> _hourly = new();   // 시간별 생산 표
     List<AMES.Data.Repositories.WorkOrderRepository.WoStationRow> _stations = new();   // 흐름 보기 공정별 워크스테이션 실적
     List<AMES.Data.Repositories.WorkOrderRepository.WoStepTrace> _stepTrace = new();   // 흐름 보기 공정별 슬롯·실적
     DotNetObjectReference<WoDetailDialog>? _self;                                // 흐름 화면의 LOT 칩 클릭을 받는다
@@ -457,6 +443,7 @@ else
             _stepTrace = Wos.ListStepTrace(_wo.WoId); _stations = Wos.ListStepStations(_wo.WoId);
             _pallets = Wos.ListWoPallets(_wo.WoId);
             _palletEvents = Wos.ListWoPalletEvents(_wo.WoId);
+            _hourly = Wos.ListWoHourly(_wo.WoId);
             _order = Wos.GetWoOrderInfo(WoNumber);
             LoadMoldInfo();
             _live = _steps.Any(s => s.Status == "In Progress") || _wo.Status == "In Progress";
@@ -483,7 +470,7 @@ else
         catch { _moldInfo = new(); }   // 금형 요약만 빠진다
     }
 
-    static string StatusClass(string? status) => status switch
+    public static string StatusClass(string? status) => status switch
     {
         "Closed" or "Completed" => "ok",
         "In Progress" => "info",
@@ -491,13 +478,33 @@ else
         _ => "warn",
     };
 
-    string SourceText() => _wo?.SourceType switch
+    string SourceText() => SourceText(_wo, L);
+
+    /// <summary>생성 출처 표시 — 본문 계획 줄과 제목줄(WoDetailTitle)이 함께 쓴다.</summary>
+    public static string SourceText(WorkOrderDto? wo, IStringLocalizer<SharedResources> L) => wo?.SourceType switch
     {
-        "APS"     => $"APS {L["PP.WorkOrder.Trace.Run"].Value} #{_wo.SourceRef}",
+        "APS"     => $"APS {L["PP.WorkOrder.Trace.Run"].Value} #{wo.SourceRef}",
         "PLAN003" => L["PP.WorkOrder.Src.Plan003"].Value,
         "MANUAL"  => L["PP.WorkOrder.Src.Manual"].Value,
         _         => L["PP.WorkOrder.Src.None"].Value,
     };
+
+    /// <summary>
+    /// WO 팝업 열기 — 여는 곳(WoLink·SoLink)이 모두 이걸 부른다. 제목줄은 WoDetailTitle(WO 번호 · 상태 · 출처 · 수주 번호).
+    /// 바탕색은 app.css 의 .rz-dialog:has(.wod-root).
+    /// </summary>
+    public static Task<dynamic> OpenAsync(DialogService dialog, string woNumber)
+        => dialog.OpenAsync<WoDetailDialog>(woNumber, new Dictionary<string, object?> { ["WoNumber"] = woNumber },
+               new DialogOptions
+               {
+                   Width = "65vw", Height = "auto", Resizable = true, CloseDialogOnOverlayClick = true,
+                   TitleContent = _ => b =>
+                   {
+                       b.OpenComponent<WoDetailTitle>(0);
+                       b.AddAttribute(1, nameof(WoDetailTitle.WoNumber), woNumber);
+                       b.CloseComponent();
+                   },
+               });
 
     void OpenWorkOrder()
     {

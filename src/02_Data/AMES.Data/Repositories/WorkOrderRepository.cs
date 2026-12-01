@@ -1167,6 +1167,144 @@ public sealed class WorkOrderRepository
         return list;
     }
 
+    /// <summary>
+    /// WO 팝업 「시간별 생산」 한 칸 — 공정·라인·정시(時) 단위 양품 합계(PR_ProductionResult.EntryAt)와 불량 수량(PR_DefectDetail, 발견 시각).
+    /// 교대·일 단위 묶음은 <see cref="AMES.Data.Services.WoHourlyRules"/> 가 이 값으로 만든다. ProdDate·ShiftCode 는 그 시간 실적의 생산일·교대.
+    /// </summary>
+    public sealed record WoHourCell(string ProcessCode, string? LineId, DateTime Hour, decimal GoodQty, int ResultCount, decimal DefectQty, DateTime? ProdDate, string? ShiftCode, decimal PlanQty = 0);
+
+    /// <param name="includePlan">2단계 — 라인 슬롯 계획(<see cref="ListWoHourPlan"/>)을 PlanQty 칸으로 함께 돌려준다.</param>
+    public List<WoHourCell> ListWoHourly(int woId, bool includePlan = true)
+    {
+        const string sql = """
+            WITH g AS (
+                SELECT ISNULL(p.ProcessCode, '') AS ProcessCode, ISNULL(p.LineID, '') AS LineID,
+                       DATEADD(hour, DATEDIFF(hour, 0, p.EntryAt), 0) AS Hr,
+                       SUM(ISNULL(p.GoodQty, 0)) AS GoodQty, COUNT(*) AS Cnt, MAX(p.ProdDate) AS ProdDate, MAX(p.ShiftCode) AS ShiftCode
+                FROM   dbo.PR_ProductionResult p
+                WHERE  p.WoID = @Wo AND p.EntryAt IS NOT NULL
+                GROUP  BY ISNULL(p.ProcessCode, ''), ISNULL(p.LineID, ''), DATEADD(hour, DATEDIFF(hour, 0, p.EntryAt), 0)),
+            d AS (
+                SELECT ISNULL(d.ProcessCode, '') AS ProcessCode, ISNULL(COALESCE(r.LineID, l.LineID), '') AS LineID,
+                       DATEADD(hour, DATEDIFF(hour, 0, COALESCE(d.DetectedAt, d.CreatedTS)), 0) AS Hr,
+                       SUM(ISNULL(d.Qty, 1)) AS DefQty
+                FROM   dbo.PR_DefectDetail d
+                LEFT JOIN dbo.PR_ProductionResult r ON r.ResultID = d.ResultID
+                LEFT JOIN dbo.tbl_Lot l ON l.LotID = d.LotID
+                WHERE  d.WoID = @Wo AND COALESCE(d.DetectedAt, d.CreatedTS) IS NOT NULL
+                GROUP  BY ISNULL(d.ProcessCode, ''), ISNULL(COALESCE(r.LineID, l.LineID), ''), DATEADD(hour, DATEDIFF(hour, 0, COALESCE(d.DetectedAt, d.CreatedTS)), 0))
+            SELECT COALESCE(g.ProcessCode, d.ProcessCode) AS ProcessCode, COALESCE(g.LineID, d.LineID) AS LineID, COALESCE(g.Hr, d.Hr) AS Hr,
+                   ISNULL(g.GoodQty, 0) AS GoodQty, ISNULL(g.Cnt, 0) AS Cnt, ISNULL(d.DefQty, 0) AS DefQty, g.ProdDate, g.ShiftCode
+            FROM   g FULL OUTER JOIN d ON d.ProcessCode = g.ProcessCode AND d.LineID = g.LineID AND d.Hr = g.Hr
+            ORDER  BY Hr, ProcessCode, LineID;
+            """;
+        using var conn = _factory.OpenConnection();
+        using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@Wo", SqlDbType.Int).Value = woId;
+        using var r = cmd.ExecuteReader();
+        var list = new List<WoHourCell>();
+        while (r.Read())
+        {
+            var line = (string)r["LineID"];
+            list.Add(new((string)r["ProcessCode"], line.Length == 0 ? null : line, (DateTime)r["Hr"], Convert.ToDecimal(r["GoodQty"]), Convert.ToInt32(r["Cnt"]),
+                Convert.ToDecimal(r["DefQty"]), r["ProdDate"] as DateTime?, r["ShiftCode"] as string));
+        }
+        r.Close();   // 같은 연결로 계획을 읽는다
+        if (includePlan) list.AddRange(ListWoHourPlan(conn, woId));
+        return list;
+    }
+
+    /// <summary>
+    /// 「시간별 생산」 2단계 계획 — 이 WO 의 라인 슬롯(PP_LineSchedule, EntryType WO·취소 제외)을 정시마다 나눈 계획 수량(PlanQty 만 있는 칸).
+    /// 공정은 그 라인의 라우팅 단계 공정, 생산일·교대는 실적과 같은 규칙(SYS_Config 전기일 · 공통코드 WORK_SHIFT, <see cref="ProdCalendar"/>).
+    /// </summary>
+    List<WoHourCell> ListWoHourPlan(SqlConnection conn, int woId)
+    {
+        const string sql = """
+            SELECT s.LineID, s.ScheduleDate, ISNULL(s.StartMin, 0) AS StartMin, ISNULL(s.EndMin, 0) AS EndMin, s.PlannedQty,
+                   (SELECT TOP 1 r.ProcessCode FROM dbo.PP_WorkOrderRouting r WHERE r.WoID = s.WoID AND r.LineID = s.LineID ORDER BY r.StepSeq) AS ProcessCode
+            FROM   dbo.PP_LineSchedule s
+            WHERE  s.WoID = @Wo AND s.EntryType = 'WO' AND ISNULL(s.Status, '') <> 'CANCELLED'
+              AND  s.ScheduleDate IS NOT NULL AND ISNULL(s.PlannedQty, 0) > 0;
+            """;
+        var slots = new List<(string? Line, DateTime Date, int Start, int End, decimal Qty, string? Proc)>();
+        using (var cmd = new SqlCommand(sql, conn))
+        {
+            cmd.Parameters.Add("@Wo", SqlDbType.Int).Value = woId;
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+                slots.Add((r["LineID"] as string, (DateTime)r["ScheduleDate"], Convert.ToInt32(r["StartMin"]), Convert.ToInt32(r["EndMin"]),
+                    Convert.ToDecimal(r["PlannedQty"]), r["ProcessCode"] as string));
+        }
+        if (slots.Count == 0) return new();
+
+        var shifts = new List<(string Code, string? Window)>();
+        using (var cmd = new SqlCommand(ProdCalendar.ShiftsSql, conn))
+        using (var r = cmd.ExecuteReader())
+            while (r.Read()) shifts.Add((r["CodeValue"] as string ?? "", r["Attribute1"] as string));
+        var cutoff = TimeSpan.Zero;
+        using (var cmd = new SqlCommand("SELECT TOP 1 ConfigValue FROM dbo.SYS_Config WHERE ConfigKey = @K ORDER BY ConfigID;", conn))
+        {
+            ColumnParams.AddFilter(cmd, "@K", "SYS_Config.ConfigKey", ProdCalendar.CutoffConfigKey);
+            if (ProdCalendar.TryParseCutoff(cmd.ExecuteScalar() as string, out var c)) cutoff = c;
+        }
+
+        return slots
+            .SelectMany(s => WoHourlyRules.SpreadSlot(s.Date, s.Start, s.End, s.Qty).Select(h => (s.Proc, s.Line, h.Hour, h.Qty)))
+            .GroupBy(x => (Proc: x.Proc ?? "", Line: x.Line ?? "", x.Hour))
+            .Select(g => new WoHourCell(g.Key.Proc, g.Key.Line.Length == 0 ? null : g.Key.Line, g.Key.Hour, 0, 0, 0,
+                ProdCalendar.ProdDateOf(g.Key.Hour, cutoff), ProdCalendar.ShiftOf(g.Key.Hour, shifts), g.Sum(x => x.Qty)))
+            .ToList();
+    }
+
+    /// <summary>「시간별 생산」 칸 상세 — 실적 한 건(LOT·수량·작업자·금형·사이클·그 실적에 등록된 불량).</summary>
+    public sealed record WoResultRow(int ResultId, DateTime? EntryAt, string? LotCode, decimal GoodQty, string? Operator, string? MoldId, int? CycleSec,
+        DateTime? ProdDate, string? ShiftCode, string? StationCode, decimal DefectQty);
+
+    /// <summary>「시간별 생산」 칸 상세 — 불량 등록 한 건.</summary>
+    public sealed record WoDefectRow(DateTime? At, string? LotCode, string? DefectCode, decimal Qty, string? Note, string? Disposition);
+
+    public sealed record WoHourDetail(List<WoResultRow> Results, List<WoDefectRow> Defects);
+
+    /// <summary>공정·라인의 [from, to) 실적과 불량. lineId 가 null 이면 라인이 비어 있는 실적.</summary>
+    public WoHourDetail GetWoHourDetail(int woId, string processCode, string? lineId, DateTime from, DateTime to)
+    {
+        const string sql = """
+            SELECT p.ResultID, p.EntryAt, l.LotCode, ISNULL(p.GoodQty, 0) AS GoodQty, p.OperatorID, p.MoldID, p.CycleSec, p.ProdDate, p.ShiftCode, p.StationCode,
+                   (SELECT ISNULL(SUM(ISNULL(d.Qty, 1)), 0) FROM dbo.PR_DefectDetail d WHERE d.ResultID = p.ResultID) AS DefQty
+            FROM   dbo.PR_ProductionResult p
+            LEFT JOIN dbo.tbl_Lot l ON l.LotID = p.LotID
+            WHERE  p.WoID = @Wo AND ISNULL(p.ProcessCode, '') = @Proc AND ISNULL(p.LineID, '') = @Line
+              AND  p.EntryAt >= @From AND p.EntryAt < @To
+            ORDER  BY p.EntryAt, p.ResultID;
+
+            SELECT COALESCE(d.DetectedAt, d.CreatedTS) AS At, l.LotCode, d.DefectCode, ISNULL(d.Qty, 1) AS Qty, d.ReasonNote, d.Disposition
+            FROM   dbo.PR_DefectDetail d
+            LEFT JOIN dbo.PR_ProductionResult r ON r.ResultID = d.ResultID
+            LEFT JOIN dbo.tbl_Lot l ON l.LotID = d.LotID
+            WHERE  d.WoID = @Wo AND ISNULL(d.ProcessCode, '') = @Proc AND ISNULL(COALESCE(r.LineID, l.LineID), '') = @Line
+              AND  COALESCE(d.DetectedAt, d.CreatedTS) >= @From AND COALESCE(d.DetectedAt, d.CreatedTS) < @To
+            ORDER  BY At, d.DefectID;
+            """;
+        using var conn = _factory.OpenConnection();
+        using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@Wo", SqlDbType.Int).Value = woId;
+        ColumnParams.AddFilter(cmd, "@Proc", "PR_ProductionResult.ProcessCode", processCode ?? "");
+        ColumnParams.AddFilter(cmd, "@Line", "PR_ProductionResult.LineID", lineId ?? "");
+        cmd.Parameters.Add("@From", SqlDbType.DateTime2).Value = from;
+        cmd.Parameters.Add("@To", SqlDbType.DateTime2).Value = to;
+        using var r = cmd.ExecuteReader();
+        var results = new List<WoResultRow>();
+        while (r.Read())
+            results.Add(new(Convert.ToInt32(r["ResultID"]), r["EntryAt"] as DateTime?, r["LotCode"] as string, Convert.ToDecimal(r["GoodQty"]), r["OperatorID"] as string,
+                r["MoldID"] as string, r["CycleSec"] as int?, r["ProdDate"] as DateTime?, r["ShiftCode"] as string, r["StationCode"] as string, Convert.ToDecimal(r["DefQty"])));
+        var defects = new List<WoDefectRow>();
+        if (r.NextResult())
+            while (r.Read())
+                defects.Add(new(r["At"] as DateTime?, r["LotCode"] as string, r["DefectCode"] as string, Convert.ToDecimal(r["Qty"]), r["ReasonNote"] as string, r["Disposition"] as string));
+        return new(results, defects);
+    }
+
     public WoTraceRow? GetTrace(int woId)
     {
         const string sql = """

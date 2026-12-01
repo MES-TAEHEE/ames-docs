@@ -2709,6 +2709,48 @@
   <data name="PP.WoDetail.PalletLog.ClickTip" xml:space="preserve">
     <value>Click to see the LOTs</value>
   </data>
+  <data name="PP.WoDetail.Hourly.Title" xml:space="preserve">
+    <value>Hourly output</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.Unit.Auto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.Unit.Hour" xml:space="preserve">
+    <value>Hour</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.Unit.Day" xml:space="preserve">
+    <value>Day</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.Total" xml:space="preserve">
+    <value>Total / Order</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.Gap" xml:space="preserve">
+    <value>No output {0}</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.None" xml:space="preserve">
+    <value>No production results yet.</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.Hint" xml:space="preserve">
+    <value>Number = good qty in that period, ▲ = defects. Click a cell for its results and LOTs, or a process name for its whole period.</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.RowTip" xml:space="preserve">
+    <value>Click to see all results of this process</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.Results" xml:space="preserve">
+    <value>Results</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.DefectCode" xml:space="preserve">
+    <value>Defect code</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.Disposition" xml:space="preserve">
+    <value>Disposition</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.Plan" xml:space="preserve">
+    <value>Plan</value>
+  </data>
+  <data name="PP.WoDetail.Hourly.PlanHint" xml:space="preserve">
+    <value>"/n" = plan (line slots split by hour), amber underline = finished period below plan.</value>
+  </data>
   <data name="PP.WoDetail.Flow.Warehouse" xml:space="preserve">
     <value>Warehouse</value>
   </data>
@@ -2723,6 +2765,15 @@
   </data>
   <data name="PP.WoDetail.Flow.MoveCount" xml:space="preserve">
     <value>moves</value>
+  </data>
+  <data name="PP.WoDetail.Flow.Group.Plan" xml:space="preserve">
+    <value>Plan</value>
+  </data>
+  <data name="PP.WoDetail.Flow.Group.Prod" xml:space="preserve">
+    <value>Production</value>
+  </data>
+  <data name="PP.WoDetail.Flow.Group.Logi" xml:space="preserve">
+    <value>Logistics</value>
   </data>
   <data name="PP.WoDetail.Flow.Fit" xml:space="preserve">
     <value>Fit all</value>

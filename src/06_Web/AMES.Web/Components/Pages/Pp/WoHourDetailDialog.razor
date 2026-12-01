@@ -1,0 +1,114 @@
+@* WO 팝업 「시간별 생산」 한 칸(공정·라인·구간)의 상세 — 실적 한 건씩(시각·LOT·양품·작업자·금형·주기·작업 위치·불량)과 그 구간의 불량 등록.
+   LOT 번호를 누르면 LOT 팝업(LotDetailDialog). 교대·일 칸은 [From, To) 안에서 생산일·교대가 같은 실적만. *@
+@inject DialogService Dialog
+@inject AMES.Data.Repositories.WorkOrderRepository Wos
+@inject AMES.Web.Services.ActorNames Actors
+@inject IStringLocalizer<SharedResources> L
+
+<div style="min-width:600px;">
+    @if (_error is not null)
+    {
+        <div style="color:var(--ames-tx-red-400);">@_error</div>
+    }
+    else
+    {
+        <div class="ipk-info" style="margin-bottom:10px;">
+            <div class="ipk-k">@L["PP.WoDetail.Step"]</div><div class="ipk-v">@ProcessCode <span class="dim">@(LineId ?? "—")</span></div>
+            <div class="ipk-k">@L["PP.WorkOrder.Trace.Good"]</div><div class="ipk-v"><b>@_results.Sum(r => r.GoodQty).ToString("#,0")</b> <span class="dim">(@_results.Count · LOT @_results.Select(r => r.LotCode).Where(c => c is not null).Distinct().Count())</span></div>
+            <div class="ipk-k">@L["PP.WoDetail.PalletLog.At"]</div><div class="ipk-v">@SpanText()</div>
+            <div class="ipk-k">@L["PP.WorkOrder.Trace.Defect"]</div><div class="ipk-v">@(_defects.Count == 0 ? "—" : _defects.Sum(d => d.Qty).ToString("#,0"))</div>
+        </div>
+
+        <div class="ipk-sub">@L["PP.WoDetail.Hourly.Results"] · @_results.Count</div>
+        <div class="ipk-tree wod-tree" style="margin:4px 0 10px;max-height:50vh;overflow:auto;">
+            <div class="ipk-row woh-rrow ipk-head">
+                <span>@L["PP.WoDetail.PalletLog.At"]</span><span>LOT</span><span class="r">@L["PP.WorkOrder.Trace.Good"]</span><span>@L["PP.WoDetail.Operator"]</span>
+                <span>@L["PP.WoDetail.Mold"]</span><span class="r">@L["Col.Cycle"]</span><span>@L["Col.Station"]</span><span class="r">@L["PP.WorkOrder.Trace.Defect"]</span>
+            </div>
+            @foreach (var r in _results)
+            {
+                <div class="ipk-row woh-rrow">
+                    <span class="dim">@(r.EntryAt?.ToString("MM-dd HH:mm:ss") ?? "—")</span>
+                    <span>@if (r.LotCode is { Length: > 0 } lot) { <a href="javascript:void(0)" class="code" @onclick="() => OpenLot(lot)">@lot</a> } else { <span class="dim">—</span> }</span>
+                    <span class="r">@r.GoodQty.ToString("#,0")</span>
+                    <span>@(string.IsNullOrEmpty(r.Operator) ? "—" : Actors.Display(r.Operator))</span>
+                    <span>@(r.MoldId ?? "—")</span>
+                    <span class="r">@(r.CycleSec is int cs ? cs + "s" : "—")</span>
+                    <span>@(r.StationCode ?? "—")</span>
+                    <span class="r">@if (r.DefectQty > 0) { <span class="woh-def">▲@r.DefectQty.ToString("#,0")</span> } else { <span class="dim">—</span> }</span>
+                </div>
+            }
+        </div>
+
+        @if (_defects.Count > 0)
+        {
+            <div class="ipk-sub">@L["PP.WorkOrder.Trace.Defect"] · @_defects.Count</div>
+            <div class="ipk-tree wod-tree" style="margin:4px 0 10px;max-height:30vh;overflow:auto;">
+                <div class="ipk-row woh-drow ipk-head">
+                    <span>@L["PP.WoDetail.PalletLog.At"]</span><span>LOT</span><span>@L["PP.WoDetail.Hourly.DefectCode"]</span><span class="r">@L["Col.Qty"]</span><span>@L["PP.WoDetail.Hourly.Disposition"]</span><span>@L["PP.WoDetail.PalletLog.Ref"]</span>
+                </div>
+                @foreach (var d in _defects)
+                {
+                    <div class="ipk-row woh-drow">
+                        <span class="dim">@(d.At?.ToString("MM-dd HH:mm:ss") ?? "—")</span>
+                        <span>@if (d.LotCode is { Length: > 0 } dl) { <a href="javascript:void(0)" class="code" @onclick="() => OpenLot(dl)">@dl</a> } else { <span class="dim">—</span> }</span>
+                        <span>@(d.DefectCode ?? "—")</span>
+                        <span class="r">@d.Qty.ToString("#,0")</span>
+                        <span>@(d.Disposition ?? "—")</span>
+                        <span class="dim" style="white-space:normal;">@d.Note</span>
+                    </div>
+                }
+            </div>
+        }
+    }
+
+    <div style="display:flex;justify-content:flex-end;">
+        <RadzenButton Text="@L["Btn.Close"]" Icon="close" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="@(() => Dialog.Close())" class="ames-rz-btn" />
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public int WoId { get; set; }
+    [Parameter, EditorRequired] public string ProcessCode { get; set; } = "";
+    [Parameter] public string? LineId { get; set; }
+    [Parameter] public DateTime From { get; set; }
+    [Parameter] public DateTime To { get; set; }
+    /// <summary>교대·일 칸 — 이 생산일의 실적만</summary>
+    [Parameter] public DateTime? ProdDate { get; set; }
+    /// <summary>교대 칸 — 이 교대의 실적만(빈 문자열 = 교대 미기록)</summary>
+    [Parameter] public string? Shift { get; set; }
+
+    List<AMES.Data.Repositories.WorkOrderRepository.WoResultRow> _results = new();
+    List<AMES.Data.Repositories.WorkOrderRepository.WoDefectRow> _defects = new();
+    string? _error;
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            var d = Wos.GetWoHourDetail(WoId, ProcessCode, LineId, From, To);
+            _results = d.Results.Where(Matches).ToList();
+            _defects = d.Defects;
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    bool Matches(AMES.Data.Repositories.WorkOrderRepository.WoResultRow r)
+    {
+        if (ProdDate is DateTime pd && (r.ProdDate ?? r.EntryAt)?.Date != pd.Date) return false;
+        if (Shift is not null && !string.Equals((r.ShiftCode ?? "").Trim(), Shift, StringComparison.OrdinalIgnoreCase)) return false;
+        return true;
+    }
+
+    string SpanText()
+    {
+        if (_results.Count == 0) return $"{From:MM-dd HH:mm} ~ {To:MM-dd HH:mm}";
+        var a = _results.Min(r => r.EntryAt) ?? From;
+        var b = _results.Max(r => r.EntryAt) ?? To;
+        return a.Date == b.Date ? $"{a.ToString(DateFmt.Date)} {a:HH:mm:ss} ~ {b:HH:mm:ss}" : $"{a:MM-dd HH:mm:ss} ~ {b:MM-dd HH:mm:ss}";
+    }
+
+    async Task OpenLot(string lotCode)
+        => await Dialog.OpenAsync<LotDetailDialog>(lotCode, new Dictionary<string, object?> { ["LotCode"] = lotCode },
+               new DialogOptions { Width = "62vw", Height = "auto", Resizable = true, CloseDialogOnOverlayClick = true });
+}

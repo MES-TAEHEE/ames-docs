@@ -6012,10 +6012,95 @@ input[data-ames-x] {
 .wod-row { grid-template-columns: 110px 140px 150px 110px minmax(0, 1fr) 90px; }
 .wod-prow { grid-template-columns: 60px minmax(0, 1.6fr) 80px 60px minmax(0, 1fr) minmax(0, 1.3fr); }
 /* WO 팝업 팔레트 이력 — 시각·팔레트·구분·위치(이전 → 이후)·수량·비고·담당 */
-.wod-erow { grid-template-columns: 112px minmax(0, 1.3fr) 104px minmax(0, 1.3fr) 96px minmax(0, 1.6fr) minmax(0, .9fr); }
+/* 팔레트 이력(12-01 3차) — 구분 칸을 넓혀 「적재·입고 · INJ」 를 한 줄로, 칸을 내용 폭으로 좁혀 옆으로 퍼지지 않게(표 폭 상한) */
+.wod-erow { grid-template-columns: 118px 92px 132px minmax(120px, 1fr) 96px; column-gap: 10px; }
+.wod-erow .pill { white-space: nowrap; }
+.wod-tree:has(.wod-erow) { max-width: 760px; }
+/* WO 팝업 간략화(12-01) — 머리 한 줄, 요약(진척 + 핵심 5칸), 수주·금형·계획 한 줄 요약(details 로 펼침), 팔레트 칩 */
+.wod-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.wod-sum { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--ames-bd-white-a08); border-radius: 8px; margin: 6px 0 8px; background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, 0) 60%); box-shadow: 0 1px 2px rgba(0, 0, 0, .28), 0 3px 8px rgba(0, 0, 0, .12), inset 0 1px 0 rgba(255, 255, 255, .04); }
+html[data-theme="light"] .wod-sum { background: linear-gradient(180deg, #fff, rgba(255, 255, 255, 0) 70%); box-shadow: 0 1px 2px rgba(60, 50, 30, .10), 0 3px 8px rgba(60, 50, 30, .06); }
+.wod-prog { display: flex; align-items: center; gap: 10px; }
+.wod-pct { font-size: 18px; min-width: 48px; }
+.wod-kv, .wod-fold-sum, .wod-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: 12px; }
+.wod-kv i, .wod-fold i { font-style: normal; color: var(--ames-text-dim); font-size: 11px; margin-right: 4px; }
+.wod-folds { display: flex; flex-direction: column; margin-bottom: 10px; border-radius: 8px; border: 1px solid var(--ames-bd-white-a08); background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, 0) 60%); box-shadow: 0 1px 2px rgba(0, 0, 0, .28), 0 3px 8px rgba(0, 0, 0, .12), inset 0 1px 0 rgba(255, 255, 255, .04); overflow: hidden; }
+html[data-theme="light"] .wod-folds { background: linear-gradient(180deg, #fff, rgba(255, 255, 255, 0) 70%); box-shadow: 0 1px 2px rgba(60, 50, 30, .10), 0 3px 8px rgba(60, 50, 30, .06); }
+.wod-fold { padding: 7px 10px; border-bottom: 1px solid var(--ames-bd-white-a08); }
+.wod-fold:last-child { border-bottom: 0; }
+.wod-fold-sum:hover { background: none; }
+.wod-fold:has(> .wod-fold-sum:hover) { background: rgba(255, 255, 255, .025); }
+.wod-fold-sum { gap: 4px 8px; cursor: pointer; user-select: none; }
+.wod-fold-sum::before, .wod-sec::before { content: ""; display: inline-block; flex: none; width: 6px; height: 6px; margin: 0 6px 0 2px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; border-radius: 1px; transform: rotate(-45deg); opacity: .7; transition: transform .18s ease; align-self: center; }
+.wod-fold.open > .wod-fold-sum::before, .wod-sec.open::before { transform: rotate(45deg) translate(-1px, -1px); }
+.wod-fold-sum:hover, .wod-sec:hover { color: var(--ames-tx-blue-300, #93c5fd); }
+.wod-sec { cursor: pointer; user-select: none; display: inline-flex; align-items: center; gap: 6px; }
+.wod-sec::before { margin-right: 2px; }
+/* 머리 도구 — 모두 펼치기/접기 + 상세/흐름 세그먼트(아이콘 + 글) */
+.wod-tools { display: inline-flex; align-items: center; gap: 8px; }
+/* 제목줄(WoDetailTitle) — WO 번호 · 상태 · 출처 · 수주 번호 */
+.wod-title { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.wod-title-no { margin-right: 4px; }
+.wod-title .pill { font-size: 11px; font-weight: 600; }
+.wod-title-so { display: inline-flex; align-items: baseline; gap: 5px; font-size: 13px; font-weight: 600; padding-left: 8px; border-left: 1px solid var(--ames-bd-white-a08); }
+.wod-title-so i { font-style: normal; font-weight: 400; font-size: 11px; color: var(--ames-text-dim); }
+/* WO 팝업 바탕(12-01 사용자 요청 「너무 어둡다」) — 다크에서 한 단계 밝게. 시간별 표 고정 열·세그먼트 선택도 같은 색(--wod-bg) */
+.rz-dialog:has(.wod-root) { --wod-bg: #0e1626; }
+html[data-theme="light"] .rz-dialog:has(.wod-root) { --wod-bg: var(--ames-surface); }
+.rz-dialog:has(.wod-root), .rz-dialog:has(.wod-root) .rz-dialog-titlebar, .rz-dialog:has(.wod-root) .rz-dialog-content { background-color: var(--wod-bg); }
+.wod-tbtn, .wod-seg button { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; font-size: 12px; border: 0; background: none; color: var(--ames-text-dim); cursor: pointer; border-radius: 6px; transition: background .12s, color .12s; }
+.wod-tbtn .rzi, .wod-seg .rzi { font-size: 16px; }
+.wod-tbtn { border: 1px solid var(--ames-bd-white-a08); }
+.wod-tbtn:hover, .wod-seg button:hover { color: inherit; background: var(--ames-bd-white-a08); }
+.wod-seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 8px; background: var(--ames-bd-white-a08); }
+.wod-seg button.on { background: var(--wod-bg, var(--ames-surface, #0f172a)); color: inherit; font-weight: 700; box-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+html[data-theme="light"] .wod-seg button.on { box-shadow: 0 1px 2px rgba(0, 0, 0, .15); }
+.wod-fold.wod-line { gap: 4px 8px; }
+.wod-fold.wod-line::before { content: ""; width: 16px; }
+.wod-fold > .ipk-info, .wod-fold-body { margin: 6px 0 4px 18px; }
+.wod-mold { display: inline-flex; align-items: center; gap: 2px; }
+.wod-pchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; }
+.wod-pchip { display: inline-flex; gap: 6px; align-items: baseline; font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--ames-bd-white-a08); }
+.wod-pchip.ship { border-color: rgba(34, 197, 94, .45); background: var(--ames-bg-green-a06, rgba(34, 197, 94, .06)); }
 .wod-erow.wod-ship { background: var(--ames-bg-green-a06, rgba(34, 197, 94, .06)); }
 .wod-erow.wod-click { cursor: pointer; }
 .wod-erow.wod-click:hover { background: var(--ames-bd-white-a08); }
+/* WO 팝업 「시간별 생산」(WoHourlyTable·WoHourDetailDialog, 12-01) — 간략 표시: 한 줄 높이, 라인마다 색(--lc = --woh-c1..6), 칸 진하기 = 표에서 가장 많은 칸 대비(--hx 0~1) */
+:root { --woh-c1: 96, 165, 250; --woh-c2: 52, 211, 153; --woh-c3: 251, 146, 60; --woh-c4: 192, 132, 252; --woh-c5: 244, 114, 182; --woh-c6: 45, 212, 191; }
+html[data-theme="light"] { --woh-c1: 37, 99, 235; --woh-c2: 5, 150, 105; --woh-c3: 234, 88, 12; --woh-c4: 147, 51, 234; --woh-c5: 219, 39, 119; --woh-c6: 13, 148, 136; }
+.woh-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 4px; }
+.woh-bar .ipk-sub { cursor: help; }
+.woh-units { display: inline-flex; border: 1px solid var(--ames-bd-white-a08); border-radius: 6px; overflow: hidden; }
+.woh-units button { background: none; border: 0; color: var(--ames-text-dim); font-size: 11px; padding: 1px 8px; cursor: pointer; }
+.woh-units button + button { border-left: 1px solid var(--ames-bd-white-a08); }
+.woh-units button.on { background: var(--ames-bd-white-a08); color: inherit; font-weight: 700; }
+.woh-wrap { overflow-x: auto; margin-bottom: 10px; }
+.woh { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: 12px; line-height: 1.25; }
+.woh th, .woh td { padding: 3px 5px; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--ames-bd-white-a08); }
+.woh thead th { color: var(--ames-text-dim); font-weight: 600; font-size: 11px; vertical-align: bottom; }
+.woh .woh-date { display: block; font-size: 10px; font-weight: 400; opacity: .8; }
+.woh tbody tr:last-child > td { border-bottom: none; }
+.woh .woh-step { position: sticky; left: 0; z-index: 1; text-align: left; background: var(--wod-bg, var(--ames-surface, #0f172a)); padding-right: 10px; }
+.woh .woh-tot { position: sticky; right: 0; z-index: 1; text-align: right; background: var(--wod-bg, var(--ames-surface, #0f172a)); padding-left: 10px; }
+.woh .woh-name { display: inline-flex; align-items: center; gap: 5px; }
+.woh .woh-sw { width: 4px; height: 14px; border-radius: 2px; background: rgb(var(--lc)); }
+.woh .woh-st { width: 7px; height: 7px; border-radius: 50%; background: var(--ames-tx-amber-400, #fbbf24); }
+.woh .woh-st.ok { background: var(--ames-tx-green-400, #4ade80); }
+.woh .woh-st.info { background: var(--ames-tx-blue-300, #93c5fd); }
+.woh .woh-st.bad { background: var(--ames-tx-red-400, #f87171); }
+.woh .woh-live { color: var(--ames-tx-green-400, #4ade80); font-size: 10px; }
+.woh td.woh-cell { min-width: 30px; font-weight: 700; background-color: rgba(var(--lc), calc(.12 + var(--hx, 0) * .5)); }
+.woh td small { color: var(--ames-text-dim); font-weight: 400; font-size: 10px; }
+.woh th.woh-gap, .woh td.woh-gap { color: var(--ames-text-dim); padding: 3px 1px; min-width: 8px; background: repeating-linear-gradient(90deg, transparent 0 3px, var(--ames-bd-white-a08) 3px 4px); }
+.woh .woh-link { cursor: pointer; }
+.woh td.woh-cell.woh-link:hover, .woh .woh-name.woh-link:hover b { outline: 1px solid rgb(var(--lc)); outline-offset: -1px; }
+.woh td.woh-short { box-shadow: inset 0 -2px 0 var(--ames-tx-amber-400, #fbbf24); }
+.woh td.woh-planonly.woh-short { color: var(--ames-tx-amber-400, #fbbf24); font-weight: 600; }
+.woh-def { color: var(--ames-tx-red-400, #f87171); font-size: 10px; margin-left: 2px; font-weight: 600; }
+.woh-ok { color: var(--ames-tx-green-400, #4ade80); margin-left: 3px; }
+.woh-note { font-size: .8em; margin: -6px 0 10px; }
+.woh-rrow { grid-template-columns: 112px minmax(0, 1.2fr) 64px minmax(0, 1fr) minmax(0, .9fr) 60px minmax(0, .8fr) 52px; }
+.woh-drow { grid-template-columns: 112px minmax(0, 1.2fr) minmax(0, .8fr) 60px minmax(0, .8fr) minmax(0, 1.6fr); }
 /* 팔레트 이력 상세 팝업의 LOT 줄 — LOT·품번·시각·수량·위치·담당 */
 .wod-lrow { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) 110px 70px minmax(0, 1.2fr) minmax(0, 1fr); }
 .wod-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -6072,6 +6157,9 @@ input[data-ames-x] {
 .ames-flow-chip-group { width: 100%; margin-top: 2px; font-size: 10px; font-weight: 700; letter-spacing: .04em; opacity: .7; }
 /* 노드 크기 조절 — 선택한 노드는 테두리가 굵게 빛나고, 변은 보이지 않는 얇은 끌개(마우스를 올리면 선이 보임), 모서리는 작은 점 */
 .ames-flow-body { box-sizing: border-box; height: 100%; overflow: auto; padding: 14px 18px; border-radius: 6px; scrollbar-width: thin; }
+/* 흐름 묶음 상자(12-01) — 계획·생산·물류. wo-flow.jsx Lanes 가 노드 실제 크기를 감싸 그린다(노드 뒤, 마우스 통과) */
+.ames-flow-lane { position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; box-sizing: border-box; border: 1.5px dashed color-mix(in srgb, var(--lane) 55%, transparent); border-radius: 14px; background: color-mix(in srgb, var(--lane) 6%, transparent); }
+.ames-flow-lane-label { position: absolute; left: 14px; top: 5px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--lane); }
 .react-flow__node.selected > .ames-flow-node { box-shadow: 0 0 0 3px color-mix(in srgb, var(--flow-accent, #60a5fa) 45%, transparent); }
 .react-flow__resize-control.line.ames-flow-rline { border-color: transparent; border-width: 8px; background: transparent; z-index: 20; }
 .react-flow__resize-control.line.ames-flow-rline:hover { border-color: color-mix(in srgb, #60a5fa 40%, transparent); }

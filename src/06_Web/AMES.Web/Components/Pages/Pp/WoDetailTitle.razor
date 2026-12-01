@@ -1,0 +1,36 @@
+@* WO 팝업 제목줄(12-01) — WO 번호 옆에 상태·생성 출처·수주 번호. 본문의 상태 배지와 「작업지시 WO-…」 칩은 이 줄과 겹쳐 뺐다.
+   WoDetailDialog.OpenAsync 가 DialogOptions.TitleContent 로 넣는다. *@
+@inject AMES.Data.Repositories.WorkOrderRepository Wos
+@inject IStringLocalizer<SharedResources> L
+
+<span class="wod-title">
+    <span class="wod-title-no">@WoNumber</span>
+    @if (_wo is not null)
+    {
+        <span class="pill @WoDetailDialog.StatusClass(_wo.Status)">@_wo.Status</span>
+        <span class="pill info">@WoDetailDialog.SourceText(_wo, L)</span>
+        @if (_so is { Length: > 0 })
+        {
+            <span class="wod-title-so"><i>@L["PP.WoDetail.Order.SoNo"]</i><span class="code">@_so</span></span>
+        }
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string WoNumber { get; set; } = "";
+
+    AMES.Contracts.Dto.WorkOrderDto? _wo;
+    string? _so;
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            _wo = Wos.GetByNumber(WoNumber);
+            // 수주 번호 — 이어진 수주(라인 포함)가 있으면 그것, 없으면 WO 에 적힌 SAP SO
+            var od = _wo is null ? null : Wos.GetWoOrderInfo(WoNumber);
+            _so = od is not null ? od.SoNumber + (od.SoLineNo is int sl ? "-" + sl : "") : _wo?.SoNumber;
+        }
+        catch { _wo = null; }   // 제목만 번호로 남는다
+    }
+}

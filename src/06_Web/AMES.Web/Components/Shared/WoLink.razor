@@ -22,7 +22,5 @@ else
     [Parameter] public string? Class { get; set; }
     [Parameter] public string? Style { get; set; }
 
-    async Task Open()
-        => await Dialog.OpenAsync<AMES.Web.Components.Pages.Pp.WoDetailDialog>(WoNumber!, new Dictionary<string, object?> { ["WoNumber"] = WoNumber },
-               new DialogOptions { Width = "65vw", Height = "auto", Resizable = true, CloseDialogOnOverlayClick = true });
+    async Task Open() => await AMES.Web.Components.Pages.Pp.WoDetailDialog.OpenAsync(Dialog, WoNumber!);
 }

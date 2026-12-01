@@ -1,0 +1,194 @@
+@using AMES.Data.Services
+@using AMES.Data.Repositories
+@inject DialogService Dialog
+@inject IStringLocalizer<SharedResources> L
+
+@* WO 팝업 「시간별 생산」 — 행 = 라우팅 단계(공정·라인, 라인마다 색), 열 = 시간·교대·일, 칸 = 양품(/계획, 불량 ▲). 규칙은 WoHourlyRules.
+   간략 표시(12-01 사용자 요청): 한 줄 높이, 담당자·품번·안내문은 마우스를 올리면(title). 칸 색 = 그 라인 색, 진하기 = 표에서 가장 많은 칸 대비.
+   칸을 누르면 그 구간의 실적·LOT·불량 팝업(WoHourDetailDialog), 공정 이름을 누르면 그 공정 전체 기간.
+   2단계(12-01): 칸에 「양품/계획」(라인 슬롯을 시간마다 나눈 값), 끝난 구간이 계획보다 적으면 주황 밑줄(WoHourlyRules.IsShort). *@
+@{
+    var grid = WoHourlyRules.Build(Cells, Steps.Select(s => new WoHourlyRules.Step(s.StepSeq, s.ProcessCode, s.LineId)), _unit);
+    var now = DbClock.Now;
+    var colors = LineColors(grid.Rows);
+}
+<div class="woh-bar">
+    <span class="ipk-sub wod-sec @(Open ? "open" : null)" style="margin:0;" title="@Hint(grid)" @onclick="ToggleOpen">@L["PP.WoDetail.Hourly.Title"]</span>
+    <span class="woh-units" style="@(Open ? null : "visibility:hidden;")">
+        @foreach (var (u, text) in Units())
+        {
+            <button type="button" class="@(_unit == u ? "on" : null)" @onclick="() => _unit = u">@text</button>
+        }
+    </span>
+</div>
+@if (Open && grid.Rows.Count > 0)
+{
+    <div class="woh-wrap">
+        <table class="woh ames-row-hover">
+            <thead>
+                <tr>
+                    <th class="woh-step"></th>
+                    @for (var i = 0; i < grid.Columns.Count; i++)
+                    {
+                        var c = grid.Columns[i];
+                        var showGroup = !c.IsGap && c.Group.Length > 0 && (i == 0 || DatePart(grid.Columns[i - 1].Group) != DatePart(c.Group));
+                        <th class="@(c.IsGap ? "woh-gap" : null)" title="@(c.IsGap ? string.Format(L["PP.WoDetail.Hourly.Gap"].Value, GapText(c)) : c.Group)">
+                            @if (showGroup) { <span class="woh-date">@DatePart(c.Group)</span> }@c.Label
+                        </th>
+                    }
+                    <th class="woh-tot" title="@L["PP.WoDetail.Hourly.Total"]">Σ</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in grid.Rows)
+                {
+                    var step = Steps.FirstOrDefault(s => s.StepSeq == row.StepSeq);
+                    var op = row.LineId is not null && Operators is not null ? Operators(row.LineId) : null;
+                    <tr style="--lc:@colors[row]">
+                        <td class="woh-step" title="@RowTip(row, step, op)">
+                            <span class="woh-name @(row.From is null ? null : "woh-link")" @onclick="() => OpenRow(row)">
+                                <i class="woh-sw"></i><b>@row.ProcessCode</b>
+                                <span class="dim">@ShortLine(row.LineId)</span>
+                                @if (step is not null) { <i class="woh-st @StatusClass(step.Status)" title="@step.Status"></i> }
+                                @if (op is { Live: true }) { <span class="woh-live">●</span> }
+                            </span>
+                        </td>
+                        @foreach (var c in grid.Columns)
+                        {
+                            if (c.IsGap)
+                            {
+                                <td class="woh-gap"></td>
+                                continue;
+                            }
+                            row.Cells.TryGetValue(c.Key, out var cell);
+                            var shortCls = WoHourlyRules.IsShort(cell, c, now) ? " woh-short" : "";
+                            if (cell is not null && (cell.Good > 0 || cell.Defect > 0))
+                            {
+                                <td class="woh-cell woh-link@(shortCls)" style="--hx:@WoHourlyRules.Intensity(cell.Good, grid.MaxCell).ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                    title="@CellTip(row, c, cell)" @onclick="() => OpenCell(row, c)">@cell.Good.ToString("#,0")@if (cell.Plan > 0) { <small>/@PlanText(cell.Plan)</small> }@if (cell.Defect > 0) { <span class="woh-def">▲@cell.Defect.ToString("#,0")</span> }</td>
+                            }
+                            else if (cell is { Plan: > 0 })
+                            {
+                                <td class="woh-planonly@(shortCls)" title="@CellTip(row, c, cell)">@(shortCls.Length > 0 ? "0" : "")<small>/@PlanText(cell.Plan)</small></td>
+                            }
+                            else { <td></td> }
+                        }
+                        <td class="woh-tot" title="@TotalTip(row)">
+                            <b>@row.Good.ToString("#,0")</b><small>/@OrderQty.ToString("#,0")</small>@if (OrderQty > 0 && row.Good >= OrderQty) { <span class="woh-ok">✔</span> }@if (row.Defect > 0) { <span class="woh-def">▲@row.Defect.ToString("#,0")</span> }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (!grid.HasActual) { <div class="dim woh-note">@L["PP.WoDetail.Hourly.None"]</div> }
+}
+
+@code {
+    [Parameter, EditorRequired] public int WoId { get; set; }
+    [Parameter] public decimal OrderQty { get; set; }
+    [Parameter] public IReadOnlyList<WorkOrderRepository.StepRow> Steps { get; set; } = [];
+    [Parameter] public IReadOnlyList<WorkOrderRepository.WoHourCell> Cells { get; set; } = [];
+    /// <summary>라인별 담당자 — 마우스를 올리면 보이는 글(Text)과 지금 작업 중인지(Live, ● 표시)</summary>
+    [Parameter] public Func<string, (string Text, bool Live)?>? Operators { get; set; }
+
+    /// <summary>펼침 — 제목을 누르면 접는다. 부르는 쪽(WO 팝업)의 「모두 펼치기/접기」와 @bind-Open 으로 잇는다.</summary>
+    [Parameter] public bool Open { get; set; } = true;
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    async Task ToggleOpen()
+    {
+        Open = !Open;
+        await OpenChanged.InvokeAsync(Open);
+    }
+
+    WoHourlyRules.Unit _unit = WoHourlyRules.Unit.Auto;
+
+    // 라인 색 — 표에 나온 순서대로 팔레트 6색을 돌려 쓴다(같은 라인은 같은 색). CSS --woh-c1..6
+    static Dictionary<WoHourlyRules.Row, string> LineColors(IReadOnlyList<WoHourlyRules.Row> rows)
+    {
+        var lines = new List<string>();
+        var map = new Dictionary<WoHourlyRules.Row, string>();
+        foreach (var r in rows)
+        {
+            var key = (r.LineId ?? r.ProcessCode).ToUpperInvariant();
+            var i = lines.IndexOf(key);
+            if (i < 0) { lines.Add(key); i = lines.Count - 1; }
+            map[r] = $"var(--woh-c{i % 6 + 1})";
+        }
+        return map;
+    }
+
+    IEnumerable<(WoHourlyRules.Unit, string)> Units()
+    {
+        yield return (WoHourlyRules.Unit.Auto, L["PP.WoDetail.Hourly.Unit.Auto"].Value);
+        yield return (WoHourlyRules.Unit.Hour, L["PP.WoDetail.Hourly.Unit.Hour"].Value);
+        yield return (WoHourlyRules.Unit.Shift, L["Col.Shift"].Value);
+        yield return (WoHourlyRules.Unit.Day, L["PP.WoDetail.Hourly.Unit.Day"].Value);
+    }
+
+    string Hint(WoHourlyRules.Grid g) => L["PP.WoDetail.Hourly.Hint"].Value + (g.HasPlan ? " " + L["PP.WoDetail.Hourly.PlanHint"].Value : "");
+
+    // 열 머리 — 날짜가 바뀌는 열에만 날짜를 작게(교대는 마우스를 올리면)
+    static string DatePart(string group) => group.Split(' ')[0];
+
+    // 「LINE-INJ-06」 → 「INJ-06」
+    static string ShortLine(string? line) => line is null ? "" : line.StartsWith("LINE-", StringComparison.OrdinalIgnoreCase) ? line[5..] : line;
+
+    string RowTip(WoHourlyRules.Row row, WorkOrderRepository.StepRow? step, (string Text, bool Live)? op)
+    {
+        var parts = new List<string> { $"{(row.StepSeq is int sq ? sq + " · " : "")}{row.ProcessCode} · {row.LineId ?? "—"}" };
+        if (step is not null) parts.Add($"{step.Status} · {step.ItemNo}");
+        if (op is { } o && o.Text.Length > 0) parts.Add(o.Text);
+        if (row.From is not null) parts.Add(L["PP.WoDetail.Hourly.RowTip"].Value);
+        return string.Join("\n", parts);
+    }
+
+    string TotalTip(WoHourlyRules.Row row)
+        => $"{L["PP.WoDetail.Hourly.Total"].Value}: {row.Good:#,0} / {OrderQty:#,0}"
+           + (row.Plan > 0 ? $"\n{L["PP.WoDetail.Hourly.Plan"].Value} {PlanText(row.Plan)} · {(int)Math.Round(row.Good * 100m / row.Plan)}%" : "")
+           + (row.Defect > 0 ? $"\n{L["PP.WorkOrder.Trace.Defect"].Value} {row.Defect:#,0}" : "");
+
+    static string GapText(WoHourlyRules.Column c)
+        => c.To - c.From >= TimeSpan.FromDays(1) && c.From.TimeOfDay == TimeSpan.Zero
+            ? $"{c.From:MM-dd} ~ {c.To.AddDays(-1):MM-dd}"
+            : $"{c.From:MM-dd HH}:00 ~ {c.To:MM-dd HH}:00";
+
+    string CellTip(WoHourlyRules.Row row, WoHourlyRules.Column c, WoHourlyRules.Cell cell)
+        => $"{row.ProcessCode} {row.LineId} · {Range(c)} · {L["PP.WorkOrder.Trace.Good"].Value} {cell.Good:#,0}"
+           + (cell.Plan > 0 ? $" · {L["PP.WoDetail.Hourly.Plan"].Value} {PlanText(cell.Plan)}" : "")
+           + (cell.Defect > 0 ? $" · {L["PP.WorkOrder.Trace.Defect"].Value} {cell.Defect:#,0}" : "");
+
+    // 계획은 시간마다 나눈 값이라 소수가 생긴다 — 정수로 보인다(1 미만은 「<1」)
+    static string PlanText(decimal plan) => plan is > 0 and < 0.5m ? "<1" : Math.Round(plan, 0, MidpointRounding.AwayFromZero).ToString("#,0");
+
+    static string Range(WoHourlyRules.Column c) => c.Shift is not null
+        ? $"{c.ProdDate:MM-dd} {(c.Shift.Length == 0 ? "—" : c.Shift)}"
+        : c.ProdDate is DateTime d ? d.ToString(DateFmt.Date) : $"{c.From:MM-dd HH}:00~{c.To:HH}:00";
+
+    async Task OpenCell(WoHourlyRules.Row row, WoHourlyRules.Column c)
+        => await OpenDetail(row, c.From, c.To, c.ProdDate, c.Shift, Range(c));
+
+    async Task OpenRow(WoHourlyRules.Row row)
+    {
+        if (row.From is not DateTime f || row.To is not DateTime t) return;
+        await OpenDetail(row, f, t, null, null, $"{f:MM-dd HH}:00 ~ {t:MM-dd HH}:00");
+    }
+
+    async Task OpenDetail(WoHourlyRules.Row row, DateTime from, DateTime to, DateTime? prodDate, string? shift, string range)
+        => await Dialog.OpenAsync<WoHourDetailDialog>($"{L["PP.WoDetail.Hourly.Title"].Value} · {row.ProcessCode} {row.LineId} · {range}",
+               new Dictionary<string, object?>
+               {
+                   ["WoId"] = WoId, ["ProcessCode"] = row.ProcessCode, ["LineId"] = row.LineId,
+                   ["From"] = from, ["To"] = to, ["ProdDate"] = prodDate, ["Shift"] = shift,
+               },
+               new DialogOptions { Width = "60vw", Height = "auto", Resizable = true, CloseDialogOnOverlayClick = true });
+
+    static string StatusClass(string? status) => status switch
+    {
+        "Closed" or "Completed" => "ok",
+        "In Progress" => "info",
+        "Cancelled" => "bad",
+        _ => "warn",
+    };
+}
