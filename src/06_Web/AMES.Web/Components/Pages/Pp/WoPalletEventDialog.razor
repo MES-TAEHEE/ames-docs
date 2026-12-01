@@ -1,0 +1,53 @@
+@* WO 팝업 「팔레트 이력」 한 줄(묶음)의 상세 — 그 줄에 묶인 LOT 하나하나의 시각·수량·위치·담당. LOT 번호를 누르면 LOT 팝업(LotDetailDialog).
+   묶기 규칙은 AMES.Data.Services.PalletEventRules. *@
+@inject DialogService Dialog
+@inject AMES.Web.Services.ActorNames Actors
+@inject IStringLocalizer<SharedResources> L
+
+<div style="min-width:560px;">
+    <div class="ipk-info" style="margin-bottom:10px;">
+        <div class="ipk-k">@L["PP.WoDetail.Flow.Pallet"]</div><div class="ipk-v code">@(Event.PalletNo.Length == 0 ? "—" : Event.PalletNo)</div>
+        <div class="ipk-k">@L["PP.WoDetail.PalletLog.Kind"]</div><div class="ipk-v">@KindText</div>
+        <div class="ipk-k">@L["PP.WoDetail.PalletLog.At"]</div>
+        <div class="ipk-v">@Event.At.ToString(DateFmt.Date) @Event.At.ToString("HH:mm:ss")@(Event.EndAt is DateTime e ? " ~ " + (e.Date == Event.At.Date ? e.ToString("HH:mm:ss") : e.ToString(DateFmt.Date) + " " + e.ToString("HH:mm:ss")) : "")</div>
+        <div class="ipk-k">@L["Col.Location"]</div><div class="ipk-v">@(Event.FromLocation is { } fr ? fr + " → " : "")@(Event.Location ?? "—")</div>
+        <div class="ipk-k">@L["Col.Qty"]</div><div class="ipk-v">@(Event.Qty is decimal q ? q.ToString("#,0") : "—") <span class="dim">(@Event.LotCount LOT)</span></div>
+        @if (Event.Kind == "SHIP")
+        {
+            <div class="ipk-k">@L["PP.WoDetail.PalletLog.Ref"]</div>
+            <div class="ipk-v" style="white-space:normal;">@string.Join(" · ", new[] { Event.DeliveryNo, Event.CustomerId, Event.TrailerNo, Event.DeliveryStatus }.Where(v => !string.IsNullOrWhiteSpace(v)))</div>
+        }
+    </div>
+
+    <div class="ipk-sub">LOT · @(Event.Lots?.Count ?? 0)</div>
+    <div class="ipk-tree wod-tree" style="margin:4px 0 8px;max-height:55vh;overflow:auto;">
+        <div class="ipk-row wod-lrow ipk-head">
+            <span>LOT</span><span>@L["Col.PartNo"]</span><span>@L["PP.WoDetail.PalletLog.At"]</span><span class="r">@L["Col.Qty"]</span><span>@L["Col.Location"]</span><span>@L["PP.WoDetail.Operator"]</span>
+        </div>
+        @foreach (var l in Event.Lots ?? [])
+        {
+            <div class="ipk-row wod-lrow">
+                <span><a href="javascript:void(0)" class="code" @onclick="() => OpenLot(l.LotNo)">@l.LotNo</a></span>
+                <span>@if (!string.IsNullOrEmpty(l.PartNo)) { <span class="code" data-item="@l.PartNo">@l.PartNo</span> } else { <span class="dim">—</span> }</span>
+                <span class="dim">@l.At.ToString("MM-dd HH:mm:ss")</span>
+                <span class="r">@(l.Qty is decimal lq ? lq.ToString("#,0") : "—")</span>
+                <span>@if (l.FromLocation is { } f) { <span class="dim">@f → </span> }@(l.Location ?? "—")</span>
+                <span>@(string.IsNullOrEmpty(l.Actor) ? "—" : Actors.Display(l.Actor))</span>
+            </div>
+        }
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;">
+        <RadzenButton Text="@L["Btn.Close"]" Icon="close" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="@(() => Dialog.Close())" class="ames-rz-btn" />
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public AMES.Data.Repositories.WorkOrderRepository.WoPalletEvent Event { get; set; } = default!;
+    /// <summary>구분 이름 — 부르는 쪽(WoDetailDialog)의 표시와 같게 넘겨받는다.</summary>
+    [Parameter] public string KindText { get; set; } = "";
+
+    async Task OpenLot(string lotCode)
+        => await Dialog.OpenAsync<LotDetailDialog>(lotCode, new Dictionary<string, object?> { ["LotCode"] = lotCode },
+               new DialogOptions { Width = "62vw", Height = "auto", Resizable = true, CloseDialogOnOverlayClick = true });
+}

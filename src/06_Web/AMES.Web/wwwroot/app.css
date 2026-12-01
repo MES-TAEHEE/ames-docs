@@ -5999,6 +5999,10 @@ input[data-ames-x] {
 /* WO 팝업 팔레트 이력 — 시각·팔레트·구분·위치(이전 → 이후)·수량·비고·담당 */
 .wod-erow { grid-template-columns: 112px minmax(0, 1.3fr) 104px minmax(0, 1.3fr) 96px minmax(0, 1.6fr) minmax(0, .9fr); }
 .wod-erow.wod-ship { background: var(--ames-bg-green-a06, rgba(34, 197, 94, .06)); }
+.wod-erow.wod-click { cursor: pointer; }
+.wod-erow.wod-click:hover { background: var(--ames-bd-white-a08); }
+/* 팔레트 이력 상세 팝업의 LOT 줄 — LOT·품번·시각·수량·위치·담당 */
+.wod-lrow { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) 110px 70px minmax(0, 1.2fr) minmax(0, 1fr); }
 .wod-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 720px) {
     .ipk-top { grid-template-columns: 1fr; }

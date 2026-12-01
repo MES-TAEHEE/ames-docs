@@ -443,29 +443,51 @@ public sealed class WorkOrderRepository
         """;
 
     /// <summary>
-    /// 작업지시 팔레트 이력 한 줄 — Kind: PACK(공정 팔레트 적재, PR_LotPallet) · IN(창고 입고/적치) · MOVE(위치 이동) · OUT(출고·투입) · ADJ(조정) ·
-    /// RETURN(고객 반품) · SHIP(출하 확정). PalletNo 가 빈 문자열이면 팔레트 없이 움직인 LOT. FromLocation 은 이동 메모에서 읽은 이전 위치.
-    /// SHIP 줄은 출하 묶음(FG_Delivery)의 번호·트레일러·상태와 고객을 함께 싣는다.
+    /// 작업지시 팔레트 이력 한 줄(묶음) — Kind: PACK(공정 팔레트 적재) · PROD(생산 입고) · PACKIN(적재·입고) · IN(창고 입고/적치) · MOVE(위치 이동) ·
+    /// OUT(창고 출고) · ADJ(조정) · RETURN(고객 반품) · SHIP(출하 확정). PalletNo 가 빈 문자열이면 팔레트 없이 움직인 LOT. FromLocation 은 이동의 이전 위치.
+    /// SHIP 줄은 출하 묶음(FG_Delivery)의 번호·트레일러·상태와 고객을 함께 싣는다. EndAt = 묶음의 마지막 시각(한 순간이면 null),
+    /// Lots = 묶인 LOT(줄을 누르면 상세 팝업), ActorCount = 담당자 수(Actor 는 첫 담당자). 묶기 규칙은 PalletEventRules.
     /// </summary>
     public sealed record WoPalletEvent(string PalletNo, DateTime At, string Kind, string? Stage, string? Location, string? FromLocation,
         int LotCount, decimal? Qty, string? Actor, string? Note,
-        string? DeliveryNo = null, string? TrailerNo = null, string? CustomerId = null, string? DeliveryStatus = null);
+        string? DeliveryNo = null, string? TrailerNo = null, string? CustomerId = null, string? DeliveryStatus = null,
+        DateTime? EndAt = null, IReadOnlyList<WoPalletLotRow>? Lots = null, int ActorCount = 0);
+
+    /// <summary>팔레트 이력 묶음 안의 LOT 한 건(상세 팝업 한 줄).</summary>
+    public sealed record WoPalletLotRow(string LotNo, string? PartNo, DateTime At, decimal? Qty, string? Location, string? FromLocation, string? Actor, string? Note);
+
+    /// <summary>팔레트 이력 원본 — LOT 하나의 거래 한 건. Kind = PACK · PROD · IN · MOVE · OUT · ADJ · RETURN · SHIP.</summary>
+    public sealed record WoPalletRawRow(string PalletNo, DateTime At, string Kind, string? Stage, string? Location, string? Note,
+        string LotNo, string? PartNo, decimal? Qty, string? Actor,
+        int? ShipmentId = null, string? DeliveryNo = null, string? TrailerNo = null, string? CustomerId = null, string? DeliveryStatus = null);
 
     /// <summary>
-    /// 작업지시 LOT 이 실린 팔레트의 생산 → 창고 → 출하 이력(시간순). 같은 시각·같은 거래로 함께 움직인 LOT 은 팔레트마다 한 줄로 묶는다.
-    /// 출하 출고 거래(FG_OUTBOUND)는 SHIP 줄로만 보인다(같은 출하가 두 번 보이지 않게).
+    /// 작업지시 LOT 이 실린 팔레트의 생산 → 창고 → 출하 이력(묶음, 시간순). LOT 단위 거래를 읽어 PalletEventRules.Group 으로 묶는다.
+    ///  · 출하 출고 거래(FG_OUTBOUND)는 SHIP 줄로만 보인다(같은 출하가 두 번 보이지 않게).
+    ///  · 공정 투입 출고(창고 출고가 아닌 OUT — 예: IMG 공정의 사출 코어 투입 IMG_CORE)는 뺀다 — 생산 흐름은 공정 단계 노드가 보인다.
+    ///  · 창고 재고에서 팔레트를 못 찾는 LOT(투입돼 재고에서 빠진 코어 등)은 거래 시각 무렵의 공정 팔레트 매핑(PR_LotPallet)으로 찾는다.
     /// </summary>
-    public List<WoPalletEvent> ListWoPalletEvents(int woId)
+    public List<WoPalletEvent> ListWoPalletEvents(int woId) => AMES.Data.Services.PalletEventRules.Group(ListWoPalletRawRows(woId));
+
+    public List<WoPalletRawRow> ListWoPalletRawRows(int woId)
     {
         using var conn = _factory.OpenConnection();
-        var packSql = HasLotPalletTable(conn) ? """
+        var hasMap = HasLotPalletTable(conn);
+        var mapApply = hasMap ? """
+                OUTER  APPLY (SELECT TOP (1) m.PalletNo COLLATE DATABASE_DEFAULT AS PalletNo FROM dbo.PR_LotPallet m
+                              WHERE m.LotCode = t.LotNo COLLATE DATABASE_DEFAULT AND m.CreatedTS <= DATEADD(second, 5, t.TransactionTime)
+                              ORDER BY m.CreatedTS DESC, m.MapID DESC) pp
+            """ : """
+                OUTER  APPLY (SELECT CAST(NULL AS varchar(50)) AS PalletNo) pp
+            """;
+        var packSql = hasMap ? """
                 UNION ALL
-                SELECT m.PalletNo COLLATE DATABASE_DEFAULT, MIN(m.CreatedTS), 'PACK', m.Stage COLLATE DATABASE_DEFAULT,
-                       CAST(NULL AS varchar(20)), CAST(NULL AS nvarchar(500)), COUNT(DISTINCT m.LotCode), CAST(NULL AS decimal(18,3)),
-                       MIN(m.CreatedBy) COLLATE DATABASE_DEFAULT,
-                       CAST(NULL AS varchar(30)), CAST(NULL AS nvarchar(50)), CAST(NULL AS varchar(20)), CAST(NULL AS varchar(20))
+                SELECT m.PalletNo COLLATE DATABASE_DEFAULT, m.CreatedTS, 'PACK', m.Stage COLLATE DATABASE_DEFAULT,
+                       CAST(NULL AS varchar(20)), CAST(NULL AS nvarchar(500)), m.LotCode COLLATE DATABASE_DEFAULT,
+                       (SELECT TOP (1) l.ItemNo FROM dbo.tbl_Lot l WHERE l.LotCode = m.LotCode) COLLATE DATABASE_DEFAULT,
+                       CAST(NULL AS decimal(18,3)), m.CreatedBy COLLATE DATABASE_DEFAULT,
+                       CAST(NULL AS int), CAST(NULL AS varchar(30)), CAST(NULL AS nvarchar(50)), CAST(NULL AS varchar(20)), CAST(NULL AS varchar(20))
                 FROM   dbo.PR_LotPallet m JOIN WoLot w ON w.LotCode = m.LotCode COLLATE DATABASE_DEFAULT
-                GROUP  BY m.PalletNo, m.Stage
             """ : "";
         var sql = """
             ;WITH WoLot AS (
@@ -474,50 +496,51 @@ public sealed class WorkOrderRepository
                 WHERE  l.WoID = @Wo OR l.LotID IN (SELECT r.LotID FROM dbo.PR_ProductionResult r WHERE r.WoID = @Wo AND r.LotID IS NOT NULL)
             ),
             """ + WoPalletCte + """
-            SELECT TOP (2000) * FROM (
-                SELECT ISNULL(lp.PalletNo, '') AS PalletNo, t.TransactionTime AS At,
-                       CASE WHEN t.SourceType = 'FG_RETURN' THEN 'RETURN' ELSE t.TransactionType END COLLATE DATABASE_DEFAULT AS Kind,
+            SELECT TOP (5000) * FROM (
+                SELECT COALESCE(lp.PalletNo, pp.PalletNo, '') AS PalletNo, t.TransactionTime AS At,
+                       CASE WHEN t.SourceType = 'FG_RETURN' THEN 'RETURN'
+                            WHEN t.SourceType = 'PROD_CONFIRM' THEN 'PROD'
+                            ELSE t.TransactionType END COLLATE DATABASE_DEFAULT AS Kind,
                        CAST(NULL AS varchar(10)) AS Stage, NULLIF(LTRIM(RTRIM(t.LocationNo)), '') COLLATE DATABASE_DEFAULT AS Location,
-                       MAX(t.Note) COLLATE DATABASE_DEFAULT AS Note, COUNT(DISTINCT t.LotNo) AS LotCount,
-                       SUM(CASE WHEN t.TransactionType = 'MOVE' THEN COALESCE(t.QtyAfter, ABS(t.QtyChange)) ELSE ABS(t.QtyChange) END) AS Qty,
-                       MAX(t.OperatorID) COLLATE DATABASE_DEFAULT AS Actor,
-                       CAST(NULL AS varchar(30)) AS DeliveryNo, CAST(NULL AS nvarchar(50)) AS TrailerNo,
+                       t.Note COLLATE DATABASE_DEFAULT AS Note, t.LotNo COLLATE DATABASE_DEFAULT AS LotNo, t.PartNo COLLATE DATABASE_DEFAULT AS PartNo,
+                       CAST(CASE WHEN t.TransactionType = 'MOVE' THEN COALESCE(t.QtyAfter, ABS(t.QtyChange)) ELSE ABS(t.QtyChange) END AS decimal(18,3)) AS Qty,
+                       t.OperatorID COLLATE DATABASE_DEFAULT AS Actor,
+                       CAST(NULL AS int) AS ShipmentID, CAST(NULL AS varchar(30)) AS DeliveryNo, CAST(NULL AS nvarchar(50)) AS TrailerNo,
                        CAST(NULL AS varchar(20)) AS CustomerID, CAST(NULL AS varchar(20)) AS DeliveryStatus
                 FROM   dbo.WH_InventoryTransaction t JOIN WoLot w ON w.LotCode = t.LotNo
                 LEFT   JOIN LotPal lp ON lp.LotNo = t.LotNo COLLATE DATABASE_DEFAULT
+            """ + mapApply + """
                 WHERE  ISNULL(t.SourceType, '') <> 'FG_OUTBOUND'
-                GROUP  BY ISNULL(lp.PalletNo, ''), t.TransactionTime, t.TransactionType, t.SourceType, NULLIF(LTRIM(RTRIM(t.LocationNo)), '')
+                  AND  NOT (t.TransactionType = 'OUT' AND ISNULL(t.SourceType, '') NOT LIKE 'FG%')
                 UNION ALL
-                SELECT ISNULL(sh.PalletNo, ''), MAX(sh.ShippedAt), 'SHIP', NULL, MAX(src.LocationNo), NULL,
-                       COUNT(DISTINCT sh.LotNo), SUM(src.Qty), MAX(s.ShippedBy) COLLATE DATABASE_DEFAULT,
-                       MAX(d.DeliveryNo) COLLATE DATABASE_DEFAULT, MAX(d.TrailerNo) COLLATE DATABASE_DEFAULT,
-                       MAX(COALESCE(d.CustomerID, s.CustomerID)) COLLATE DATABASE_DEFAULT, MAX(d.Status) COLLATE DATABASE_DEFAULT
+                SELECT ISNULL(sh.PalletNo, ''), sh.ShippedAt, 'SHIP', NULL, src.LocationNo, NULL, sh.LotNo, src.PartNo,
+                       CAST(src.Qty AS decimal(18,3)), s.ShippedBy COLLATE DATABASE_DEFAULT,
+                       sh.ShipmentID, d.DeliveryNo COLLATE DATABASE_DEFAULT, d.TrailerNo COLLATE DATABASE_DEFAULT,
+                       COALESCE(d.CustomerID, s.CustomerID) COLLATE DATABASE_DEFAULT, d.Status COLLATE DATABASE_DEFAULT
                 FROM   WoShip sh
                 JOIN   dbo.FG_Shipment s ON s.ShipmentID = sh.ShipmentID
-                OUTER  APPLY (SELECT TOP (1) NULLIF(LTRIM(RTRIM(t.LocationNo)), '') COLLATE DATABASE_DEFAULT AS LocationNo, ABS(t.QtyChange) AS Qty
+                OUTER  APPLY (SELECT TOP (1) NULLIF(LTRIM(RTRIM(t.LocationNo)), '') COLLATE DATABASE_DEFAULT AS LocationNo, ABS(t.QtyChange) AS Qty,
+                                     t.PartNo COLLATE DATABASE_DEFAULT AS PartNo
                               FROM dbo.WH_InventoryTransaction t
                               WHERE t.SourceType = 'FG_OUTBOUND' AND t.SourceID = sh.ShipmentID AND t.LotNo = sh.LotNo COLLATE DATABASE_DEFAULT
                               ORDER BY t.TransactionID) src
                 OUTER  APPLY (SELECT TOP (1) dl.DeliveryID FROM dbo.FG_DeliveryLoad dl WHERE dl.ShipmentID = sh.ShipmentID ORDER BY dl.LoadID) x
                 LEFT   JOIN dbo.FG_Delivery d ON d.DeliveryID = x.DeliveryID
-                GROUP  BY ISNULL(sh.PalletNo, ''), sh.ShipmentID
             """ + packSql + """
 
             ) e
-            ORDER  BY e.At, e.PalletNo;
+            ORDER  BY e.At;
             """;
         using var cmd = new SqlCommand(sql, conn);
         cmd.Parameters.Add("@Wo", SqlDbType.Int).Value = woId;
         using var r = cmd.ExecuteReader();
-        var list = new List<WoPalletEvent>();
+        var list = new List<WoPalletRawRow>();
         while (r.Read())
         {
-            if (r["At"] is not DateTime at) continue;
-            var kind = (string)r["Kind"];
-            var note = r["Note"] as string;
-            list.Add(new WoPalletEvent((string)r["PalletNo"], at, kind, r["Stage"] as string, r["Location"] as string,
-                kind == "MOVE" ? MoveFrom(note) : null, Convert.ToInt32(r["LotCount"]), r["Qty"] as decimal?, r["Actor"] as string, note,
-                r["DeliveryNo"] as string, r["TrailerNo"] as string, r["CustomerID"] as string, r["DeliveryStatus"] as string));
+            if (r["At"] is not DateTime at || r["LotNo"] is not string lot) continue;
+            list.Add(new WoPalletRawRow((string)r["PalletNo"], at, (string)r["Kind"], r["Stage"] as string, r["Location"] as string, r["Note"] as string,
+                lot, r["PartNo"] as string, r["Qty"] as decimal?, r["Actor"] as string,
+                r["ShipmentID"] as int?, r["DeliveryNo"] as string, r["TrailerNo"] as string, r["CustomerID"] as string, r["DeliveryStatus"] as string));
         }
         return list;
     }

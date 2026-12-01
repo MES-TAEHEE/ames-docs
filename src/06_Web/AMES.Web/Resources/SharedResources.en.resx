@@ -2680,7 +2680,7 @@
     <value>Reference</value>
   </data>
   <data name="PP.WoDetail.PalletLog.Hint" xml:space="preserve">
-    <value>LOTs moved together at the same time are grouped into one line per pallet. The destination customer is the shipped customer, or the sales-order customer before shipment.</value>
+    <value>Consecutive transactions of the same kind on a pallet are grouped into one line (click a line for its LOTs). Process consumption is left out; the destination customer is the shipped customer, or the sales-order customer before shipment.</value>
   </data>
   <data name="PP.WoDetail.PalletLog.K.Pack" xml:space="preserve">
     <value>Palletized</value>
@@ -2699,6 +2699,15 @@
   </data>
   <data name="PP.WoDetail.PalletLog.K.Return" xml:space="preserve">
     <value>Customer return</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.PackIn" xml:space="preserve">
+    <value>Palletized &amp; received</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.Prod" xml:space="preserve">
+    <value>Production receipt</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.ClickTip" xml:space="preserve">
+    <value>Click to see the LOTs</value>
   </data>
   <data name="PP.WoDetail.Flow.Warehouse" xml:space="preserve">
     <value>Warehouse</value>

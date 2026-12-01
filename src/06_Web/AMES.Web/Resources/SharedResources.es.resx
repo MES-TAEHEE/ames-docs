@@ -2677,7 +2677,7 @@
     <value>Referencia</value>
   </data>
   <data name="PP.WoDetail.PalletLog.Hint" xml:space="preserve">
-    <value>Los LOT movidos juntos al mismo tiempo se agrupan en una línea por pallet. El cliente destino es el cliente del envío o, antes del envío, el del pedido.</value>
+    <value>Las transacciones consecutivas del mismo tipo en un pallet se agrupan en una línea (clic para ver sus LOT). Se omite el consumo en proceso; el cliente destino es el del envío o, antes del envío, el del pedido.</value>
   </data>
   <data name="PP.WoDetail.PalletLog.K.Pack" xml:space="preserve">
     <value>Paletizado</value>
@@ -2696,6 +2696,15 @@
   </data>
   <data name="PP.WoDetail.PalletLog.K.Return" xml:space="preserve">
     <value>Devolución de cliente</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.PackIn" xml:space="preserve">
+    <value>Paletizado y recibido</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.Prod" xml:space="preserve">
+    <value>Recepción de producción</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.ClickTip" xml:space="preserve">
+    <value>Clic para ver los LOT</value>
   </data>
   <data name="PP.WoDetail.Flow.Warehouse" xml:space="preserve">
     <value>Almacén</value>

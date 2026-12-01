@@ -2680,7 +2680,7 @@
     <value>비고</value>
   </data>
   <data name="PP.WoDetail.PalletLog.Hint" xml:space="preserve">
-    <value>같은 시각에 함께 움직인 LOT 은 팔레트마다 한 줄로 묶었습니다. 납품 고객은 출하된 고객, 출하 전이면 수주 고객입니다.</value>
+    <value>같은 팔레트에서 이어진 같은 거래는 한 줄로 묶었습니다(줄을 누르면 LOT 상세). 공정 투입은 빼고, 납품 고객은 출하된 고객, 출하 전이면 수주 고객입니다.</value>
   </data>
   <data name="PP.WoDetail.PalletLog.K.Pack" xml:space="preserve">
     <value>팔레트 적재</value>
@@ -2699,6 +2699,15 @@
   </data>
   <data name="PP.WoDetail.PalletLog.K.Return" xml:space="preserve">
     <value>고객 반품</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.PackIn" xml:space="preserve">
+    <value>적재·입고</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.Prod" xml:space="preserve">
+    <value>생산 입고</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.ClickTip" xml:space="preserve">
+    <value>눌러서 LOT 상세 보기</value>
   </data>
   <data name="PP.WoDetail.Flow.Warehouse" xml:space="preserve">
     <value>창고</value>

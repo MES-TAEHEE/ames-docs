@@ -146,7 +146,7 @@ else
         </div>
     }
 
-    @* 팔레트 이력 — 생산 적재 → 창고 입고·위치 이동 → 출하 확정 → 고객 도착(기록 없음) *@
+    @* 팔레트 이력 — 생산 적재·입고 → 창고 적치·위치 이동 → 출하 확정 → 납품 고객. LOT 별 연속 거래는 한 줄로 묶고(PalletEventRules) 줄을 누르면 LOT 상세 팝업 *@
     <div class="ipk-sub">@L["PP.WoDetail.PalletLog.Title"] · @_palletEvents.Count</div>
     @if (_palletEvents.Count == 0)
     {
@@ -160,14 +160,14 @@ else
             </div>
             @foreach (var e in _palletEvents)
             {
-                <div class="ipk-row wod-erow @(e.Kind == "SHIP" ? "wod-ship" : null)">
-                    <span class="dim">@e.At.ToString(DateFmt.Date) @e.At.ToString("HH:mm")</span>
+                <div class="ipk-row wod-erow wod-click @(e.Kind == "SHIP" ? "wod-ship" : null)" title="@L["PP.WoDetail.PalletLog.ClickTip"]" @onclick="() => OpenPalletEvent(e)">
+                    <span class="dim">@e.At.ToString(DateFmt.Date) @e.At.ToString("HH:mm")@(e.EndAt is DateTime en ? (en.Date == e.At.Date ? "~" + en.ToString("HH:mm") : "~" + en.ToString("MM-dd HH:mm")) : "")</span>
                     <span class="code">@(e.PalletNo.Length == 0 ? "—" : e.PalletNo)</span>
                     <span><span class="pill @EventClass(e.Kind)">@EventName(e)</span></span>
                     <span>@if (e.FromLocation is { } fr) { <span class="dim">@fr → </span> }@(e.Location ?? "—")</span>
                     <span class="r">@(e.Qty is decimal q ? q.ToString("#,0") : "—") <span class="dim">(@e.LotCount LOT)</span></span>
                     <span>@EventRef(e)</span>
-                    <span>@(string.IsNullOrEmpty(e.Actor) ? "—" : Actors.Display(e.Actor))</span>
+                    <span>@(string.IsNullOrEmpty(e.Actor) ? "—" : Actors.Display(e.Actor))@(e.ActorCount > 1 ? $" +{e.ActorCount - 1}" : "")</span>
                 </div>
             }
             @* 납품 고객 — 어느 고객에게 가는지만(출하된 고객, 출하 전이면 수주 고객). 도착 확인 프로세스는 미정 *@
@@ -318,7 +318,7 @@ else
     static string EventClass(string kind) => kind switch
     {
         "SHIP" => "ok",
-        "PACK" or "IN" => "info",
+        "PACK" or "PACKIN" or "PROD" or "IN" => "info",
         "MOVE" => "",
         "RETURN" or "ADJ" => "warn",
         _ => "",
@@ -327,6 +327,8 @@ else
     string EventName(AMES.Data.Repositories.WorkOrderRepository.WoPalletEvent e) => e.Kind switch
     {
         "PACK" => $"{L["PP.WoDetail.PalletLog.K.Pack"].Value}{(e.Stage is { Length: > 0 } st ? " · " + st : "")}",
+        "PACKIN" => $"{L["PP.WoDetail.PalletLog.K.PackIn"].Value}{(e.Stage is { Length: > 0 } st2 ? " · " + st2 : "")}",
+        "PROD" => L["PP.WoDetail.PalletLog.K.Prod"].Value,
         "IN" => L["PP.WoDetail.PalletLog.K.In"].Value,
         "MOVE" => L["PP.WoDetail.PalletLog.K.Move"].Value,
         "OUT" => L["PP.WoDetail.PalletLog.K.Out"].Value,
@@ -337,6 +339,11 @@ else
     };
 
     // 비고 — 출하는 출하 묶음 번호·고객·트레일러·상태, 나머지는 거래 메모
+    async Task OpenPalletEvent(AMES.Data.Repositories.WorkOrderRepository.WoPalletEvent e)
+        => await Dialog.OpenAsync<WoPalletEventDialog>($"{L["PP.WoDetail.PalletLog.Title"].Value} · {(e.PalletNo.Length == 0 ? "LOT" : e.PalletNo)}",
+               new Dictionary<string, object?> { ["Event"] = e, ["KindText"] = EventName(e) },
+               new DialogOptions { Width = "56vw", Height = "auto", Resizable = true, CloseDialogOnOverlayClick = true });
+
     static string EventRef(AMES.Data.Repositories.WorkOrderRepository.WoPalletEvent e)
     {
         if (e.Kind != "SHIP") return e.Kind == "MOVE" ? "" : e.Note ?? "";
