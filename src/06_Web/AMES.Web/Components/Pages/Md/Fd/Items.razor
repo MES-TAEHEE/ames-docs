@@ -697,21 +697,27 @@
         "PGN" => L["Col.PGN"], "ALC" => L["Col.ALC"], "DrawingNo" => L["MD.Items.Lbl.DrawingNo"], "PalletQty" => L["MD.Items.Col.PalletQty"],
         "MaxPalletQty" => L["MD.Items.Col.MaxPalletQty"], "ToteFlag" => L["MD.Items.Col.Tote"], "ScanRequired" => L["MD.Items.ScanRequired"],
         "IssueAddPct" => L["MD.Items.Col.IssueAddPct"], "MrpAllowPct" => L["MD.Items.Col.MrpAllowPct"], "ProcureType" => L["MD.Items.Col.ProcureType"],
-        "ActiveFlag" => L["Col.Active"], _ => key,
+        "OperUOM" => L["MD.Items.Col.OperUom"], "SAPFlag" => L["Col.Sap"], "ActiveFlag" => L["Col.Active"], _ => key,
     };
 
-    // 지금 목록(필터 적용)을 올리기 양식 그대로 내려받는다 — 0건이면 머리글만 있는 빈 양식
+    // 지금 목록(필터 적용)을 화면 표와 같은 열·순서로 내려받는다(12-01) — 0건이면 머리글만 있는 빈 양식.
+    // 머리글 키로 다시 올릴 수 있다. SAP 열은 참고용(올리면 읽지 않음), 도면번호(DrawingNo)는 표에 없어 내려받지 않지만 열을 더해 올리면 읽는다
+    static object? F(bool b) => b ? 1 : 0;
+    static readonly (string Key, Func<MasterDataRepository.ItemRow, object?> Val)[] ExcelCols =
+    [
+        ("ItemNo", r => r.ItemNo), ("ItemName", r => r.ItemName), ("ItemType", r => r.ItemType), ("ItemCategory", r => r.ItemCategory),
+        ("ProcureType", r => r.ProcureType), ("InjFlag", r => F(r.InjFlag)), ("CarType", r => r.CarType), ("PGN", r => r.PGN), ("ALC", r => r.ALC),
+        ("DefaultUOM", r => r.DefaultUOM), ("OperUOM", r => r.OperUOM), ("RoutingType", r => r.RoutingType),
+        ("SafetyStock", r => r.SafetyStock), ("MinStock", r => r.MinStock), ("PoMinStock", r => r.PoMinStock), ("MaxStock", r => r.MaxStock),
+        ("UnitCost", r => r.UnitCost), ("IssueAddPct", r => r.IssueAddPct), ("MrpAllowPct", r => r.MrpAllowPct),
+        ("PalletQty", r => r.PalletQty), ("MaxPalletQty", r => r.MaxPalletQty), ("ToteFlag", r => F(r.ToteFlag)),
+        ("ScanRequired", r => F(r.ScanRequired)), ("SAPFlag", r => F(r.SAPFlag)), ("ActiveFlag", r => F(r.ActiveFlag)),
+    ];
+
     async Task ExcelDownload()
     {
-        var headers = AMES.Data.Services.ItemImport.Keys.Select(k => AMES.Data.Services.MasterExcel.Header(ExcelLabel(k), k)).ToList();
-        static object? F(bool b) => b ? 1 : 0;
-        var data = _rows.Select(r => (IReadOnlyList<object?>)new object?[]
-        {
-            r.ItemNo, r.ItemName, r.ItemType, r.ItemCategory, F(r.InjFlag), r.CarType, r.DefaultUOM, r.RoutingType,
-            r.SafetyStock, r.MinStock, r.MaxStock, r.UnitCost, r.PGN, r.ALC, r.DrawingNo,
-            r.PalletQty, r.MaxPalletQty, F(r.ToteFlag), F(r.ScanRequired), r.IssueAddPct, r.MrpAllowPct,
-            r.ProcureType, F(r.ActiveFlag), r.PoMinStock,
-        });
+        var headers = ExcelCols.Select(c => AMES.Data.Services.MasterExcel.Header(ExcelLabel(c.Key), c.Key)).ToList();
+        var data = _rows.Select(r => (IReadOnlyList<object?>)ExcelCols.Select(c => c.Val(r)).ToArray());
         var bytes = AMES.Web.Services.XlsxWriter.Build(L["MD.Items.Title"].Value, headers, data);
         await JS.InvokeVoidAsync("amesDownload", $"Items_{DbClock.Now:yyyyMMdd_HHmmss}.xlsx", Convert.ToBase64String(bytes),
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
@@ -748,7 +754,7 @@
                 await Task.Run(() => MD.InsertItem(x.ItemNo, x.ItemName, x.ItemType, x.ItemCategory, x.InjFlag, x.CarType, x.DefaultUom, x.RoutingType,
                     x.MinStock, x.MaxStock, x.SafetyStock, x.UnitCost, x.Pgn, x.Alc, x.DrawingNo,
                     x.PalletQty, x.ToteFlag ? null : x.MaxPalletQty, x.ToteFlag, x.ActiveFlag, _actor, x.ScanRequired,
-                    x.ProcureType, x.IssueAddPct, x.MrpAllowPct, x.PoMinStock));
+                    x.ProcureType, x.IssueAddPct, x.MrpAllowPct, x.PoMinStock, x.OperUom));
                 Audit.Created("MD-003", "MD_Item", x.ItemNo, x);
                 created++;
             }

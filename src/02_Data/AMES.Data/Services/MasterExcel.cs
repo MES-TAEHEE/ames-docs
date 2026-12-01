@@ -152,14 +152,14 @@ public static class ItemImport
         "ItemNo", "ItemName", "ItemType", "ItemCategory", "InjFlag", "CarType", "DefaultUOM", "RoutingType",
         "SafetyStock", "MinStock", "MaxStock", "UnitCost", "PGN", "ALC", "DrawingNo",
         "PalletQty", "MaxPalletQty", "ToteFlag", "ScanRequired", "IssueAddPct", "MrpAllowPct",
-        "ProcureType", "ActiveFlag", "PoMinStock",
+        "ProcureType", "ActiveFlag", "PoMinStock", "OperUOM",
     ];
     public static readonly string[] RequiredKeys = ["ItemNo", "ItemName"];
 
     public sealed record Row(int Line, string ItemNo, string ItemName, string? ItemType, string? ItemCategory, bool InjFlag,
         string? CarType, string? DefaultUom, string? RoutingType, decimal? SafetyStock, decimal? MinStock, decimal? MaxStock,
         decimal? UnitCost, string? Pgn, string? Alc, string? DrawingNo, int? PalletQty, int? MaxPalletQty, bool ToteFlag,
-        bool ScanRequired, decimal? IssueAddPct, decimal? MrpAllowPct, string? ProcureType, bool ActiveFlag,decimal PoMinStock=0);
+        bool ScanRequired, decimal? IssueAddPct, decimal? MrpAllowPct, string? ProcureType, bool ActiveFlag,decimal PoMinStock=0, string? OperUom=null);
 
     /// <summary>검사에 쓰는 마스터 — 코드는 사용 중인 것만, 카테고리는 코드 → 허용 유형(빈 집합 = 제한 없음).</summary>
     public sealed record Lookup(
@@ -201,6 +201,9 @@ public static class ItemImport
                 if (!Repositories.MasterDataRepository.IsQuantityUnit(uom)) r.Problem("DefaultUOM", MasterExcel.Codes.Packaging, uom);
                 else if (!lk.Uoms.Contains(uom)) r.Problem("DefaultUOM", MasterExcel.Codes.Unknown, uom);
             }
+            // 운영용 UOM(12-01) — 단위 마스터에 있는지만 본다. 기본 UOM 과 바뀌는지(G↔KG)는 저장(InsertItem)이 검사한다
+            var operUom = r.Code("OperUOM");
+            if (operUom is not null && !lk.Uoms.Contains(operUom)) r.Problem("OperUOM", MasterExcel.Codes.Unknown, operUom);
             var route = r.Code("RoutingType");
             if (route is not null && !lk.Routings.Contains(route)) r.Problem("RoutingType", MasterExcel.Codes.Unknown, route);
             var proc = r.Code("ProcureType");
@@ -218,7 +221,7 @@ public static class ItemImport
             var row = new Row(r.Line, no ?? "", name ?? "", type, cat, r.Flag("InjFlag", false), r.Text("CarType"), uom, route,
                 r.Decimal("SafetyStock"), r.Decimal("MinStock"), r.Decimal("MaxStock"), r.Decimal("UnitCost"),
                 r.Text("PGN"), r.Text("ALC"), r.Text("DrawingNo"), r.Int("PalletQty"), r.Int("MaxPalletQty"), r.Flag("ToteFlag", false),
-                r.Flag("ScanRequired", false), Pct("IssueAddPct"), Pct("MrpAllowPct"), proc, r.Flag("ActiveFlag", true),poMin);
+                r.Flag("ScanRequired", false), Pct("IssueAddPct"), Pct("MrpAllowPct"), proc, r.Flag("ActiveFlag", true),poMin, operUom);
             if (problems.Count == before) fresh.Add(row);
         }
         return new Result(fresh, existing, problems);
