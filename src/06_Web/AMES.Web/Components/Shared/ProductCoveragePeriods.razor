@@ -79,8 +79,8 @@
             var data=await Task.Run(()=>(Plan:Scm.GetPurchasePlan(DbClock.Today),Policies:Scm.ListPurchasePolicies()));
             _plan=data.Plan;_policies=data.Policies.ToDictionary(p=>p.ItemNo,StringComparer.OrdinalIgnoreCase);
             _customers=_plan.Customers;
-            _dates=_plan.Products.SelectMany(p=>p.SupplyDaily.Select(d=>d.Date))
-                .Concat(Enumerable.Range(0,7).Select(i=>_plan.From.AddDays(i))).Distinct().Order().ToList();
+            _dates=Enumerable.Range(0,(_plan.From.AddMonths(3)-_plan.From).Days+1)
+                .Select(i=>_plan.From.AddDays(i)).ToList();
         }
         catch(Exception ex){Logger.LogError(ex,"Product coverage periods load failed");_error=L["SCM.Plan.LoadFailed"];}
         finally{_loading=false;}
