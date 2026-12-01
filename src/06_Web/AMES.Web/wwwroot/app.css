@@ -5996,6 +5996,9 @@ input[data-ames-x] {
 /* 작업지시 팝업(Pp/WoDetailDialog) — BOM 미리보기와 같은 카드·표 모양 */
 .wod-row { grid-template-columns: 110px 140px 150px 110px minmax(0, 1fr) 90px; }
 .wod-prow { grid-template-columns: 60px minmax(0, 1.6fr) 80px 60px minmax(0, 1fr) minmax(0, 1.3fr); }
+/* WO 팝업 팔레트 이력 — 시각·팔레트·구분·위치(이전 → 이후)·수량·비고·담당 */
+.wod-erow { grid-template-columns: 112px minmax(0, 1.3fr) 104px minmax(0, 1.3fr) 96px minmax(0, 1.6fr) minmax(0, .9fr); }
+.wod-erow.wod-ship { background: var(--ames-bg-green-a06, rgba(34, 197, 94, .06)); }
 .wod-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 720px) {
     .ipk-top { grid-template-columns: 1fr; }

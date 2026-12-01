@@ -146,6 +146,43 @@ else
         </div>
     }
 
+    @* 팔레트 이력 — 생산 적재 → 창고 입고·위치 이동 → 출하 확정 → 고객 도착(기록 없음) *@
+    <div class="ipk-sub">@L["PP.WoDetail.PalletLog.Title"] · @_palletEvents.Count</div>
+    @if (_palletEvents.Count == 0)
+    {
+        <div class="dim" style="margin:4px 0 12px;">@L["PP.WoDetail.PalletLog.None"]</div>
+    }
+    else
+    {
+        <div class="ipk-tree wod-tree" style="margin:4px 0 4px;">
+            <div class="ipk-row wod-erow ipk-head">
+                <span>@L["PP.WoDetail.PalletLog.At"]</span><span>@L["PP.WoDetail.Flow.Pallet"]</span><span>@L["PP.WoDetail.PalletLog.Kind"]</span><span>@L["Col.Location"]</span><span class="r">@L["Col.Qty"]</span><span>@L["PP.WoDetail.PalletLog.Ref"]</span><span>@L["PP.WoDetail.Operator"]</span>
+            </div>
+            @foreach (var e in _palletEvents)
+            {
+                <div class="ipk-row wod-erow @(e.Kind == "SHIP" ? "wod-ship" : null)">
+                    <span class="dim">@e.At.ToString(DateFmt.Date) @e.At.ToString("HH:mm")</span>
+                    <span class="code">@(e.PalletNo.Length == 0 ? "—" : e.PalletNo)</span>
+                    <span><span class="pill @EventClass(e.Kind)">@EventName(e)</span></span>
+                    <span>@if (e.FromLocation is { } fr) { <span class="dim">@fr → </span> }@(e.Location ?? "—")</span>
+                    <span class="r">@(e.Qty is decimal q ? q.ToString("#,0") : "—") <span class="dim">(@e.LotCount LOT)</span></span>
+                    <span>@EventRef(e)</span>
+                    <span>@(string.IsNullOrEmpty(e.Actor) ? "—" : Actors.Display(e.Actor))</span>
+                </div>
+            }
+            @* 납품 고객 — 어느 고객에게 가는지만(출하된 고객, 출하 전이면 수주 고객). 도착 확인 프로세스는 미정 *@
+            @if (DestCustomers() is { Count: > 0 } dest)
+            {
+                <div class="ipk-row wod-erow">
+                    <span class="dim">→</span><span></span>
+                    <span><span class="pill info">@L["PP.WoDetail.Flow.Arrive"]</span></span>
+                    <span style="grid-column: span 4;">@string.Join(", ", dest)</span>
+                </div>
+            }
+        </div>
+        <div class="dim" style="font-size:.8em;margin-bottom:12px;">@L["PP.WoDetail.PalletLog.Hint"]</div>
+    }
+
     @if (_trace is { } t)
     {
         <div class="ipk-sub">@L["PP.WorkOrder.Trace.Title"]</div>
@@ -199,7 +236,7 @@ else
         _flowPending = false;
         try
         {
-            _mod ??= await JS.InvokeAsync<IJSObjectReference>("import", $"{Nav.BaseUri}js/wo-flow/wo-flow.js?v=20261117b");
+            _mod ??= await JS.InvokeAsync<IJSObjectReference>("import", $"{Nav.BaseUri}js/wo-flow/wo-flow.js?v=20261201");
             var graph = BuildGraph();
             await _mod.InvokeVoidAsync("render", _flowId, graph, new { fit = L["PP.WoDetail.Flow.Fit"].Value, running = L["PP.WoDetail.Flow.ShowRunning"].Value, hint = L["PP.WoDetail.Flow.Hint"].Value, fullscreen = L["PP.WoDetail.Flow.Fullscreen"].Value, exitFullscreen = L["PP.WoDetail.Flow.ExitFullscreen"].Value }, _self ??= DotNetObjectReference.Create(this));
             StartLive();
@@ -246,6 +283,7 @@ else
             _lots = Wos.ListWoLots(wo.WoId);
             _stepTrace = Wos.ListStepTrace(wo.WoId); _stations = Wos.ListStepStations(wo.WoId);
             _pallets = Wos.ListWoPallets(wo.WoId);
+            _palletEvents = Wos.ListWoPalletEvents(wo.WoId);
             _order = Wos.GetWoOrderInfo(WoNumber);
             _updatedAt = DateTime.Now;
             _live = _steps.Any(s => s.Status == "In Progress") || wo.Status == "In Progress";
@@ -262,8 +300,49 @@ else
         L["PP.WorkOrder.Trace.Defect"].Value, L["PP.WorkOrder.Trace.SlotUnit"].Value, L["PP.WorkOrder.Trace.Run"].Value,
         L["PP.WoDetail.OpenLink"].Value, L["PP.WorkOrder.Src.Plan003"].Value, L["PP.WorkOrder.Src.Manual"].Value, L["PP.WorkOrder.Src.None"].Value,
         L["PP.WoDetail.Flow.Done"].Value, L["PP.WoDetail.Flow.Running"].Value, L["PP.WoDetail.Flow.Waiting"].Value, L["PP.WoDetail.Flow.Cancelled"].Value,
-        L["PP.WoDetail.Flow.Pallet"].Value, L["PP.WoDetail.Flow.PalletUnit"].Value, L["PP.WoDetail.Flow.PalletShipped"].Value, L["PP.WoDetail.Flow.PalletUnplaced"].Value),
-        OperatorTexts(), _lots, _stepTrace, _pallets, _stations);
+        L["PP.WoDetail.Flow.Pallet"].Value, L["PP.WoDetail.Flow.PalletUnit"].Value, L["PP.WoDetail.Flow.PalletShipped"].Value, L["PP.WoDetail.Flow.PalletUnplaced"].Value,
+        L["PP.WoDetail.Flow.Warehouse"].Value, L["PP.WoDetail.Flow.Ship"].Value, L["PP.WoDetail.Flow.Arrive"].Value,
+        L["PP.WoDetail.Flow.NotShipped"].Value, L["PP.WoDetail.Flow.MoveCount"].Value),
+        OperatorTexts(), _lots, _stepTrace, _pallets, _stations, _palletEvents, _order?.CustomerName);
+
+    // 납품 고객 표시 — 출하된 고객, 없으면 수주 고객. 수주 고객이면 이름을 붙인다
+    List<string> DestCustomers()
+    {
+        var so = _order?.CustomerId ?? _trace?.CustomerId;
+        var list = _palletEvents.Where(e => e.Kind == "SHIP").Select(e => e.CustomerId).Where(c => !string.IsNullOrEmpty(c))
+            .Distinct(StringComparer.OrdinalIgnoreCase).Select(c => c!).ToList();
+        if (list.Count == 0 && !string.IsNullOrEmpty(so)) list.Add(so);
+        return list.Select(c => string.Equals(c, so, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(_order?.CustomerName) ? $"{c} · {_order!.CustomerName}" : c).ToList();
+    }
+
+    static string EventClass(string kind) => kind switch
+    {
+        "SHIP" => "ok",
+        "PACK" or "IN" => "info",
+        "MOVE" => "",
+        "RETURN" or "ADJ" => "warn",
+        _ => "",
+    };
+
+    string EventName(AMES.Data.Repositories.WorkOrderRepository.WoPalletEvent e) => e.Kind switch
+    {
+        "PACK" => $"{L["PP.WoDetail.PalletLog.K.Pack"].Value}{(e.Stage is { Length: > 0 } st ? " · " + st : "")}",
+        "IN" => L["PP.WoDetail.PalletLog.K.In"].Value,
+        "MOVE" => L["PP.WoDetail.PalletLog.K.Move"].Value,
+        "OUT" => L["PP.WoDetail.PalletLog.K.Out"].Value,
+        "ADJ" => L["PP.WoDetail.PalletLog.K.Adj"].Value,
+        "RETURN" => L["PP.WoDetail.PalletLog.K.Return"].Value,
+        "SHIP" => L["PP.WoDetail.Flow.Ship"].Value,
+        _ => e.Kind,
+    };
+
+    // 비고 — 출하는 출하 묶음 번호·고객·트레일러·상태, 나머지는 거래 메모
+    static string EventRef(AMES.Data.Repositories.WorkOrderRepository.WoPalletEvent e)
+    {
+        if (e.Kind != "SHIP") return e.Kind == "MOVE" ? "" : e.Note ?? "";
+        var parts = new[] { e.DeliveryNo, e.CustomerId, e.TrailerNo, e.DeliveryStatus }.Where(v => !string.IsNullOrWhiteSpace(v));
+        return string.Join(" · ", parts);
+    }
 
     // 라인별 담당자 — 한 사람이 한 줄. 지금 로그인해 작업 중이면 「작업중」(강조), 로그아웃했거나 공정이 끝났으면 담당했던 시간(첫~마지막 실적, 로그아웃 시각)과 작업 시간을 보인다.
     Dictionary<string, IReadOnlyList<WoFlowGraph.OperatorRow>> OperatorTexts()
@@ -353,6 +432,7 @@ else
     List<AMES.Data.Repositories.WorkOrderRepository.StepOperators> _ops = new();
     List<AMES.Data.Repositories.WorkOrderRepository.WoLotRow> _lots = new();   // 흐름 보기 LOT 칩
     List<AMES.Data.Repositories.WorkOrderRepository.WoPalletRow> _pallets = new();   // 흐름 보기 팔레트
+    List<AMES.Data.Repositories.WorkOrderRepository.WoPalletEvent> _palletEvents = new();   // 팔레트 이력(창고 이동·출하)
     List<AMES.Data.Repositories.WorkOrderRepository.WoStationRow> _stations = new();   // 흐름 보기 공정별 워크스테이션 실적
     List<AMES.Data.Repositories.WorkOrderRepository.WoStepTrace> _stepTrace = new();   // 흐름 보기 공정별 슬롯·실적
     DotNetObjectReference<WoDetailDialog>? _self;                                // 흐름 화면의 LOT 칩 클릭을 받는다
@@ -369,6 +449,7 @@ else
             _lots = Wos.ListWoLots(_wo.WoId);
             _stepTrace = Wos.ListStepTrace(_wo.WoId); _stations = Wos.ListStepStations(_wo.WoId);
             _pallets = Wos.ListWoPallets(_wo.WoId);
+            _palletEvents = Wos.ListWoPalletEvents(_wo.WoId);
             _order = Wos.GetWoOrderInfo(WoNumber);
             LoadMoldInfo();
             _live = _steps.Any(s => s.Status == "In Progress") || _wo.Status == "In Progress";

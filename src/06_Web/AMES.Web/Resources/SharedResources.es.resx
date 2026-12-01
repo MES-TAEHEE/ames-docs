@@ -2661,6 +2661,57 @@
   <data name="PP.WoDetail.Pallet.Stage" xml:space="preserve">
     <value>Etapa</value>
   </data>
+  <data name="PP.WoDetail.PalletLog.Title" xml:space="preserve">
+    <value>Historial de pallets</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.None" xml:space="preserve">
+    <value>No hay historial de almacén ni de envío para los LOT de esta orden.</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.At" xml:space="preserve">
+    <value>Fecha</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.Kind" xml:space="preserve">
+    <value>Tipo</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.Ref" xml:space="preserve">
+    <value>Referencia</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.Hint" xml:space="preserve">
+    <value>Los LOT movidos juntos al mismo tiempo se agrupan en una línea por pallet. El cliente destino es el cliente del envío o, antes del envío, el del pedido.</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.Pack" xml:space="preserve">
+    <value>Paletizado</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.In" xml:space="preserve">
+    <value>Ubicación en almacén</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.Move" xml:space="preserve">
+    <value>Cambio de ubicación</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.Out" xml:space="preserve">
+    <value>Salida</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.Adj" xml:space="preserve">
+    <value>Ajuste</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.Return" xml:space="preserve">
+    <value>Devolución de cliente</value>
+  </data>
+  <data name="PP.WoDetail.Flow.Warehouse" xml:space="preserve">
+    <value>Almacén</value>
+  </data>
+  <data name="PP.WoDetail.Flow.Ship" xml:space="preserve">
+    <value>Envío</value>
+  </data>
+  <data name="PP.WoDetail.Flow.Arrive" xml:space="preserve">
+    <value>Cliente destino</value>
+  </data>
+  <data name="PP.WoDetail.Flow.NotShipped" xml:space="preserve">
+    <value>Sin enviar</value>
+  </data>
+  <data name="PP.WoDetail.Flow.MoveCount" xml:space="preserve">
+    <value>movimientos</value>
+  </data>
   <data name="PP.WoDetail.Flow.Fit" xml:space="preserve">
     <value>Ver todo</value>
   </data>

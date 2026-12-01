@@ -2664,6 +2664,57 @@
   <data name="PP.WoDetail.Pallet.Stage" xml:space="preserve">
     <value>Stage</value>
   </data>
+  <data name="PP.WoDetail.PalletLog.Title" xml:space="preserve">
+    <value>Pallet history</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.None" xml:space="preserve">
+    <value>No warehouse or shipment history for this work order's LOTs.</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.At" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.Kind" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.Ref" xml:space="preserve">
+    <value>Reference</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.Hint" xml:space="preserve">
+    <value>LOTs moved together at the same time are grouped into one line per pallet. The destination customer is the shipped customer, or the sales-order customer before shipment.</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.Pack" xml:space="preserve">
+    <value>Palletized</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.In" xml:space="preserve">
+    <value>Put-away</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.Move" xml:space="preserve">
+    <value>Location move</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.Out" xml:space="preserve">
+    <value>Issue</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.Adj" xml:space="preserve">
+    <value>Adjustment</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.Return" xml:space="preserve">
+    <value>Customer return</value>
+  </data>
+  <data name="PP.WoDetail.Flow.Warehouse" xml:space="preserve">
+    <value>Warehouse</value>
+  </data>
+  <data name="PP.WoDetail.Flow.Ship" xml:space="preserve">
+    <value>Shipment</value>
+  </data>
+  <data name="PP.WoDetail.Flow.Arrive" xml:space="preserve">
+    <value>Destination customer</value>
+  </data>
+  <data name="PP.WoDetail.Flow.NotShipped" xml:space="preserve">
+    <value>Not shipped</value>
+  </data>
+  <data name="PP.WoDetail.Flow.MoveCount" xml:space="preserve">
+    <value>moves</value>
+  </data>
   <data name="PP.WoDetail.Flow.Fit" xml:space="preserve">
     <value>Fit all</value>
   </data>

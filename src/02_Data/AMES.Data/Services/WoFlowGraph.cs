@@ -23,7 +23,12 @@ public static class WoFlowGraph
     public sealed record Texts(string So, string Plan, string Wo, string Step, string Slots, string Result,
         string Good, string Defect, string SlotUnit, string Run, string OpenLink, string SourcePlan003, string SourceManual, string SourceNone,
         string Done = "", string Running = "", string Waiting = "", string Cancelled = "",
-        string Pallet = "Pallet", string PalletUnit = "", string PalletShipped = "Shipped", string PalletUnplaced = "—");
+        string Pallet = "Pallet", string PalletUnit = "", string PalletShipped = "Shipped", string PalletUnplaced = "—",
+        string Warehouse = "Warehouse", string Ship = "Shipment", string Arrive = "Customer arrival",
+        string NotShipped = "Not shipped", string MoveCount = "moves");
+
+    /// <summary>창고 노드에 보일 거래 줄 최대 수 — 넘치면 최근 것만.</summary>
+    const int WhLines = 8;
 
     // 노드 폭 260 + 진행 중 확대(1.12배) 여유 + 간격 — 공정 노드끼리 겹치지 않게 열 간격은 노드 폭보다 충분히 크게
     // const int ColW = 600, RowH = 400;
@@ -35,7 +40,8 @@ public static class WoFlowGraph
 
     public static Graph Build(WorkOrderDto wo, IReadOnlyList<WorkOrderRepository.StepRow> steps, WorkOrderRepository.WoTraceRow? t, Texts x,
         IReadOnlyDictionary<string, IReadOnlyList<OperatorRow>>? operators = null, IReadOnlyList<WorkOrderRepository.WoLotRow>? lots = null, IReadOnlyList<WorkOrderRepository.WoStepTrace>? stepTrace = null,
-        IReadOnlyList<WorkOrderRepository.WoPalletRow>? pallets = null, IReadOnlyList<WorkOrderRepository.WoStationRow>? stations = null)
+        IReadOnlyList<WorkOrderRepository.WoPalletRow>? pallets = null, IReadOnlyList<WorkOrderRepository.WoStationRow>? stations = null,
+        IReadOnlyList<WorkOrderRepository.WoPalletEvent>? palletEvents = null, string? customerName = null)
     {
         var nodes = new List<Node>();
         var edges = new List<Edge>();
@@ -126,9 +132,54 @@ public static class WoFlowGraph
                 nodes.Add(new Node("pallet", "pallet", x.Pallet, $"{pallets.Select(p => p.PalletNo).Distinct().Count()} {x.PalletUnit}", plLines, allShipped ? "done" : null, null, null, 4 * ColW, RowH,
                     allShipped ? x.PalletShipped : null));
                 edges.Add(new Edge("result-pallet", "result", "pallet", false, null));
+                AddLogistics(nodes, edges, pallets, palletEvents ?? [], x, t?.CustomerId, customerName);
             }
         }
         return new Graph(nodes, edges);
+    }
+
+    /// <summary>
+    /// 팔레트 뒤 물류 — 창고(입고·위치 이동 이력, 현재 위치) → 출고(출하 확정·출하 묶음·고객) → 납품 고객.
+    /// 납품 고객은 어느 고객에게 가는지만 보인다 — 출하된 고객, 출하 전이면 수주 고객. 도착 확인 프로세스는 아직 정하지 않아(12-01 사용자)
+    /// 상태(완료·대기)를 두지 않는다. 프로세스가 정해지면 이 노드에 도착 상태를 잇는다.
+    /// </summary>
+    static void AddLogistics(List<Node> nodes, List<Edge> edges, IReadOnlyList<WorkOrderRepository.WoPalletRow> pallets,
+        IReadOnlyList<WorkOrderRepository.WoPalletEvent> events, Texts x, string? soCustomer, string? customerName)
+    {
+        static string P(string pallet) => pallet.Length == 0 ? "LOT" : pallet;
+        var whEvents = events.Where(e => e.Kind is "IN" or "MOVE" or "OUT" or "ADJ" or "RETURN").ToList();
+        var shipEvents = events.Where(e => e.Kind == "SHIP").ToList();
+        var inStock = pallets.Where(p => p.Stage == "WH").ToList();
+        var shippedPallets = pallets.Where(p => p.Shipped).Select(p => p.PalletNo).Distinct().Count();
+        var allPallets = pallets.Where(p => p.Stage is "WH" or "SHIP").Select(p => p.PalletNo).Distinct().Count();
+
+        // 창고 — 최근 거래 WhLines 줄(오래된 것 → 최근 순), 그 뒤 지금 창고에 남은 팔레트 위치
+        var whLines = whEvents.Skip(Math.Max(0, whEvents.Count - WhLines)).Select(e =>
+            $"{e.At:MM-dd HH:mm} · {P(e.PalletNo)} · {e.Kind} · {(e.FromLocation is { } fr ? fr + " → " : "")}{e.Location ?? "—"}").ToList();
+        if (whEvents.Count > WhLines) whLines.Insert(0, $"… +{whEvents.Count - WhLines}");
+        var whStatus = inStock.Count > 0 ? "cur" : shippedPallets > 0 ? "done" : null;
+        var whTitle = inStock.Count > 0
+            ? string.Join(", ", inStock.Select(p => p.LocationNo ?? x.PalletUnplaced).Distinct().Take(3)) + (inStock.Select(p => p.LocationNo).Distinct().Count() > 3 ? " …" : "")
+            : $"{whEvents.Count} {x.MoveCount}";
+        nodes.Add(new Node("wh", "wh", x.Warehouse, whTitle, whLines.Count > 0 ? whLines : ["—"], whStatus, null, null, 5 * ColW, RowH,
+            whStatus is null ? null : Label(whStatus, x)));
+        edges.Add(new Edge("pallet-wh", "pallet", "wh", whStatus == "cur", null));
+
+        // 출고 — 출하 확정 한 건마다 한 줄(팔레트 · 출하 묶음 · 고객 · 트레일러)
+        var shipLines = shipEvents.Select(e =>
+            $"{e.At:MM-dd HH:mm} · {P(e.PalletNo)}{(e.DeliveryNo is { } dn ? " · " + dn : "")}{(e.CustomerId is { } c ? " · " + c : "")}{(e.TrailerNo is { Length: > 0 } tr ? " · " + tr : "")}").ToList();
+        var shipStatus = shippedPallets == 0 ? "todo" : shippedPallets >= allPallets ? "done" : "cur";
+        var shipTitle = shippedPallets == 0 ? x.NotShipped : allPallets > 0 ? $"{shippedPallets} / {allPallets} {x.PalletUnit}".TrimEnd() : $"{shipEvents.Count}";
+        nodes.Add(new Node("ship", "ship", x.Ship, shipTitle, shipLines.Count > 0 ? shipLines : ["—"], shipStatus, null, null, 6 * ColW, RowH,
+            shipStatus == "todo" ? x.NotShipped : shipStatus == "done" ? x.PalletShipped : Label(shipStatus, x)));
+        edges.Add(new Edge("wh-ship", "wh", "ship", false, null));
+
+        // 납품 고객 — 출하된 고객, 없으면 수주 고객. 이름은 수주 고객과 같을 때만 붙인다
+        var cust = shipEvents.Select(e => e.CustomerId).Where(c => !string.IsNullOrEmpty(c)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (cust.Count == 0 && !string.IsNullOrEmpty(soCustomer)) cust.Add(soCustomer);
+        var custLines = cust.Select(c => string.Equals(c, soCustomer, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(customerName) ? $"{c} · {customerName}" : c!).ToList();
+        nodes.Add(new Node("arrive", "arrive", x.Arrive, cust.Count > 0 ? string.Join(", ", cust) : "—", custLines.Count > 0 ? custLines : ["—"], null, null, null, 7 * ColW, RowH));
+        edges.Add(new Edge("ship-arrive", "ship", "arrive", false, null));
     }
 
     static Node PlanNode(WorkOrderDto wo, WorkOrderRepository.WoTraceRow? t, Texts x)

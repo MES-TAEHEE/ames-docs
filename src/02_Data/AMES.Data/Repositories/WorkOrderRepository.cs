@@ -415,6 +415,141 @@ public sealed class WorkOrderRepository
         return c.ExecuteScalar() is not (null or DBNull);
     }
 
+    /// <summary>
+    /// WoLot(작업지시 LOT) 뒤에 붙는 CTE 두 개.
+    ///  · LotPal = LOT 의 창고 팔레트 — WH_Inventory.PalletNo, 없으면 부모 행(ParentLotNo)이 팔레트(UnitType PALLET)면 그 번호. 출하 뒤(Qty 0) 행도 남는다.
+    ///  · WoShip = LOT 의 출하 — 팔레트 출하는 FG_Shipment.LotNo 가 팔레트 번호라 LOT 으로 바로 못 찾는다. 출하 확정이 LOT 마다 남기는
+    ///    출고 거래(WH_InventoryTransaction SourceType FG_OUTBOUND, SourceID = ShipmentID)로 잇고, 예전 LOT 단위 출하(FG_Shipment.LotNo = LOT)도 함께 본다.
+    /// </summary>
+    const string WoPalletCte = """
+        LotPal AS (
+            SELECT i.LotNo COLLATE DATABASE_DEFAULT AS LotNo,
+                   COALESCE(NULLIF(LTRIM(RTRIM(i.PalletNo)), ''), p.LotNo) COLLATE DATABASE_DEFAULT AS PalletNo,
+                   i.Qty, NULLIF(LTRIM(RTRIM(i.LocationNo)), '') COLLATE DATABASE_DEFAULT AS LocationNo
+            FROM   dbo.WH_Inventory i JOIN WoLot w ON w.LotCode = i.LotNo
+            LEFT   JOIN dbo.WH_Inventory p ON p.LotNo = i.ParentLotNo AND p.UnitType = 'PALLET'
+            WHERE  COALESCE(NULLIF(LTRIM(RTRIM(i.PalletNo)), ''), p.LotNo) IS NOT NULL
+        ),
+        WoShip AS (
+            SELECT t.LotNo COLLATE DATABASE_DEFAULT AS LotNo, s.ShipmentID, s.ShippedAt,
+                   COALESCE(NULLIF(LTRIM(RTRIM(s.PalletNo)), ''), CASE WHEN s.UnitType = 'PALLET' THEN s.LotNo END) COLLATE DATABASE_DEFAULT AS PalletNo
+            FROM   dbo.WH_InventoryTransaction t JOIN WoLot w ON w.LotCode = t.LotNo
+            JOIN   dbo.FG_Shipment s ON s.ShipmentID = t.SourceID
+            WHERE  t.SourceType = 'FG_OUTBOUND'
+            UNION
+            SELECT s.LotNo COLLATE DATABASE_DEFAULT, s.ShipmentID, s.ShippedAt, NULLIF(LTRIM(RTRIM(s.PalletNo)), '') COLLATE DATABASE_DEFAULT
+            FROM   dbo.FG_Shipment s JOIN WoLot w ON w.LotCode = s.LotNo
+        )
+        """;
+
+    /// <summary>
+    /// 작업지시 팔레트 이력 한 줄 — Kind: PACK(공정 팔레트 적재, PR_LotPallet) · IN(창고 입고/적치) · MOVE(위치 이동) · OUT(출고·투입) · ADJ(조정) ·
+    /// RETURN(고객 반품) · SHIP(출하 확정). PalletNo 가 빈 문자열이면 팔레트 없이 움직인 LOT. FromLocation 은 이동 메모에서 읽은 이전 위치.
+    /// SHIP 줄은 출하 묶음(FG_Delivery)의 번호·트레일러·상태와 고객을 함께 싣는다.
+    /// </summary>
+    public sealed record WoPalletEvent(string PalletNo, DateTime At, string Kind, string? Stage, string? Location, string? FromLocation,
+        int LotCount, decimal? Qty, string? Actor, string? Note,
+        string? DeliveryNo = null, string? TrailerNo = null, string? CustomerId = null, string? DeliveryStatus = null);
+
+    /// <summary>
+    /// 작업지시 LOT 이 실린 팔레트의 생산 → 창고 → 출하 이력(시간순). 같은 시각·같은 거래로 함께 움직인 LOT 은 팔레트마다 한 줄로 묶는다.
+    /// 출하 출고 거래(FG_OUTBOUND)는 SHIP 줄로만 보인다(같은 출하가 두 번 보이지 않게).
+    /// </summary>
+    public List<WoPalletEvent> ListWoPalletEvents(int woId)
+    {
+        using var conn = _factory.OpenConnection();
+        var packSql = HasLotPalletTable(conn) ? """
+                UNION ALL
+                SELECT m.PalletNo COLLATE DATABASE_DEFAULT, MIN(m.CreatedTS), 'PACK', m.Stage COLLATE DATABASE_DEFAULT,
+                       CAST(NULL AS varchar(20)), CAST(NULL AS nvarchar(500)), COUNT(DISTINCT m.LotCode), CAST(NULL AS decimal(18,3)),
+                       MIN(m.CreatedBy) COLLATE DATABASE_DEFAULT,
+                       CAST(NULL AS varchar(30)), CAST(NULL AS nvarchar(50)), CAST(NULL AS varchar(20)), CAST(NULL AS varchar(20))
+                FROM   dbo.PR_LotPallet m JOIN WoLot w ON w.LotCode = m.LotCode COLLATE DATABASE_DEFAULT
+                GROUP  BY m.PalletNo, m.Stage
+            """ : "";
+        var sql = """
+            ;WITH WoLot AS (
+                SELECT l.LotCode COLLATE DATABASE_DEFAULT AS LotCode
+                FROM   dbo.tbl_Lot l
+                WHERE  l.WoID = @Wo OR l.LotID IN (SELECT r.LotID FROM dbo.PR_ProductionResult r WHERE r.WoID = @Wo AND r.LotID IS NOT NULL)
+            ),
+            """ + WoPalletCte + """
+            SELECT TOP (2000) * FROM (
+                SELECT ISNULL(lp.PalletNo, '') AS PalletNo, t.TransactionTime AS At,
+                       CASE WHEN t.SourceType = 'FG_RETURN' THEN 'RETURN' ELSE t.TransactionType END COLLATE DATABASE_DEFAULT AS Kind,
+                       CAST(NULL AS varchar(10)) AS Stage, NULLIF(LTRIM(RTRIM(t.LocationNo)), '') COLLATE DATABASE_DEFAULT AS Location,
+                       MAX(t.Note) COLLATE DATABASE_DEFAULT AS Note, COUNT(DISTINCT t.LotNo) AS LotCount,
+                       SUM(CASE WHEN t.TransactionType = 'MOVE' THEN COALESCE(t.QtyAfter, ABS(t.QtyChange)) ELSE ABS(t.QtyChange) END) AS Qty,
+                       MAX(t.OperatorID) COLLATE DATABASE_DEFAULT AS Actor,
+                       CAST(NULL AS varchar(30)) AS DeliveryNo, CAST(NULL AS nvarchar(50)) AS TrailerNo,
+                       CAST(NULL AS varchar(20)) AS CustomerID, CAST(NULL AS varchar(20)) AS DeliveryStatus
+                FROM   dbo.WH_InventoryTransaction t JOIN WoLot w ON w.LotCode = t.LotNo
+                LEFT   JOIN LotPal lp ON lp.LotNo = t.LotNo COLLATE DATABASE_DEFAULT
+                WHERE  ISNULL(t.SourceType, '') <> 'FG_OUTBOUND'
+                GROUP  BY ISNULL(lp.PalletNo, ''), t.TransactionTime, t.TransactionType, t.SourceType, NULLIF(LTRIM(RTRIM(t.LocationNo)), '')
+                UNION ALL
+                SELECT ISNULL(sh.PalletNo, ''), MAX(sh.ShippedAt), 'SHIP', NULL, MAX(src.LocationNo), NULL,
+                       COUNT(DISTINCT sh.LotNo), SUM(src.Qty), MAX(s.ShippedBy) COLLATE DATABASE_DEFAULT,
+                       MAX(d.DeliveryNo) COLLATE DATABASE_DEFAULT, MAX(d.TrailerNo) COLLATE DATABASE_DEFAULT,
+                       MAX(COALESCE(d.CustomerID, s.CustomerID)) COLLATE DATABASE_DEFAULT, MAX(d.Status) COLLATE DATABASE_DEFAULT
+                FROM   WoShip sh
+                JOIN   dbo.FG_Shipment s ON s.ShipmentID = sh.ShipmentID
+                OUTER  APPLY (SELECT TOP (1) NULLIF(LTRIM(RTRIM(t.LocationNo)), '') COLLATE DATABASE_DEFAULT AS LocationNo, ABS(t.QtyChange) AS Qty
+                              FROM dbo.WH_InventoryTransaction t
+                              WHERE t.SourceType = 'FG_OUTBOUND' AND t.SourceID = sh.ShipmentID AND t.LotNo = sh.LotNo COLLATE DATABASE_DEFAULT
+                              ORDER BY t.TransactionID) src
+                OUTER  APPLY (SELECT TOP (1) dl.DeliveryID FROM dbo.FG_DeliveryLoad dl WHERE dl.ShipmentID = sh.ShipmentID ORDER BY dl.LoadID) x
+                LEFT   JOIN dbo.FG_Delivery d ON d.DeliveryID = x.DeliveryID
+                GROUP  BY ISNULL(sh.PalletNo, ''), sh.ShipmentID
+            """ + packSql + """
+
+            ) e
+            ORDER  BY e.At, e.PalletNo;
+            """;
+        using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@Wo", SqlDbType.Int).Value = woId;
+        using var r = cmd.ExecuteReader();
+        var list = new List<WoPalletEvent>();
+        while (r.Read())
+        {
+            if (r["At"] is not DateTime at) continue;
+            var kind = (string)r["Kind"];
+            var note = r["Note"] as string;
+            list.Add(new WoPalletEvent((string)r["PalletNo"], at, kind, r["Stage"] as string, r["Location"] as string,
+                kind == "MOVE" ? MoveFrom(note) : null, Convert.ToInt32(r["LotCount"]), r["Qty"] as decimal?, r["Actor"] as string, note,
+                r["DeliveryNo"] as string, r["TrailerNo"] as string, r["CustomerID"] as string, r["DeliveryStatus"] as string));
+        }
+        return list;
+    }
+
+    /// <summary>위치 이동 거래 메모에서 이전 위치 — 「Moved from A to B」(웹·PDA 이동), 「PDA put-away A -> B」. (unassigned)·미지정은 null.</summary>
+    public static string? MoveFrom(string? note)
+    {
+        if (string.IsNullOrWhiteSpace(note)) return null;
+        string? from = null;
+        const string m1 = "Moved from ";
+        var i = note.IndexOf(m1, StringComparison.OrdinalIgnoreCase);
+        if (i >= 0)
+        {
+            var rest = note[(i + m1.Length)..];
+            var j = rest.IndexOf(" to ", StringComparison.OrdinalIgnoreCase);
+            if (j > 0) from = rest[..j];
+        }
+        else
+        {
+            const string m2 = "put-away ";
+            i = note.IndexOf(m2, StringComparison.OrdinalIgnoreCase);
+            if (i >= 0)
+            {
+                var rest = note[(i + m2.Length)..];
+                var j = rest.IndexOf(" -> ", StringComparison.Ordinal);
+                if (j > 0) from = rest[..j];
+            }
+        }
+        from = from?.Trim();
+        return string.IsNullOrEmpty(from) || from.StartsWith('(') ? null : from;
+    }
+
     /// <summary>작업지시 LOT 이 담긴 팔레트 — 공정(INJ·IMG·PNT) 매핑 이력, 창고 현재 재고, 출하(FG_Shipment). 단계 순서 → 팔레트 번호순.</summary>
     public List<WoPalletRow> ListWoPallets(int woId)
     {
@@ -431,20 +566,21 @@ public sealed class WorkOrderRepository
                 SELECT l.LotCode COLLATE DATABASE_DEFAULT AS LotCode
                 FROM   dbo.tbl_Lot l
                 WHERE  l.WoID = @Wo OR l.LotID IN (SELECT r.LotID FROM dbo.PR_ProductionResult r WHERE r.WoID = @Wo AND r.LotID IS NOT NULL)
-            )
+            ),
+            """ + WoPalletCte + """
             SELECT * FROM (
             """ + stageSql + """
 
-            SELECT 'WH', i.PalletNo, SUM(i.Qty), COUNT(*), MAX(NULLIF(LTRIM(RTRIM(i.LocationNo)), '')),
+            SELECT 'WH', lp.PalletNo, SUM(lp.Qty), COUNT(*), MAX(lp.LocationNo),
                    CAST(0 AS bit), CAST(NULL AS datetime2)
-            FROM   dbo.WH_Inventory i JOIN WoLot w ON w.LotCode = i.LotNo
-            WHERE  i.PalletNo IS NOT NULL AND i.Qty > 0
-            GROUP  BY i.PalletNo
+            FROM   LotPal lp
+            WHERE  lp.Qty > 0
+            GROUP  BY lp.PalletNo
             UNION ALL
-            SELECT 'SHIP', s.PalletNo, 0, COUNT(*), NULL, CAST(1 AS bit), MAX(s.ShippedAt)
-            FROM   dbo.FG_Shipment s JOIN WoLot w ON w.LotCode = s.LotNo
-            WHERE  s.PalletNo IS NOT NULL
-            GROUP  BY s.PalletNo
+            SELECT 'SHIP', sh.PalletNo, 0, COUNT(DISTINCT sh.LotNo), NULL, CAST(1 AS bit), MAX(sh.ShippedAt)
+            FROM   WoShip sh
+            WHERE  sh.PalletNo IS NOT NULL
+            GROUP  BY sh.PalletNo
             ) t (Stage, PalletNo, Qty, LotCount, LocationNo, Shipped, ShippedAt);
             """;
         using var cmd = new SqlCommand(sql, conn);

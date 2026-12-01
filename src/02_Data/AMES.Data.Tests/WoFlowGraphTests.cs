@@ -83,6 +83,44 @@ public class WoFlowGraphTests
     }
 
     [Fact]
+    public void Pallet_is_followed_by_warehouse_shipment_and_customer_arrival()
+    {
+        var pallets = new[]
+        {
+            new WorkOrderRepository.WoPalletRow("PLT-1", 40, 2, "FA02A1F1", false, null),
+            new WorkOrderRepository.WoPalletRow("PLT-2", 0, 2, null, true, new DateTime(2026, 11, 30), "SHIP"),
+        };
+        var ev = new[]
+        {
+            new WorkOrderRepository.WoPalletEvent("PLT-2", new DateTime(2026, 11, 28, 9, 0, 0), "IN", null, "FA01A1F1", null, 2, 20, "100", null),
+            new WorkOrderRepository.WoPalletEvent("PLT-2", new DateTime(2026, 11, 29, 9, 0, 0), "MOVE", null, "FA02A1F1", "FA01A1F1", 2, 20, "100", null),
+            new WorkOrderRepository.WoPalletEvent("PLT-2", new DateTime(2026, 11, 30, 8, 0, 0), "SHIP", null, "FA02A1F1", null, 2, 20, "100", null, "DLV-1", "TR-9", "SESV", "Shipped"),
+        };
+        var g = WoFlowGraph.Build(Wo("APS", "12"), [], Trace("APS", "12"), T, null, null, null, pallets, null, ev);
+
+        var wh = g.Nodes.Single(n => n.Id == "wh");
+        Assert.Equal("cur", wh.Status);   // PLT-1 이 아직 창고에 있다
+        Assert.Equal("FA02A1F1", wh.Title);
+        Assert.Equal(["11-28 09:00 · PLT-2 · IN · FA01A1F1", "11-29 09:00 · PLT-2 · MOVE · FA01A1F1 → FA02A1F1"], wh.Lines);
+
+        var ship = g.Nodes.Single(n => n.Id == "ship");
+        Assert.Equal("cur", ship.Status);   // 2 팔레트 중 1 출하
+        Assert.Equal(["11-30 08:00 · PLT-2 · DLV-1 · SESV · TR-9"], ship.Lines);
+
+        var arrive = g.Nodes.Single(n => n.Id == "arrive");
+        Assert.Equal("SESV", arrive.Title);
+        Assert.Null(arrive.Status);   // 도착 확인 프로세스가 없어 상태를 두지 않는다
+        // 출하 전이면 수주 고객(이름 포함)을 보인다
+        var before = WoFlowGraph.Build(Wo("APS", "12"), [], Trace("APS", "12"), T, null, null, null, [pallets[0]], null, [], "Seoyon E-Hwa");
+        var bn = before.Nodes.Single(n => n.Id == "arrive");
+        Assert.Equal("SESV", bn.Title);
+        Assert.Equal(["SESV · Seoyon E-Hwa"], bn.Lines);
+        Assert.Contains(g.Edges, e => e.Source == "pallet" && e.Target == "wh");
+        Assert.Contains(g.Edges, e => e.Source == "wh" && e.Target == "ship");
+        Assert.Contains(g.Edges, e => e.Source == "ship" && e.Target == "arrive");
+    }
+
+    [Fact]
     public void Result_node_carries_the_lot_numbers_as_chips()
     {
         var lots = new[] { new WorkOrderRepository.WoLotRow("LOT-A1", "INJ", "CONFIRMED", "I", null), new WorkOrderRepository.WoLotRow("LOT-A2", "INJ", "CONFIRMED", "I", null) };

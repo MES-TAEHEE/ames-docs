@@ -2661,6 +2661,57 @@
   <data name="PP.WoDetail.Pallet.Stage" xml:space="preserve">
     <value>단계</value>
   </data>
+  <data name="PP.WoDetail.PalletLog.Title" xml:space="preserve">
+    <value>팔레트 이력</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.None" xml:space="preserve">
+    <value>이 작업지시 LOT 의 창고·출하 이력이 없습니다.</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.At" xml:space="preserve">
+    <value>일시</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.Kind" xml:space="preserve">
+    <value>구분</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.Ref" xml:space="preserve">
+    <value>비고</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.Hint" xml:space="preserve">
+    <value>같은 시각에 함께 움직인 LOT 은 팔레트마다 한 줄로 묶었습니다. 납품 고객은 출하된 고객, 출하 전이면 수주 고객입니다.</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.Pack" xml:space="preserve">
+    <value>팔레트 적재</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.In" xml:space="preserve">
+    <value>창고 입고</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.Move" xml:space="preserve">
+    <value>위치 이동</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.Out" xml:space="preserve">
+    <value>출고·투입</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.Adj" xml:space="preserve">
+    <value>재고 조정</value>
+  </data>
+  <data name="PP.WoDetail.PalletLog.K.Return" xml:space="preserve">
+    <value>고객 반품</value>
+  </data>
+  <data name="PP.WoDetail.Flow.Warehouse" xml:space="preserve">
+    <value>창고</value>
+  </data>
+  <data name="PP.WoDetail.Flow.Ship" xml:space="preserve">
+    <value>출고</value>
+  </data>
+  <data name="PP.WoDetail.Flow.Arrive" xml:space="preserve">
+    <value>납품 고객</value>
+  </data>
+  <data name="PP.WoDetail.Flow.NotShipped" xml:space="preserve">
+    <value>출고 전</value>
+  </data>
+  <data name="PP.WoDetail.Flow.MoveCount" xml:space="preserve">
+    <value>건</value>
+  </data>
   <data name="PP.WoDetail.Flow.Fit" xml:space="preserve">
     <value>전체 보기</value>
   </data>
