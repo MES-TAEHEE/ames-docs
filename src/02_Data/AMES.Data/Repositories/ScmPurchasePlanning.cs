@@ -34,6 +34,11 @@ public sealed partial class ScmRepository
         public decimal Unshipped=>Math.Max(0,Remaining-InTransit);
         public decimal ReceivedQuantity=>Math.Max(0,Received);
     }
+    public sealed record PurchaseIncomingQuantity(string Unit,decimal Unshipped,decimal InTransit,decimal Received);
+    public static List<PurchaseIncomingQuantity> SummarizeIncomingOrders(IEnumerable<PurchaseIncomingOrder> orders)
+        =>orders.GroupBy(p=>p.Unit.Trim().ToUpperInvariant() switch{"SHT" or "SHEET"=>"SH",var unit=>unit})
+            .OrderBy(g=>g.Key,StringComparer.OrdinalIgnoreCase)
+            .Select(g=>new PurchaseIncomingQuantity(g.Key,g.Sum(p=>p.Unshipped),g.Sum(p=>p.InTransit),g.Sum(p=>p.ReceivedQuantity))).ToList();
     internal const string PurchaseIncomingRowsSql="""
         SELECT P.ItemNo,P.PoNumber,CAST(COALESCE(P.PoLineNo,0) AS int),COALESCE(P.VendorID,''),COALESCE(V.VendorName,P.VendorID,''),
             COALESCE(P.UnitCode,''),P.OrderQty,COALESCE(P.ReceivedQty,0),P.DueDate,

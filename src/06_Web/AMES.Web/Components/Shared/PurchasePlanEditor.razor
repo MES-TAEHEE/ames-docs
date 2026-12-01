@@ -56,8 +56,12 @@
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="Required" Title='@L["SCM.Plan.PlanRequired"]' Width="125px" MinWidth="105px" TextAlign="TextAlign.Right"><HeaderTemplate><span title='@L["SCM.Plan.RequiredHelp"]'>@L["SCM.Plan.PlanRequired"]</span></HeaderTemplate><Template Context="r"><RadzenButton Text='@r.QuantityText(r.Required)' Click="()=>OpenRequirement(r)" Disabled="@(_busy||_loading)" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.ExtraSmall" class="ames-rz-btn" /></Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="Stock" Title='@L["SCM.Plan.CurrentQty"]' Width="110px" MinWidth="100px" TextAlign="TextAlign.Right"><Template Context="r">@r.QuantityText(r.Stock)</Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Title='@L["SCM.Plan.IncomingQty"]' Width="190px" MinWidth="170px" TextAlign="TextAlign.Right" Sortable="false"><Template Context="r">
-                                    <RadzenButton Click="()=>OpenIncoming(r)" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.ExtraSmall" class="ames-rz-btn purchase-incoming-summary">
-                                        <span class="purchase-incoming-pending" title='@L["SCM.Plan.NotShipped"]'>@IncomingQuantity(r,0)</span><span> / </span><span class="purchase-incoming-transit" title='@L["SCM.Plan.InTransit"]'>@IncomingQuantity(r,1)</span><span> / </span><span class="purchase-incoming-received" title='@L["SCM.Plan.Received"]'>@IncomingQuantity(r,2)</span>
+                                    <RadzenButton Click="()=>OpenIncoming(r)" Disabled="@(_busy||_loading)" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.ExtraSmall" class="ames-rz-btn purchase-incoming-summary">
+                                        <span class="purchase-incoming-stages">
+                                            <span class="purchase-incoming-stage purchase-incoming-pending"><span>@L["SCM.Plan.NotShipped"]</span><strong>@IncomingQuantity(r,0)</strong></span>
+                                            <span class="purchase-incoming-stage purchase-incoming-transit"><span>@L["SCM.Plan.InTransit"]</span><strong>@IncomingQuantity(r,1)</strong></span>
+                                            <span class="purchase-incoming-stage purchase-incoming-received"><span>@L["SCM.Plan.Received"]</span><strong>@IncomingQuantity(r,2)</strong></span>
+                                        </span>
                                     </RadzenButton>
                                 </Template></RadzenDataGridColumn>
                                 <RadzenDataGridColumn TItem="MaterialLine" Property="Shortage" Title='@L["SCM.Plan.ShortageQty"]' Width="120px" MinWidth="105px" TextAlign="TextAlign.Right"><HeaderTemplate><span title='@L["SCM.Plan.ShortageHelp"]'>@L["SCM.Plan.ShortageQty"]</span></HeaderTemplate><Template Context="r"><span class="@(r.Shortage>0?"purchase-plan-shortage":"")">@r.QuantityText(r.Shortage)</span></Template></RadzenDataGridColumn>
@@ -128,9 +132,13 @@
             {"Products",_plan.Products.Where(p=>p.Materials.Any(m=>string.Equals(m.ItemNo,row.ItemNo,StringComparison.OrdinalIgnoreCase))).ToList()}
         },new DialogOptions{Width="96vw",CloseDialogOnEsc=true,CloseDialogOnOverlayClick=false});
     }
-    string IncomingQuantity(MaterialLine row,int stage)=>string.Join(" / ",row.Data.IncomingOrders.GroupBy(p=>p.Unit,StringComparer.OrdinalIgnoreCase)
-        .Select(g=>row.QuantityText(g.Sum(p=>stage==0?p.Unshipped:stage==1?p.InTransit:p.ReceivedQuantity))
-            +(string.Equals(g.Key,row.Data.Unit,StringComparison.OrdinalIgnoreCase)?"":$" {UomFmt.Sym(g.Key)}")).DefaultIfEmpty("0"));
+    string IncomingQuantity(MaterialLine row,int stage)=>string.Join(" + ",row.Incoming
+        .Select(p=>(p.Unit,Qty:stage==0?p.Unshipped:stage==1?p.InTransit:p.Received))
+        .Where(p=>p.Qty>0).Select(p=>
+        {
+            var qty=row.WholeQuantity&&p.Unit=="KG"?decimal.Truncate(p.Qty):p.Qty;
+            return $"{qty:#,##0.######} {UomFmt.Sym(p.Unit)}".TrimEnd();
+        }).DefaultIfEmpty("0"));
     async Task OpenIncoming(MaterialLine row)
     {
         await Dialog.OpenAsync<PurchaseIncomingDialog>(L["SCM.Plan.IncomingOrders"],new()
@@ -246,6 +254,7 @@
     public sealed class MaterialLine(ScmRepository.PurchasePlanMaterial data,decimal proposed)
     {
         public ScmRepository.PurchasePlanMaterial Data {get;}=data;
+        public List<ScmRepository.PurchaseIncomingQuantity> Incoming {get;}=ScmRepository.SummarizeIncomingOrders(data.IncomingOrders);
         public Dictionary<DateTime,PurchasePlanCalculator.CoverageDay> Coverage {get;init;}=[];
         public bool WholeQuantity=>Data.IsResin&&string.Equals(Data.Unit,"KG",StringComparison.OrdinalIgnoreCase);
         public string QuantityFormat=>WholeQuantity?"#,##0":"#,##0.###";

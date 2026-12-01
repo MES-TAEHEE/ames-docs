@@ -6,6 +6,32 @@ namespace AMES.Data.Tests;
 
 public sealed class ScmPurchaseIncomingTests
 {
+    [Fact]
+    public void Sheet_aliases_share_one_set_of_incoming_buckets()
+    {
+        ScmRepository.PurchaseIncomingOrder[] orders=[
+            new("D0111-DW010WK","PO-OLD",1,"V1","Vendor"," SH ",150,150,null),
+            new("D0111-DW010WK","PO-NEW",1,"V1","Vendor","sht",1500,1500,null),
+            new("D0111-DW010WK","PO-PENDING",1,"V1","Vendor","SHT",1000,0,null)];
+        var summary=Assert.Single(ScmRepository.SummarizeIncomingOrders(orders));
+        Assert.Equal(new("SH",1000,0,1650),summary);
+    }
+
+    [Fact]
+    public void Different_units_are_not_added_or_relabelled_as_the_item_master_unit()
+    {
+        ScmRepository.PurchaseIncomingOrder[] orders=[
+            new("MAT","PO-G",1,"V1","Vendor","g",1000.000001m,100,null,200),
+            new("MAT","PO-KG",1,"V1","Vendor","KG",2,0,null,1),
+            new("MAT","PO-BOX",1,"V1","Vendor","BOX",3,0,null)];
+        var summary=ScmRepository.SummarizeIncomingOrders(orders);
+        Assert.Equal(3,summary.Count);
+        Assert.Equal(new("G",700.000001m,200,100),summary.Single(s=>s.Unit=="G"));
+        Assert.Equal(new("KG",1,1,0),summary.Single(s=>s.Unit=="KG"));
+        Assert.Equal(new("BOX",3,0,0),summary.Single(s=>s.Unit=="BOX"));
+        Assert.Empty(ScmRepository.SummarizeIncomingOrders([]));
+    }
+
     [SqlServerFact]
     public void Incoming_buckets_separate_unshipped_in_transit_and_received_without_double_counting()
     {

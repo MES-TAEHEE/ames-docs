@@ -17,4 +17,7 @@
 .purchase-plan-body ::deep .purchase-incoming-pending { color:var(--ames-tx-red-300); }
 .purchase-plan-body ::deep .purchase-incoming-transit { color:var(--ames-tx-blue-300); }
 .purchase-plan-body ::deep .purchase-incoming-received { color:var(--ames-tx-green-300); }
-.purchase-plan-body ::deep .purchase-incoming-summary { white-space:nowrap; }
+.purchase-plan-body ::deep .purchase-incoming-summary { width:100%; height:auto; padding:4px 6px; text-transform:none; letter-spacing:normal; }
+.purchase-plan-body ::deep .purchase-incoming-stages { display:flex; flex-direction:column; gap:3px; width:100%; }
+.purchase-plan-body ::deep .purchase-incoming-stage { display:flex; justify-content:space-between; align-items:center; gap:8px; white-space:normal; text-align:left; font-size:12px; line-height:1.35; }
+.purchase-plan-body ::deep .purchase-incoming-stage strong { text-align:right; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
