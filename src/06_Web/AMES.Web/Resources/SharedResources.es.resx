@@ -14993,4 +14993,7 @@ Tardío = no enviado y con fecha vencida
   <data name="SCM.Plan.MinimumPrompt" xml:space="preserve">
     <value>Los artículos por debajo de la cantidad mínima no se pueden pedir. Súbalos al mínimo o cancele.</value>
   </data>
+  <data name="MD.Items.Hint.SapLocked" xml:space="preserve">
+    <value>Artículo recibido de SAP: los campos enviados por SAP (nombre, tipo, categoría, inyección, ruta, niveles de stock, costo unitario, cantidad por pallet, tipo de aprovisionamiento, activo) solo se pueden cambiar en SAP, y el artículo no se puede eliminar.</value>
+  </data>
 </root>

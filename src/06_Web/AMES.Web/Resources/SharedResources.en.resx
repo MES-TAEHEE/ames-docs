@@ -14993,4 +14993,7 @@ Late = not shipped and past the requested date
   <data name="SCM.Plan.MinimumPrompt" xml:space="preserve">
     <value>Items below the minimum order quantity cannot be ordered. Raise them to the minimum or cancel.</value>
   </data>
+  <data name="MD.Items.Hint.SapLocked" xml:space="preserve">
+    <value>Item received from SAP — fields sent by SAP (name, type, category, injection, routing, stock levels, unit cost, pallet qty, procurement type, active) can only be changed in SAP, and the item cannot be deleted.</value>
+  </data>
 </root>

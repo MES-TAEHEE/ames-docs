@@ -75,6 +75,24 @@ window.amesOverText = (root, x, y) => {
     }
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
+
+    // 커서도 실제 동작과 맞춘다(12-01) — 머리의 글자 위는 끌리지 않고 선택되므로 글자 커서(I), 빈 자리만 이동 커서.
+    // 머리(BOM 미리보기 .ipk 포함) 위에서만 프레임당 한 번 판정해 .ames-over-text 를 켜고 끈다
+    const HOVER = '.ames-modal > .ames-modal-h, .rz-dialog .rz-dialog-titlebar';
+    let hoverHead = null, hx = 0, hy = 0, hraf = 0;
+    function hoverPaint() {
+        hraf = 0;
+        if (hoverHead) hoverHead.classList.toggle('ames-over-text', window.amesOverText(hoverHead, hx, hy));
+    }
+    window.addEventListener('pointermove', e => {
+        if (drag || e.buttons) return;   // 끄는 중·누른 채(글자 선택 중)에는 그대로 둔다
+        const head = e.target.closest ? e.target.closest(HOVER) : null;
+        if (hoverHead && hoverHead !== head) hoverHead.classList.remove('ames-over-text');
+        hoverHead = head;
+        if (!head) return;
+        hx = e.clientX; hy = e.clientY;
+        if (!hraf) hraf = requestAnimationFrame(hoverPaint);
+    }, { passive: true });
 })();
 
 // 팝업 안에서 누른 채 끌어(글자 선택·입력칸 드래그 등) 배경에서 놓으면 브라우저가 "배경 클릭" 으로 보내 팝업이 닫힌다.

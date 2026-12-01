@@ -5984,6 +5984,8 @@ input[data-ames-x] {
 .ames-modal > .ames-modal-h, .rz-dialog .rz-dialog-titlebar { cursor: move; touch-action: none; }
 /* 머리의 글자는 선택·복사할 수 있다 — 글자가 없는 빈 자리를 잡아야 끌린다(js/modal-drag.js) */
 .ames-modal-h, .rz-dialog-title { user-select: text; }
+/* 글자 위는 끌리지 않으므로 커서도 글자 커서(js/modal-drag.js 가 .ames-over-text 를 켠다) */
+.ames-modal > .ames-modal-h.ames-over-text, .rz-dialog .rz-dialog-titlebar.ames-over-text { cursor: text; }
 .ames-modal-dragging, .ames-modal-dragging * { user-select: none; }
 .ames-modal-dragging { will-change: transform; box-shadow: 0 12px 40px rgba(0,0,0,.45); }
 .ames-modal-dragging * { cursor: move !important; }

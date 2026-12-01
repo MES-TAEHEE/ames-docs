@@ -452,7 +452,9 @@ public sealed class MasterDataRepository
             ("@OperUom", "MD_Item.OperUOM", string.IsNullOrEmpty(operUom) ? null : operUom));
     }
 
-    // SAPFlag 는 쓰지 않는다(SAP 수신만 쓴다). procureType·두 비율이 null 이면 저장된 값을 그대로 둔다(값을 넘기지 않는 저장 경로가 지우지 않게)
+    // SAPFlag 는 쓰지 않는다(SAP 수신만 쓴다). SAP 수신 품목(SAPFlag=1)은 SAP 가 보내는 칸(SapInMasters IF-M02 — 품명·유형·분류·사출·라우팅·
+    // 최소·최대·안전재고·단가·적입수량·사용·조달형태)을 저장된 값 그대로 두고(12-01), MES 전용 칸만 바꾼다. 기본 단위는 아래 51832 로 거부.
+    // procureType·두 비율이 null 이면 저장된 값을 그대로 둔다(값을 넘기지 않는 저장 경로가 지우지 않게)
     // — 조달형태를 비우려면 빈 문자열, 비율을 비우려면 0.
     // BOM 라인 단위는 구성품의 기본 단위를 따르므로(10-23) 단위를 바꾸면 이 품목을 구성품으로 쓰는 BOM 라인(모든 버전)의 단위도 같은 트랜잭션에서 바꾼다 — 바꾼 라인 수를 돌려준다
     public int UpdateItem(string itemNo, string itemName,
@@ -484,18 +486,20 @@ public sealed class MasterDataRepository
             SET NOCOUNT ON;
             SET XACT_ABORT ON;
             BEGIN TRANSACTION;
-            DECLARE @OldUom varchar(10) = (SELECT DefaultUOM FROM dbo.MD_Item WITH (UPDLOCK, HOLDLOCK) WHERE ItemNo = @No);
+            DECLARE @OldUom varchar(10), @Sap bit = 0;
+            SELECT @OldUom = DefaultUOM, @Sap = ISNULL(SAPFlag, 0) FROM dbo.MD_Item WITH (UPDLOCK, HOLDLOCK) WHERE ItemNo = @No;
             IF EXISTS (SELECT 1 FROM dbo.MD_Item mi
                        WHERE mi.ItemNo = @No AND ISNULL(mi.DefaultUOM, '') <> ISNULL(@Uom, '')
                          AND (ISNULL(mi.SAPFlag, 0) = 1 OR {ItemStockOrResultSql("mi.ItemNo")}))
                 THROW 51832, 'Item unit is locked: SAP item, or the item has stock or production records.', 1;
             UPDATE dbo.MD_Item
-            SET    ItemName=@Name, ItemType=@Type,
-                   ItemCategory=@Cat, InjFlag=@Inj, CarType=@Car, DefaultUOM=@Uom, RoutingType=@Route,
-                   MinStock=@Min, MaxStock=@Max, SafetyStock=@Safe, UnitCost=@Cost,
+            SET    ItemName=CASE WHEN @Sap = 1 THEN ItemName ELSE @Name END, ItemType=CASE WHEN @Sap = 1 THEN ItemType ELSE @Type END,
+                   ItemCategory=CASE WHEN @Sap = 1 THEN ItemCategory ELSE @Cat END, InjFlag=CASE WHEN @Sap = 1 THEN InjFlag ELSE @Inj END, CarType=@Car, DefaultUOM=@Uom, RoutingType=CASE WHEN @Sap = 1 THEN RoutingType ELSE @Route END,
+                   MinStock=CASE WHEN @Sap = 1 THEN MinStock ELSE @Min END, MaxStock=CASE WHEN @Sap = 1 THEN MaxStock ELSE @Max END,
+                   SafetyStock=CASE WHEN @Sap = 1 THEN SafetyStock ELSE @Safe END, UnitCost=CASE WHEN @Sap = 1 THEN UnitCost ELSE @Cost END,
                    PGN=@PGN, ALC=@ALC, DrawingNo=@Draw,
-                   PalletQty=@Pallet, MaxPalletQty=@MaxPallet, ToteFlag=@Tote, ScanRequired=@BoxScan,
-                   ActiveFlag=@Active, ProcureType=CASE WHEN @Proc IS NULL THEN ProcureType ELSE NULLIF(@Proc, '') END,
+                   PalletQty=CASE WHEN @Sap = 1 THEN PalletQty ELSE @Pallet END, MaxPalletQty=@MaxPallet, ToteFlag=@Tote, ScanRequired=@BoxScan,
+                   ActiveFlag=CASE WHEN @Sap = 1 THEN ActiveFlag ELSE @Active END, ProcureType=CASE WHEN @Sap = 1 OR @Proc IS NULL THEN ProcureType ELSE NULLIF(@Proc, '') END,
                    {(issueAddPct is null ? "" : "IssueAddPct=@IssuePct, ")}{(mrpAllowPct is null ? "" : "MrpAllowPct=@MrpPct, ")}
                    {(poMinStock is null ? "" : "PoMinStock=@PoMin, ")}
                    {(operUom is null ? "" : "OperUOM=NULLIF(@OperUom, ''), ")}

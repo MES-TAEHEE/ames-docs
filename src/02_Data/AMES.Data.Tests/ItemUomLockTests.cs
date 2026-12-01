@@ -79,8 +79,14 @@ public class ItemUomLockTests
             Assert.False(md.ItemUomInUse(Item));                // 재고·실적은 없다
             Assert.Throws<MasterDataRepository.ItemUomLockedException>(() => Update(md, "KG"));
             Assert.Equal("G", Uom(f!));
-            Update(md, "G", "itest item uom sap");              // 단위 그대로 다른 값 수정은 된다
-            Assert.Equal("itest item uom sap", Scalar(f!, "SELECT ItemName FROM dbo.MD_Item WHERE ItemNo = @I", ("@I", Item)) as string);
+            // 12-01 — SAP 가 보내는 칸(품명·유형·최소재고·단가·사용·조달형태 등)은 그대로 두고, MES 전용 칸(차종·도면·PGN)만 바뀐다
+            var before = md.ListItems(Item).Single(r => r.ItemNo == Item);
+            md.UpdateItem(Item, "itest item uom sap", "SUB", null, true, "LQ2", "G", null, 5m, null, null, 9.5m, "P1", null, "DWG-1",
+                null, null, false, false, Actor, procureType: "F");
+            var row = md.ListItems(Item).Single(r => r.ItemNo == Item);
+            Assert.Equal((before.ItemName, before.ItemType, before.InjFlag, before.ActiveFlag, before.ProcureType, before.MinStock, before.UnitCost),
+                         (row.ItemName, row.ItemType, row.InjFlag, row.ActiveFlag, row.ProcureType, row.MinStock, row.UnitCost));
+            Assert.Equal(("LQ2", "DWG-1", "P1"), (row.CarType, row.DrawingNo, row.PGN));
         }
         finally { Cleanup(f!); }
     }
