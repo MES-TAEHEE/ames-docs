@@ -14872,4 +14872,13 @@ Late = not shipped and past the requested date
   <data name="SCM.SupplierOrders.Title" xml:space="preserve">
     <value>Supplier Orders</value>
   </data>
+  <data name="SCM.Label.BluetoothSelecting" xml:space="preserve"><value>Select the printer in Chrome and click Connect.</value></data>
+  <data name="SCM.Label.BluetoothConnecting" xml:space="preserve"><value>Checking printer connection…</value></data>
+  <data name="SCM.Label.BluetoothReady" xml:space="preserve"><value>Connection verified. Ready to print.</value></data>
+  <data name="SCM.Label.BluetoothTimeout" xml:space="preserve"><value>The printer did not respond within 15 seconds. Check its power and pairing, then click Find Zebra again.</value></data>
+  <data name="SCM.Label.BluetoothBusy" xml:space="preserve"><value>A connection check or print is still in progress. Wait for it to finish before retrying.</value></data>
+  <data name="SCM.Label.Printing" xml:space="preserve"><value>Sending to printer…</value></data>
+  <data name="SCM.Label.SearchingPrinters" xml:space="preserve"><value>Finding printers…</value></data>
+  <data name="SCM.Label.PrintersFound" xml:space="preserve"><value>{0} printer(s) found.</value></data>
+  <data name="SCM.Label.DriverHelp" xml:space="preserve"><value>Windows printers are listed through Zebra Browser Print. If a new printer is missing, enable Driver Search in Browser Print, restart it, then click Find Zebra.</value></data>
 </root>

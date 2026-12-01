@@ -14872,4 +14872,13 @@ Tardío = no enviado y con fecha vencida
   <data name="SCM.SupplierOrders.Title" xml:space="preserve">
     <value>Pedidos por proveedor</value>
   </data>
+  <data name="SCM.Label.BluetoothSelecting" xml:space="preserve"><value>Seleccione la impresora en Chrome y pulse Connect.</value></data>
+  <data name="SCM.Label.BluetoothConnecting" xml:space="preserve"><value>Comprobando conexión…</value></data>
+  <data name="SCM.Label.BluetoothReady" xml:space="preserve"><value>Conexión verificada. Lista para imprimir.</value></data>
+  <data name="SCM.Label.BluetoothTimeout" xml:space="preserve"><value>La impresora no respondió en 15 segundos. Revise encendido y emparejamiento y pulse Find Zebra otra vez.</value></data>
+  <data name="SCM.Label.BluetoothBusy" xml:space="preserve"><value>Hay una comprobación o impresión en curso. Espere a que termine antes de reintentar.</value></data>
+  <data name="SCM.Label.Printing" xml:space="preserve"><value>Enviando a la impresora…</value></data>
+  <data name="SCM.Label.SearchingPrinters" xml:space="preserve"><value>Buscando impresoras…</value></data>
+  <data name="SCM.Label.PrintersFound" xml:space="preserve"><value>Se encontraron {0} impresoras.</value></data>
+  <data name="SCM.Label.DriverHelp" xml:space="preserve"><value>Zebra Browser Print muestra las impresoras de Windows. Si falta una impresora nueva, active Driver Search en Browser Print, reinícielo y pulse Find Zebra.</value></data>
 </root>

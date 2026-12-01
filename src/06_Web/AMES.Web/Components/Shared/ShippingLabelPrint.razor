@@ -25,9 +25,17 @@
     <RadzenDropDown TValue="string" Name="ZebraConnection" @bind-Value="_connection" Change="@(_=>FindPrinters(true))" Data="ConnectionOptions" TextProperty="Text" ValueProperty="Value" Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:180px" />
     <RadzenLabel Text='@L["SCM.Label.DefaultPrinter"]' Component="ZebraPrinter" />
     <RadzenDropDown TValue="string" Name="ZebraPrinter" @bind-Value="_printer" Change="@(_=>FixPrinter())" Data="_printers" TextProperty="DisplayName" ValueProperty="Uid" DisabledProperty="Disabled" Placeholder='@L["SCM.Label.Printer"]' Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:300px" />
-    <RadzenButton Text='@L["SCM.Label.FindZebra"]' Icon="search" data-zebra-bluetooth-find='@(_connection=="bluetooth"?"true":null)' Click="FindZebra" Disabled="_busy" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
+    <RadzenButton Text='@L["SCM.Label.FindZebra"]' Icon="search" data-zebra-bluetooth-find='@(_connection=="bluetooth"?"true":null)' Click="FindZebra" Disabled="_busy" IsBusy="@(_findingBluetooth || _findingPrinters)" BusyText='@L[_connection=="bluetooth"?"SCM.Label.BluetoothConnecting":"SCM.Label.SearchingPrinters"]' Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
         </RadzenStack>
-        <p class="shipping-printer-hint">@L[_connection=="bluetooth"?"SCM.Label.BluetoothHelp":"SCM.Label.BrowserPrintHelp"]</p>
+        @if (_connection=="bluetooth" && _bluetoothStatus.Length>0)
+        {
+            <RadzenAlert AlertStyle="@(_findingBluetooth ? AlertStyle.Info : AlertStyle.Success)" Variant="Variant.Flat" AllowClose="false" role="status" aria-live="polite">@_bluetoothStatus</RadzenAlert>
+        }
+        @if (_connection=="driver" && _driverStatus.Length>0)
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Info" Variant="Variant.Flat" AllowClose="false" role="status" aria-live="polite">@_driverStatus</RadzenAlert>
+        }
+        <p class="shipping-printer-hint">@L[_connection=="bluetooth"?"SCM.Label.BluetoothHelp":"SCM.Label.DriverHelp"]</p>
         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap" Gap="0.5rem" class="shipping-print-controls">
             <RadzenLabel Text='@L["SCM.Label.WidthInches"]' Component="ZebraWidth" />
             <RadzenNumeric TValue="decimal" Name="ZebraWidth" @bind-Value="_widthInches" Change="@(_=>SaveSettings())" Min="2" Max="12" Step="0.1" Format="0.0##" Immediate="true" Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:90px" />
@@ -63,7 +71,7 @@
         <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.5rem" class="ames-modal-footer">
             @if(_activePrinterTab==1)
             {
-                <RadzenButton Text='@L["Btn.Print"]' Icon="print" Click="PrintZebra" Disabled="@(_busy || _previewLabels.Count==0 || !SelectedPrinterAvailable || _layoutError.Length>0)" Size="ButtonSize.Small" class="ames-rz-btn" />
+                <RadzenButton Text='@L["Btn.Print"]' Icon="print" Click="PrintZebra" Disabled="@(_busy || _previewLabels.Count==0 || !SelectedPrinterAvailable || _layoutError.Length>0)" IsBusy="_printing" BusyText='@L["SCM.Label.Printing"]' Size="ButtonSize.Small" class="ames-rz-btn" />
             }
             else
             {
@@ -83,15 +91,14 @@
     const int LabelDpi=203;
     List<Printer> _printers = [];
     IReadOnlyList<ShippingLabel> _previewLabels=[];
-    string _printer = "", _error = "", _layoutError="";
+    string _printer = "", _error = "", _layoutError="", _bluetoothStatus="", _driverStatus="";
     decimal _widthInches=5m, _heightInches=3m;
-    bool _busy, _open, _settingsLoaded, _connectionLoaded;
+    bool _busy, _open, _settingsLoaded, _connectionLoaded, _findingBluetooth, _findingPrinters, _printing;
     int _activePrinterTab;
     string _connection="bluetooth";
     public sealed record ConnectionOption(string Value,string Text);
     IEnumerable<ConnectionOption> ConnectionOptions=>[
-        new("bluetooth",L["SCM.Label.BluetoothConnection"]),new("usb",L["SCM.Label.UsbConnection"]),
-        new("network",L["SCM.Label.NetworkConnection"]),new("driver",L["SCM.Label.DriverConnection"])];
+        new("bluetooth",L["SCM.Label.BluetoothConnection"]),new("driver",L["SCM.Label.DriverConnection"])];
     bool SelectedPrinterAvailable=>_printers.Any(p=>p.Uid==_printer && p.Available);
     public sealed record Printer(string Uid, string Name,string Connection="",bool Available=true)
     {
@@ -191,16 +198,18 @@
     async Task FindPrinters(bool force=false)
     {
         if (_busy) return;
-        _busy = true; _error = "";
+        _busy = true; _error = ""; _bluetoothStatus=""; _driverStatus=""; _findingPrinters=force;
+        await InvokeAsync(StateHasChanged);
         try
         {
             var result = await JS.InvokeAsync<Devices>("amesZebraPrinters",new {portalDefault=true,forceDiscovery=force,transport=_connection});
             _printers = result.Printers;
             _printer = result.DefaultUid ?? "";
+            if(force && _connection=="driver" && string.IsNullOrWhiteSpace(result.Error))_driverStatus=L["SCM.Label.PrintersFound",_printers.Count(p=>p.Available)];
             if(result.Code!="BluetoothSelect" && (!result.Ok || !string.IsNullOrWhiteSpace(result.Error)))_error=PrinterError(result.Code,result.Error);
         }
         catch (Exception ex) { _error = ex.Message; }
-        finally { _busy = false; }
+        finally { _busy = false; _findingPrinters=false; }
     }
     async Task FixPrinter()
     {
@@ -213,16 +222,33 @@
     async Task FindBluetooth()
     {
         if(_busy)return;
-        _busy=true;_error="";
+        var previousStatus=_bluetoothStatus;
+        _busy=true;_findingBluetooth=true;_error="";
+        _bluetoothStatus=L["SCM.Label.BluetoothSelecting"];
+        await InvokeAsync(StateHasChanged);
         try
         {
             var result=await JS.InvokeAsync<BluetoothChoice>("amesZebraBluetoothFind");
-            if(result.Cancelled)return;
-            if(!result.Ok || result.Printer is null){_error=PrinterError(result.Code,result.Error);return;}
+            if(result.Cancelled){_bluetoothStatus=previousStatus;return;}
+            if(!result.Ok || result.Printer is null){_bluetoothStatus="";_error=PrinterError(result.Code,result.Error);return;}
             _printers.RemoveAll(p=>p.Connection=="bluetooth-serial");_printers.Add(result.Printer);_printer=result.Printer.Uid;
+            _bluetoothStatus=L["SCM.Label.BluetoothConnecting"];
+            await InvokeAsync(StateHasChanged);
+            var connection=await JS.InvokeAsync<Result>("amesZebraBluetoothConnect",_printer);
+            if(!connection.Ok)
+            {
+                _bluetoothStatus="";_error=PrinterError(connection.Code,connection.Error);
+                _printers=_printers.Select(p=>p.Uid==_printer?p with {Available=false}:p).ToList();
+                return;
+            }
+            _bluetoothStatus=L["SCM.Label.BluetoothReady"];
         }
-        catch(JSException ex){_error=ex.Message;}
-        finally{_busy=false;}
+        catch(JSException ex)
+        {
+            _bluetoothStatus="";_error=ex.Message;
+            _printers=_printers.Select(p=>p.Uid==_printer?p with {Available=false}:p).ToList();
+        }
+        finally{_busy=false;_findingBluetooth=false;}
     }
     string PrinterError(string? code,string? details)
     {
@@ -236,7 +262,7 @@
     async Task PrintZebra()
     {
         if (!AllowZebra || _busy || !SelectedPrinterAvailable || _previewLabels.Count==0 || _layoutError.Length>0) return;
-        _busy = true; _error = "";
+        _busy = true; _printing=true; _error = "";
         try
         {
             // Re-read vendor access, cancellation and quantities immediately before sending.
@@ -248,10 +274,10 @@
             }
             var zpl = string.Concat(labels.Select(label => ShippingLabelZpl.Build(label, LabelDpi, _widthInches, _heightInches)));
             var result = await JS.InvokeAsync<Result>("amesZebraWrite", _printer, zpl, true);
-            if (!result.Ok) _error = PrinterError(result.Code,result.Error);
+            if (!result.Ok) {_bluetoothStatus="";_error = PrinterError(result.Code,result.Error);}
             else _open=false;
         }
         catch (Exception ex) { _error = ex.Message; }
-        finally { _busy = false; }
+        finally { _busy = false; _printing=false; }
     }
 }
