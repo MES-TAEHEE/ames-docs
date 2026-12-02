@@ -17,7 +17,10 @@ public sealed partial class ScmRepository
     }
     public sealed record PurchasePlanComponent(string ItemNo,decimal RequiredQty);
     public sealed record PurchasePlanRequirementSource(string ProductNo,string CustomerId,int CoverageWeeks,DateTime Date,
-        decimal PlannedQty,decimal RequiredQty);
+        decimal PlannedQty,decimal RequiredQty)
+    {
+        public string Source {get;init;}=PpRepository.EffectiveSourcePo;
+    }
     public sealed record PurchasePlanMaterial(string ItemNo,string ItemName,string Unit,decimal RequiredQty,decimal StockQty,
         decimal ShortageQty,decimal MinimumOrderQty,decimal UnitCost,bool Purchasable)
     {
@@ -25,10 +28,12 @@ public sealed partial class ScmRepository
         public List<PurchaseIncomingOrder> IncomingOrders {get;init;}=[];
         public List<PurchasePlanRequirementSource> RequirementSources {get;init;}=[];
         public bool IsResin {get;init;}
+        public string CarType {get;init;}="";
     }
     public sealed record PurchaseIncomingOrder(string ItemNo,string Number,int Line,string Vendor,string VendorName,string Unit,
         decimal Ordered,decimal Received,DateTime? Due,decimal ShippedRemaining=0)
     {
+        public DateTime? OrderDate {get;init;}
         public decimal Remaining=>Math.Max(0,Ordered-Received);
         public decimal InTransit=>Math.Min(Remaining,Math.Max(0,ShippedRemaining));
         public decimal Unshipped=>Math.Max(0,Remaining-InTransit);
@@ -42,7 +47,7 @@ public sealed partial class ScmRepository
     internal const string PurchaseIncomingRowsSql="""
         SELECT P.ItemNo,P.PoNumber,CAST(COALESCE(P.PoLineNo,0) AS int),COALESCE(P.VendorID,''),COALESCE(V.VendorName,P.VendorID,''),
             COALESCE(P.UnitCode,''),P.OrderQty,COALESCE(P.ReceivedQty,0),P.DueDate,
-            CASE WHEN S.ActiveCount=0 AND P.Status='Shipped' THEN P.OrderQty-COALESCE(P.ReceivedQty,0) ELSE COALESCE(S.Qty,0) END,P.PoID
+            CASE WHEN S.ActiveCount=0 AND P.Status='Shipped' THEN P.OrderQty-COALESCE(P.ReceivedQty,0) ELSE COALESCE(S.Qty,0) END,P.PoID,P.OrderDate
         FROM dbo.WH_PurchaseOrder P LEFT JOIN dbo.MD_Vendor V ON V.VendorID=P.VendorID
         OUTER APPLY(SELECT COUNT(CASE WHEN D.Status<>'Cancelled' THEN 1 END) ActiveCount,
             SUM(CASE WHEN D.Status<>'Cancelled' AND (D.ShippedAt IS NOT NULL OR D.Status IN('Shipped','Received'))
@@ -59,13 +64,16 @@ public sealed partial class ScmRepository
         public List<string> Customers {get;init;}=[];
     }
 
-    public PurchasePlan GetPurchasePlan(DateTime today,string? customerId=null)
+    public PurchasePlan GetPurchasePlan(DateTime today,string? customerId=null,DateTime? forecastThrough=null)
     {
         today=today.Date;
+        if(forecastThrough is {} end && (end.Date<today || end.Date>today.AddDays(363)))
+            throw new ArgumentOutOfRangeException(nameof(forecastThrough));
         var policies=ListPurchasePolicies().ToDictionary(p=>p.ItemNo,StringComparer.OrdinalIgnoreCase);
         using var c=factory.OpenConnection();
         var names=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         var orders=new List<PurchasePlanCalculator.Demand>();
+        var demandSources=new Dictionary<int,string>();
         using(var cmd=new SqlCommand("""
             SELECT S.SoID,S.ItemNo,COALESCE(I.ItemName,S.ItemNo),S.OrderQty-ISNULL(S.ShippedQty,0),S.RequestedDeliveryDate,COALESCE(S.CustomerID,'')
             FROM dbo.PP_CustomerOrder S LEFT JOIN dbo.MD_Item I ON I.ItemNo=S.ItemNo
@@ -79,6 +87,19 @@ public sealed partial class ScmRepository
             using var r=cmd.ExecuteReader();
             while(r.Read()){names[r.GetString(1)]=r.GetString(2);orders.Add(new(r.GetInt32(0),r.GetString(1),r.GetDecimal(3),r.GetDateTime(4),r.GetString(5)));}
         }
+        if(forecastThrough is {} sourceEnd)
+        {
+            // Match PP forecast: customer PO > daily customer PO > daily forecast, once per customer/product/date.
+            var effective=new PpRepository(factory).ListEffectiveDaily(customerId,DateOnly.FromDateTime(today),DateOnly.FromDateTime(sourceEnd));
+            orders=[];
+            foreach(var row in effective)
+            {
+                var id=-(orders.Count+1);
+                orders.Add(new(id,row.ItemNo,row.Qty,row.PlanDate.ToDateTime(TimeOnly.MinValue),row.CustomerId));
+                demandSources[id]=row.Source;
+                names[row.ItemNo]=row.ItemName??row.ItemNo;
+            }
+        }
         var bom=new List<MrpCalculator.BomLine>();
         using(var cmd=new SqlCommand(PpRepository.EffectiveBomSql,c))
         {
@@ -86,7 +107,7 @@ public sealed partial class ScmRepository
             using var r=cmd.ExecuteReader();while(r.Read())bom.Add(new(r.GetString(0),r.GetString(1),r.GetDecimal(2),r.GetDecimal(3)));
         }
         var masterMinimum=HasItemPurchaseMinimum(c);
-        var metadata=new Dictionary<string,(string Name,string Unit,decimal Cost,bool Active,bool Resin,decimal Minimum)>(StringComparer.OrdinalIgnoreCase);
+        var metadata=new Dictionary<string,(string Name,string Unit,decimal Cost,bool Active,bool Resin,decimal Minimum,string CarType)>(StringComparer.OrdinalIgnoreCase);
         var stocks=new Dictionary<string,MrpCalculator.Supply>(StringComparer.OrdinalIgnoreCase);
         using(var cmd=new SqlCommand($"""
             WITH Stock AS(
@@ -97,13 +118,13 @@ public sealed partial class ScmRepository
             SELECT I.ItemNo,I.ItemName,I.DefaultUOM,ISNULL(I.UnitCost,0),
                 CASE WHEN I.ItemType='MATERIAL' AND ISNULL(I.ActiveFlag,1)=1 THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END,
                 COALESCE(S.Qty,0),COALESCE(I.ItemType,''),ISNULL(I.ActiveFlag,1),COALESCE(I.ItemCategory,''),
-                {(masterMinimum?"I.PoMinStock":"CAST(0 AS decimal(21,6))")}
+                {(masterMinimum?"I.PoMinStock":"CAST(0 AS decimal(21,6))")},COALESCE(I.CarType,'')
             FROM dbo.MD_Item I LEFT JOIN Stock S ON S.PartNo COLLATE DATABASE_DEFAULT=I.ItemNo COLLATE DATABASE_DEFAULT;
             """,c))
         {
             using var r=cmd.ExecuteReader();while(r.Read())
             {
-                var item=r.GetString(0);metadata[item]=(r.GetString(1),r.IsDBNull(2)?"":r.GetString(2),r.GetDecimal(3),r.GetBoolean(4),string.Equals(r.GetString(8),"RESIN",StringComparison.OrdinalIgnoreCase),r.GetDecimal(9));
+                var item=r.GetString(0);metadata[item]=(r.GetString(1),r.IsDBNull(2)?"":r.GetString(2),r.GetDecimal(3),r.GetBoolean(4),string.Equals(r.GetString(8),"RESIN",StringComparison.OrdinalIgnoreCase),r.GetDecimal(9),r.GetString(10).Trim());
                 stocks[item]=new(item,r.GetDecimal(5),0,null);
                 if(r.GetBoolean(7) && r.GetString(6) is "ASSY" or "SUB")names.TryAdd(item,r.GetString(1));
             }
@@ -121,6 +142,13 @@ public sealed partial class ScmRepository
         var through=policies.Where(p=>p.Value.CoverageThrough.HasValue)
             .ToDictionary(p=>p.Key,p=>p.Value.CoverageThrough!.Value,StringComparer.OrdinalIgnoreCase);
         var custom=policies.Where(p=>p.Value.CoverageQuantity.HasValue).ToDictionary(p=>p.Key,p=>p.Value.CoverageQuantity!.Value,StringComparer.OrdinalIgnoreCase);
+        if(forecastThrough is {} forecastEnd)
+        {
+            // A forecast shows the full source schedule; saved purchasing overrides belong to the order editor.
+            through=names.Keys.ToDictionary(item=>item,_=>forecastEnd.Date,StringComparer.OrdinalIgnoreCase);
+            weeks=names.Keys.ToDictionary(item=>item,_=>(int)Math.Ceiling(((forecastEnd.Date-today).Days+1)/7m),StringComparer.OrdinalIgnoreCase);
+            custom.Clear();
+        }
         var supplyOrders=orders;
         orders=PurchasePlanCalculator.ApplyQuantities(orders,weeks,today,through,custom);
         if(!string.IsNullOrEmpty(customerId))
@@ -156,7 +184,8 @@ public sealed partial class ScmRepository
         {
             using var r=cmd.ExecuteReader();
             while(r.Read())incoming.Add(new(r.GetString(0),r.GetString(1),r.GetInt32(2),r.GetString(3),r.GetString(4),
-                r.GetString(5),r.GetDecimal(6),r.GetDecimal(7),r.IsDBNull(8)?null:r.GetDateTime(8),r.GetDecimal(9)));
+                r.GetString(5),r.GetDecimal(6),r.GetDecimal(7),r.IsDBNull(8)?null:r.GetDateTime(8),r.GetDecimal(9))
+                {OrderDate=r.IsDBNull(11)?null:r.GetDateTime(11)});
         }
         var incomingByItem=incoming.ToLookup(p=>p.ItemNo,StringComparer.OrdinalIgnoreCase);
         var materialItems=metadata.Where(p=>p.Value.Active).Select(p=>p.Key)
@@ -171,12 +200,13 @@ public sealed partial class ScmRepository
                 item.Active && MasterDataRepository.IsQuantityUnit(item.Unit))
             {
                 IsResin=item.Resin,
+                CarType=item.CarType??"",
                 IncomingOrders=incomingByItem[itemNo].ToList(),
                 RequirementSources=(requirements.GetValueOrDefault(itemNo)?.Wos??[]).Select(w=>
                 {
                     var source=demandById[w.WoId];
                     return new PurchasePlanRequirementSource(source.ItemNo,source.CustomerId,weeks.GetValueOrDefault(source.ItemNo,1),
-                        source.DueDate.Date,source.Quantity,w.Qty);
+                        source.DueDate.Date,source.Quantity,w.Qty){Source=demandSources.GetValueOrDefault(source.SoId,PpRepository.EffectiveSourcePo)};
                 }).ToList(),
                 Daily=(requirements.GetValueOrDefault(itemNo)?.Wos??[]).GroupBy(w=>w.DueDate!.Value.Date)
                     .OrderBy(g=>g.Key).Select(g=>new PurchasePlanCalculator.DailyDemand(g.Key,g.Sum(w=>w.Qty))).ToList()

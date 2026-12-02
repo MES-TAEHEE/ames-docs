@@ -38,14 +38,14 @@ public sealed class ScmPurchaseIncomingTests
         using var c=new SqlConnection(SqlServerFactAttribute.Settings().ConnectionString);c.Open();
         const string fixture="""
             DECLARE @Orders TABLE(PoID int IDENTITY,ItemNo varchar(20),PoNumber varchar(30),PoLineNo int,VendorID varchar(20),UnitCode varchar(10),
-                OrderQty decimal(18,3),ReceivedQty decimal(18,3),DueDate date,Status varchar(30));
+                OrderQty decimal(18,3),ReceivedQty decimal(18,3),DueDate date,Status varchar(30),OrderDate date);
             DECLARE @Deliveries TABLE(DeliveryID int,Status varchar(30),ShippedAt datetime2);
             DECLARE @Lines TABLE(DeliveryID int,PoID int,Quantity decimal(18,3),ReceivedQty decimal(18,3));
             INSERT @Deliveries VALUES(1,'Shipped','20261130'),(2,'Cancelled','20261130'),(3,'Registered',NULL);
             INSERT @Lines VALUES(1,1,70,40),(2,1,100,0),(3,2,20,0);
             DECLARE @Vendors TABLE(VendorID varchar(20),VendorName nvarchar(100));
             INSERT @Vendors VALUES('V1','Vendor One');
-            INSERT @Orders VALUES('MAT','PO-OLD',1,'V1','g',100,40,'20000101','Partial'),
+            INSERT @Orders(ItemNo,PoNumber,PoLineNo,VendorID,UnitCode,OrderQty,ReceivedQty,DueDate,Status) VALUES('MAT','PO-OLD',1,'V1','g',100,40,'20000101','Partial'),
                 ('MAT','PO-OPEN',1,'V1','g',20,NULL,'20990101','Open'),('MAT','PO-SHIPPED',1,'V1','g',10,0,NULL,'Shipped'),
                 ('MAT','PO-CANCELLED',1,'V1','g',100,0,NULL,'Cancelled'),('MAT','PO-DRAFT',1,'V1','g',100,0,NULL,'Draft'),
                 ('MAT','PO-FULL',1,'V1','g',100,100,NULL,'Open'),('MAT','PO-CLOSED',1,'V1','g',100,0,NULL,'Closed'),
