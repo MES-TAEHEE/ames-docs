@@ -21,7 +21,7 @@
     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="8px" class="ames-modal-footer">
         <strong>@L["Scm.Text.TotalUSD"] @Order.Lines.Sum(r=>r.Quantity*r.Price).ToString("N2")</strong>
         <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
-            <RadzenButton Text='@L["SCM.Plan.ConfirmSave"]' Icon="check" Click="()=>Dialog.Close(true)" Size="ButtonSize.Small" class="ames-rz-btn" />
+            <RadzenButton Text='@L["SCM.Plan.PlaceOrder"]' Icon="check" Click="()=>Dialog.Close(true)" Size="ButtonSize.Small" class="ames-rz-btn" />
             <RadzenButton Text='@L["Btn.Cancel"]' Click="()=>Dialog.Close(false)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" />
         </RadzenStack>
     </RadzenStack>

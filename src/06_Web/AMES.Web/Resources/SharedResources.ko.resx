@@ -15047,4 +15047,50 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="MD.Items.Hint.SapLocked" xml:space="preserve">
     <value>SAP 에서 받은 품목입니다 — SAP 가 보내는 칸(품명·유형·분류·사출·라우팅·재고 기준·단가·적입수량·조달형태·사용)은 SAP 에서만 바꿀 수 있고, 삭제할 수 없습니다.</value>
   </data>
+  <data name="SCM.Label.BluetoothSelecting" xml:space="preserve"><value>Chrome 선택 창에서 프린터를 선택하고 Connect를 누르세요.</value></data>
+  <data name="SCM.Label.BluetoothConnecting" xml:space="preserve"><value>프린터 연결 확인 중…</value></data>
+  <data name="SCM.Label.BluetoothReady" xml:space="preserve"><value>연결을 확인했습니다. 인쇄할 수 있습니다.</value></data>
+  <data name="SCM.Label.BluetoothTimeout" xml:space="preserve"><value>15초 동안 프린터 응답이 없습니다. 전원·페어링을 확인하고 Find Zebra를 다시 눌러주세요.</value></data>
+  <data name="SCM.Label.BluetoothBusy" xml:space="preserve"><value>연결 확인 또는 인쇄가 진행 중입니다. 완료 후 다시 시도하세요.</value></data>
+  <data name="SCM.Label.Printing" xml:space="preserve"><value>프린터로 전송 중…</value></data>
+  <data name="SCM.Label.SearchingPrinters" xml:space="preserve"><value>프린터 검색 중…</value></data>
+  <data name="SCM.Label.PrintersFound" xml:space="preserve"><value>프린터 {0}개를 찾았습니다.</value></data>
+  <data name="SCM.Label.DriverHelp" xml:space="preserve"><value>Zebra Browser Print를 통해 Windows 프린터 목록을 가져옵니다. 새 프린터가 안 보이면 Browser Print의 Driver Search를 켜고 프로그램을 다시 실행한 뒤 Find Zebra를 누르세요.</value></data>
+  <data name="SCM.Forecast.Requirements" xml:space="preserve"><value>소요량</value></data>
+  <data name="SCM.Forecast.Forecast" xml:space="preserve"><value>예상 재고</value></data>
+  <data name="SCM.Forecast.Unlinked" xml:space="preserve"><value>Unassigned</value></data>
+  <data name="SCM.Forecast.AllSuppliers" xml:space="preserve"><value>전체 공급사</value></data>
+  <data name="SCM.Forecast.AllCarTypes" xml:space="preserve"><value>전체 차종</value></data>
+  <data name="SCM.Forecast.ScrollLeft" xml:space="preserve"><value>왼쪽으로 이동</value></data>
+  <data name="SCM.Forecast.ScrollRight" xml:space="preserve"><value>오른쪽으로 이동</value></data>
+  <data name="SCM.Forecast.HorizontalScroll" xml:space="preserve"><value>드래그하여 날짜 이동</value></data>
+  <data name="SCM.Forecast.OnTheWay" xml:space="preserve"><value>운송 중</value></data>
+  <data name="SCM.Forecast.BackOrder" xml:space="preserve"><value>미출하 발주</value></data>
+  <data name="SCM.Forecast.OrderPlan" xml:space="preserve"><value>추가 발주 계획</value></data>
+  <data name="SCM.Forecast.Shortage" xml:space="preserve"><value>부족 수량</value></data>
+  <data name="SCM.Plan.BackOrder" xml:space="preserve"><value>미출하 발주</value></data>
+  <data name="SCM.Plan.StockQty" xml:space="preserve"><value>재고 수량</value></data>
+  <data name="SCM.Plan.StockSnapshot" xml:space="preserve"><value>재고 수량 ({0} 기준) = {1}</value></data>
+  <data name="SCM.Plan.UnshippedThrough" xml:space="preserve"><value>{0}까지 발주한 미출하 물량</value></data>
+  <data name="SCM.Plan.ExistingPo" xml:space="preserve"><value>기존 발주</value></data>
+  <data name="SCM.Plan.NewOrder" xml:space="preserve"><value>신규 발주</value></data>
+  <data name="SCM.Plan.ShortageFrom" xml:space="preserve"><value>{0} · {1}부터</value></data>
+  <data name="SCM.Forecast.BeforePeriod" xml:space="preserve"><value>{0} 이전</value></data>
+  <data name="SCM.Forecast.NoDate" xml:space="preserve"><value>예정일 미지정</value></data>
+  <data name="SCM.Forecast.OutsideTransitHelp" xml:space="preserve"><value>발송 후 아직 입고되지 않은 물량입니다. 예정일이 지났거나 미지정된 수량을 별도 표시하며 입고 재고로 계산하지 않습니다.</value></data>
+  <data name="SCM.Plan.PlaceOrder" xml:space="preserve"><value>주문 넣기</value></data>
+  <data name="SCM.Order.VerifyFailed" xml:space="preserve"><value>DB에서 발주 {0}의 저장 여부를 확인하지 못했습니다. 다시 주문하기 전에 새로고침하여 이 PO를 확인해주세요.</value></data>
+  <data name="SCM.Order.SavedListFailed" xml:space="preserve"><value>발주 {0}은 저장됐지만 목록을 갱신하지 못했습니다. 새로고침 후 이 PO를 검색해주세요.</value></data>
+  <data name="SCM.Plan.SourcePlan" xml:space="preserve"><value>계획</value></data>
+  <data name="SCM.Plan.SourceMixed" xml:space="preserve"><value>PO + 계획</value></data>
+  <data name="SCM.Plan.SourceBreakdown" xml:space="preserve"><value>고객사 PO: {0} · 계획: {1}</value></data>
+  <data name="SCM.Plan.Coverage" xml:space="preserve"><value>커버리지</value></data>
+  <data name="SCM.Plan.Daily" xml:space="preserve"><value>일간</value></data>
+  <data name="SCM.Plan.Weekly" xml:space="preserve"><value>주간</value></data>
+  <data name="SCM.Plan.Monthly" xml:space="preserve"><value>월간</value></data>
+  <data name="SCM.Plan.BriefQty" xml:space="preserve"><value>수량 요약</value></data>
+  <data name="SCM.Plan.BriefView" xml:space="preserve"><value>요약 보기</value></data>
+  <data name="SCM.Plan.UpdatingView" xml:space="preserve"><value>화면을 전환하고 있습니다…</value></data>
+  <data name="SCM.Plan.ShowDetails" xml:space="preserve"><value>상세 펼치기</value></data>
+  <data name="SCM.Plan.HideDetails" xml:space="preserve"><value>상세 접기</value></data>
 </root>
