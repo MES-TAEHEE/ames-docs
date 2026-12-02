@@ -29,15 +29,22 @@ public sealed record EosPlanRow(
 /// </summary>
 public static class EosPlanMapper
 {
-    public const string DefaultSql = "SIS.EOS_GET_PLAN";
+    public const string DefaultSql       = "SIS.EOS_GET_PLAN";
+    public const string DefaultDateParam = "IN_PLAN_DATE";
 
-    /// <summary>요청 본문 — 협력사 코드 하나(IN_VENDCD)와 계획 기준일(IN_PLAN_DATE, yyyy-MM-dd).</summary>
-    public static string BuildBody(string sql, string vendCd, DateOnly planDate)
-        => EosPoMapper.QueryBody(sql, new Dictionary<string, object?>
-        {
-            ["IN_VENDCD"]    = EosPoMapper.StringParam("IN_VENDCD", vendCd.Trim()),
-            ["IN_PLAN_DATE"] = EosPoMapper.StringParam("IN_PLAN_DATE", Day(planDate)),
-        });
+    /// <summary>
+    /// 요청 본문 — 협력사 코드 하나(IN_VENDCD)와 기준일(yyyy-MM-dd). 기준일 파라미터 이름은 법인마다 다르다:
+    /// Georgia SIS.EOS_GET_PLAN = IN_PLAN_DATE(기본), Savannah SIS.EOS_GET_WEEKLY_PLAN = IN_STD_DATE(소스 설명란 DATE_PARAM=, 12-02).
+    /// </summary>
+    public static string BuildBody(string sql, string vendCd, DateOnly planDate, string? dateParam = null)
+    {
+        var dp   = string.IsNullOrWhiteSpace(dateParam) ? DefaultDateParam : dateParam.Trim();
+        var vend = new KeyValuePair<string, object?>("IN_VENDCD", EosPoMapper.StringParam("IN_VENDCD", vendCd.Trim()));
+        var date = new KeyValuePair<string, object?>(dp, EosPoMapper.StringParam(dp, Day(planDate)));
+        // 각 법인이 준 규격 순서 그대로 — Georgia: IN_VENDCD → IN_PLAN_DATE, Savannah: IN_STD_DATE → IN_VENDCD
+        var first = dp == DefaultDateParam ? new[] { vend, date } : new[] { date, vend };
+        return EosPoMapper.QueryBody(sql, new Dictionary<string, object?>(first));
+    }
 
     public static IReadOnlyList<EosPlanRow> ParseRows(string json) => EosPoMapper.ParseRowsOf<EosPlanRow>(json);
 

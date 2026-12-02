@@ -19,7 +19,8 @@ public sealed record DemandPlanSource(
     int IntervalMin,
     int? TimeoutSec = null,
     string Type = AMES.Data.Services.PoSync.PoSyncConfig.TypeSrm,   // SRM = MM30011(GET) · EOS = EOS 계획 조회(POST, 12-01 Georgia)
-    string? Sql = null)                                              // EOS 전용 — 조회 이름(기본 SIS.EOS_GET_PLAN)
+    string? Sql = null,                                              // EOS 전용 — 조회 이름(기본 SIS.EOS_GET_PLAN)
+    string? DateParam = null)                                        // EOS 전용 — 기준일 파라미터 이름(기본 IN_PLAN_DATE, Savannah 는 IN_STD_DATE — 12-02)
 {
     public bool IsEos => string.Equals(Type, AMES.Data.Services.PoSync.PoSyncConfig.TypeEos, StringComparison.OrdinalIgnoreCase);
 
@@ -90,10 +91,12 @@ public static class DemandPlanConfig
         {
             var type = TypeOf(s.Params);
             var sql  = s.Params.GetValueOrDefault("SQL") is { Length: > 0 } q ? q : EosPlanMapper.DefaultSql;
+            var dp   = s.Params.GetValueOrDefault("DATE_PARAM") is { Length: > 0 } d ? d.Trim() : EosPlanMapper.DefaultDateParam;
             return new DemandPlanSource(
                 s.Key, s.Name, s.CustomerId, s.Url, s.AuthScheme, s.AuthValue,
                 s.Params.GetValueOrDefault("CORCD") ?? "", s.Params.GetValueOrDefault("BIZCD") ?? "", s.Params["VENDCD"], s.Params.GetValueOrDefault("PURC_ORG") ?? "",
-                s.IntervalMin, s.TimeoutSec, type, type == PoSync.PoSyncConfig.TypeEos ? sql : null);
+                s.IntervalMin, s.TimeoutSec, type, type == PoSync.PoSyncConfig.TypeEos ? sql : null,
+                type == PoSync.PoSyncConfig.TypeEos ? dp : null);
         }).ToList();
         return new DemandPlanConfigResult(sources, errors, w.GlobalIntervalMin, w.TickSec, w.StartupDelaySec, w.TimeoutSec);
     }

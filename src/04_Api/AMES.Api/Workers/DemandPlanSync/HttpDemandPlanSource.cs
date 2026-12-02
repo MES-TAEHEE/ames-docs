@@ -50,7 +50,7 @@ public sealed class HttpDemandPlanSource(IHttpClientFactory http, IConfiguration
             : s.Url + (s.Url.Contains('?') ? "&" : "?") + string.Join("&", query.Select(kv => Uri.EscapeDataString(kv.Key) + "=" + Uri.EscapeDataString(kv.Value)));
         var req = new HttpRequestMessage(HttpMethod.Post, url)
         {
-            Content = new StringContent(EosPlanMapper.BuildBody(s.Sql ?? EosPlanMapper.DefaultSql, vendCd, planDate),
+            Content = new StringContent(EosPlanMapper.BuildBody(s.Sql ?? EosPlanMapper.DefaultSql, vendCd, planDate, s.DateParam),
                 System.Text.Encoding.UTF8, "application/json"),
         };
         req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));

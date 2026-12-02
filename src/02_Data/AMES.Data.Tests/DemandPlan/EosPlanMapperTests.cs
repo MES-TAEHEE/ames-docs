@@ -70,5 +70,33 @@ public class EosPlanMapperTests
         Assert.Equal("309224,312598", s.VendCd);
         Assert.Equal(EosPlanMapper.DefaultSql, s.Sql);
         Assert.Contains("CORCD", r.Errors.Single(e => e.Key == "SRM").Message);   // SRM 은 여전히 4개 필수
+        Assert.Equal(EosPlanMapper.DefaultDateParam, s.DateParam);
+    }
+
+    // 12-02 — Savannah 는 SIS.EOS_GET_WEEKLY_PLAN + 기준일 IN_STD_DATE. 설명란 SQL=·DATE_PARAM= 으로 바꾼다
+    [Fact]
+    public void Savannah_weekly_plan_uses_its_query_name_and_std_date_param()
+    {
+        var r = DemandPlanConfig.Resolve([Src("SEMS", "SESV", "TYPE=EOS;VENDCD=312598;SQL=SIS.EOS_GET_WEEKLY_PLAN;DATE_PARAM=IN_STD_DATE"),
+                                          Url("SEMS", "https://sav/eos/api/data/Query")]);
+        var s = Assert.Single(r.Sources);
+        Assert.Equal(("SIS.EOS_GET_WEEKLY_PLAN", "IN_STD_DATE"), (s.Sql, s.DateParam));
+
+        using var doc = System.Text.Json.JsonDocument.Parse(EosPlanMapper.BuildBody(s.Sql!, "312598", new DateOnly(2026, 11, 24), s.DateParam));
+        Assert.Equal("SIS.EOS_GET_WEEKLY_PLAN", doc.RootElement.GetProperty("SQL").GetString());
+        var p = doc.RootElement.GetProperty("Parameters");
+        Assert.Equal(["IN_STD_DATE", "IN_VENDCD", "OUT_CURSOR"], p.EnumerateObject().Select(x => x.Name));   // Savannah 규격 순서
+        Assert.Equal("312598", p.GetProperty("IN_VENDCD").GetProperty("Value").GetString());
+        Assert.Equal(121, p.GetProperty("OUT_CURSOR").GetProperty("DbType").GetInt32());
+        Assert.Equal(512, p.GetProperty("OUT_CURSOR").GetProperty("Size").GetInt32());
+        Assert.Equal("2026-11-24", p.GetProperty("IN_STD_DATE").GetProperty("Value").GetString());
+        Assert.Equal("IN_STD_DATE", p.GetProperty("IN_STD_DATE").GetProperty("Name").GetString());
+    }
+
+    [Fact]
+    public void Savannah_value_envelope_with_no_rows_maps_to_nothing()
+    {
+        var m = Map("""{"value":[],"count":0}""");
+        Assert.Empty(m.Cells);
     }
 }
