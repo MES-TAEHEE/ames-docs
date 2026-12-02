@@ -78,6 +78,10 @@
                                             <HeaderTemplate><strong title='@day.From.ToString(DateFmt.Date)'>@day.From.ToString("M/d")</strong></HeaderTemplate>
                                             <Template Context="r">
                                                 <span class="purchase-plan-day-number">@DailyQuantity(r.Line,r.Value(index))</span>
+                                                @if(r.Metric==Forecast.Metric.Requirements && r.Line.Schedule?.Periods[index] is {} period && period.Required>0)
+                                                {
+                                                    <span class="purchase-plan-source-row"><span class='pill @(period.ConfirmedRequired>0?"info":"warn") purchase-plan-source-badge' title="@RequirementSourceDetail(r.Line,period)" aria-label="@RequirementSourceDetail(r.Line,period)">@RequirementSourceLabel(period)</span></span>
+                                                }
                                             </Template>
                                         </RadzenDataGridColumn>
                                     }
@@ -221,6 +225,10 @@
         args.Attributes["onkeydown"]=EventCallback.Factory.Create<KeyboardEventArgs>(this,e=>{if(e.Key is "Enter" or " ")SelectDate(row.Line,date);});
     }
     static string Exact(decimal quantity)=>quantity.ToString("#,##0.######");
+    string RequirementSourceLabel(Forecast.Period period)=>period.ConfirmedRequired<=0?L["SCM.Plan.SourcePlan"]
+        :period.Required>period.ConfirmedRequired?L["SCM.Plan.SourceMixed"]:"PO";
+    string RequirementSourceDetail(MaterialLine row,Forecast.Period period)=>L["SCM.Plan.SourceBreakdown",
+        $"{Exact(period.ConfirmedRequired)} {UomFmt.Sym(row.Data.Unit)}",$"{Exact(Math.Max(0,period.Required-period.ConfirmedRequired))} {UomFmt.Sym(row.Data.Unit)}"].Value;
     string Calculation(MaterialLine row,int index)
     {
         if(row.Schedule is not {} material)return "";
@@ -230,6 +238,7 @@
         return string.Join("\n",new[]{_days[index].From.ToString(DateFmt.Date),
             L["SCM.Plan.StockSnapshot",_today.ToString(DateFmt.Date),Exact(row.Stock)].Value,
             $"Σ {L["SCM.Forecast.Requirements"]} = {Exact(required)}",
+            RequirementSourceDetail(row,period),
             $"Σ {L["SCM.Forecast.OnTheWay"]} = {Exact(arriving)}",
             $"{L["SCM.Forecast.BackOrder"]} = {Exact(period.BackOrder)} ({L["SCM.Plan.UnshippedThrough",_days[index].From.ToString(DateFmt.Date)]})",
             $"{L["SCM.Plan.OrderQty"]} = {Exact(added)}",

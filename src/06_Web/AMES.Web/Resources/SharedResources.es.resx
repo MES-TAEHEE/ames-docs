@@ -14906,4 +14906,7 @@ Tardío = no enviado y con fecha vencida
   <data name="SCM.Plan.PlaceOrder" xml:space="preserve"><value>Realizar pedido</value></data>
   <data name="SCM.Order.VerifyFailed" xml:space="preserve"><value>No se pudo verificar el pedido {0} en la base de datos. Actualice y compruebe este PO antes de realizar otro pedido.</value></data>
   <data name="SCM.Order.SavedListFailed" xml:space="preserve"><value>El pedido {0} se guardó, pero no se pudo actualizar la lista. Actualice y busque este PO.</value></data>
+  <data name="SCM.Plan.SourcePlan" xml:space="preserve"><value>Plan</value></data>
+  <data name="SCM.Plan.SourceMixed" xml:space="preserve"><value>PO + Plan</value></data>
+  <data name="SCM.Plan.SourceBreakdown" xml:space="preserve"><value>PO del cliente: {0} · Plan: {1}</value></data>
 </root>
