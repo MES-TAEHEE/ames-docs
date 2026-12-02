@@ -1,3 +1,4 @@
+@inject PortalQuantityFormat QtyFormat
 @inject IStringLocalizer<SharedResources> L
 @page "/portal/delivery-note/{Number}"
 @layout EmptyLayout
@@ -38,7 +39,7 @@
         if(!PortalAuth.IsPortalUser(user)||string.IsNullOrWhiteSpace(id))throw new InvalidOperationException(L["Portal.Note.AccessDenied"]);
         var note=await Task.Run(()=>Scm.GetDeliveryNote(Number,id));
         if(note is null)throw new InvalidOperationException(L["Portal.Note.Unavailable"]);
-        return new[] { EnglishPrint.DeliveryNote(note) };
+        return new[] { EnglishPrint.DeliveryNote(QtyFormat.ForDisplay(note)) };
     }
     [Parameter] public string Number { get; set; } = "";
     ScmRepository.DeliveryNote? _note;
@@ -55,7 +56,7 @@
         {
             _note = Scm.GetDeliveryNote(Number, id);
             if (_note is null) _error = L["Portal.Note.NotIssued"];
-            else _cases = Scm.ListDeliveryCases(null, id, note: Number).OrderBy(c => c.CreatedAt).ThenBy(c => c.Number).ToList();
+            else {_note=QtyFormat.ForDisplay(_note);_cases = Scm.ListDeliveryCases(null,id,note:Number).Select(QtyFormat.ForDisplay).OrderBy(c=>c.CreatedAt).ThenBy(c=>c.Number).ToList();}
         }
         catch (Exception ex)
         {

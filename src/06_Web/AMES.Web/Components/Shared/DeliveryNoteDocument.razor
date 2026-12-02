@@ -7,13 +7,13 @@
     <dl class="delivery-document-meta"><div><dt>Purchase order</dt><dd>@Note.OrderNumber</dd></div><div><dt>Delivery date</dt><dd>@string.Join(", ",Note.Lines.Select(l=>EnglishPrint.Date(l.ShipDate ?? Note.ShipDate)).Distinct())</dd></div><div><dt>Issued at</dt><dd>@EnglishPrint.DateTime(Note.IssuedAt)</dd></div></dl>
     <table><colgroup><col style="width:6%" /><col style="width:24%" /><col style="width:34%" /><col style="width:20%" /><col style="width:16%" /></colgroup>
         <thead><tr><th>No.</th><th>Part No.</th><th>Description</th><th>PO No.</th><th class="quantity">Quantity</th></tr></thead>
-        <tbody>@foreach(var line in Note.Lines){<tr><td>@line.Line</td><td class="part-number">@line.Item</td><td>@line.Name</td><td>@line.OrderNumber</td><td class="quantity">@EnglishPrint.Quantity(line.Quantity,line.Unit)</td></tr>}</tbody>
+        <tbody>@foreach(var line in Note.Lines){<tr><td>@line.Line</td><td class="part-number">@line.Item</td><td>@line.Name</td><td>@line.OrderNumber</td><td class="quantity">@EnglishPrint.Quantity(line.Quantity,line.Unit,shipping:true)</td></tr>}</tbody>
     </table>
-    <p class="delivery-document-total">Total: @string.Join(" / ",Note.Lines.GroupBy(l=>l.Unit).Select(g=>EnglishPrint.Quantity(g.Sum(l=>l.Quantity),g.Key)))</p>
+    <p class="delivery-document-total">Total: @string.Join(" / ",Note.Lines.GroupBy(l=>l.Unit).Select(g=>EnglishPrint.Quantity(g.Sum(l=>l.Quantity),g.Key,shipping:true)))</p>
     @if(ShippingUnits.Count>0)
     {
         <h2>SHIPPING UNITS</h2><table><thead><tr><th>Shipping Unit No.</th><th class="quantity">Unit Items</th><th class="quantity">Quantity</th></tr></thead>
-        <tbody>@foreach(var unit in ShippingUnits){<tr><td>@unit.Number</td><td class="quantity">@unit.Boxes.Count</td><td class="quantity">@string.Join(" / ",unit.Boxes.GroupBy(b=>b.Unit).Select(g=>EnglishPrint.Quantity(g.Sum(b=>b.Quantity),g.Key)))</td></tr>}</tbody></table>
+        <tbody>@foreach(var unit in ShippingUnits){<tr><td>@unit.Number</td><td class="quantity">@unit.Boxes.Count</td><td class="quantity">@string.Join(" / ",unit.Boxes.GroupBy(b=>b.Unit).Select(g=>EnglishPrint.Quantity(g.Sum(b=>b.Quantity),g.Key,shipping:true)))</td></tr>}</tbody></table>
     }
     <footer>
         <div>@Note.Number · Issued by @Note.IssuedBy</div>

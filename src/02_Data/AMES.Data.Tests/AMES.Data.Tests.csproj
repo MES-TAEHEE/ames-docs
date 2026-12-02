@@ -20,6 +20,7 @@
     <Compile Include="..\..\06_Web\AMES.Web\Services\PurchasePlanViewport.cs" Link="Web\PurchasePlanViewport.cs" />
     <Compile Include="..\..\06_Web\AMES.Web\Services\MaterialForecastCalculator.cs" Link="Web\MaterialForecastCalculator.cs" />
     <Compile Include="..\..\06_Web\AMES.Web\Services\PackingUnitQuantity.cs" Link="Web\PackingUnitQuantity.cs" />
+    <Compile Include="..\..\06_Web\AMES.Web\Services\PortalResinUnits.cs" Link="Web\PortalResinUnits.cs" />
     <Compile Include="..\..\06_Web\AMES.Web\Services\ShippingLabel.cs" Link="Web\ShippingLabel.cs" />
     <Compile Include="..\..\06_Web\AMES.Web\Services\EnglishPrint.cs" Link="Web\EnglishPrint.cs" />
     <Compile Include="..\..\06_Web\AMES.Web\Services\DeliveryPrintBundle.cs" Link="Web\DeliveryPrintBundle.cs" />

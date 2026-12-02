@@ -204,12 +204,12 @@
         }
         else
         {
-            <RadzenDataGrid AllowColumnResize="true" @ref="_orderGrid" TItem="OrderItemRow" Data="@OrderItems" AllowPaging="@(!IsInternalOrder)" PageSize="@_pageRows" PagerHorizontalAlign="HorizontalAlign.Center" AllowSorting="true"
+            <RadzenDataGrid AllowColumnResize="true" @ref="_orderGrid" TItem="OrderItemRow" Data="@OrderItems" KeyProperty="PoId" AllowPaging="@(!IsInternalOrder)" PageSize="@_pageRows" PagerHorizontalAlign="HorizontalAlign.Center" AllowSorting="true"
                 PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="true" PagingSummaryFormat="@PagerSummary" PageSizeText="@PagerSize"
                 RowClick="e=>ClickOrderRow(e.Data)" RowRender="RowLinkOrder" EmptyText="@Empty" PageSizeChanged="s=>_pageRows=s" Style="@($"--ames-page-rows:{_pageRows};--scm-order-min-width:{(ShowOrderProgress?1545:1445)}px;"+(IsInternalOrder?"height:100%;min-height:0;":""))" Class='@($"ames-rz-grid scm-order-items-grid{(IsInternalOrder?"":" ames-grid-fixed")}")'>
                 <Columns>
                         <RadzenDataGridColumn TItem="OrderItemRow" Visible="@(IsPortal && _choosingCreationPo)" OrderIndex="0" Frozen="true" FrozenPosition="FrozenColumnPosition.Left" Width="55px" MinWidth="55px" Sortable="false" Filterable="false">
-                            <Template Context="row"><div @onclick:stopPropagation="true"><RadzenCheckBox TValue="bool" Value="@_creationPos.Contains(row.Number)" Change="value=>ToggleCreationPo(row.Order,value)" Disabled="@(!CanDeliverPo(row.Order))" aria-label='@(L["Scm.Text.Select"]+" "+row.Number)' /></div></Template>
+                            <Template Context="row"><div @onclick:stopPropagation="true"><RadzenCheckBox @key="row.Line.PoID" TValue="bool" Value="@_creationPos.Contains(row.Line.PoID)" Change="value=>ToggleCreationPo(row,value)" Disabled="@(!CanDeliverLine(row))" aria-label='@(L["Scm.Text.Select"]+" "+row.Number+" "+row.Line.Item)' /></div></Template>
                         </RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="OrderItemRow" Title='@L["Col.RowNo"]' Width='@(IsPortal ? "60px" : "50px")' Sortable="false"><Template Context="r">@GridRowNo.Of(_orderGrid,r)</Template></RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="OrderItemRow" Property="Number" Title='@L["SCM.Preview.Col.PoNo"]' Width='@(IsPortal ? "175px" : "150px")' />
@@ -321,7 +321,7 @@
                     <RadzenButton Icon="close" aria-label='@L["Btn.Close"]' data-portal-close ButtonStyle="ButtonStyle.Light" Click="CloseCreation" />
                 </div>
                 <div class="ames-modal-body" style="overflow:auto;min-height:0;">
-                    <AMES.Web.Components.Pages.Portal.DeliveryCases @key="_creationOrder" Embedded="true" AllowedOrders="_creationAllowedOrders" Changed="RefreshCreation" OnCancel="CloseCreation" />
+                    <AMES.Web.Components.Pages.Portal.DeliveryCases @key="_creationOrder" Embedded="true" AllowedOrders="_creationAllowedOrders" AllowedPoIds="_creationAllowedPoIds" Changed="RefreshCreation" OnCancel="CloseCreation" />
                 </div>
             </div>
         </div>
@@ -356,8 +356,8 @@
                         <tbody>@foreach(var mismatch in NoteMismatches(noteDetail))
                         {
                             <tr><td>@mismatch.OccurredAt.ToString(DateFmt.DateTimeSec)</td><td>@mismatch.Lot</td><td>@mismatch.Item<div class="dim">@mismatch.Name</div></td>
-                                <td>@QtyFormat.Text(mismatch.Before,mismatch.Unit) @UomFmt.Sym(mismatch.Unit)</td><td>@QtyFormat.Text(mismatch.After,mismatch.Unit) @UomFmt.Sym(mismatch.Unit)</td>
-                                <td class="@(mismatch.Change<0?"scm-shortage":"scm-overage")">@(mismatch.Change>0?"+":"")@QtyFormat.Text(mismatch.Change,mismatch.Unit) @UomFmt.Sym(mismatch.Unit)</td>
+                                <td>@QtyFormat.WithUnit(mismatch.Item,mismatch.Before,mismatch.Unit)</td><td>@QtyFormat.WithUnit(mismatch.Item,mismatch.After,mismatch.Unit)</td>
+                                <td class="@(mismatch.Change<0?"scm-shortage":"scm-overage")">@(mismatch.Change>0?"+":"")@QtyFormat.WithUnit(mismatch.Item,mismatch.Change,mismatch.Unit)</td>
                                 <td>@mismatch.Reason<div class="dim">@mismatch.Comment</div></td></tr>
                         }</tbody>
                     </table></div>
@@ -515,8 +515,8 @@
                             <tbody>@foreach(var mismatch in MismatchRows(_delivery.Number))
                             {
                                 <tr><td>@mismatch.OccurredAt.ToString(DateFmt.DateTimeSec)</td><td>@mismatch.Lot</td><td>@mismatch.Item<div class="dim">@mismatch.Name</div></td>
-                                    <td>@QtyFormat.Text(mismatch.Before,mismatch.Unit) @UomFmt.Sym(mismatch.Unit)</td><td>@QtyFormat.Text(mismatch.After,mismatch.Unit) @UomFmt.Sym(mismatch.Unit)</td>
-                                    <td class="@(mismatch.Change<0?"scm-shortage":"scm-overage")">@(mismatch.Change>0?"+":"")@QtyFormat.Text(mismatch.Change,mismatch.Unit) @UomFmt.Sym(mismatch.Unit)</td>
+                                    <td>@QtyFormat.WithUnit(mismatch.Item,mismatch.Before,mismatch.Unit)</td><td>@QtyFormat.WithUnit(mismatch.Item,mismatch.After,mismatch.Unit)</td>
+                                    <td class="@(mismatch.Change<0?"scm-shortage":"scm-overage")">@(mismatch.Change>0?"+":"")@QtyFormat.WithUnit(mismatch.Item,mismatch.Change,mismatch.Unit)</td>
                                     <td>@mismatch.Reason<div class="dim">@mismatch.Comment</div></td></tr>
                             }</tbody>
                         </table></div>
@@ -682,6 +682,7 @@
     public sealed record OrderItemRow(ScmPreviewStore.Order Order, ScmPreviewStore.OrderLine Line)
     {
         public string Number => Order.Number;
+        public int PoId => Line.PoID;
         public decimal Remaining => Math.Max(0,Line.Quantity-Line.Received);
     }
     IEnumerable<OrderItemRow> OrderItems => Rows.SelectMany(o=>o.Lines.Select(l=>new OrderItemRow(o,l)));
@@ -752,7 +753,7 @@
         var id=user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         var number=PrintDocumentNumber;
         if(!PortalAuth.IsPortalUser(user)||string.IsNullOrWhiteSpace(id)||string.IsNullOrWhiteSpace(number))throw new InvalidOperationException(L["Portal.Note.AccessDenied"]);
-        try{return (await Task.Run(()=>DeliveryPrintBundle.Load(Scm,number,id))).AllLabels;}
+        try{var bundle=await Task.Run(()=>DeliveryPrintBundle.Load(Scm,number,id));return (IsPortal?QtyFormat.ForDisplay(bundle):bundle).AllLabels;}
         catch(Exception ex){Logger.LogError(ex,"Delivery label packet load failed");throw new InvalidOperationException(L["Portal.Note.Unavailable"]);}
     }
     void OpenPreview(string url) => _previewUrl=url;
@@ -832,10 +833,11 @@
         .OrderBy(o => !IsPortal && Mode == "Due" ? o.Due : o.Ordered).ThenBy(o => o.Number).ToList();
     string? _creationOrder;
     bool _choosingCreationPo;
-    readonly HashSet<string> _creationPos=new(StringComparer.OrdinalIgnoreCase);
+    readonly HashSet<int> _creationPos=[];
+    IReadOnlySet<int> _creationAllowedPoIds=new HashSet<int>();
     IReadOnlyList<string> _creationAllowedOrders=[];
-    static bool CanDeliverPo(ScmPreviewStore.Order order) => order.Status is "Published" or "Confirmed"
-        && order.Lines.Any(line=>line.ItemExists && line.AvailableDelivery>0);
+    static bool CanDeliverLine(OrderItemRow row)=>row.Order.Status is "Published" or "Confirmed"
+        && row.Line.PoID>0 && row.Line.ItemExists && row.Line.ItemActive && row.Line.AvailableDelivery>0;
     void OpenCaseSelection()
     {
         if(!_choosingCreationPo)
@@ -844,28 +846,31 @@
             Notifications.Notify(new NotificationMessage{Severity=NotificationSeverity.Info,Detail=L["Portal.Create.SelectPurchaseOrders"],Duration=2000});
             return;
         }
-        _creationAllowedOrders=_dbOrders.Where(o=>_creationPos.Contains(o.Number) && CanDeliverPo(o)).Select(o=>o.Number).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var selected=_dbOrders.SelectMany(o=>o.Lines.Select(l=>new OrderItemRow(o,l)))
+            .Where(r=>_creationPos.Contains(r.Line.PoID) && CanDeliverLine(r)).ToList();
+        _creationAllowedPoIds=selected.Select(r=>r.Line.PoID).ToHashSet();
+        _creationAllowedOrders=selected.Select(r=>r.Number).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if(_creationAllowedOrders.Count==0)
         {
             Notifications.Notify(new NotificationMessage{Severity=NotificationSeverity.Warning,Detail=L["Portal.Create.SelectPurchaseOrders"],Duration=2000});
             return;
         }
-        _creationOrder=string.Join("|",_creationAllowedOrders);_choosingCreationPo=false;
+        _creationOrder=string.Join("|",_creationAllowedOrders)+":"+string.Join(",",_creationAllowedPoIds.Order());_choosingCreationPo=false;
     }
-    void ToggleCreationPo(ScmPreviewStore.Order order,bool selected)
+    void ToggleCreationPo(OrderItemRow row,bool selected)
     {
-        if(!selected){_creationPos.Remove(order.Number);return;}
-        if(CanDeliverPo(order) && _creationPos.Count<100)_creationPos.Add(order.Number);
+        if(!selected){_creationPos.Remove(row.Line.PoID);return;}
+        if(CanDeliverLine(row) && _creationPos.Count<100)_creationPos.Add(row.Line.PoID);
     }
     void ClickOrderRow(OrderItemRow? row)
     {
         if(row is null)return;
-        if(IsPortal && _choosingCreationPo)ToggleCreationPo(row.Order,!_creationPos.Contains(row.Number));
+        if(IsPortal && _choosingCreationPo)ToggleCreationPo(row,!_creationPos.Contains(row.Line.PoID));
         else Select(row.Order);
     }
     void CancelPoSelection(){_choosingCreationPo=false;_creationPos.Clear();}
     async Task RefreshCreation() => await ReloadOrdersAsync();
-    void CloseCreation(){_creationOrder=null;_creationAllowedOrders=[];CancelPoSelection();}
+    void CloseCreation(){_creationOrder=null;_creationAllowedOrders=[];_creationAllowedPoIds=new HashSet<int>();CancelPoSelection();}
     List<ScmPreviewStore.Delivery> DeliveryRows => Store.Deliveries
         .Where(d=>_dbOrders.Any(o=>o.Number==d.OrderNumber))
         .Where(d=>string.IsNullOrEmpty(_status) || d.Status==_status)
@@ -980,7 +985,7 @@
     {
         _portalReceipts=[];_portalMismatches=[];_receiptError="";
         if(!IsPortal || Mode!="Deliveries" || !_isExternalPortalUser || string.IsNullOrEmpty(_portalUserId))return;
-        try { _portalReceipts=Scm.ListPortalReceiptResults(_portalUserId); _portalMismatches=Scm.ListPortalDeliveryDiscrepancies(_portalUserId); }
+        try { _portalReceipts=Scm.ListPortalReceiptResults(_portalUserId).Select(QtyFormat.ForDisplay).ToList(); _portalMismatches=Scm.ListPortalDeliveryDiscrepancies(_portalUserId); }
         catch(Exception ex) { Logger.LogWarning(ex,"Portal receipt results load failed"); _receiptError=L["SCM.Preview.Err.Receipts"]; }
     }
     protected override async Task OnParametersSetAsync()
@@ -1261,26 +1266,26 @@
             : new ScmRepository.PurchaseLine(l.Id,l.Item,l.Name,l.BaseUnit,decimal.Round(l.Quantity/l.OperFactor,6),decimal.Round(l.Price*l.OperFactor,8),
                 decimal.Round(l.Received/l.OperFactor,6))).ToList(),DataIssue:o.DataIssue);
     /// <summary>
-    /// 읽어 온 PO 줄·납품을 운영용 UOM 으로(11-30, 내부 SCM 만 — 포탈은 공급사가 PO 단위로 납품하므로 그대로).
+    /// 읽어 온 PO 줄·납품을 표시 단위로 — 포탈의 레진은 KG, 내부 SCM 은 운영용 UOM.
     /// 품목에 운영용 UOM 이 없거나 PO 단위와 호환되지 않으면 그대로.
     /// </summary>
     void ToOperationalUnits()
     {
         foreach(var line in _dbOrders.SelectMany(o=>o.Lines))
         {
-            var f=UomFmt.OperFactor(line.Item,line.Unit);
+            var f=IsPortal?QtyFormat.Factor(line.Item,line.Unit):UomFmt.OperFactor(line.Item,line.Unit);
             line.BaseUnit=line.Unit;line.OperFactor=f;
             if(f==1)continue;
-            var oper=UomFmt.OperUnit(line.Item,line.Unit);
+            var oper=IsPortal?QtyFormat.Unit(line.Item,line.Unit):UomFmt.OperUnit(line.Item,line.Unit);
             if(string.Equals(line.MasterUnit,line.Unit,StringComparison.OrdinalIgnoreCase))line.MasterUnit=oper;
             line.Unit=oper;line.Quantity*=f;line.Price/=f;line.Received*=f;line.DeliveryReceived*=f;
             line.ShippedQuantity*=f;line.RegisteredDelivery*=f;line.PendingDelivery*=f;line.PreparedQuantity*=f;
         }
         foreach(var d in Store.Deliveries)
         {
-            var f=UomFmt.OperFactor(d.Item,d.Unit);
+            var f=IsPortal?QtyFormat.Factor(d.Item,d.Unit):UomFmt.OperFactor(d.Item,d.Unit);
             if(f==1)continue;
-            d.Unit=UomFmt.OperUnit(d.Item,d.Unit);d.Quantity*=f;d.Received*=f;
+            d.Unit=IsPortal?QtyFormat.Unit(d.Item,d.Unit):UomFmt.OperUnit(d.Item,d.Unit);d.Quantity*=f;d.Received*=f;
         }
     }
     ScmRepository.PurchaseOrderFilter? CurrentFilter() => IsPortal ? null : new(_search,_vendor,_creator,_from,_to,ByOrderDate:IsInternalOrder);
@@ -1320,7 +1325,7 @@
                     line.ReceivedAt=active.Where(d=>d.Received>0).Max(d=>d.LastReceivedAt);
                     line.PreparedQuantity=data.Prepared.GetValueOrDefault(line.PoID);
                 }
-            if(!IsPortal)ToOperationalUnits();
+            ToOperationalUnits();
             _selected = _dbOrders.Find(o => o.Number == selectedNumber);
     }
     bool ReloadOrders(string? selectedNumber = null)
@@ -1350,7 +1355,7 @@
                 {
                     var extras=await Task.Run(()=>(Notes:Scm.ListNoteDeliveries(_portalUserId),Receipts:Scm.ListPortalReceiptResults(_portalUserId),Mismatches:Scm.ListPortalDeliveryDiscrepancies(_portalUserId)));
                     _noteDeliveries=extras.Notes.ToDictionary(x=>x.Number,StringComparer.OrdinalIgnoreCase);
-                    _portalReceipts=extras.Receipts;_portalMismatches=extras.Mismatches;_receiptError="";
+                    _portalReceipts=extras.Receipts.Select(QtyFormat.ForDisplay).ToList();_portalMismatches=extras.Mismatches;_receiptError="";
                 }
                 catch(Exception ex){Logger.LogWarning(ex,"Portal receipt results load failed");_receiptError=L["SCM.Preview.Err.Receipts"];}
             }
@@ -1379,7 +1384,7 @@
         try
         {
             Scm.UpdateSupplierDelivery(number,_delivery.Date,
-                _deliveryEditLines.Select(l=>new ScmRepository.DeliveryInput(l.PoID,l.Quantity,l.VendorLotNo,l.ProductionDate)).ToList(),
+                _deliveryEditLines.Select(l=>new ScmRepository.DeliveryInput(l.PoID,IsPortal?QtyFormat.Stored(l.Item,l.Quantity,_selected.Lines.First(p=>p.PoID==l.PoID).BaseUnit):l.Quantity,l.VendorLotNo,l.ProductionDate)).ToList(),
                 _delivery.Version,_selected.Versions,_portalUserId!,_actor);
             Audit.Log(ScreenCode,"UPDATE","SCM_Delivery",number,before,
                 new {Date=_delivery.Date,Lines=_deliveryEditLines.Select(l=>new {l.PoID,l.Quantity,l.VendorLotNo,l.ProductionDate}).ToArray()});
