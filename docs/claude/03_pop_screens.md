@@ -39,6 +39,8 @@ IMG 라벨은 INJ 양식이 아니라 **완제품 고객 표준 라벨**(`AMES.D
 
 **자동 차감이 생산 팔레트에서도 뺀다**(12-02): 코어를 스캔하지 않는 IMG(라벨 발행 버튼 경로)·PNT 는 사출품·완제품 자식을 자동 차감(`BackflushRepository`)으로 빼는데, 전에는 라인 위치 재고만 봐서 INJ·IMG 가 실은 팔레트(위치 NULL)는 물건을 꺼내 써도 계속 찬 채로 남고 차감분은 라인 자리표시(`BF-{라인}-{품번}`) 부족으로 쌓였다. 이제 `ReadLineLotsSql` 이 라인 재고 **다음에** 아직 입고되지 않은 생산 팔레트 재고(`LocationNo` NULL, 부모 = 출하 안 된 `MD_Pallet`)를 오래된 순으로 붙이고, 다 빠진 팔레트 행은 지운다(0 으로 남기지 않는 10-22 규칙). 거래는 위치 NULL, 메모 끝에 `← {팔레트}`. 이미 쌓인 자리표시 부족은 다음 차감 때 같은 품번 팔레트 재고로 메워진다(기존 메우기 규칙). PDA 로 위치를 받은 팔레트(창고 재고)는 대상이 아니다. 테스트 `BackflushRepositoryTests.Apply_takes_from_unreceived_pallet_stock_after_line_stock_and_drops_emptied_rows`.
 
+**꺼내 쓰는 팔레트**(12-02): IMG·PNT 스캔칸에 그 품번의 투입품(유효 BOM 직접 자식 — INJ 코어 등)이 실린 팔레트를 찍으면 「꺼내 쓰는 팔레트」(칩 `꺼내 쓰는 팔레트 EOS-PLT-… · 남은 수`)가 되고, 판정 OK 의 자동 차감이 **그 팔레트 → 라인 재고 → 다른 생산 팔레트(오래된 순)** 순서로 뺀다(`ConfirmByLotCode(…, sourcePallet)` → `BackflushRepository.Apply(sourcePallet:)`, ReadLineLotsSql `@Src`). 같은 팔레트를 다시 쓰는 경우: 실을 팔레트가 없거나 가득 찼거나 같은 팔레트를 두 번 찍으면 그 팔레트가 실을 팔레트도 된다 — 투입품은 혼적으로 보지 않는다(`PalletStockRepository.Allowed` = 형제 + 투입품, Inspect·Load·오프라인 사본 `OfflineItemRule.Inputs` 공통). 새 팔레트에 실으려면 새 팔레트를 찍으면 되고 꺼내 쓰는 팔레트는 그대로 남는다. 다 비운 팔레트를 찍으면 실을 팔레트가 된다. 오프라인은 큐 `WorkOp.SourcePallet` 로 복구 뒤 같은 순서로 차감한다(사본 칩의 남은 수는 줄지 않는다). 테스트 `BackflushRepositoryTests.Apply_takes_from_the_scanned_source_pallet_first`·`PalletLoadDbTests.Pallet_holding_the_items_inputs_is_a_source_and_can_take_the_finished_item`.
+
 #### RWK (재작업 스테이션) — 1화면
 | 화면 ID | 파일 | 설명 |
 |---------|------|------|

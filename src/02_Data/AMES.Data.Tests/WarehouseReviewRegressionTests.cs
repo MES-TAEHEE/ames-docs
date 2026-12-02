@@ -55,7 +55,7 @@ public sealed class WarehouseReviewRegressionTests
         Assert.Contains("W.LocationNo=@Loc OR EXISTS",sql);
         Assert.Contains("L.LineID=@Line AND L.LocationLevel=2",sql);
         Assert.Contains("C.ParentLotNo=W.LotNo",sql);
-        Assert.Contains("ORDER BY CASE WHEN W.LocationNo IS NULL THEN 1 ELSE 0 END,W.ReceivedAt,W.CreatedAt,W.LotNo",sql);
+        Assert.Contains("ORDER BY CASE WHEN W.LocationNo IS NULL AND W.ParentLotNo=@Src THEN 0 WHEN W.LocationNo IS NULL THEN 2 ELSE 1 END",sql);
         Assert.Contains("P.PalletNo=W.ParentLotNo AND P.ShippedFlag=0",sql);   // 12-02 — 라인 재고 다음 미입고 생산 팔레트
         var source=Read("src/02_Data/AMES.Data/Repositories/BackflushRepository.cs");
         Assert.Contains("locations[n.LotNo]",source);
@@ -136,7 +136,7 @@ public sealed class WarehouseReviewRegressionTests
         yield return [PdaWarehouseSql.InboundCancel,"DECLARE @ReceiveMode nvarchar(10),@LotBarcode nvarchar(50),@UserId nvarchar(40),@CancelNote nvarchar(500);"];
         yield return [PdaFinishedGoodsSql.PutAway,"DECLARE @Barcode nvarchar(50),@Location varchar(50),@OperatorID varchar(20);"];
         yield return [PdaFinishedGoodsSql.OutboundComplete,"DECLARE @Barcode nvarchar(50),@CustomerID varchar(20),@OperatorID varchar(20),@ShippingDeliveryID int;"];
-        yield return [BackflushRepository.ReadLineLotsSql,"DECLARE @Part varchar(20),@Ph nvarchar(50),@Loc varchar(50),@Line varchar(20);"];
+        yield return [BackflushRepository.ReadLineLotsSql,"DECLARE @Part varchar(20),@Ph nvarchar(50),@Loc varchar(50),@Line varchar(20),@Src varchar(50);"];
         var pp=Read("src/02_Data/AMES.Data/Repositories/PpRepository.cs");
         pp=pp[pp.IndexOf("public (int Inserted, int Updated) UpsertCustomerOrders",StringComparison.Ordinal)..];
         yield return [Regex.Match(pp,"const string updSql = \"\"\"(?<sql>[\\s\\S]*?)\"\"\";").Groups["sql"].Value,

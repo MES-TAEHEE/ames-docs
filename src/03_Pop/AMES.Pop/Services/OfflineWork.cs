@@ -170,6 +170,7 @@ internal sealed class WorkOp
     public string LotCode { get; set; } = "";
     public string ItemNo { get; set; } = "";
     public string? PalletNo { get; set; }
+    public string? SourcePallet { get; set; }       // Confirm(IMG·PNT) — 꺼내 쓰는 팔레트(12-02), 반영 때 자동 차감이 이 팔레트부터 뺀다
     public string? DefectCode { get; set; }
     public string? MoldId { get; set; }
     public string? CoreLotCode { get; set; }
@@ -713,17 +714,19 @@ internal static class OfflineWork
 
             int? qty = null;
             IReadOnlySet<string> siblings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string[]? inputs = null;
             if (item is not null)
             {
                 if (s is not null && s.ItemRules.TryGetValue(item, out var rule))
                 {
                     qty = rule.PalletQty;
-                    siblings = new HashSet<string>(rule.Siblings, StringComparer.OrdinalIgnoreCase);
+                    inputs = string.Equals(item, itemNo, StringComparison.OrdinalIgnoreCase) ? rule.Inputs : null;
+                    siblings = PalletStockRepository.Allowed(rule.Siblings, inputs);
                 }
                 else siblings = new HashSet<string>(new[] { item }, StringComparer.OrdinalIgnoreCase);
             }
             var outcome = PalletLoadRules.Check(state, item ?? string.Empty, qty, siblings);
-            return new PalletStockRepository.PalletStatus(no, state, item, qty, outcome);
+            return new PalletStockRepository.PalletStatus(no, state, item, qty, outcome, PalletStockRepository.LoadedInputs(state, inputs));
         }
     }
 
@@ -752,7 +755,7 @@ internal static class OfflineWork
     /// </summary>
     public static (InjConfirmOutcome Outcome, string ItemNo, int WoId, bool Unverified) Confirm(
         string lotCode, string lineId, string stationCode, string operatorId, string employeeNo, int sessionId,
-        string palletNo, string? selectedItemNo)
+        string palletNo, string? selectedItemNo, string? sourcePallet = null)
     {
         lock (Gate)
         {
@@ -799,7 +802,7 @@ internal static class OfflineWork
                 if (s.ItemRules.TryGetValue(itemNo, out var rule))
                 {
                     qty = rule.PalletQty;
-                    siblings = new HashSet<string>(rule.Siblings, StringComparer.OrdinalIgnoreCase);
+                    siblings = PalletStockRepository.Allowed(rule.Siblings, rule.Inputs);
                 }
                 var check = PalletLoadRules.Check(state, itemNo, qty, siblings);
                 if (check != PalletLoadOutcome.Ok) return (PalletOutcome(check), itemNo, 0, false);
@@ -814,7 +817,7 @@ internal static class OfflineWork
             {
                 Process = s.Process, Kind = "Confirm", At = DbClock.Now, LineId = lineId, StationCode = stationCode, OperatorId = operatorId,
                 EmployeeNo = employeeNo, SessionId = sessionId, LotCode = lotCode, ItemNo = itemNo, PalletNo = no,
-                LotDate = lotDate, PriorStatus = prior,
+                SourcePallet = PalletLoadRules.NormalizePalletNo(sourcePallet), LotDate = lotDate, PriorStatus = prior,
             });
             SaveOps(); SaveState(s);
             return (InjConfirmOutcome.Confirmed, itemNo, FindOpenWo(s, itemNo)?.WoId ?? 0, lot is null || s.UnverifiedPallets.Contains(no, StringComparer.OrdinalIgnoreCase));
@@ -1164,7 +1167,7 @@ internal static class OfflineWork
             case ("IMG", "Confirm"):
             {
                 var (outcome, _, _, _) = PopServices.ImgLots.ConfirmByLotCode(
-                    op.LotCode, op.LineId, op.OperatorId, session, op.EmployeeNo, op.PalletNo, op.At, out _);
+                    op.LotCode, op.LineId, op.OperatorId, session, op.EmployeeNo, op.PalletNo, op.At, out _, op.SourcePallet);
                 return outcome is ImgConfirmOutcome.Confirmed or ImgConfirmOutcome.AlreadyConfirmed ? null : outcome.ToString();
             }
 
@@ -1183,7 +1186,7 @@ internal static class OfflineWork
             case ("PNT", "Confirm"):
             {
                 var (outcome, _, _, _) = PopServices.PntLots.ConfirmByLotCode(
-                    op.LotCode, op.LineId, op.OperatorId, session, op.EmployeeNo, op.PalletNo, op.At, out _);
+                    op.LotCode, op.LineId, op.OperatorId, session, op.EmployeeNo, op.PalletNo, op.At, out _, op.SourcePallet);
                 return outcome is ImgConfirmOutcome.Confirmed or ImgConfirmOutcome.AlreadyConfirmed ? null : outcome.ToString();
             }
 

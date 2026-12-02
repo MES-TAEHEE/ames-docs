@@ -41,7 +41,7 @@ else
 
     @if (_mode == "flow")
     {
-        <link rel="stylesheet" href="@(Nav.BaseUri)js/wo-flow/wo-flow.css?v=20261203" />
+        <link rel="stylesheet" href="@(Nav.BaseUri)js/wo-flow/wo-flow.css?v=20261204" />
         <div id="@_flowId" class="ames-flow-host" style="flex:1 1 0;min-height:440px;width:100%;"></div>
         <div class="dim" style="font-size:.8em;margin-top:4px;">@(_live ? "● " : "")@string.Format(L["PP.WoDetail.Flow.Live"].Value, RefreshSec, _updatedAt.ToString("HH:mm:ss"))</div>
         @if (!string.IsNullOrEmpty(_flowError)) { <div style="color:var(--ames-tx-red-400);">@_flowError</div> }
@@ -181,7 +181,13 @@ else
                 <div class="ipk-row wod-erow">
                     <span class="dim">→</span><span></span>
                     <span><span class="pill info">@L["PP.WoDetail.Flow.Arrive"]</span></span>
-                    <span style="grid-column: span 2;">@string.Join(", ", dest)</span>
+                    <span style="grid-column: span 2;">
+                        @for (var di = 0; di < dest.Count; di++)
+                        {
+                            var dc = dest[di];
+                            @(di > 0 ? ", " : "")<b class="wod-cust" title="@(dc.Name ?? dc.Code)">@dc.Code</b>
+                        }
+                    </span>
                 </div>
             }
         </div>
@@ -219,7 +225,7 @@ else
         _flowPending = false;
         try
         {
-            _mod ??= await JS.InvokeAsync<IJSObjectReference>("import", $"{Nav.BaseUri}js/wo-flow/wo-flow.js?v=20261203");
+            _mod ??= await JS.InvokeAsync<IJSObjectReference>("import", $"{Nav.BaseUri}js/wo-flow/wo-flow.js?v=20261204");
             var graph = BuildGraph();
             await _mod.InvokeVoidAsync("render", _flowId, graph, new { fit = L["PP.WoDetail.Flow.Fit"].Value, running = L["PP.WoDetail.Flow.ShowRunning"].Value, hint = L["PP.WoDetail.Flow.Hint"].Value, fullscreen = L["PP.WoDetail.Flow.Fullscreen"].Value, exitFullscreen = L["PP.WoDetail.Flow.ExitFullscreen"].Value }, _self ??= DotNetObjectReference.Create(this));
             StartLive();
@@ -290,14 +296,28 @@ else
         L["PP.WoDetail.Flow.Group.Plan"].Value, L["PP.WoDetail.Flow.Group.Prod"].Value, L["PP.WoDetail.Flow.Group.Logi"].Value),
         OperatorTexts(), _lots, _stepTrace, _pallets, _stations, _palletEvents, _order?.CustomerName);
 
-    // 납품 고객 표시 — 출하된 고객, 없으면 수주 고객. 수주 고객이면 이름을 붙인다
-    List<string> DestCustomers()
+    // 납품 고객 표시 — 출하된 고객, 없으면 수주 고객. 고객 코드만 보이고 이름은 마우스 글(12-02).
+    // 이름은 수주 고객이면 수주의 이름, 아니면 고객 마스터(MD_Customer)에서 — 마스터는 처음 필요할 때 한 번 읽는다.
+    List<(string Code, string? Name)> DestCustomers()
     {
         var so = _order?.CustomerId ?? _trace?.CustomerId;
         var list = _palletEvents.Where(e => e.Kind == "SHIP").Select(e => e.CustomerId).Where(c => !string.IsNullOrEmpty(c))
             .Distinct(StringComparer.OrdinalIgnoreCase).Select(c => c!).ToList();
         if (list.Count == 0 && !string.IsNullOrEmpty(so)) list.Add(so);
-        return list.Select(c => string.Equals(c, so, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(_order?.CustomerName) ? $"{c} · {_order!.CustomerName}" : c).ToList();
+        return list.Select(c =>
+        {
+            if (string.Equals(c, so, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(_order?.CustomerName)) return (c, (string?)_order!.CustomerName);
+            var m = CustomerMaster().FirstOrDefault(x => string.Equals(x.CustomerID, c, StringComparison.OrdinalIgnoreCase) || string.Equals(x.CustomerCode, c, StringComparison.OrdinalIgnoreCase));
+            return (m?.CustomerCode ?? c, m is null ? null : AMES.Data.Repositories.MasterDataRepository.LocalName(m.CustomerName, m.CustomerNameEn));
+        }).ToList();
+    }
+
+    List<AMES.Data.Repositories.MasterDataRepository.CustomerRow>? _customers;
+    List<AMES.Data.Repositories.MasterDataRepository.CustomerRow> CustomerMaster()
+    {
+        if (_customers is not null) return _customers;
+        try { _customers = MD.ListCustomers(); } catch { _customers = new(); }   // 이름만 빠진다
+        return _customers;
     }
 
     static string EventClass(string kind) => kind switch
@@ -497,7 +517,7 @@ else
         => dialog.OpenAsync<WoDetailDialog>(woNumber, new Dictionary<string, object?> { ["WoNumber"] = woNumber },
                new DialogOptions
                {
-                   Width = "65vw", Height = "auto", Resizable = true, CloseDialogOnOverlayClick = true,
+                   Width = "52vw", Height = "auto", Resizable = true, CloseDialogOnOverlayClick = true,   // 처음 폭 65vw → 52vw(12-02, 1/5 줄임)
                    TitleContent = _ => b =>
                    {
                        b.OpenComponent<WoDetailTitle>(0);

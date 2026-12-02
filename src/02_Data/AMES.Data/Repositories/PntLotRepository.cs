@@ -354,13 +354,15 @@ public sealed class PntLotRepository
     /// <param name="backflush">같은 트랜잭션에서 돈 BOM 자동 차감 결과 — 확정되지 않으면 <see cref="BackflushResult.None"/>.</param>
     public (ImgConfirmOutcome Outcome, int ResultId, string ItemNo, int WoId) ConfirmByLotCode(
         string lotCode, string lineId,
-        string operatorId, int? sessionId, string employeeNo, string? palletNo, out BackflushResult backflush)
-        => ConfirmByLotCode(lotCode, lineId, operatorId, sessionId, employeeNo, palletNo, null, out backflush);
+        string operatorId, int? sessionId, string employeeNo, string? palletNo, out BackflushResult backflush, string? sourcePallet = null)
+        => ConfirmByLotCode(lotCode, lineId, operatorId, sessionId, employeeNo, palletNo, null, out backflush, sourcePallet);
 
     /// <param name="occurredAt">오프라인에서 일어난 판정 OK 를 복구 뒤 반영할 때 그 발생 시각 — 실적의 EntryAt·전기일·교대가 이 시각 기준이 된다. 비우면 서버 시각.</param>
+    /// <param name="sourcePallet">작업자가 스캔한 「꺼내 쓰는 팔레트」(12-02) — 자동 차감이 그 팔레트의 투입품을 먼저 뺀다(<see cref="BackflushRepository.Apply"/>).</param>
     public (ImgConfirmOutcome Outcome, int ResultId, string ItemNo, int WoId) ConfirmByLotCode(
         string lotCode, string lineId,
-        string operatorId, int? sessionId, string employeeNo, string? palletNo, DateTime? occurredAt, out BackflushResult backflush)
+        string operatorId, int? sessionId, string employeeNo, string? palletNo, DateTime? occurredAt, out BackflushResult backflush,
+        string? sourcePallet = null)
     {
         backflush = BackflushResult.None;
         using var conn = _factory.OpenConnection();
@@ -451,7 +453,7 @@ public sealed class PntLotRepository
 
             // BOM 자동 차감 — PNT 는 MATERIAL 자식 + 사출품(InjFlag) 자식(코어 스캔이 없어 여기서 코어를 소비한다). 실패해도 확정은 커밋된다(세이브포인트)
             backflush = BackflushRepository.Apply(conn, tx, lotId, lotCode, itemNo, lineId, operatorId, employeeNo,
-                                                  BackflushRules.IncludesInjection(ProcessCode));
+                                                  BackflushRules.IncludesInjection(ProcessCode), sourcePallet: sourcePallet);
 
             if (stepId is int step) WorkOrderRepository.BumpStepCompleted(conn, tx, step, 1m, operatorId);
 

@@ -163,6 +163,44 @@ public class PalletLoadDbTests
         finally { Cleanup(f!); }
     }
 
+    // 12-02 — 완제품의 투입품(BOM 자식)이 실린 팔레트는 「꺼내 쓰는 팔레트」로 알려 주고, 같은 팔레트를 다시 쓰도록 완제품을 실어도 혼적이 아니다.
+    // 투입품이 아닌 품번에는 종전대로 혼적
+    [SkippableFact]
+    public void Pallet_holding_the_items_inputs_is_a_source_and_can_take_the_finished_item()
+    {
+        var f = WriteFactory(); Skip.If(f is null, WriteSkip);
+        Seed(f!);
+        try
+        {
+            AmesDevDb.Exec(f!, """
+                INSERT dbo.MD_BomVersion (VersionID, RootItemNo, VersionNo, EffFrom, Status, CreatedBy) VALUES ('V-ZPLT-SRC', @F, 'V1', '2026-01-01', 'APPROVED', 'ZPLT');
+                INSERT dbo.MD_Bom (BOMID, ParentItemNo, CompItemNo, BOMLevel, QtyPer, UOM, ScrapPct, VersionID, ActiveFlag, CreatedBy)
+                VALUES ('B-ZPLT-SRC', @F, @A, 1, 1, 'EA', 0, 'V-ZPLT-SRC', 1, 'ZPLT');
+                INSERT dbo.WH_Inventory (LotNo, UnitType, ParentLotNo, PalletNo, PartNo, LocationNo, Qty, ReceivedAt) VALUES
+                  (@P, 'PALLET', NULL, NULL, NULL, NULL, 0, SYSDATETIME());
+                INSERT dbo.WH_Inventory (LotNo, UnitType, ParentLotNo, PalletNo, PartNo, LocationNo, Qty, ReceivedAt) VALUES
+                  (N'ZPLT-SRC-1', 'PART', @P, @P, @A, NULL, 1, SYSDATETIME()),
+                  (N'ZPLT-SRC-2', 'PART', @P, @P, @A, NULL, 1, SYSDATETIME());
+                """, ("@F", FgA), ("@A", CoreA), ("@P", Pallet1));
+            var pallets = new PalletStockRepository(f!);
+
+            var st = pallets.Inspect(Pallet1, FgA);
+            Assert.True(st.IsSource);
+            Assert.Equal([CoreA], st.InputParts);
+            Assert.Equal(2, st.InputCount);
+            Assert.Equal(PalletLoadOutcome.Ok, st.Outcome);                              // 남은 코어 위에 완제품을 실어도 된다
+
+            var other = pallets.Inspect(Pallet1, CoreB);
+            Assert.False(other.IsSource);
+            Assert.Equal(PalletLoadOutcome.Mixed, other.Outcome);                        // 투입품이 아닌 품번은 종전대로 혼적
+        }
+        finally
+        {
+            AmesDevDb.Exec(f!, "DELETE dbo.WH_Inventory WHERE LotNo LIKE N'ZPLT-SRC-%'; DELETE dbo.MD_Bom WHERE BOMID = 'B-ZPLT-SRC'; DELETE dbo.MD_BomVersion WHERE VersionID = 'V-ZPLT-SRC';");
+            Cleanup(f!);
+        }
+    }
+
     [SkippableFact]
     public void Siblings_from_the_same_mold_and_color_share_a_pallet_with_per_item_capacity()
     {

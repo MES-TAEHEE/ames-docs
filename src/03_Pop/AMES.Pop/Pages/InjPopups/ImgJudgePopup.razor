@@ -73,6 +73,8 @@
     [Parameter]                 public string         ProcessCode { get; set; } = "IMG";
     /// <summary>메인이 스캔해 둔 현재 팔레트 — OK 는 이 팔레트에 실린다. 없으면 OK 를 받지 않는다(2026-10-21).</summary>
     [Parameter]                 public string?        PalletNo { get; set; }
+    /// <summary>메인이 스캔해 둔 꺼내 쓰는 팔레트(12-02) — OK 의 자동 차감이 이 팔레트의 투입품부터 뺀다. 없으면 라인 재고·오래된 팔레트 순.</summary>
+    [Parameter]                 public string?        SourcePallet { get; set; }
     [Parameter]                 public EventCallback  OnClose { get; set; }
     /// <summary>판정 성공 — (양품 여부, 배너 문구, 품번). 메인이 배너·선택 품번을 갱신하고 팝업을 닫는다.</summary>
     [Parameter] public EventCallback<(bool Good, string Detail, string ItemNo)> OnDone { get; set; }
@@ -114,13 +116,13 @@
             try
             {
                 var (o, _, item, wo) = IsPnt
-                    ? PopServices.PntLots.ConfirmByLotCode(Lot.LotCode, s.LineId, s.OperatorId, s.SessionId, s.EmployeeNo, PalletNo, out var bf)
-                    : PopServices.ImgLots.ConfirmByLotCode(Lot.LotCode, s.LineId, s.OperatorId, s.SessionId, s.EmployeeNo, PalletNo, out bf);
+                    ? PopServices.PntLots.ConfirmByLotCode(Lot.LotCode, s.LineId, s.OperatorId, s.SessionId, s.EmployeeNo, PalletNo, out var bf, SourcePallet)
+                    : PopServices.ImgLots.ConfirmByLotCode(Lot.LotCode, s.LineId, s.OperatorId, s.SessionId, s.EmployeeNo, PalletNo, out bf, SourcePallet);
                 return (o, item, wo, bf, false);
             }
             catch (Exception ex) when (DbHealth.IsConnectionFailure(ex)) { /* 아래 로컬 경로로 */ }
         }
-        var r = OfflineWork.Confirm(Lot.LotCode, s.LineId, s.TerminalId, s.OperatorId, s.EmployeeNo, s.SessionId, PalletNo!, Lot.ItemNo);
+        var r = OfflineWork.Confirm(Lot.LotCode, s.LineId, s.TerminalId, s.OperatorId, s.EmployeeNo, s.SessionId, PalletNo!, Lot.ItemNo, SourcePallet);
         return (OfflineWork.ToImg(r.Outcome), r.ItemNo, r.WoId, BackflushResult.None, r.Unverified);
     }
 

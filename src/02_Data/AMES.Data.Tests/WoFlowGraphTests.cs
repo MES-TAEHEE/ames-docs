@@ -39,10 +39,11 @@ public class WoFlowGraphTests
         Assert.Equal(["plan", "plan", "plan", "prod", "prod"], g.Nodes.Select(n => n.Group));
         Assert.Equal(["plan", "prod"], g.Groups!.Select(x => x.Id));                // 팔레트가 없으면 물류 묶음 없음
         Assert.Contains("Slots 2 · 10 EA · 11-17~11-18", g.Nodes.Single(n => n.Id == "wo").Lines);   // 라인 슬롯은 작업지시 한 줄
-        // 묶음끼리 겹치지 않는다 — 생산은 계획 묶음(폭 330) 오른쪽, 위쪽을 수주와 맞춘다
+        // 묶음끼리 겹치지 않는다 — 생산은 계획 묶음(폭 330) 오른쪽, 가운데(Y = 노드 가운데)를 계획 노드와 맞춘다
         var wo = g.Nodes.Single(n => n.Id == "wo");
         Assert.True(g.Nodes.Single(n => n.Id == "step0").X >= wo.X + 330 + 100);
-        Assert.Equal(g.Nodes.Single(n => n.Id == "so").Y, g.Nodes.Single(n => n.Id == "step0").Y);
+        Assert.Equal(g.Nodes.Single(n => n.Id == "plan").Y, g.Nodes.Single(n => n.Id == "step0").Y);
+        Assert.True(g.Nodes.Single(n => n.Id == "so").Y < 0 && wo.Y > 0);          // 수주 위 · 작업지시 아래
     }
 
     [Fact]
@@ -151,10 +152,12 @@ public class WoFlowGraphTests
         Assert.Contains(g.Edges, e => e.Source == "pallet" && e.Target == "wh");
         Assert.Contains(g.Edges, e => e.Source == "wh" && e.Target == "ship");
         Assert.Contains(g.Edges, e => e.Source == "ship" && e.Target == "arrive");
-        // 물류 배치 — 창고 ↓ 출고 ↓ 납품 고객(같은 열, 아래→위 핸들)
+        // 물류 배치 — 팔레트 오른쪽 열에 창고 ↓ 출고 ↓ 납품 고객(아래→위 핸들), 출고는 팔레트와 가운데를 맞춘다
         var whN = g.Nodes.Single(n => n.Id == "wh"); var shipN = g.Nodes.Single(n => n.Id == "ship"); var arrN = g.Nodes.Single(n => n.Id == "arrive");
         Assert.Equal(whN.X, shipN.X);
         Assert.True(shipN.Y > whN.Y);
+        Assert.Equal(g.Nodes.Single(n => n.Id == "pallet").Y, shipN.Y);
+        Assert.True(shipN.X > g.Nodes.Single(n => n.Id == "pallet").X);
         Assert.Equal(whN.X, arrN.X);
         Assert.True(arrN.Y > shipN.Y);
         Assert.Equal(("b", "t"), (g.Edges.Single(e => e.Id == "ship-arrive").SourceHandle, g.Edges.Single(e => e.Id == "ship-arrive").TargetHandle));

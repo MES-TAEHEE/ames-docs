@@ -38,10 +38,16 @@ public sealed class PalletStockRepository
 
     /// <param name="ItemNo">판정 기준 품번(화면이 고른 품번) — 적입수량·칩 문구가 이 품번 기준. 없으면 null.</param>
     /// <param name="PalletQty">그 품번의 적입수량(MD_Item.PalletQty) — 품번을 안 넘겼거나 없으면 null.</param>
-    public sealed record PalletStatus(string PalletNo, PalletLoadRules.PalletState State, string? ItemNo, int? PalletQty, PalletLoadOutcome Outcome)
+    /// <param name="Inputs">이 팔레트에 실린 품번 중 ItemNo 의 투입품(BOM 직접 자식) — 있으면 「꺼내 쓰는 팔레트」(12-02, IMG·PNT 가 INJ 팔레트에서 꺼내 쓴다).</param>
+    public sealed record PalletStatus(string PalletNo, PalletLoadRules.PalletState State, string? ItemNo, int? PalletQty, PalletLoadOutcome Outcome,
+                                      IReadOnlyList<string>? Inputs = null)
     {
         public bool IsFull => PalletLoadRules.IsFull(ItemNo is null ? State.TotalCount : State.CountOf(ItemNo), PalletQty);
         public string CapacityText => PalletLoadRules.CapacityText(State, ItemNo ?? string.Empty, PalletQty);
+        public IReadOnlyList<string> InputParts => Inputs ?? Array.Empty<string>();
+        public bool IsSource => InputParts.Count > 0;
+        /// <summary>남은 투입품 수(꺼내 쓰는 팔레트 칩).</summary>
+        public int InputCount => InputParts.Sum(State.CountOf);
     }
 
     /// <summary>화면 칩·팔레트 스캔용 조회(잠금 없음). itemNo 가 있으면 그 품번 기준 적재 가능 여부까지 낸다.</summary>
@@ -60,15 +66,16 @@ public sealed class PalletStockRepository
             return new PalletStatus(no, state, first, q0, o0);
         }
         var qty = ReadPalletQty(conn, null, itemNo);
-        var outcome = PalletLoadRules.Check(state, itemNo, qty, ReadSiblings(conn, null, itemNo));
-        return new PalletStatus(no, state, itemNo, qty, outcome);
+        var inputs = ReadInputs(conn, null, itemNo);
+        var outcome = PalletLoadRules.Check(state, itemNo, qty, Allowed(ReadSiblings(conn, null, itemNo), inputs));
+        return new PalletStatus(no, state, itemNo, qty, outcome, LoadedInputs(state, inputs));
     }
 
     /// <summary>오프라인 사본용 팔레트 한 줄 — 사용 중이고 출고되지 않은 팔레트와 품번별 실린 수.</summary>
     public sealed record OfflinePalletRow(string PalletNo, bool Active, bool Shipped, Dictionary<string, int> Loaded);
 
-    /// <summary>오프라인 사본용 품번 규칙 — 적입수량과 함께 실릴 수 있는 형제 품번(자기 자신 포함).</summary>
-    public sealed record OfflineItemRule(int? PalletQty, string[] Siblings);
+    /// <summary>오프라인 사본용 품번 규칙 — 적입수량과 함께 실릴 수 있는 형제 품번(자기 자신 포함), 투입품(BOM 직접 자식, 12-02).</summary>
+    public sealed record OfflineItemRule(int? PalletQty, string[] Siblings, string[]? Inputs = null);
 
     /// <summary>
     /// 오프라인 사본용: 사용 중(ActiveFlag 1)이고 출고되지 않은(ShippedFlag 0) 팔레트 전부와 품번별 실린 수.
@@ -114,7 +121,7 @@ public sealed class PalletStockRepository
         var map = new Dictionary<string, OfflineItemRule>(StringComparer.OrdinalIgnoreCase);
         using var conn = _factory.OpenConnection();
         foreach (var item in itemNos.Where(i => !string.IsNullOrEmpty(i)).Distinct(StringComparer.OrdinalIgnoreCase))
-            map[item] = new OfflineItemRule(ReadPalletQty(conn, null, item), ReadSiblings(conn, null, item).ToArray());
+            map[item] = new OfflineItemRule(ReadPalletQty(conn, null, item), ReadSiblings(conn, null, item).ToArray(), ReadInputs(conn, null, item).ToArray());
         return map;
     }
 
@@ -127,7 +134,8 @@ public sealed class PalletStockRepository
     {
         var no = PalletLoadRules.NormalizePalletNo(palletNo) ?? string.Empty;
         var state   = ReadState(conn, tx, no);
-        var outcome = PalletLoadRules.Check(state, itemNo, ReadPalletQty(conn, tx, itemNo), ReadSiblings(conn, tx, itemNo));
+        var outcome = PalletLoadRules.Check(state, itemNo, ReadPalletQty(conn, tx, itemNo),
+                                            Allowed(ReadSiblings(conn, tx, itemNo), ReadInputs(conn, tx, itemNo)));
         if (outcome != PalletLoadOutcome.Ok) return outcome;
 
         using (var cmd = new SqlCommand("""
@@ -362,6 +370,29 @@ public sealed class PalletStockRepository
         while (r.Read()) set.Add((string)r["ItemNo"]);
         return set;
     }
+
+    /// <summary>
+    /// itemNo 의 투입품 — 자동 차감이 쓰는 유효 BOM(SP_POP_BACKFLUSH_ReadBomRows)의 사용 중인 직접 자식(12-02).
+    /// IMG·PNT 가 INJ 팔레트를 그대로 다시 쓰면 남은 코어 위에 완제품을 싣게 되므로, 투입품은 혼적으로 보지 않는다.
+    /// </summary>
+    static IReadOnlySet<string> ReadInputs(SqlConnection conn, SqlTransaction? tx, string itemNo)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using var cmd = new SqlCommand("dbo.SP_POP_BACKFLUSH_ReadBomRows", conn, tx) { CommandType = System.Data.CommandType.StoredProcedure };
+        ColumnParams.AddFilter(cmd, "@Item", "MD_Bom.ParentItemNo", itemNo);
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+            if (Convert.ToBoolean(r["Active"]) && r["CompItemNo"] is string c && !string.Equals(c, itemNo, StringComparison.OrdinalIgnoreCase)) set.Add(c);
+        return set;
+    }
+
+    /// <summary>함께 실릴 수 있는 품번 = 형제 + 투입품.</summary>
+    public static IReadOnlySet<string> Allowed(IEnumerable<string> siblings, IEnumerable<string>? inputs)
+        => new HashSet<string>(siblings.Concat(inputs ?? []), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>팔레트에 실제로 실린(수량 &gt; 0) 투입품 품번 — 품번순.</summary>
+    public static IReadOnlyList<string> LoadedInputs(PalletLoadRules.PalletState state, IEnumerable<string>? inputs)
+        => (inputs ?? []).Where(i => state.CountOf(i) > 0).OrderBy(i => i, StringComparer.OrdinalIgnoreCase).ToList();
 
     static void WriteTxn(SqlConnection conn, SqlTransaction tx, string type, string sourceType, int sourceId, string lotNo,
                          string partNo, decimal before, decimal change, decimal after, string note, string operatorId, string createdBy,

@@ -41,7 +41,10 @@ public static class WoFlowGraph
     // 12-01 묶음 배치 — 계획 묶음은 x 0 에 세로(RowV 간격), 생산·물류는 작업지시와 같은 줄(y 2·RowV)에 가로.
     // 노드 폭은 화면 NODE_W(공정 380, 나머지 330). 묶음 사이는 GroupGap 만큼 띄워 상자가 겹치지 않게.
     // 12-01 2차: 세 묶음의 위쪽을 맞춘다(모두 y 0 부터). 물류는 팔레트 | 창고 ↓ 출고 ↓ 납품 고객(한 열, 3차).
-    const int RowV = 170, StepW = 380, StepDX = 440, LogiDX = 400, GroupGap = 120, ShipY = 330, ArriveY = 560;
+    // 12-01 4차: Y 는 노드 「가운데」 — 화면(wo-flow.jsx)이 처음 그릴 때 실제 높이의 절반만큼 올려 가운데를 맞춘다.
+    // 세 묶음의 가운데를 y 0 한 줄에: 계획 묶음은 계획 노드(수주 위·작업지시 아래), 생산은 공정 단계, 물류는 팔레트와 출고
+    // (팔레트 오른쪽 열에 창고 위 · 출고 가운데 · 납품 고객 아래).
+    const int PlanDY = 190, StepW = 380, StepDX = 440, LogiDX = 400, GroupGap = 120, WhDY = 270, ArriveDY = 210;
     const int StepX0 = 330 + GroupGap;
     public const string GPlan = "plan", GProd = "prod", GLogi = "logi";
 
@@ -61,7 +64,7 @@ public static class WoFlowGraph
         var soText = t?.SoNumber is null ? "—" : t.SoNumber + (t.SoLineNo is int ln ? "-" + ln : "");
         nodes.Add(new Node("so", "so", x.So, soText,
             [$"{t?.CustomerId ?? "—"} · {(t?.SoQty is decimal q ? q.ToString("#,0") + " EA" : "—")}", t?.SoDue is DateTime d ? d.ToString("yyyy-MM-dd") : "—"],
-            null, null, null, 0, 0, Group: GPlan));
+            null, null, null, 0, -PlanDY, Group: GPlan));
 
         nodes.Add(PlanNode(wo, t, x));
         edges.Add(new Edge("so-plan", "so", "plan", false, null, "b", "t"));
@@ -71,7 +74,7 @@ public static class WoFlowGraph
         if (t is { SlotCount: > 0 })
             woLines.Add($"{x.Slots} {t.SlotCount} · {t.SlotQty:#,0} EA" +
                         (t.SlotFrom is DateTime a ? " · " + a.ToString("MM-dd") + (t.SlotTo is DateTime b && b != a ? "~" + b.ToString("MM-dd") : "") : ""));
-        nodes.Add(new Node("wo", "wo", x.Wo, wo.WoNumber, woLines, woStatus, null, null, 0, 2 * RowV, Label(woStatus, x), Pct(wo.CompletedQty, wo.OrderQty), Group: GPlan));
+        nodes.Add(new Node("wo", "wo", x.Wo, wo.WoNumber, woLines, woStatus, null, null, 0, PlanDY, Label(woStatus, x), Pct(wo.CompletedQty, wo.OrderQty), Group: GPlan));
         edges.Add(new Edge("plan-wo", "plan", "wo", false, null, "b", "t"));
 
         // ── 생산 묶음 — 공정 단계가 작업지시 오른쪽으로 한 줄. 단계마다 그 라인의 슬롯·실적·LOT 을 함께(전에는 슬롯·실적 노드에 모여 있었다) ──
@@ -173,7 +176,7 @@ public static class WoFlowGraph
         var whTitle = inStock.Count > 0
             ? string.Join(", ", inStock.Select(p => p.LocationNo ?? x.PalletUnplaced).Distinct().Take(3)) + (inStock.Select(p => p.LocationNo).Distinct().Count() > 3 ? " …" : "")
             : $"{whEvents.Count} {x.MoveCount}";
-        nodes.Add(new Node("wh", "wh", x.Warehouse, whTitle, whLines.Count > 0 ? whLines : ["—"], whStatus, null, null, x0 + LogiDX, 0,
+        nodes.Add(new Node("wh", "wh", x.Warehouse, whTitle, whLines.Count > 0 ? whLines : ["—"], whStatus, null, null, x0 + LogiDX, -WhDY,
             whStatus is null ? null : Label(whStatus, x), Group: GLogi));
         edges.Add(new Edge("pallet-wh", "pallet", "wh", whStatus == "cur", null));
 
@@ -182,7 +185,7 @@ public static class WoFlowGraph
             $"{e.At:MM-dd HH:mm} · {P(e.PalletNo)}{(e.DeliveryNo is { } dn ? " · " + dn : "")}{(e.CustomerId is { } c ? " · " + c : "")}{(e.TrailerNo is { Length: > 0 } tr ? " · " + tr : "")}").ToList();
         var shipStatus = shippedPallets == 0 ? "todo" : shippedPallets >= allPallets ? "done" : "cur";
         var shipTitle = shippedPallets == 0 ? x.NotShipped : allPallets > 0 ? $"{shippedPallets} / {allPallets} {x.PalletUnit}".TrimEnd() : $"{shipEvents.Count}";
-        nodes.Add(new Node("ship", "ship", x.Ship, shipTitle, shipLines.Count > 0 ? shipLines : ["—"], shipStatus, null, null, x0 + LogiDX, ShipY,
+        nodes.Add(new Node("ship", "ship", x.Ship, shipTitle, shipLines.Count > 0 ? shipLines : ["—"], shipStatus, null, null, x0 + LogiDX, 0,
             shipStatus == "todo" ? x.NotShipped : shipStatus == "done" ? x.PalletShipped : Label(shipStatus, x), Group: GLogi));
         edges.Add(new Edge("wh-ship", "wh", "ship", false, null, "b", "t"));   // 창고 아래 → 출고 위
 
@@ -190,7 +193,7 @@ public static class WoFlowGraph
         var cust = shipEvents.Select(e => e.CustomerId).Where(c => !string.IsNullOrEmpty(c)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (cust.Count == 0 && !string.IsNullOrEmpty(soCustomer)) cust.Add(soCustomer);
         var custLines = cust.Select(c => string.Equals(c, soCustomer, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(customerName) ? $"{c} · {customerName}" : c!).ToList();
-        nodes.Add(new Node("arrive", "arrive", x.Arrive, cust.Count > 0 ? string.Join(", ", cust) : "—", custLines.Count > 0 ? custLines : ["—"], null, null, null, x0 + LogiDX, ArriveY, Group: GLogi));
+        nodes.Add(new Node("arrive", "arrive", x.Arrive, cust.Count > 0 ? string.Join(", ", cust) : "—", custLines.Count > 0 ? custLines : ["—"], null, null, null, x0 + LogiDX, ArriveDY, Group: GLogi));
         edges.Add(new Edge("ship-arrive", "ship", "arrive", false, null, "b", "t"));   // 출고 아래 → 납품 고객 위
     }
 
@@ -198,8 +201,8 @@ public static class WoFlowGraph
     {
         if (wo.SourceType == "APS" && int.TryParse(wo.SourceRef, out var run))
             return new Node("plan", "plan", x.Plan, $"APS {x.Run} #{run}", [t?.ApsStatus ?? "—", t?.ApsAt is DateTime d ? d.ToString("yyyy-MM-dd HH:mm") : "—"],
-                null, $"/pp/aps-plan?run={run}", x.OpenLink, 0, RowV, Group: GPlan);
+                null, $"/pp/aps-plan?run={run}", x.OpenLink, 0, 0, Group: GPlan);
         var name = wo.SourceType switch { "PLAN003" => x.SourcePlan003, "MANUAL" => x.SourceManual, _ => x.SourceNone };
-        return new Node("plan", "plan", x.Plan, name, [wo.SourceRef ?? "—"], null, null, null, 0, RowV, Group: GPlan);
+        return new Node("plan", "plan", x.Plan, name, [wo.SourceRef ?? "—"], null, null, null, 0, 0, Group: GPlan);
     }
 }

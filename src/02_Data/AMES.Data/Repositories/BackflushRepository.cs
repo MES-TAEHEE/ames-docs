@@ -29,12 +29,14 @@ public static class BackflushRepository
     /// <param name="includeInjection">true(PNT·IMG)면 MATERIAL 자식에 더해 사출품(InjFlag 1) 자식도 뺀다 — <see cref="BackflushRules.IncludesInjection"/>.
     /// LOT 이 코어 LOT 에 이어져 있으면(tbl_Lot.ParentLotID — IMG 코어 스캔) 그 코어 품번은 빼지 않는다(ConsumeCore 가 이미 지웠다).</param>
     /// <param name="noteSuffix">거래 메모 뒤에 붙인다 — 폐기 차감은 <c>SCRAP {원인}</c>(10-28).</param>
+    /// <param name="sourcePallet">IMG·PNT 가 스캔한 「꺼내 쓰는 팔레트」(12-02) — 있으면 그 팔레트의 제품을 라인 재고보다 먼저 뺀다(실제로 꺼낸 곳).
+    /// 그 팔레트에 없거나 모자라면 라인 재고 → 다른 생산 팔레트(오래된 순)로 이어진다.</param>
     public static BackflushResult Apply(SqlConnection conn, SqlTransaction tx, int lotId, string lotCode, string itemNo,
                                         string lineId, string operatorId, string employeeNo, bool includeInjection = false,
-                                        string? noteSuffix = null)
+                                        string? noteSuffix = null, string? sourcePallet = null)
     {
         tx.Save(Savepoint);
-        try { return ApplyCore(conn, tx, lotId, lotCode, itemNo, lineId, operatorId, employeeNo, includeInjection, noteSuffix); }
+        try { return ApplyCore(conn, tx, lotId, lotCode, itemNo, lineId, operatorId, employeeNo, includeInjection, noteSuffix, sourcePallet); }
         catch (Exception ex)
         {
             // 교착 희생(1205)·심각도 20 이상이면 서버가 트랜잭션 전체를 이미 되돌려 세이브포인트 롤백이 또 던진다 —
@@ -55,7 +57,8 @@ public static class BackflushRepository
     }
 
     static BackflushResult ApplyCore(SqlConnection conn, SqlTransaction tx, int lotId, string lotCode, string itemNo,
-                                     string lineId, string operatorId, string employeeNo, bool includeInjection, string? noteSuffix)
+                                     string lineId, string operatorId, string employeeNo, bool includeInjection, string? noteSuffix,
+                                     string? sourcePallet)
     {
         if (AlreadyApplied(conn, tx, lotId)) return BackflushResult.None;
 
@@ -71,7 +74,7 @@ public static class BackflushRepository
         foreach (var req in requirements)
         {
             var ph    = BackflushRules.PlaceholderLotNo(prefix, req.PartNo);
-            var fifo  = ReadLineLots(conn, tx, lineId, prefix, req.PartNo, ph, out var pallets);
+            var fifo  = ReadLineLots(conn, tx, lineId, prefix, req.PartNo, ph, sourcePallet, out var pallets);
             // 팔레트 재고는 위치가 없다 — 거래 위치도 비우고(ConsumeCore 와 같음) 메모에 팔레트를 남긴다
             var locations=fifo.ToDictionary(x=>x.LotNo,x=>pallets.ContainsKey(x.LotNo) ? null : x.LocationNo??prefix,StringComparer.OrdinalIgnoreCase);
             string From(string lot) => pallets.TryGetValue(lot, out var plt) ? $" ← {plt}" : "";
@@ -139,6 +142,7 @@ public static class BackflushRepository
     /// <summary>
     /// 라인 상세/기존 위치의 양수 LOT을 FIFO로 읽고, 그 뒤에 아직 입고되지 않은 생산 팔레트 재고(위치 없음, 부모 = MD_Pallet 팔레트)를 FIFO로 붙인다(12-02).
     /// 컨테이너 합계·자리표시는 뺀다. Pallet 열 = 팔레트 재고면 그 팔레트 번호(라인 재고는 NULL).
+    /// @Src = 꺼내 쓰는 팔레트(12-02, 없으면 NULL) — 그 팔레트의 재고를 맨 앞에 둔다.
     /// </summary>
     internal const string ReadLineLotsSql = """
         SELECT W.LotNo,W.Qty,W.LocationNo,CASE WHEN W.LocationNo IS NULL THEN W.ParentLotNo END AS Pallet
@@ -149,17 +153,19 @@ public static class BackflushRepository
             OR (W.LocationNo IS NULL AND EXISTS(SELECT 1 FROM dbo.MD_Pallet P
               WHERE P.PalletNo=W.ParentLotNo AND P.ShippedFlag=0)))
           AND NOT EXISTS(SELECT 1 FROM dbo.WH_Inventory C WHERE C.ParentLotNo=W.LotNo)
-        ORDER BY CASE WHEN W.LocationNo IS NULL THEN 1 ELSE 0 END,W.ReceivedAt,W.CreatedAt,W.LotNo;
+        ORDER BY CASE WHEN W.LocationNo IS NULL AND W.ParentLotNo=@Src THEN 0 WHEN W.LocationNo IS NULL THEN 2 ELSE 1 END,
+                 W.ReceivedAt,W.CreatedAt,W.LotNo;
         """;
 
     static List<BackflushLot> ReadLineLots(SqlConnection conn, SqlTransaction tx, string lineId, string prefix, string partNo, string placeholder,
-                                           out Dictionary<string, string> pallets)
+                                           string? sourcePallet, out Dictionary<string, string> pallets)
     {
         using var cmd = new SqlCommand(ReadLineLotsSql, conn, tx);
         ColumnParams.AddFilter(cmd, "@Line", "MD_Line.LineID", lineId);
         ColumnParams.AddFilter(cmd, "@Loc",  "WH_Inventory.LocationNo", prefix);
         ColumnParams.AddFilter(cmd, "@Part", "WH_Inventory.PartNo",     partNo);
         ColumnParams.AddFilter(cmd, "@Ph",   "WH_Inventory.LotNo",      placeholder);
+        ColumnParams.AddFilter(cmd, "@Src",  "WH_Inventory.ParentLotNo", PalletLoadRules.NormalizePalletNo(sourcePallet));
         using var rdr = cmd.ExecuteReader();
         var list = new List<BackflushLot>();
         pallets = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

@@ -145,6 +145,10 @@
                     </div>
                     <div class="injm-chips">
                         <span class="injm-chip">@T("Pallet") <b class="@PalletChip.Of(_pallet).Css mono">@PalletChip.Of(_pallet).Text</b></span>
+                        @if (_source is not null)
+                        {
+                            <span class="injm-chip">@T("PalletSource") <b class="ok mono">@_source.PalletNo · @_source.InputCount</b></span>
+                        }
                         <span class="injm-chip">@T("TodayGood") <b class="ok">@_todayGood</b></span>
                         <span class="injm-chip">@T("Defect") <b class="@_defClass">@_todayDef · @_defectPct</b></span>
                         <span class="injm-chip">@T("Unconfirmed") <b class="@(_rawCount > 0 ? "warn" : "ok")">@_rawCount</b></span>
@@ -205,7 +209,7 @@
 @switch (_popup)
 {
     case Popup.Judge when _judgeLot is not null:
-        <ImgJudgePopup @key="_judgeLot.LotId" Session="Session" Lot="_judgeLot" ProcessCode="PNT" PalletNo="@_pallet?.PalletNo" OnClose="ClosePopup" OnDone="OnJudged" />
+        <ImgJudgePopup @key="_judgeLot.LotId" Session="Session" Lot="_judgeLot" ProcessCode="PNT" PalletNo="@_pallet?.PalletNo" SourcePallet="@_source?.PalletNo" OnClose="ClosePopup" OnDone="OnJudged" />
         break;
     case Popup.Defect:
         <DefectPopup Session="Session" ProcessCode="PNT" SelectedItemNo="@_selItemNo" OnClose="ClosePopup" OnChanged="RefreshNowAsync" />
@@ -586,11 +590,32 @@
     /// <summary>현재 팔레트 — OK 완제품이 실릴 곳. 화면 메모리뿐이라 재로그인하면 다시 스캔한다(2026-10-21 사용자 결정).</summary>
     private PalletStockRepository.PalletStatus? _pallet;
 
+    /// <summary>
+    /// 꺼내 쓰는 팔레트(12-02) — 이 품번의 투입품(INJ 코어 등)이 실린 팔레트를 스캔하면 여기에 둔다. 판정 OK 의 자동 차감이 이 팔레트부터 뺀다.
+    /// 화면 메모리뿐(현재 팔레트와 같음).
+    /// </summary>
+    private PalletStockRepository.PalletStatus? _source;
+
     private void SetPallet(string code)
     {
         try
         {
             var st = OnlineOr(() => PopServices.Pallets.Inspect(code, _selItemNo), () => OfflineWork.Inspect(code, _selItemNo));
+            // 투입품이 실린 팔레트 = 꺼내 쓰는 팔레트. 실을 팔레트가 없거나(가득 참 포함) 같은 팔레트를 두 번 찍으면 그 팔레트에 그대로 싣는다
+            // — INJ 팔레트를 비워 가며 IMG·PNT 완제품을 같은 팔레트에 쌓는 경우(12-02). 새 팔레트에 실으려면 그 팔레트를 찍으면 된다.
+            if (st.IsSource)
+            {
+                var again = string.Equals(_source?.PalletNo, st.PalletNo, StringComparison.OrdinalIgnoreCase);
+                _source = st;
+                var alsoLoad = st.Outcome == PalletLoadOutcome.Ok
+                               && (_pallet is null || _pallet.IsFull || again
+                                   || string.Equals(_pallet.PalletNo, st.PalletNo, StringComparison.OrdinalIgnoreCase));
+                if (alsoLoad) _pallet = st;
+                SetBanner(true, $"{T("PalletSourceSet")}: {st.PalletNo} ({string.Join(", ", st.InputParts)} {st.InputCount})"
+                                + (alsoLoad ? $" · {T("PalletSourceAlsoLoad")}" : $" · {T("PalletLoadOn")}: {_pallet?.PalletNo}"));
+                return;
+            }
+            if (string.Equals(_source?.PalletNo, st.PalletNo, StringComparison.OrdinalIgnoreCase)) _source = null;   // 다 비운 팔레트 — 이제 실을 팔레트
             var ok = PalletChip.Accepts(st.Outcome);
             if (ok) _pallet = st;
             var key = PalletChip.NoticeKey(st.Outcome);
@@ -606,6 +631,20 @@
         if (_pallet is null) return;
         var no = _pallet.PalletNo;
         try { _pallet = OnlineOr(() => PopServices.Pallets.Inspect(no, itemNo ?? _selItemNo), () => OfflineWork.Inspect(no, itemNo ?? _selItemNo)); } catch { }
+        RefreshSource(itemNo);
+    }
+
+    // 꺼내 쓰는 팔레트의 남은 투입품 수 — 다 비우면 칩을 지운다(오프라인 사본은 차감을 모르므로 그대로 보인다)
+    private void RefreshSource(string? itemNo)
+    {
+        if (_source is null) return;
+        var no = _source.PalletNo;
+        try
+        {
+            _source = OnlineOr(() => PopServices.Pallets.Inspect(no, itemNo ?? _selItemNo), () => OfflineWork.Inspect(no, itemNo ?? _selItemNo));
+            if (!_source.IsSource && !PopDb.IsOffline) _source = null;
+        }
+        catch { }
     }
 
     // 스캔 한 칸이 두 가지를 받는다 — 팔레트 바코드(EOS-PLT-)면 현재 팔레트, PNT 완제품 라벨이면 판정 팝업. 코어 스캔은 없다:

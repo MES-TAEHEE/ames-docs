@@ -6013,8 +6013,9 @@ input[data-ames-x] {
 .wod-prow { grid-template-columns: 60px minmax(0, 1.6fr) 80px 60px minmax(0, 1fr) minmax(0, 1.3fr); }
 /* WO 팝업 팔레트 이력 — 시각·팔레트·구분·위치(이전 → 이후)·수량·비고·담당 */
 /* 팔레트 이력(12-01 3차) — 구분 칸을 넓혀 「적재·입고 · INJ」 를 한 줄로, 칸을 내용 폭으로 좁혀 옆으로 퍼지지 않게(표 폭 상한) */
-.wod-erow { grid-template-columns: 118px 92px 132px minmax(120px, 1fr) 96px; column-gap: 10px; }
-.wod-erow .pill { white-space: nowrap; }
+.wod-erow { grid-template-columns: 118px 150px 132px minmax(120px, 1fr) 96px; column-gap: 10px; }
+.wod-erow .pill, .wod-erow > span:nth-child(2), .wod-pchip .code { white-space: nowrap; }   /* 팔레트 번호는 한 줄(12-02) */
+.wod-cust { cursor: help; }   /* 납품 고객 코드 — 마우스를 올리면 이름(12-02) */
 .wod-tree:has(.wod-erow) { max-width: 760px; }
 /* WO 팝업 간략화(12-01) — 머리 한 줄, 요약(진척 + 핵심 5칸), 수주·금형·계획 한 줄 요약(details 로 펼침), 팔레트 칩 */
 .wod-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
@@ -6159,7 +6160,10 @@ html[data-theme="light"] { --woh-c1: 37, 99, 235; --woh-c2: 5, 150, 105; --woh-c
 .ames-flow-body { box-sizing: border-box; height: 100%; overflow: auto; padding: 14px 18px; border-radius: 6px; scrollbar-width: thin; }
 /* 흐름 묶음 상자(12-01) — 계획·생산·물류. wo-flow.jsx Lanes 가 노드 실제 크기를 감싸 그린다(노드 뒤, 마우스 통과) */
 .ames-flow-lane { position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; box-sizing: border-box; border: 1.5px dashed color-mix(in srgb, var(--lane) 55%, transparent); border-radius: 14px; background: color-mix(in srgb, var(--lane) 6%, transparent); }
+.ames-flow-lane-head { position: absolute; left: 0; right: 0; top: 0; height: 26px; pointer-events: auto; cursor: move; border-radius: 14px 14px 0 0; }
+.ames-flow-lane-head:hover { background: color-mix(in srgb, var(--lane) 14%, transparent); }
 .ames-flow-lane-label { position: absolute; left: 14px; top: 5px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--lane); }
+.ames-flow-lane-label::after { content: " ⠿"; opacity: .5; }
 .react-flow__node.selected > .ames-flow-node { box-shadow: 0 0 0 3px color-mix(in srgb, var(--flow-accent, #60a5fa) 45%, transparent); }
 .react-flow__resize-control.line.ames-flow-rline { border-color: transparent; border-width: 8px; background: transparent; z-index: 20; }
 .react-flow__resize-control.line.ames-flow-rline:hover { border-color: color-mix(in srgb, #60a5fa 40%, transparent); }

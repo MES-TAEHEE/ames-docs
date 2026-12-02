@@ -124,6 +124,38 @@ public class BackflushRepositoryTests
         finally { tx.Rollback(); }
     }
 
+    // 12-02 — 작업자가 스캔한 「꺼내 쓰는 팔레트」가 있으면 그 팔레트를 라인 재고·더 오래된 팔레트보다 먼저 뺀다
+    [SkippableFact]
+    public void Apply_takes_from_the_scanned_source_pallet_first()
+    {
+        var f = WriteFactory(); Skip.If(f is null, WriteSkip);
+        using var c = f!.OpenConnection(); using var tx = c.BeginTransaction();
+        try
+        {
+            SeedBom(c, tx, 2m);
+            SeedLineLot(c, tx, "BF-T-L1", 1m, "2026-10-01");
+            Exec(c, tx, $"""
+                INSERT dbo.MD_Pallet (PalletNo, PalletUse, CreatedBy) VALUES ('BF-T-OLD', 'PROD', 'BF-TEST'), ('BF-T-SRC', 'PROD', 'BF-TEST');
+                INSERT dbo.WH_Inventory (LotNo, UnitType, ParentLotNo, PalletNo, PartNo, LocationNo, Qty, ReceivedAt, CreatedAt, UpdatedAt) VALUES
+                  (N'BF-T-OLD', 'PALLET', NULL, NULL, '{Resin}', NULL, 0, '2026-09-01', '2026-09-01', '2026-09-01'),
+                  (N'BF-T-SRC', 'PALLET', NULL, NULL, '{Resin}', NULL, 0, '2026-10-09', '2026-10-09', '2026-10-09');
+                INSERT dbo.WH_Inventory (LotNo, UnitType, ParentLotNo, PalletNo, PartNo, LocationNo, Qty, ReceivedAt, CreatedAt, UpdatedAt) VALUES
+                  (N'BF-T-O1', 'PART', N'BF-T-OLD', N'BF-T-OLD', '{Resin}', NULL, 1, '2026-09-01', '2026-09-01', '2026-09-01'),
+                  (N'BF-T-S1', 'PART', N'BF-T-SRC', N'BF-T-SRC', '{Resin}', NULL, 1, '2026-10-09', '2026-10-09', '2026-10-09'),
+                  (N'BF-T-S2', 'PART', N'BF-T-SRC', N'BF-T-SRC', '{Resin}', NULL, 1, '2026-10-10', '2026-10-10', '2026-10-10');
+                """);
+
+            var r = BackflushRepository.Apply(c, tx, LotId, "BFTESTLOT", Parent, Line, "E-BFT", "E-BFT", sourcePallet: "bf-t-src");
+
+            Assert.Null(r.Error); Assert.Empty(r.Shortages);
+            Assert.Equal(-9999m, LotQty(c, tx, "BF-T-S1"));   // 꺼내 쓰는 팔레트 두 개 먼저
+            Assert.Equal(-9999m, LotQty(c, tx, "BF-T-S2"));
+            Assert.Equal(1m,     LotQty(c, tx, "BF-T-L1"));   // 라인 재고·더 오래된 팔레트는 그대로
+            Assert.Equal(1m,     LotQty(c, tx, "BF-T-O1"));
+        }
+        finally { tx.Rollback(); }
+    }
+
     [SkippableFact]
     public void Apply_without_line_stock_creates_negative_placeholder_and_reports_shortage()
     {

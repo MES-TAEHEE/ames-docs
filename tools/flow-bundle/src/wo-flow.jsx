@@ -1,7 +1,9 @@
 // AMES.Web 의 작업지시 팝업 「흐름」 보기 — React Flow(https://reactflow.dev, MIT)로 세 묶음을 그린다(12-01 정리):
 //   계획(수주 ↓ 계획 ↓ WO) → 생산(공정 단계, 단계마다 슬롯·실적·LOT 칩) → 물류(팔레트 → 창고 → 출고 → 고객).
-//   묶음 상자는 노드가 아니라 Lanes(ViewportPortal)가 같은 group 노드들의 처음 자리(data.ox·oy)와 실제 크기(measured)를 감싸 그린다.
-//   노드는 묶이지 않는다 — 끌어 옮겨도 상자는 처음 배치 자리에 그대로(12-01 2차 사용자 요청), 노드 크기를 바꾸면 그만큼만 상자가 맞춘다.
+//   묶음 상자는 노드가 아니라 Lanes(ViewportPortal)가 같은 group 노드들의 묶음 기준 자리(data.lx·ly)와 실제 크기(measured)를 감싸 그린다.
+//   · 노드 하나를 끌면 그 노드만 움직이고 상자는 그대로(12-01 2차).
+//   · 상자 위쪽 이름 띠를 끌면 그 묶음의 노드가 상자와 함께 움직인다(12-01 4차 「그룹별로 따로 움직이게」).
+//   · 서버가 주는 y 는 노드 「가운데」 — 처음 크기가 잡히면 높이 절반만큼 올려 묶음끼리 가운데 줄을 맞춘다(4차).
 // Blazor 가 JS interop 으로 render(elementId, graph) → update(elementId, graph)(실시간 갱신) → dispose(elementId) 를 부른다.
 //  · 사용자가 옮긴 노드 위치와 화면 위치·배율은 update 가 건드리지 않는다(데이터만 바꾼다).
 //  · 진행 중(status 'cur') 노드는 펄스 테두리·「● 진행 중」 배지로 부각하고, 「진행 중 보기」 버튼이 그 노드로 화면을 맞춘다.
@@ -9,7 +11,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ReactFlow, ReactFlowProvider, Background, Controls, MiniMap, Handle, Panel, Position, MarkerType, NodeResizer,
-  useNodesState, useEdgesState, useReactFlow, useNodes, ViewportPortal,
+  useNodesState, useEdgesState, useReactFlow, useNodes, useNodesInitialized, ViewportPortal,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
@@ -117,23 +119,45 @@ function WoNode({ id, data, selected }) {
 }
 const nodeTypes = { wo: WoNode };
 
-// 묶음 상자 — 같은 group 노드들의 처음 자리(ox·oy, 옮겨도 그대로)와 실제 크기를 감싼다. 노드보다 뒤(z-index -1), 마우스는 통과
-function Lanes({ groups }) {
+// 묶음 상자 — 같은 group 노드들의 묶음 기준 자리(lx·ly)와 실제 크기를 감싼다. 노드보다 뒤(z-index -1), 상자 안은 마우스가 통과하고
+// 위쪽 이름 띠만 잡을 수 있다(nopan nodrag) — 끌면 그 묶음 노드의 위치와 기준 자리를 같이 옮긴다.
+function Lanes({ groups, setNodes }) {
   const nodes = useNodes();
+  const { getZoom } = useReactFlow();
+  const startDrag = (e, gid) => {
+    e.preventDefault(); e.stopPropagation();
+    const zoom = getZoom();
+    let lastX = e.clientX, lastY = e.clientY;
+    const move = ev => {
+      const dx = (ev.clientX - lastX) / zoom, dy = (ev.clientY - lastY) / zoom;
+      lastX = ev.clientX; lastY = ev.clientY;
+      if (!dx && !dy) return;
+      setNodes(ns => ns.map(n => n.data.group !== gid ? n : {
+        ...n,
+        position: { x: n.position.x + dx, y: n.position.y + dy },
+        data: { ...n.data, lx: (n.data.lx ?? n.position.x) + dx, ly: (n.data.ly ?? n.position.y) + dy },
+      }));
+    };
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
   if (!groups || !groups.length) return null;
   return (
     <ViewportPortal>
       {groups.map(g => {
-        const ns = nodes.filter(n => n.data?.group === g.id && n.measured?.width);
+        const ns = nodes.filter(n => n.data?.group === g.id && n.measured?.width && n.data.ly !== undefined);
         if (!ns.length) return null;
-        const x0 = Math.min(...ns.map(n => n.data.ox)) - LANE.pad;
-        const y0 = Math.min(...ns.map(n => n.data.oy)) - LANE.pad - LANE.head;
-        const x1 = Math.max(...ns.map(n => n.data.ox + n.measured.width)) + LANE.pad;
-        const y1 = Math.max(...ns.map(n => n.data.oy + n.measured.height)) + LANE.pad;
+        const x0 = Math.min(...ns.map(n => n.data.lx)) - LANE.pad;
+        const y0 = Math.min(...ns.map(n => n.data.ly)) - LANE.pad - LANE.head;
+        const x1 = Math.max(...ns.map(n => n.data.lx + n.measured.width)) + LANE.pad;
+        const y1 = Math.max(...ns.map(n => n.data.ly + n.measured.height)) + LANE.pad;
         return (
           <div key={g.id} className="ames-flow-lane"
                style={{ transform: `translate(${x0}px, ${y0}px)`, width: x1 - x0, height: y1 - y0, '--lane': GROUP_COLOR[g.id] ?? '#64748b' }}>
-            <span className="ames-flow-lane-label">{g.label}</span>
+            <div className="ames-flow-lane-head nopan nodrag" onPointerDown={e => startDrag(e, g.id)}>
+              <span className="ames-flow-lane-label">{g.label}</span>
+            </div>
           </div>
         );
       })}
@@ -146,7 +170,7 @@ function theme() { return document.documentElement.getAttribute('data-theme') ==
 const toNode = (n, prev, hostId) => ({
   id: n.id, type: 'wo', position: prev ? prev.position : { x: n.x, y: n.y },   // 사용자가 옮긴 자리를 유지
   data: { kind: n.kind, kindLabel: n.kindLabel, title: n.title, lines: n.lines, status: n.status, statusLabel: n.statusLabel,
-          progress: n.progress, operatorRows: n.operatorRows, chips: n.chips, titleKey: n.titleKey, lineKeys: n.lineKeys, group: n.group, ox: n.x, oy: n.y, hostId, userW: prev?.data?.userW, userH: prev?.data?.userH, href: n.href, linkText: n.linkText },
+          progress: n.progress, operatorRows: n.operatorRows, chips: n.chips, titleKey: n.titleKey, lineKeys: n.lineKeys, group: n.group, cy: n.y, lx: prev?.data?.lx, ly: prev?.data?.ly, hostId, userW: prev?.data?.userW, userH: prev?.data?.userH, href: n.href, linkText: n.linkText },
   zIndex: n.status === 'cur' ? 10 : 0,
   // 사용자가 조절한 폭·높이(userW·userH)만 실시간 갱신에도 유지한다 — 측정된 값을 붙들면 내용이 늘어나도 노드가 커지지 않는다
   style: { width: prev?.data?.userW ?? (n.kind === 'step' ? NODE_W.step : NODE_W.default), ...(prev?.data?.userH ? { height: prev.data.userH } : {}) },
@@ -168,6 +192,19 @@ function Flow({ elementId, graph, labels }) {
   const [edges, setEdges, onEdgesChange] = useEdgesState(graph.edges.map(toEdge));
   const [groups, setGroups] = useState(graph.groups || []);
   const { fitView } = useReactFlow();
+  // 가운데 맞춤 — 처음 크기가 잡히면(그리고 실시간 갱신으로 새 노드가 생기면) 그 노드만 y = 가운데 − 높이/2, 묶음 기준 자리(lx·ly)도 정한다
+  const initialized = useNodesInitialized();
+  const firstCenter = useRef(true);
+  useEffect(() => {
+    if (!initialized) return;
+    if (!nodes.some(n => n.data.ly === undefined && n.measured?.height)) return;
+    setNodes(ns => ns.map(n => {
+      if (n.data.ly !== undefined || !n.measured?.height) return n;
+      const y = n.data.cy - n.measured.height / 2;
+      return { ...n, position: { x: n.position.x, y }, data: { ...n.data, lx: n.position.x, ly: y } };
+    }));
+    if (firstCenter.current) { firstCenter.current = false; setTimeout(() => fitView(fitOpts({ duration: 0 })), 30); }
+  }, [initialized, nodes, setNodes, fitView]);
   const [fs, setFs] = useState(false);
   const curIds = useRef([]);
   curIds.current = nodes.filter(n => n.data.status === 'cur').map(n => ({ id: n.id }));
@@ -249,7 +286,7 @@ function Flow({ elementId, graph, labels }) {
                nodesDraggable={true} panOnDrag={true} zoomOnScroll={true} zoomOnPinch={true} zoomOnDoubleClick={true}
                nodesConnectable={false} elementsSelectable={true} minZoom={ZOOM.min} maxZoom={ZOOM.max}
                proOptions={{ hideAttribution: false }}>
-      <Lanes groups={groups} />
+      <Lanes groups={groups} setNodes={setNodes} />
       {GRID.show ? <Background variant={GRID.variant} gap={GRID.gap} color={GRID.color} size={GRID.size} /> : null}
       <Controls showInteractive={false} />
       {MINIMAP.show ? <MiniMap pannable zoomable position={MINIMAP.position} style={{ width: MINIMAP.width, height: MINIMAP.height }} maskColor={MINIMAP.maskColor} nodeColor={n => STATUS_COLOR[n.data?.status] ?? KIND_COLOR[n.data?.kind] ?? '#64748b'} /> : null}
