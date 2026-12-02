@@ -6013,10 +6013,12 @@ input[data-ames-x] {
 .wod-prow { grid-template-columns: 60px minmax(0, 1.6fr) 80px 60px minmax(0, 1fr) minmax(0, 1.3fr); }
 /* WO 팝업 팔레트 이력 — 시각·팔레트·구분·위치(이전 → 이후)·수량·비고·담당 */
 /* 팔레트 이력(12-01 3차) — 구분 칸을 넓혀 「적재·입고 · INJ」 를 한 줄로, 칸을 내용 폭으로 좁혀 옆으로 퍼지지 않게(표 폭 상한) */
-.wod-erow { grid-template-columns: 118px 150px 132px minmax(120px, 1fr) 96px; column-gap: 10px; }
+.wod-erow { grid-template-columns: 118px 150px 210px minmax(120px, 1fr) 96px; column-gap: 10px; }   /* 구분 210px — 영문 「PALLETIZED & RECEIVED · IMG」·「DESTINATION CUSTOMER」 도 한 칸에(12-02) */
+.wod-erow > span:nth-child(3) { min-width: 0; overflow: hidden; }   /* 배지가 넘쳐도 옆 칸(위치·고객)을 덮지 않게 */
+.wod-erow > span:nth-child(3) .pill { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 .wod-erow .pill, .wod-erow > span:nth-child(2), .wod-pchip .code { white-space: nowrap; }   /* 팔레트 번호는 한 줄(12-02) */
 .wod-cust { cursor: help; }   /* 납품 고객 코드 — 마우스를 올리면 이름(12-02) */
-.wod-tree:has(.wod-erow) { max-width: 760px; }
+.wod-tree:has(.wod-erow) { max-width: 840px; }
 /* WO 팝업 간략화(12-01) — 머리 한 줄, 요약(진척 + 핵심 5칸), 수주·금형·계획 한 줄 요약(details 로 펼침), 팔레트 칩 */
 .wod-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
 .wod-sum { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--ames-bd-white-a08); border-radius: 8px; margin: 6px 0 8px; background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, 0) 60%); box-shadow: 0 1px 2px rgba(0, 0, 0, .28), 0 3px 8px rgba(0, 0, 0, .12), inset 0 1px 0 rgba(255, 255, 255, .04); }
