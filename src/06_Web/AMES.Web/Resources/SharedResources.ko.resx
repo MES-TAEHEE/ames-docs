@@ -15093,4 +15093,13 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.Plan.UpdatingView" xml:space="preserve"><value>화면을 전환하고 있습니다…</value></data>
   <data name="SCM.Plan.ShowDetails" xml:space="preserve"><value>상세 펼치기</value></data>
   <data name="SCM.Plan.HideDetails" xml:space="preserve"><value>상세 접기</value></data>
+  <data name="SCM.DeliveryProgress.LabelCount" xml:space="preserve"><value>단위 품목 수</value></data>
+  <data name="SCM.DeliveryProgress.ReceivedLabels" xml:space="preserve"><value>입고 품목 수</value></data>
+  <data name="SCM.DeliveryProgress.ReceiptDetails" xml:space="preserve"><value>입고 상세</value></data>
+  <data name="SCM.DeliveryProgress.UnitItemBarcode" xml:space="preserve"><value>단위 품목 바코드</value></data>
+  <data name="SCM.DeliveryProgress.SupplierLot" xml:space="preserve"><value>공급사 LOT 번호</value></data>
+  <data name="SCM.DeliveryProgress.ReceivedDate" xml:space="preserve"><value>입고일</value></data>
+  <data name="SCM.DeliveryProgress.ReceivedTime" xml:space="preserve"><value>입고 시각</value></data>
+  <data name="SCM.DeliveryProgress.SelectRow" xml:space="preserve"><value>왼쪽 납품 행을 선택하면 품목별 입고 내역이 표시됩니다.</value></data>
+  <data name="SCM.DeliveryProgress.ResizePanels" xml:space="preserve"><value>납품 목록과 입고 상세 너비 조절</value></data>
 </root>

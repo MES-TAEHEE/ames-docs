@@ -47,22 +47,27 @@ public sealed class ScmSupplierDeliveryProgressTests
     }
 
     [Fact]
-    public void Detail_lists_unit_items_directly_and_highlights_their_own_receipt_state()
+    public void Receipt_details_use_a_resizable_side_panel_and_keep_SIS_column_order()
     {
         var page=Read("src/06_Web/AMES.Web/Components/Pages/Scm/DeliveryProgress.razor");
-        Assert.Contains("TItem=\"UnitItemRow\" Data=\"@UnitItems(selected)\"",page);
-        Assert.DoesNotContain("Data=\"selected.Lines\"",page);
-        Assert.DoesNotContain("<Template Context=\"line\">",page);
-        Assert.Contains("row.Item.Received?\"scm-received-row\"",page);
-        Assert.Contains("row.Item.Quantity,row.Line.Unit",page);
-        Assert.DoesNotContain("Property=\"Item.Barcode\"",page);
-        Assert.Contains("row.Item.ReceivedAt?.ToString(DateFmt.DateTimeSec)",page);
-        Assert.Contains("r.Item.ReceivedAt?.ToString(DateFmt.DateTimeSec)",page);
-        Assert.Contains("scm-cancelled-row",page);
+        Assert.Contains("<RadzenSplitter Orientation=\"Orientation.Horizontal\"",page);
+        Assert.Contains("RowClick=\"e=>Select(e.Data)\"",page);
+        Assert.Contains("TItem=\"UnitItemRow\" Data=\"@_details\"",page);
+        Assert.DoesNotContain("ames-modal",page);
+        var summary=page[page.IndexOf("TItem=\"SummaryRow\"")..page.IndexOf("TItem=\"UnitItemRow\"")];
+        var previous=-1;
+        foreach(var property in new[]{"Note.VendorId","Note.VendorName","Note.Number","Sequence","Note.ShipDate","Note.DeliveryDate","Line.PartNo","Line.PartName","UnitItems","ReceivedItems","Line.Quantity"})
+        {var index=summary.IndexOf($"Property=\"{property}\"",StringComparison.Ordinal);Assert.True(index>previous,property);previous=index;}
+        var detail=page[page.IndexOf("TItem=\"UnitItemRow\"")..];previous=-1;
+        foreach(var property in new[]{"Item.Barcode","Line.PartNo","Line.PartName","Item.Quantity","Line.VendorLotNo","ReceivedDate","ReceivedTime","Note.Number","Note.ShipDate"})
+        {var index=detail.IndexOf($"Property=\"{property}\"",StringComparison.Ordinal);Assert.True(index>previous,property);previous=index;}
+        Assert.Contains("row.Item.ReceivedAt?.ToString(DateFmt.Date)",page);
+        Assert.Contains("row.Item.ReceivedAt?.ToString(\"HH:mm:ss\")",page);
         var css=Read("src/06_Web/AMES.Web/Components/Pages/Scm/DeliveryProgress.razor.css");
         Assert.Contains("tr.scm-received-row > td",css);
-        Assert.Contains("var(--ames-tx-green-300)",css);
-        Assert.Contains("background:rgba(34,197,94,.16)",css);
+        Assert.Contains("tr.scm-partial-row>td",css);
+        Assert.Contains("var(--ames-tx-amber-300) 25%",css);
+        Assert.Contains("background:#fff",css);
     }
 
     [Fact]
