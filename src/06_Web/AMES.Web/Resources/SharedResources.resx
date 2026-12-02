@@ -15093,4 +15093,13 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.Plan.UpdatingView" xml:space="preserve"><value>Updating view…</value></data>
   <data name="SCM.Plan.ShowDetails" xml:space="preserve"><value>Show details</value></data>
   <data name="SCM.Plan.HideDetails" xml:space="preserve"><value>Hide details</value></data>
+  <data name="SCM.DeliveryProgress.LabelCount" xml:space="preserve"><value>Unit Items</value></data>
+  <data name="SCM.DeliveryProgress.ReceivedLabels" xml:space="preserve"><value>Received Items</value></data>
+  <data name="SCM.DeliveryProgress.ReceiptDetails" xml:space="preserve"><value>Receipt Details</value></data>
+  <data name="SCM.DeliveryProgress.UnitItemBarcode" xml:space="preserve"><value>Unit Item Barcode</value></data>
+  <data name="SCM.DeliveryProgress.SupplierLot" xml:space="preserve"><value>Supplier LOT No</value></data>
+  <data name="SCM.DeliveryProgress.ReceivedDate" xml:space="preserve"><value>Received Date</value></data>
+  <data name="SCM.DeliveryProgress.ReceivedTime" xml:space="preserve"><value>Received Time</value></data>
+  <data name="SCM.DeliveryProgress.SelectRow" xml:space="preserve"><value>Select a delivery row to view its unit item receipts.</value></data>
+  <data name="SCM.DeliveryProgress.ResizePanels" xml:space="preserve"><value>Resize delivery list and receipt details</value></data>
 </root>

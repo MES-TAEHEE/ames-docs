@@ -42,7 +42,7 @@ public sealed partial class ScmRepository
                 h.DeliveryNumber,h.PoNumber,p.ItemNo,COALESCE(i.ItemName,p.ItemNo),COALESCE(p.UnitCode,''),
                 l.Quantity,l.ReceivedQty,h.Shipped,b.BoxNumber,b.CaseNo,b.Quantity,
                 CONVERT(bit,CASE WHEN receipt.TransactionType='IN' THEN 1 ELSE 0 END) ReceivedItem,
-                CASE WHEN receipt.TransactionType='IN' THEN receipt.CreatedTS END ReceivedAt,h.Status
+                CASE WHEN receipt.TransactionType='IN' THEN receipt.CreatedTS END ReceivedAt,h.Status,COALESCE(l.VendorLotNo,'') VendorLotNo
             FROM Headers h JOIN SelectedNotes selected ON selected.NoteNumber=h.NoteNumber
             JOIN dbo.SCM_DeliveryLine l ON l.DeliveryID=h.DeliveryID
             JOIN dbo.WH_PurchaseOrder p ON p.PoID=l.PoID AND p.VendorID=h.VendorID
@@ -77,7 +77,7 @@ public sealed partial class ScmRepository
             if (!lines.TryGetValue(id, out var line))
             {
                 lines.Add(id, line = new(id, r.GetString(6), r.GetString(7), r.GetString(8), r.GetString(9),
-                    r.GetString(10), r.GetDecimal(11), r.GetDecimal(12), r.GetBoolean(13), [], r.GetString(19)=="Cancelled"));
+                    r.GetString(10), r.GetDecimal(11), r.GetDecimal(12), r.GetBoolean(13), [], r.GetString(19)=="Cancelled"){VendorLotNo=r.GetString(20)});
                 document.Lines.Add(line);
             }
             if (!r.IsDBNull(14))
