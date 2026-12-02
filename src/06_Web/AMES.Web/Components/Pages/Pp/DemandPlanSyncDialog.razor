@@ -20,7 +20,18 @@
 
     <label>② @L["PP.SupplyPlanImport.Api.LastSync"]</label>
     <div style="border:1px solid var(--ames-bd-white-a12);border-radius:6px;padding:10px 12px;font-size:.9em;">
-        @if (_last is null)
+        @if (IsAll)
+        {
+            @foreach (var (label, last) in _lasts)
+            {
+                <div>
+                    <span>@label</span>
+                    <span class="pill @(last?.ConnStatus == "OK" ? "ok" : "warn")" style="margin-left:6px;">@(last?.ConnStatus ?? "—")</span>
+                    <span class="dim" style="margin-left:6px;">@(last?.LastSyncTs?.ToString(DateFmt.DateTime) ?? "—")</span>
+                </div>
+            }
+        }
+        else if (_last is null)
         {
             <span class="dim">@L["PP.SupplyPlanImport.Api.LastSync.None"]</span>
         }
@@ -47,22 +58,35 @@
         {
             <span class="dim">@L["PP.SupplyPlanImport.Api.Running"]</span>
         }
-        else if (_result is null)
+        else if (_runs.Count == 0)
         {
             <span class="dim">@L["PP.SupplyPlanImport.Api.NotRun"]</span>
         }
-        else if (_result.Ok)
-        {
-            <div>✔ @string.Format(L["PP.DemandPlan.Api.Ok"].Value, _result.Items, _result.Cells, _result.Unmatched, _result.PackMismatch)</div>
-            <div class="dim" style="margin-top:4px;">
-                @string.Format(L["PP.DemandPlan.Api.Detail"].Value,
-                    _result.From?.ToString(DateFmt.Date) ?? "—", _result.To?.ToString(DateFmt.Date) ?? "—",
-                    _result.Fetched, _result.Mapped, _result.Skipped)
-            </div>
-        }
         else
         {
-            <div style="color:var(--ames-tx-red-400);word-break:break-word;">⚠ @L["PP.SupplyPlanImport.Api.Err.Remote"] — @_result.Error</div>
+            @foreach (var run in _runs)
+            {
+                <div style="@(run == _runs[0] ? "" : "margin-top:8px;")">
+                    @if (_runs.Count > 1) { <div style="font-weight:600;">@run.Label</div> }
+                    @if (run.Result is { Ok: true } r)
+                    {
+                        <div>✔ @string.Format(L["PP.DemandPlan.Api.Ok"].Value, r.Items, r.Cells, r.Unmatched, r.PackMismatch)</div>
+                        <div class="dim" style="margin-top:4px;">
+                            @string.Format(L["PP.DemandPlan.Api.Detail"].Value,
+                                r.From?.ToString(DateFmt.Date) ?? "—", r.To?.ToString(DateFmt.Date) ?? "—",
+                                r.Fetched, r.Mapped, r.Skipped)
+                        </div>
+                    }
+                    else if (run.Result is { } bad)
+                    {
+                        <div style="color:var(--ames-tx-red-400);word-break:break-word;">⚠ @L["PP.SupplyPlanImport.Api.Err.Remote"] — @bad.Error</div>
+                    }
+                    @if (!string.IsNullOrEmpty(run.Err))
+                    {
+                        <div style="color:var(--ames-tx-red-400);word-break:break-word;">⚠ @run.Err</div>
+                    }
+                </div>
+            }
         }
     </div>
     @if (!string.IsNullOrEmpty(_modalErr))
@@ -72,7 +96,7 @@
 
     <div class="ames-modal-footer">
         <RadzenButton Text="@L["Btn.Close"]" ButtonStyle="ButtonStyle.Light" Disabled="_busy"
-                      Click="@(() => Dialog.Close(_result))" />
+                      Click="@(() => Dialog.Close(Combined()))" />
         <RadzenButton Text="@(_busy ? L["Lbl.Loading"].Value : L["PP.SupplyPlanImport.Api.Btn.Run"].Value)"
                       Icon="cloud_download" Disabled="@(_busy || string.IsNullOrEmpty(_source))" Click="Run" />
     </div>
@@ -80,11 +104,17 @@
 
 @code {
     sealed record SourceOption(string Key, string Label);
+    sealed record RunLine(string Label, DemandPlanRunResult? Result, string Err);
+
+    // 12-01 — 소스가 둘 이상이면 맨 앞에 「전체」를 두고 기본으로 고른다. 한 번 눌러 모든 고객의 계획을 차례로 받는다.
+    const string AllKey = "*";
+    bool IsAll => _source == AllKey;
+    List<(string Label, SysRepository.InterfaceRow? Last)> _lasts = new();
+    List<RunLine> _runs = new();
 
     List<SourceOption> _sources = new();
     string? _source;
     SysRepository.InterfaceRow? _last;
-    DemandPlanRunResult? _result;
     string _modalErr = "";
     bool   _busy;
 
@@ -106,6 +136,11 @@
         catch (Exception ex) { _modalErr = string.Format(L["Err.LoadFailed"].Value, ex.Message); }
 
         if (_sources.Count == 1) _source = _sources[0].Key;
+        else if (_sources.Count > 1)
+        {
+            _sources.Insert(0, new SourceOption(AllKey, L["Filter.All"].Value));
+            _source = AllKey;
+        }
         LoadLastSync();
     }
 
@@ -125,45 +160,73 @@
 
     void LoadLastSync()
     {
-        _last = null;
+        _last = null; _lasts = new();
         if (string.IsNullOrEmpty(_source)) return;
         try
         {
-            var code = DemandPlanConfig.InterfaceCodeFor(_source);
-            _last = Sys.ListInterfaces().FirstOrDefault(r =>
-                string.Equals(r.InterfaceCode, code, StringComparison.OrdinalIgnoreCase));
+            var rows = Sys.ListInterfaces();
+            SysRepository.InterfaceRow? Of(string key) => rows.FirstOrDefault(r =>
+                string.Equals(r.InterfaceCode, DemandPlanConfig.InterfaceCodeFor(key), StringComparison.OrdinalIgnoreCase));
+            if (IsAll) _lasts = SourceKeys().Select(k => (LabelFor(k), Of(k))).ToList();
+            else       _last  = Of(_source);
         }
         catch { }
+    }
+
+    IEnumerable<string> SourceKeys() => IsAll ? _sources.Where(o => o.Key != AllKey).Select(o => o.Key) : [_source!];
+    string LabelFor(string key) => _sources.FirstOrDefault(o => o.Key == key)?.Label ?? key;
+
+    // 화면(Forecast)에 돌려줄 결과 — 여러 소스면 합친다(하나라도 성공하면 Ok, 기간은 가장 넓게). 실패 소스는 대화상자에만 남는다.
+    DemandPlanRunResult? Combined()
+    {
+        var all = _runs.Select(r => r.Result).OfType<DemandPlanRunResult>().ToList();
+        var ok  = all.Where(r => r.Ok).ToList();
+        if (ok.Count == 0) return all.FirstOrDefault();
+        if (ok.Count == 1) return ok[0];
+        return new DemandPlanRunResult(AllKey, true, ok.Sum(r => r.Fetched), ok.Sum(r => r.Mapped), ok.Sum(r => r.Skipped),
+            ok.Sum(r => r.Items), ok.Sum(r => r.Cells), ok.Sum(r => r.Unmatched), ok.Sum(r => r.PackMismatch),
+            ok.Select(r => r.From).Where(d => d.HasValue).Min(), ok.Select(r => r.To).Where(d => d.HasValue).Max(), null);
     }
 
     async Task Run()
     {
         if (_busy || string.IsNullOrEmpty(_source)) return;
-        _busy = true; _modalErr = ""; _result = null;
+        _busy = true; _modalErr = ""; _runs = new();
         try
         {
-            var o = await DpSync.RunAsync(_source);
-            _result   = o.Result;
-            _modalErr = o.Failure switch
+            // 「전체」면 소스를 차례로 — 한 소스 실패가 다음 소스를 막지 않는다
+            foreach (var key in SourceKeys().ToList())
             {
-                WorkerRunFailure.None         => "",
-                WorkerRunFailure.NoApiUrl     => L["PP.SupplyPlanImport.Api.Err.NoApiUrl"],
-                WorkerRunFailure.NoServiceKey => string.Format(L["PP.SupplyPlanImport.Api.Err.NoServiceKey"].Value,
-                                                     PoSyncConfig.GroupAuth, PoSyncConfig.ServiceKeyCode),
-                WorkerRunFailure.Unauthorized => L["PP.SupplyPlanImport.Api.Err.Unauthorized"],
-                WorkerRunFailure.NotFound     => string.Format(L["PP.SupplyPlanImport.Api.Err.NotFound"].Value,
-                                                     _source, DemandPlanConfig.GroupSource),
-                WorkerRunFailure.Busy         => L["PP.SupplyPlanImport.Api.Err.Busy"],
-                WorkerRunFailure.Unreachable  => $"{L["PP.SupplyPlanImport.Api.Err.Unreachable"]} — {o.Detail}",
-                WorkerRunFailure.Timeout      => L["PP.SupplyPlanImport.Api.Err.Timeout"],
-                _                             => $"{L["PP.SupplyPlanImport.Api.Err.Unexpected"]} — {o.Detail}",
-            };
+                DemandPlanRunResult? res = null;
+                string err;
+                try
+                {
+                    var o = await DpSync.RunAsync(key);
+                    res = o.Result;
+                    err = o.Failure switch
+                    {
+                        WorkerRunFailure.None         => "",
+                        WorkerRunFailure.NoApiUrl     => L["PP.SupplyPlanImport.Api.Err.NoApiUrl"],
+                        WorkerRunFailure.NoServiceKey => string.Format(L["PP.SupplyPlanImport.Api.Err.NoServiceKey"].Value,
+                                                             PoSyncConfig.GroupAuth, PoSyncConfig.ServiceKeyCode),
+                        WorkerRunFailure.Unauthorized => L["PP.SupplyPlanImport.Api.Err.Unauthorized"],
+                        WorkerRunFailure.NotFound     => string.Format(L["PP.SupplyPlanImport.Api.Err.NotFound"].Value,
+                                                             key, DemandPlanConfig.GroupSource),
+                        WorkerRunFailure.Busy         => L["PP.SupplyPlanImport.Api.Err.Busy"],
+                        WorkerRunFailure.Unreachable  => $"{L["PP.SupplyPlanImport.Api.Err.Unreachable"]} — {o.Detail}",
+                        WorkerRunFailure.Timeout      => L["PP.SupplyPlanImport.Api.Err.Timeout"],
+                        _                             => $"{L["PP.SupplyPlanImport.Api.Err.Unexpected"]} — {o.Detail}",
+                    };
 
-            // Worker 의 actor 는 항상 DP-SYNC 라 누가 눌렀는지는 여기에만 남는다
-            Audit.Log("PP-001", "RUN", "DemandPlanSync", _source, null,
-                (object?)o.Result ?? new { Failure = o.Failure.ToString(), o.Detail });
+                    // Worker 의 actor 는 항상 DP-SYNC 라 누가 눌렀는지는 여기에만 남는다
+                    Audit.Log("PP-001", "RUN", "DemandPlanSync", key, null,
+                        (object?)o.Result ?? new { Failure = o.Failure.ToString(), o.Detail });
+                }
+                catch (Exception ex) { err = ex.Message; }
+                _runs.Add(new RunLine(LabelFor(key), res, err));
+                StateHasChanged();
+            }
         }
-        catch (Exception ex) { _modalErr = ex.Message; }
         finally
         {
             LoadLastSync();
