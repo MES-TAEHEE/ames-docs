@@ -134,7 +134,7 @@ FROM  (VALUES
         ('KD-KOLON', N'KOLON GLOTECH', 'CKD', N'Fabric'),
         ('KD-SIKA', N'SIKA', 'CKD', N'Adhesive'),
         ('KD-SUNGCHANG', N'SUNGCHANG PRECISION', 'CKD', N'Fastener'),
-        ('LP-DEAHA', N'DEAHA', 'LOCAL', N'Resin'),
+        ('LP-DEAHA', N'DAEHA', 'LOCAL', N'Resin'),
         ('LP-HYUNDAIEP', N'HYUNDAI EP', 'LOCAL', N'Resin'),
         ('LP-KRA', N'KRA', 'LOCAL', N'Interior Trim')
       ) v (VendorID, VendorName, VendorType, VendorCategory)

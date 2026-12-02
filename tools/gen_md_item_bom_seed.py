@@ -55,7 +55,7 @@ SECTION_CAR = {
 
 # 공급사(AU 열) → MD_Vendor. MIP.JACKSON 은 자사 공장이라 벤더가 아니다(SUB 판정에만 쓴다).
 VENDORS = {
-    "LP.DEAHA":               ("LP-DEAHA",     "DEAHA",               "LOCAL", "Resin"),
+    "LP.DEAHA":               ("LP-DEAHA",     "DAEHA",               "LOCAL", "Resin"),
     "LP.KRA":                 ("LP-KRA",       "KRA",                 "LOCAL", "Interior Trim"),
     "LP.HYUNDAI_EP":          ("LP-HYUNDAIEP", "HYUNDAI EP",          "LOCAL", "Resin"),
     "KD.HANWHA":              ("KD-HANWHA",    "HANWHA",              "CKD",   "Fabric"),
