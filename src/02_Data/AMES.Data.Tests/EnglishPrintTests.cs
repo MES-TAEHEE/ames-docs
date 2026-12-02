@@ -8,6 +8,12 @@ namespace AMES.Data.Tests;
 public sealed class EnglishPrintTests
 {
     [Theory]
+    [InlineData("kg", "95 KG")]
+    [InlineData("g", "95.76 G")]
+    public void Portal_shipping_print_truncates_kg_only(string unit,string expected)
+        => Assert.Equal(expected,EnglishPrint.Quantity(95.76m,unit,shipping:true));
+
+    [Theory]
     [InlineData("ko-KR")]
     [InlineData("es-ES")]
     public void Documents_use_English_dates_and_original_decimal_units(string culture)

@@ -1,3 +1,4 @@
+@inject PortalQuantityFormat QtyFormat
 @page "/portal/delivery-print/{Number}"
 @layout EmptyLayout
 @rendermode AmesRender.Server
@@ -16,7 +17,7 @@
     <div class="portal-delivery-packet">
         <DeliveryNoteDocument Note="bundle.Note" ShippingUnits="bundle.ShippingUnits" />
         @if(bundle.UnitLabels.Count>0){<section class="delivery-label-group"><h2>SHIPPING UNIT LABELS</h2><ShippingLabelSheet Labels="bundle.UnitLabels" A4Sheet="true" /></section>}
-        @if(bundle.UnitItems.Count>0){<BoxLabelSheet Boxes="bundle.UnitItems" QuantityText="@((decimal q,string u)=>EnglishPrint.Number(q))" />}
+        @if(bundle.UnitItems.Count>0){<BoxLabelSheet Boxes="bundle.UnitItems" QuantityText="EnglishPrint.ShippingNumber" />}
     </div>
 }
 @code {
@@ -36,7 +37,7 @@
         var user=(await Authentication.GetAuthenticationStateAsync()).User;
         var id=user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if(!PortalAuth.IsPortalUser(user)||string.IsNullOrWhiteSpace(id)) throw new InvalidOperationException(L["Portal.Note.AccessDenied"]);
-        _bundle=await Task.Run(()=>DeliveryPrintBundle.Load(Scm,Number,id));
+        _bundle=QtyFormat.ForDisplay(await Task.Run(()=>DeliveryPrintBundle.Load(Scm,Number,id)));
         return _bundle.AllLabels;
     }
     protected override async Task OnAfterRenderAsync(bool firstRender)

@@ -15102,4 +15102,5 @@ Tardío = no enviado y con fecha vencida
   <data name="SCM.DeliveryProgress.ReceivedTime" xml:space="preserve"><value>Hora de recepción</value></data>
   <data name="SCM.DeliveryProgress.SelectRow" xml:space="preserve"><value>Seleccione una fila de entrega para ver los artículos recibidos.</value></data>
   <data name="SCM.DeliveryProgress.ResizePanels" xml:space="preserve"><value>Ajustar el ancho de la lista y el detalle de recepción</value></data>
+  <data name="Portal.Create.Err.KgQuantity" xml:space="preserve"><value>Ingrese una cantidad en kg con hasta {0} decimales.</value></data>
 </root>

@@ -15102,4 +15102,5 @@ Late = not shipped and past the requested date
   <data name="SCM.DeliveryProgress.ReceivedTime" xml:space="preserve"><value>Received Time</value></data>
   <data name="SCM.DeliveryProgress.SelectRow" xml:space="preserve"><value>Select a delivery row to view its unit item receipts.</value></data>
   <data name="SCM.DeliveryProgress.ResizePanels" xml:space="preserve"><value>Resize delivery list and receipt details</value></data>
+  <data name="Portal.Create.Err.KgQuantity" xml:space="preserve"><value>Enter a kg quantity with up to {0} decimal places.</value></data>
 </root>

@@ -15102,4 +15102,5 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.DeliveryProgress.ReceivedTime" xml:space="preserve"><value>입고 시각</value></data>
   <data name="SCM.DeliveryProgress.SelectRow" xml:space="preserve"><value>왼쪽 납품 행을 선택하면 품목별 입고 내역이 표시됩니다.</value></data>
   <data name="SCM.DeliveryProgress.ResizePanels" xml:space="preserve"><value>납품 목록과 입고 상세 너비 조절</value></data>
+  <data name="Portal.Create.Err.KgQuantity" xml:space="preserve"><value>kg 수량은 소수점 {0}자리까지 입력해 주세요.</value></data>
 </root>

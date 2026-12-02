@@ -383,6 +383,10 @@ public sealed class MasterDataRepository
                  r => (Item: r.GetString(0), Oper: r.GetString(1).Trim()))
            .ToDictionary(x => x.Item, x => x.Oper, StringComparer.OrdinalIgnoreCase);
 
+    public HashSet<string> ListResinItemNos()
+        => Query("SELECT ItemNo FROM dbo.MD_Item WHERE UPPER(LTRIM(RTRIM(ItemCategory)))='RESIN'",r=>r.GetString(0))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
     public bool ItemExists(string itemNo)
     {
         using var conn = _factory.OpenConnection();
