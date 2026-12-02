@@ -4,15 +4,18 @@
 .purchase-plan-body > ::deep .rz-row { flex-shrink:0; }
 .purchase-plan-body ::deep .purchase-plan-warning { max-height:70px; overflow:auto; flex-shrink:0; }
 .purchase-plan-body ::deep .purchase-plan-filters { margin-top:4px; margin-bottom:14px; flex-shrink:0; }
-.purchase-plan-body ::deep .purchase-plan-materials { flex:1; min-height:0; }
+.material-forecast-grid-shell { flex:1; min-height:150px; overflow:hidden; }
+.purchase-plan-body ::deep .purchase-plan-materials { height:100%; min-height:0; }
+.purchase-plan-body ::deep .purchase-plan-materials>.rz-data-grid-data>.rz-grid-table { table-layout:fixed; width:100% !important; min-width:1740px; }
+.purchase-plan-body ::deep .purchase-plan-materials td { height:auto !important; padding:7px 10px !important; vertical-align:middle; }
 .purchase-plan-body ::deep .rz-column-title { white-space:normal !important; overflow:visible !important; line-height:1.3; letter-spacing:.3px; }
 .purchase-plan-body ::deep thead .rz-column-title-content { white-space:normal !important; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; line-height:1.3; overflow-wrap:anywhere; }
 .purchase-plan-body ::deep .purchase-plan-shortage { color:var(--ames-tx-red-300); font-weight:700; }
-.purchase-plan-name { display:block; max-width:230px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.purchase-plan-name { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .purchase-plan-loading { display:flex; align-items:center; justify-content:center; min-height:240px; }
 .purchase-plan-modal > ::deep .ames-modal-footer { flex-shrink:0; }
 @media(max-height:650px) { .purchase-plan-modal { height:96dvh; max-height:96dvh; } .purchase-plan-body { gap:6px; } }
-@media(max-width:1000px) { .purchase-plan-modal { width:96vw; } }
+@media(max-width:1200px) { .purchase-plan-modal { width:96vw; } }
 
 .purchase-plan-body ::deep .purchase-incoming-pending { color:var(--ames-tx-red-300); }
 .purchase-plan-body ::deep .purchase-incoming-transit { color:var(--ames-tx-blue-300); }
@@ -21,3 +24,27 @@
 .purchase-plan-body ::deep .purchase-incoming-stages { display:flex; flex-direction:column; gap:3px; width:100%; }
 .purchase-plan-body ::deep .purchase-incoming-stage { display:flex; justify-content:space-between; align-items:center; gap:8px; white-space:normal; text-align:left; font-size:12px; line-height:1.35; }
 .purchase-plan-body ::deep .purchase-incoming-stage strong { text-align:right; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.purchase-plan-body ::deep .purchase-incoming-stage strong { color:var(--rz-text-color); }
+.purchase-plan-scroll-controls { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+.material-forecast-bottom-scroll { flex:1; min-width:0; height:20px; overflow-x:scroll; overflow-y:hidden; scrollbar-width:auto; scrollbar-color:var(--ames-tx-blue-300) var(--rz-base-background-color); }
+.material-forecast-bottom-scroll>div { height:1px; }
+.purchase-plan-detail { position:sticky; left:40px; margin-left:30px; width:calc(80vw - 140px); max-width:calc(100% - 30px); padding:6px 0; }
+.purchase-plan-body ::deep .purchase-plan-schedule { height:auto !important; max-height:400px; }
+.purchase-plan-body ::deep .purchase-plan-schedule>.rz-data-grid-data { max-height:360px; }
+.purchase-plan-body ::deep .purchase-plan-schedule .rz-grid-table { width:max-content !important; table-layout:fixed; }
+.purchase-plan-body ::deep .purchase-plan-schedule thead th .rz-column-title { display:inline-flex !important; }
+.purchase-plan-body ::deep .purchase-plan-materials>.rz-data-grid-data,.purchase-plan-body ::deep .purchase-plan-schedule>.rz-data-grid-data { overflow-x:hidden !important; }
+.purchase-plan-body ::deep .rz-data-grid-data::-webkit-scrollbar { height:0; width:10px; }
+.purchase-plan-shortage-summary { white-space:normal; line-height:1.5; }
+@media(max-width:1200px) { .purchase-plan-detail { width:calc(96vw - 140px); } }
+.purchase-plan-stock-date { display:block; font-size:10px; font-weight:400; letter-spacing:normal; color:var(--ames-tx-slate-400); white-space:nowrap; }
+.purchase-plan-date-range { margin-left:auto; font-size:12px; white-space:nowrap; }
+.purchase-plan-day-number { display:block; min-height:28px; line-height:28px; color:var(--rz-text-color); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.purchase-plan-body ::deep td.material-forecast-date { cursor:pointer; }
+.purchase-plan-body ::deep td.material-forecast-date:hover,.purchase-plan-body ::deep td.material-forecast-date:focus-visible { outline:2px solid var(--ames-tx-green-300); outline-offset:-2px; }
+.purchase-plan-body ::deep td.material-forecast-shortage-negative { background:color-mix(in srgb,var(--ames-tx-red-300) 18%,var(--rz-base-background-color)) !important; }
+.purchase-plan-body ::deep td.material-forecast-forecast-negative { background:color-mix(in srgb,var(--ames-tx-amber-300) 25%,var(--rz-base-background-color)) !important; }
+.purchase-plan-body ::deep td.material-forecast-covered { background:color-mix(in srgb,var(--ames-tx-green-300) 22%,var(--rz-base-background-color)) !important; }
+.purchase-plan-body ::deep td.material-forecast-covered-expanded { background:color-mix(in srgb,var(--ames-tx-green-300) 55%,var(--rz-base-background-color)) !important; }
+.purchase-plan-transit { color:var(--ames-tx-blue-300); }
+.purchase-plan-pending { color:var(--ames-tx-amber-300); }
