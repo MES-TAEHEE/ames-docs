@@ -14909,4 +14909,13 @@ Tardío = no enviado y con fecha vencida
   <data name="SCM.Plan.SourcePlan" xml:space="preserve"><value>Plan</value></data>
   <data name="SCM.Plan.SourceMixed" xml:space="preserve"><value>PO + Plan</value></data>
   <data name="SCM.Plan.SourceBreakdown" xml:space="preserve"><value>PO del cliente: {0} · Plan: {1}</value></data>
+  <data name="SCM.Plan.Coverage" xml:space="preserve"><value>Cobertura</value></data>
+  <data name="SCM.Plan.Daily" xml:space="preserve"><value>Diario</value></data>
+  <data name="SCM.Plan.Weekly" xml:space="preserve"><value>Semanal</value></data>
+  <data name="SCM.Plan.Monthly" xml:space="preserve"><value>Mensual</value></data>
+  <data name="SCM.Plan.BriefQty" xml:space="preserve"><value>Resumen cant.</value></data>
+  <data name="SCM.Plan.BriefView" xml:space="preserve"><value>Vista resumida</value></data>
+  <data name="SCM.Plan.UpdatingView" xml:space="preserve"><value>Actualizando vista…</value></data>
+  <data name="SCM.Plan.ShowDetails" xml:space="preserve"><value>Mostrar detalles</value></data>
+  <data name="SCM.Plan.HideDetails" xml:space="preserve"><value>Ocultar detalles</value></data>
 </root>

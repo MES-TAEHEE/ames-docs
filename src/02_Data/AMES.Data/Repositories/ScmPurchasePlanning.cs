@@ -74,7 +74,13 @@ public sealed partial class ScmRepository
         var names=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         var orders=new List<PurchasePlanCalculator.Demand>();
         var demandSources=new Dictionary<int,string>();
-        using(var cmd=new SqlCommand("""
+        using(var cmd=new SqlCommand(forecastThrough.HasValue?"""
+            SELECT DISTINCT S.ItemNo,COALESCE(I.ItemName,S.ItemNo)
+            FROM dbo.PP_CustomerOrder S LEFT JOIN dbo.MD_Item I ON I.ItemNo=S.ItemNo
+            WHERE S.RequestedDeliveryDate>=@Today AND S.RequestedDeliveryDate<DATEADD(week,52,@Today)
+              AND S.OrderQty>ISNULL(S.ShippedQty,0)
+              AND UPPER(LTRIM(RTRIM(COALESCE(S.Status,'')))) NOT IN('CANCELLED','CANCELED','CLOSED','COMPLETED','SHIPPED');
+            """:"""
             SELECT S.SoID,S.ItemNo,COALESCE(I.ItemName,S.ItemNo),S.OrderQty-ISNULL(S.ShippedQty,0),S.RequestedDeliveryDate,COALESCE(S.CustomerID,'')
             FROM dbo.PP_CustomerOrder S LEFT JOIN dbo.MD_Item I ON I.ItemNo=S.ItemNo
             WHERE S.RequestedDeliveryDate>=@Today AND S.RequestedDeliveryDate<DATEADD(week,52,@Today)
@@ -85,7 +91,11 @@ public sealed partial class ScmRepository
         {
             cmd.Parameters.Add("@Today",SqlDbType.Date).Value=today;
             using var r=cmd.ExecuteReader();
-            while(r.Read()){names[r.GetString(1)]=r.GetString(2);orders.Add(new(r.GetInt32(0),r.GetString(1),r.GetDecimal(3),r.GetDateTime(4),r.GetString(5)));}
+            while(r.Read())
+            {
+                if(forecastThrough.HasValue)names[r.GetString(0)]=r.GetString(1);
+                else{names[r.GetString(1)]=r.GetString(2);orders.Add(new(r.GetInt32(0),r.GetString(1),r.GetDecimal(3),r.GetDateTime(4),r.GetString(5)));}
+            }
         }
         if(forecastThrough is {} sourceEnd)
         {

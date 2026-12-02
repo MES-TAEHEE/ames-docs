@@ -1,0 +1,32 @@
+@inherits ComponentBase
+<div class="purchase-plan-date-summary">
+    <span class="purchase-plan-dot purchase-plan-dot-@Data.BriefState" role="img" aria-label="@Data.BriefDescription"><span class="purchase-plan-brief-number">@Data.BriefText</span></span>
+</div>
+@if(Data.HasDetails)
+{
+<div class="purchase-plan-date-details"><div class="purchase-plan-measures">
+    @foreach(var slot in Slots)
+    {
+        <div class="purchase-plan-measure purchase-plan-cell-@Data.States[slot]">
+            @if(slot==5 && Data.BriefState=="covered")
+            {
+                <span class="purchase-plan-order-plan-covered">@Data.Numbers[slot]</span>
+            }
+            else{<span class="purchase-plan-day-number">@Data.Numbers[slot]</span>}
+            @if(slot==0 && Data.SourceLabel.Length>0)
+            {
+                <span class="purchase-plan-source-row"><span class='pill @(Data.Source.ConfirmedRequired>0?"info":"warn") purchase-plan-source-badge' title="@Data.SourceDetail">@Data.SourceLabel</span></span>
+            }
+        </div>
+    }
+</div></div>
+}
+@code {
+    [Parameter,EditorRequired] public PurchasePlanEditor.CalendarCell Data {get;set;}=default!;
+    static readonly int[] Slots=[0,6,1,2,3,4,5];
+    PurchasePlanEditor.CalendarCell? _previous;
+    bool _changed;
+    protected override void OnParametersSet(){_changed=!ReferenceEquals(Data,_previous);_previous=Data;}
+    // Details are created on first request and retained while collapsed.
+    protected override bool ShouldRender()=>_changed;
+}

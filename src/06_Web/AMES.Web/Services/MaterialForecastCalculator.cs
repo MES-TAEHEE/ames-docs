@@ -32,8 +32,81 @@ public static class MaterialForecastCalculator
             return index<0?null:weeks[index].From;
         }
     }
+    public sealed record PrefixTotals(decimal[] Required,decimal[] InTransit)
+    {
+        public static PrefixTotals Build(Material material)
+        {
+            var required=new decimal[material.Periods.Count+1];var transit=new decimal[required.Length];
+            for(var i=0;i<material.Periods.Count;i++)
+            {
+                var p=material.Periods[i];required[i+1]=required[i]+(p.IsPast?0:p.Required);
+                transit[i+1]=transit[i]+(p.IsPast?0:p.InTransit);
+            }
+            return new(required,transit);
+        }
+    }
     public sealed record Coverage(decimal Required,decimal Shortage);
     public enum Metric { Requirements, OnTheWay, BackOrder, Forecast, Shortage, OrderPlan }
+    public sealed record CalendarColumn(int Start,int End,int Level)
+    {
+        public string Key=>$"{Level}:{Start}";
+        public IReadOnlyList<CalendarColumn> Parents {get;init;}=[];
+    }
+    public static List<CalendarColumn> CalendarColumns(IReadOnlyList<Week> days,int level,IReadOnlySet<string> expanded)
+    {
+        if(level is <0 or >2)throw new ArgumentOutOfRangeException(nameof(level));
+        var columns=new List<CalendarColumn>();
+        void Add(int start,int end,int depth,IReadOnlyList<CalendarColumn> parents)
+        {
+            for(var i=start;i<=end;)
+            {
+                var last=i;
+                while(last<end && depth>0 && (depth==2
+                    ?days[last+1].From.Year==days[i].From.Year && days[last+1].From.Month==days[i].From.Month
+                    :days[last+1].From.AddDays(-((int)days[last+1].From.DayOfWeek+6)%7)==days[i].From.AddDays(-((int)days[i].From.DayOfWeek+6)%7)))last++;
+                var column=new CalendarColumn(i,last,depth);
+                if(depth>0 && expanded.Contains(column.Key))Add(i,last,depth-1,[..parents,column]);else columns.Add(column with{Parents=parents});
+                i=last+1;
+            }
+        }
+        if(days.Count>0)Add(0,days.Count-1,level,[]);
+        return columns;
+    }
+    public static void CollapseCalendar(CalendarColumn column,ISet<string> expanded)
+    {
+        // Clear descendants too, so reopening a month starts with its weeks again.
+        foreach(var key in expanded.ToList())
+        {
+            var parts=key.Split(':');
+            if(parts.Length==2 && int.TryParse(parts[0],out var level) && int.TryParse(parts[1],out var start)
+                && level<=column.Level && start>=column.Start && start<=column.End)expanded.Remove(key);
+        }
+    }
+    public static bool CalendarCovered(Material material,CalendarColumn column)
+        =>CalendarBriefBalance(material,column)>=0;
+    public static decimal CalendarBriefBalance(Material material,CalendarColumn column)
+        =>material.Periods.Skip(column.Start).Take(column.End-column.Start+1)
+            .Where(p=>!p.IsPast && p.Forecast<0).Select(p=>p.Forecast).DefaultIfEmpty(material.Periods[column.End].Forecast).Min();
+    public static decimal CalendarValue(Material material,Metric metric,CalendarColumn column)
+    {
+        var periods=material.Periods.Skip(column.Start).Take(column.End-column.Start+1);
+        return metric switch
+        {
+            Metric.Requirements=>periods.Sum(p=>p.Required),Metric.OnTheWay=>periods.Sum(p=>p.InTransit),
+            Metric.OrderPlan=>periods.Sum(p=>p.OrderPlan),Metric.BackOrder=>material.Periods[column.End].BackOrder,
+            Metric.Forecast=>material.Periods[column.End].Forecast,_=>periods.Min(p=>Math.Min(0,p.StockBalance))
+        };
+    }
+    public static string CalendarState(Material material,Metric? metric,CalendarColumn column)
+    {
+        var periods=material.Periods.Skip(column.Start).Take(column.End-column.Start+1).Where(p=>!p.IsPast).ToList();
+        if(periods.Count==0)return "past";
+        if(periods.All(p=>p.IsCovered))return "covered";
+        // Preserve an earlier deficit even when a later arrival restores the period-end balance.
+        if(metric==Metric.Shortage && periods.Any(p=>!p.IsCovered && p.StockBalance<0))return "shortage";
+        if(metric==Metric.Forecast && periods.Any(p=>!p.IsCovered && p.Forecast<0))return "forecast";
+        return "neutral";
+    }
     public sealed record DisplayRow(Material Material,Metric Metric)
     {
         public string SupplierKey=>Material.SupplierKey;

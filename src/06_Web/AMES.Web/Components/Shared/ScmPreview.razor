@@ -603,12 +603,12 @@
 {
     <ExcelImportModal Title='@L["SCM.Import.Title"]' Parse="ParsePurchaseLines" Apply="ApplyPurchaseLines" OnClose="changed=>_showImport=false" />
 }
-@if(_showPurchasePlan && CanEdit && !IsPortal)
+@if(_purchasePlanOpened && Mode=="Orders" && CanEdit && !IsPortal)
 {
-    <PurchasePlanEditor Created="PurchasePlanCreated" Closed="()=>_showPurchasePlan=false" Manual="ManualOrder" />
+    <PurchasePlanEditor Visible="_showPurchasePlan" Created="PurchasePlanCreated" Closed="()=>_showPurchasePlan=false" Manual="ManualOrder" />
 }
 @code {
-    bool _showPurchasePlan;
+    bool _showPurchasePlan,_purchasePlanOpened;
     async Task PurchasePlanCreated(string number)
     {
         _showPurchasePlan=false;
@@ -1128,7 +1128,7 @@
         }
         return true;
     }
-    void NewOrder() { if (!CanEdit || IsPortal || _orderBusy) return; _selected=null;_showPurchasePlan=true; }
+    void NewOrder() { if (!CanEdit || IsPortal || _orderBusy) return; _selected=null;_purchasePlanOpened=true;_showPurchasePlan=true; }
     async Task ManualOrder() { if (!CanEdit || IsPortal || _orderBusy) return; _showPurchasePlan=false;_edit = new() { Vendor = "" }; _materials.Clear(); _error=L["Scm.Text.SelectAVendorFirst"]; await Task.Run(LoadVendors); }
     async Task EditOrder() { if (!CanEdit || IsPortal || _selected?.Status != "Draft" || _selected.DataIssue is not null || _orderBusy) return; _edit = _selected.Copy(); _error=""; await LoadEditorMaterials(); }
     async Task ChangeVendor()

@@ -14909,4 +14909,13 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.Plan.SourcePlan" xml:space="preserve"><value>Plan</value></data>
   <data name="SCM.Plan.SourceMixed" xml:space="preserve"><value>PO + Plan</value></data>
   <data name="SCM.Plan.SourceBreakdown" xml:space="preserve"><value>Customer PO: {0} · Plan: {1}</value></data>
+  <data name="SCM.Plan.Coverage" xml:space="preserve"><value>Coverage</value></data>
+  <data name="SCM.Plan.Daily" xml:space="preserve"><value>Daily</value></data>
+  <data name="SCM.Plan.Weekly" xml:space="preserve"><value>Weekly</value></data>
+  <data name="SCM.Plan.Monthly" xml:space="preserve"><value>Monthly</value></data>
+  <data name="SCM.Plan.BriefQty" xml:space="preserve"><value>Quantity Summary</value></data>
+  <data name="SCM.Plan.BriefView" xml:space="preserve"><value>Brief view</value></data>
+  <data name="SCM.Plan.UpdatingView" xml:space="preserve"><value>Updating view…</value></data>
+  <data name="SCM.Plan.ShowDetails" xml:space="preserve"><value>Show details</value></data>
+  <data name="SCM.Plan.HideDetails" xml:space="preserve"><value>Hide details</value></data>
 </root>
