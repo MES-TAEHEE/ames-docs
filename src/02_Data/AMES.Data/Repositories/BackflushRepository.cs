@@ -15,6 +15,8 @@ public sealed record BackflushResult(IReadOnlyList<BackflushShortage> Shortages,
 
 /// <summary>
 /// LOT 이 처음 CONFIRMED 가 될 때 유효 BOM 자식을 그 라인의 상세 위치와 기존 LotPrefix 위치 재고에서 뺀다.
+/// 라인 재고 다음으로 아직 입고되지 않은 생산 팔레트 재고(POP 이 실은 위치 없는 팔레트 자식 행 — INJ 가 실은 사출품 등)를 오래된 순으로 뺀다(12-02) —
+/// 코어를 스캔하지 않는 IMG·PNT 가 INJ 팔레트의 제품을 꺼내 써도 팔레트가 비워지게. 다 빠진 팔레트 행은 지운다(ConsumeCore 와 같은 10-22 규칙).
 /// 확정 트랜잭션 안에서 세이브포인트로 돌아 실패해도 확정을 막지 않는다(생산라인 우선, 사용자 결정 2026-10-15).
 /// 멱등 판정은 WH_InventoryTransaction(SourceType BACKFLUSH, SourceID = tbl_Lot.LotID) — 새 컬럼 없음.
 /// </summary>
@@ -69,8 +71,10 @@ public static class BackflushRepository
         foreach (var req in requirements)
         {
             var ph    = BackflushRules.PlaceholderLotNo(prefix, req.PartNo);
-            var fifo  = ReadLineLots(conn, tx, lineId, prefix, req.PartNo, ph);
-            var locations=fifo.ToDictionary(x=>x.LotNo,x=>x.LocationNo??prefix,StringComparer.OrdinalIgnoreCase);
+            var fifo  = ReadLineLots(conn, tx, lineId, prefix, req.PartNo, ph, out var pallets);
+            // 팔레트 재고는 위치가 없다 — 거래 위치도 비우고(ConsumeCore 와 같음) 메모에 팔레트를 남긴다
+            var locations=fifo.ToDictionary(x=>x.LotNo,x=>pallets.ContainsKey(x.LotNo) ? null : x.LocationNo??prefix,StringComparer.OrdinalIgnoreCase);
+            string From(string lot) => pallets.TryGetValue(lot, out var plt) ? $" ← {plt}" : "";
             var phQty = ReadLotQty(conn, tx, ph);
             var alloc = BackflushRules.Allocate(req.Qty, fifo, phQty ?? 0m);
 
@@ -82,14 +86,16 @@ public static class BackflushRepository
             {
                 var by = n.Owner.LotId == lotId ? "" : $" (by {lotCode})";
                 var (before, after) = AdjustLot(conn, tx, n.LotNo, -n.Qty);
-                WriteTxn(conn, tx, "ADJ", NetSourceType, n.Owner.LotId, n.LotNo, req.PartNo, locations[n.LotNo], before, -n.Qty, after, $"net {ph} ← {n.Owner.LotCode}{by}", operatorId, employeeNo);
+                WriteTxn(conn, tx, "ADJ", NetSourceType, n.Owner.LotId, n.LotNo, req.PartNo, locations[n.LotNo], before, -n.Qty, after, $"net {ph} ← {n.Owner.LotCode}{by}{From(n.LotNo)}", operatorId, employeeNo);
+                DropEmptyPalletRow(conn, tx, n.LotNo, after, pallets);
                 var (pb, pa) = EnsurePlaceholder(conn, tx, ph, req.PartNo, prefix, ref phQty, +n.Qty);
                 WriteTxn(conn, tx, "ADJ", NetSourceType, n.Owner.LotId, ph, req.PartNo, prefix, pb, +n.Qty, pa, $"net ← {n.LotNo}{by}", operatorId, employeeNo);
             }
             foreach (var t in alloc.Takes)
             {
                 var (before, after) = AdjustLot(conn, tx, t.LotNo, -t.Qty);
-                WriteTxn(conn, tx, "OUT", SourceType, lotId, t.LotNo, req.PartNo, locations[t.LotNo], before, -t.Qty, after, note, operatorId, employeeNo);
+                WriteTxn(conn, tx, "OUT", SourceType, lotId, t.LotNo, req.PartNo, locations[t.LotNo], before, -t.Qty, after, note + From(t.LotNo), operatorId, employeeNo);
+                DropEmptyPalletRow(conn, tx, t.LotNo, after, pallets);
             }
             if (alloc.PlaceholderTake > 0m)
             {
@@ -130,18 +136,24 @@ public static class BackflushRepository
         return list;
     }
 
-    /// <summary>라인 상세/기존 위치의 양수 LOT을 FIFO로 읽는다. 컨테이너 합계·자리표시는 뺀다.</summary>
+    /// <summary>
+    /// 라인 상세/기존 위치의 양수 LOT을 FIFO로 읽고, 그 뒤에 아직 입고되지 않은 생산 팔레트 재고(위치 없음, 부모 = MD_Pallet 팔레트)를 FIFO로 붙인다(12-02).
+    /// 컨테이너 합계·자리표시는 뺀다. Pallet 열 = 팔레트 재고면 그 팔레트 번호(라인 재고는 NULL).
+    /// </summary>
     internal const string ReadLineLotsSql = """
-        SELECT W.LotNo,W.Qty,W.LocationNo
+        SELECT W.LotNo,W.Qty,W.LocationNo,CASE WHEN W.LocationNo IS NULL THEN W.ParentLotNo END AS Pallet
         FROM dbo.WH_Inventory W WITH(UPDLOCK,ROWLOCK)
         WHERE W.PartNo=@Part AND W.Qty>0 AND W.LotNo<>@Ph
           AND (W.LocationNo=@Loc OR EXISTS(SELECT 1 FROM dbo.MD_Location L
-              WHERE L.LocationID=W.LocationNo AND L.LineID=@Line AND L.LocationLevel=2))
+              WHERE L.LocationID=W.LocationNo AND L.LineID=@Line AND L.LocationLevel=2)
+            OR (W.LocationNo IS NULL AND EXISTS(SELECT 1 FROM dbo.MD_Pallet P
+              WHERE P.PalletNo=W.ParentLotNo AND P.ShippedFlag=0)))
           AND NOT EXISTS(SELECT 1 FROM dbo.WH_Inventory C WHERE C.ParentLotNo=W.LotNo)
-        ORDER BY W.ReceivedAt,W.CreatedAt,W.LotNo;
+        ORDER BY CASE WHEN W.LocationNo IS NULL THEN 1 ELSE 0 END,W.ReceivedAt,W.CreatedAt,W.LotNo;
         """;
 
-    static List<BackflushLot> ReadLineLots(SqlConnection conn, SqlTransaction tx, string lineId, string prefix, string partNo, string placeholder)
+    static List<BackflushLot> ReadLineLots(SqlConnection conn, SqlTransaction tx, string lineId, string prefix, string partNo, string placeholder,
+                                           out Dictionary<string, string> pallets)
     {
         using var cmd = new SqlCommand(ReadLineLotsSql, conn, tx);
         ColumnParams.AddFilter(cmd, "@Line", "MD_Line.LineID", lineId);
@@ -150,8 +162,23 @@ public static class BackflushRepository
         ColumnParams.AddFilter(cmd, "@Ph",   "WH_Inventory.LotNo",      placeholder);
         using var rdr = cmd.ExecuteReader();
         var list = new List<BackflushLot>();
-        while (rdr.Read()) list.Add(new BackflushLot((string)rdr["LotNo"], (decimal)rdr["Qty"],rdr["LocationNo"] as string));
+        pallets = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        while (rdr.Read())
+        {
+            var lot = (string)rdr["LotNo"];
+            list.Add(new BackflushLot(lot, (decimal)rdr["Qty"], rdr["LocationNo"] as string));
+            if (rdr["Pallet"] is string plt) pallets[lot] = plt;
+        }
         return list;
+    }
+
+    /// <summary>팔레트에서 다 빠진 제품 행은 지운다 — 0 으로 남기지 않는다(ConsumeCore·Unload 와 같은 10-22 규칙, 이력은 거래 테이블).</summary>
+    static void DropEmptyPalletRow(SqlConnection conn, SqlTransaction tx, string lotNo, decimal after, Dictionary<string, string> pallets)
+    {
+        if (after > 0m || !pallets.ContainsKey(lotNo)) return;
+        using var cmd = new SqlCommand("DELETE dbo.WH_Inventory WHERE LotNo = @L AND Qty <= 0 AND LocationNo IS NULL;", conn, tx);
+        ColumnParams.AddFilter(cmd, "@L", "WH_Inventory.LotNo", lotNo);
+        cmd.ExecuteNonQuery();
     }
 
     /// <summary>
@@ -222,7 +249,7 @@ public static class BackflushRepository
     }
 
     static void WriteTxn(SqlConnection conn, SqlTransaction tx, string type, string sourceType, int lotId, string whLotNo,
-                         string partNo, string location, decimal before, decimal change, decimal after, string note,
+                         string partNo, string? location, decimal before, decimal change, decimal after, string note,
                          string operatorId, string employeeNo)
     {
         using var cmd = new SqlCommand("dbo.SP_POP_BACKFLUSH_WriteTxn", conn, tx) { CommandType = System.Data.CommandType.StoredProcedure };

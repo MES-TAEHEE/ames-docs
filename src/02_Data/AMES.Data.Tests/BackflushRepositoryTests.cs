@@ -88,6 +88,42 @@ public class BackflushRepositoryTests
         finally { tx.Rollback(); }
     }
 
+    // 12-02 — 라인 재고 다음으로 아직 입고되지 않은 생산 팔레트(POP 이 실은 위치 없는 자식 행)에서 오래된 순으로 빼고, 다 빠진 행은 지운다.
+    // INJ 가 실은 팔레트를 코어 스캔 없는 IMG·PNT 가 꺼내 써도 팔레트가 비워진다
+    [SkippableFact]
+    public void Apply_takes_from_unreceived_pallet_stock_after_line_stock_and_drops_emptied_rows()
+    {
+        var f = WriteFactory(); Skip.If(f is null, WriteSkip);
+        using var c = f!.OpenConnection(); using var tx = c.BeginTransaction();
+        try
+        {
+            SeedBom(c, tx, 2m);
+            SeedLineLot(c, tx, "BF-T-L1", 1m, "2026-10-05");    // 라인 재고가 팔레트보다 늦게 들어왔어도 먼저
+            Exec(c, tx, $"""
+                INSERT dbo.MD_Pallet (PalletNo, PalletUse, CreatedBy) VALUES ('BF-T-PLT', 'PROD', 'BF-TEST');
+                INSERT dbo.WH_Inventory (LotNo, UnitType, ParentLotNo, PalletNo, PartNo, LocationNo, Qty, ReceivedAt, CreatedAt, UpdatedAt) VALUES
+                  (N'BF-T-PLT', 'PALLET', NULL, NULL, '{Resin}', NULL, 0, '2026-10-01', '2026-10-01', '2026-10-01'),
+                  (N'BF-T-P1', 'PART', N'BF-T-PLT', N'BF-T-PLT', '{Resin}', NULL, 1, '2026-10-01', '2026-10-01', '2026-10-01'),
+                  (N'BF-T-P2', 'PART', N'BF-T-PLT', N'BF-T-PLT', '{Resin}', NULL, 1, '2026-10-02', '2026-10-02', '2026-10-02');
+                """);
+
+            var r = Apply(c, tx);
+
+            Assert.Null(r.Error); Assert.Empty(r.Shortages);
+            Assert.Equal(0m,     LotQty(c, tx, "BF-T-L1"));            // 라인 재고 먼저
+            Assert.Equal(-9999m, LotQty(c, tx, "BF-T-P1"));            // 팔레트의 오래된 제품 — 빠지고 행도 지움
+            Assert.Equal(1m,     LotQty(c, tx, "BF-T-P2"));            // 남은 제품은 그대로
+            Assert.Equal(0m,     LotQty(c, tx, "BF-T-PLT"));           // 팔레트 머리 행은 그대로
+            Assert.Equal(-9999m, LotQty(c, tx, BackflushRules.PlaceholderLotNo(Prefix, Resin)));
+            Assert.Equal(1, Scalar<int>(c, tx, $"""
+                SELECT COUNT(*) FROM dbo.WH_InventoryTransaction
+                WHERE SourceType='BACKFLUSH' AND SourceID={LotId} AND LotNo=N'BF-T-P1' AND LocationNo IS NULL AND QtyChange=-1
+                  AND Note=N'BFTESTLOT {Parent} ← BF-T-PLT'
+                """));
+        }
+        finally { tx.Rollback(); }
+    }
+
     [SkippableFact]
     public void Apply_without_line_stock_creates_negative_placeholder_and_reports_shortage()
     {
