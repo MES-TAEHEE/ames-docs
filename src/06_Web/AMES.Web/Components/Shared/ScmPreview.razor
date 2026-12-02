@@ -204,12 +204,12 @@
         }
         else
         {
-            <RadzenDataGrid AllowColumnResize="true" @ref="_orderGrid" TItem="OrderItemRow" Data="@OrderItems" AllowPaging="@(!IsInternalOrder)" PageSize="@_pageRows" PagerHorizontalAlign="HorizontalAlign.Center" AllowSorting="true"
+            <RadzenDataGrid AllowColumnResize="true" @ref="_orderGrid" TItem="OrderItemRow" Data="@OrderItems" KeyProperty="PoId" AllowPaging="@(!IsInternalOrder)" PageSize="@_pageRows" PagerHorizontalAlign="HorizontalAlign.Center" AllowSorting="true"
                 PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="true" PagingSummaryFormat="@PagerSummary" PageSizeText="@PagerSize"
                 RowClick="e=>ClickOrderRow(e.Data)" RowRender="RowLinkOrder" EmptyText="@Empty" PageSizeChanged="s=>_pageRows=s" Style="@($"--ames-page-rows:{_pageRows};--scm-order-min-width:{(ShowOrderProgress?1545:1445)}px;"+(IsInternalOrder?"height:100%;min-height:0;":""))" Class='@($"ames-rz-grid scm-order-items-grid{(IsInternalOrder?"":" ames-grid-fixed")}")'>
                 <Columns>
                         <RadzenDataGridColumn TItem="OrderItemRow" Visible="@(IsPortal && _choosingCreationPo)" OrderIndex="0" Frozen="true" FrozenPosition="FrozenColumnPosition.Left" Width="55px" MinWidth="55px" Sortable="false" Filterable="false">
-                            <Template Context="row"><div @onclick:stopPropagation="true"><RadzenCheckBox TValue="bool" Value="@_creationPos.Contains(row.Number)" Change="value=>ToggleCreationPo(row.Order,value)" Disabled="@(!CanDeliverPo(row.Order))" aria-label='@(L["Scm.Text.Select"]+" "+row.Number)' /></div></Template>
+                            <Template Context="row"><div @onclick:stopPropagation="true"><RadzenCheckBox @key="row.Line.PoID" TValue="bool" Value="@_creationPos.Contains(row.Line.PoID)" Change="value=>ToggleCreationPo(row,value)" Disabled="@(!CanDeliverLine(row))" aria-label='@(L["Scm.Text.Select"]+" "+row.Number+" "+row.Line.Item)' /></div></Template>
                         </RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="OrderItemRow" Title='@L["Col.RowNo"]' Width='@(IsPortal ? "60px" : "50px")' Sortable="false"><Template Context="r">@GridRowNo.Of(_orderGrid,r)</Template></RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="OrderItemRow" Property="Number" Title='@L["SCM.Preview.Col.PoNo"]' Width='@(IsPortal ? "175px" : "150px")' />
@@ -321,7 +321,7 @@
                     <RadzenButton Icon="close" aria-label='@L["Btn.Close"]' data-portal-close ButtonStyle="ButtonStyle.Light" Click="CloseCreation" />
                 </div>
                 <div class="ames-modal-body" style="overflow:auto;min-height:0;">
-                    <AMES.Web.Components.Pages.Portal.DeliveryCases @key="_creationOrder" Embedded="true" AllowedOrders="_creationAllowedOrders" Changed="RefreshCreation" OnCancel="CloseCreation" />
+                    <AMES.Web.Components.Pages.Portal.DeliveryCases @key="_creationOrder" Embedded="true" AllowedOrders="_creationAllowedOrders" AllowedPoIds="_creationAllowedPoIds" Changed="RefreshCreation" OnCancel="CloseCreation" />
                 </div>
             </div>
         </div>
@@ -682,6 +682,7 @@
     public sealed record OrderItemRow(ScmPreviewStore.Order Order, ScmPreviewStore.OrderLine Line)
     {
         public string Number => Order.Number;
+        public int PoId => Line.PoID;
         public decimal Remaining => Math.Max(0,Line.Quantity-Line.Received);
     }
     IEnumerable<OrderItemRow> OrderItems => Rows.SelectMany(o=>o.Lines.Select(l=>new OrderItemRow(o,l)));
@@ -832,10 +833,11 @@
         .OrderBy(o => !IsPortal && Mode == "Due" ? o.Due : o.Ordered).ThenBy(o => o.Number).ToList();
     string? _creationOrder;
     bool _choosingCreationPo;
-    readonly HashSet<string> _creationPos=new(StringComparer.OrdinalIgnoreCase);
+    readonly HashSet<int> _creationPos=[];
+    IReadOnlySet<int> _creationAllowedPoIds=new HashSet<int>();
     IReadOnlyList<string> _creationAllowedOrders=[];
-    static bool CanDeliverPo(ScmPreviewStore.Order order) => order.Status is "Published" or "Confirmed"
-        && order.Lines.Any(line=>line.ItemExists && line.AvailableDelivery>0);
+    static bool CanDeliverLine(OrderItemRow row)=>row.Order.Status is "Published" or "Confirmed"
+        && row.Line.PoID>0 && row.Line.ItemExists && row.Line.ItemActive && row.Line.AvailableDelivery>0;
     void OpenCaseSelection()
     {
         if(!_choosingCreationPo)
@@ -844,28 +846,31 @@
             Notifications.Notify(new NotificationMessage{Severity=NotificationSeverity.Info,Detail=L["Portal.Create.SelectPurchaseOrders"],Duration=2000});
             return;
         }
-        _creationAllowedOrders=_dbOrders.Where(o=>_creationPos.Contains(o.Number) && CanDeliverPo(o)).Select(o=>o.Number).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var selected=_dbOrders.SelectMany(o=>o.Lines.Select(l=>new OrderItemRow(o,l)))
+            .Where(r=>_creationPos.Contains(r.Line.PoID) && CanDeliverLine(r)).ToList();
+        _creationAllowedPoIds=selected.Select(r=>r.Line.PoID).ToHashSet();
+        _creationAllowedOrders=selected.Select(r=>r.Number).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if(_creationAllowedOrders.Count==0)
         {
             Notifications.Notify(new NotificationMessage{Severity=NotificationSeverity.Warning,Detail=L["Portal.Create.SelectPurchaseOrders"],Duration=2000});
             return;
         }
-        _creationOrder=string.Join("|",_creationAllowedOrders);_choosingCreationPo=false;
+        _creationOrder=string.Join("|",_creationAllowedOrders)+":"+string.Join(",",_creationAllowedPoIds.Order());_choosingCreationPo=false;
     }
-    void ToggleCreationPo(ScmPreviewStore.Order order,bool selected)
+    void ToggleCreationPo(OrderItemRow row,bool selected)
     {
-        if(!selected){_creationPos.Remove(order.Number);return;}
-        if(CanDeliverPo(order) && _creationPos.Count<100)_creationPos.Add(order.Number);
+        if(!selected){_creationPos.Remove(row.Line.PoID);return;}
+        if(CanDeliverLine(row) && _creationPos.Count<100)_creationPos.Add(row.Line.PoID);
     }
     void ClickOrderRow(OrderItemRow? row)
     {
         if(row is null)return;
-        if(IsPortal && _choosingCreationPo)ToggleCreationPo(row.Order,!_creationPos.Contains(row.Number));
+        if(IsPortal && _choosingCreationPo)ToggleCreationPo(row,!_creationPos.Contains(row.Line.PoID));
         else Select(row.Order);
     }
     void CancelPoSelection(){_choosingCreationPo=false;_creationPos.Clear();}
     async Task RefreshCreation() => await ReloadOrdersAsync();
-    void CloseCreation(){_creationOrder=null;_creationAllowedOrders=[];CancelPoSelection();}
+    void CloseCreation(){_creationOrder=null;_creationAllowedOrders=[];_creationAllowedPoIds=new HashSet<int>();CancelPoSelection();}
     List<ScmPreviewStore.Delivery> DeliveryRows => Store.Deliveries
         .Where(d=>_dbOrders.Any(o=>o.Number==d.OrderNumber))
         .Where(d=>string.IsNullOrEmpty(_status) || d.Status==_status)

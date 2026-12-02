@@ -175,6 +175,7 @@
     [Parameter] public EventCallback Changed {get;set;}
     [Parameter] public EventCallback OnCancel {get;set;}
     [Parameter] public IReadOnlyList<string>? AllowedOrders {get;set;}
+    [Parameter] public IReadOnlySet<int>? AllowedPoIds {get;set;}
     [SupplyParameterFromQuery] public string? Order {get;set;}
     [SupplyParameterFromQuery] public string? OrderNumber {get;set;}
     sealed class PartEdit(string order,ScmRepository.CasePart part)
@@ -235,7 +236,7 @@
         _actor=ActorCode.Of(user);
         if(!_allowed||_user.Length==0){_allowed=false;_error=L["Portal.Text.YouDoNotHavePermissionToViewThisPage"];return;}
         var order=InitialOrder??Order??OrderNumber??"";
-        var key=$"{_user}|{order}|{string.Join("|",AllowedOrders ?? [])}";if(_loadedKey==key)return;_loadedKey=key;
+        var key=$"{_user}|{order}|{string.Join("|",AllowedOrders ?? [])}|{string.Join(",",(AllowedPoIds ?? new HashSet<int>()).Order())}";if(_loadedKey==key)return;_loadedKey=key;
         _editingCase=true;
         InitializeOrderSelection(order);
         await Reload();
@@ -250,6 +251,7 @@
             var data=await Task.Run(()=>(Orders:Scm.ListPurchaseOrders(true,_user,confirmedOnly:true,packableOnly:true),Cases:Scm.ListDeliveryCases(null,_user),Deliveries:Scm.ListSupplierDeliveries(true,_user)));
             _orders=data.Orders.Where(o=>AllowedOrders is null || AllowedOrders.Contains(o.Number,StringComparer.OrdinalIgnoreCase))
                 .Where(o=>o.Status is "Open" or "Partial" && o.Lines.Any(l=>l.ItemExists && MasterDataRepository.IsQuantityUnit(l.Unit))).ToList();
+                .Select(o=>o with{Lines=o.Lines.Where(l=>AllowedPoIds is null || AllowedPoIds.Contains(l.PoID)).ToList()})
             _selectedOrders.RemoveWhere(n=>!_orders.Any(p=>p.Number==n));
             _cases=data.Cases;_deliveries=data.Deliveries;
             await LoadParts();
@@ -299,7 +301,7 @@
         var request=++_partsLoadId;
         var orders=_selectedOrders.Order(StringComparer.Ordinal).ToArray();
         var parts=await Task.Run(()=>orders.SelectMany(order=>Scm.ListCaseParts(order,_user)
-            .Where(p=>p.Available>0 && MasterDataRepository.IsQuantityUnit(p.Unit)).Select(p=>(Order:order,Part:p))).ToList());
+            .Where(p=>(AllowedPoIds is null || AllowedPoIds.Contains(p.PoID)) && p.Available>0 && MasterDataRepository.IsQuantityUnit(p.Unit)).Select(p=>(Order:order,Part:p))).ToList());
         if(request!=_partsLoadId)return;
         var previous=_parts.ToDictionary(p=>p.Part.PoID);
         _parts=parts.Select(p=>new PartEdit(p.Order,p.Part)
@@ -405,6 +407,8 @@
             if(AllowedOrders is not null && cases.Any(c=>c.Orders.Any(n=>!AllowedOrders.Contains(n,StringComparer.OrdinalIgnoreCase))))
                 throw new InvalidOperationException(L["Portal.Create.SelectPurchaseOrders"]);
             var date=_deliveryDate;
+            if(AllowedPoIds is not null && cases.Any(c=>c.Boxes.Any(b=>!AllowedPoIds.Contains(b.PoID))))
+                throw new InvalidOperationException(L["Portal.Create.SelectPurchaseOrders"]);
             var note=await Task.Run(()=>Scm.CreateDeliveryNoteFromDraftCases(cases,date,_user,_actor));
             _draftCases=[];_activeCase=null;await Reload();_createdNote=note.Number;_message=L["Portal.Create.Ok.CreatedFmt", note.Number];
             LogCreated(note);await Changed.InvokeAsync();
