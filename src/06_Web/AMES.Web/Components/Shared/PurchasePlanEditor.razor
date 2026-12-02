@@ -373,7 +373,7 @@
     void SetQuantity(MaterialLine row,decimal? quantity)
     {
         if(_busy||_loading||quantity is <0 or >999999999.999999m)return;
-        row.Quantity=quantity??0;row.CoverageSelected=quantity>0;Recalculate(row);
+        row.Quantity=quantity??0;row.CoverageSelected=quantity>0;row.SelectedThrough=null;Recalculate(row);
     }
     void Recalculate(MaterialLine row)
     {
@@ -388,9 +388,13 @@
     void SelectDate(MaterialLine row,DateTime date)
     {
         if(_busy||_loading||!row.Data.Purchasable||row.Original is null)return;
+        if(row.SelectedThrough==date.Date)
+        {
+            row.Quantity=0;row.CoverageSelected=false;row.SelectedThrough=null;Recalculate(row);return;
+        }
         var quantity=RoundQty(Forecast.OrderQuantityThrough(row.Original,_days,_today,date),row.Data.Unit,row.WholeQuantity);
         if(quantity>999999999.999999m){_error=L["Scm.Text.CheckItemDestinationQuantityPriceAndDueDate"];return;}
-        row.Quantity=quantity;row.CoverageSelected=true;Recalculate(row);
+        row.Quantity=quantity;row.CoverageSelected=true;row.SelectedThrough=date.Date;Recalculate(row);
     }
     public sealed record DisplayLine(MaterialLine Line,Forecast.Metric? Metric,bool IsSummary=true,double SpacerHeight=0,string SpacerKey="")
     {
@@ -415,6 +419,7 @@
         args.Attributes["aria-label"]=$"{PeriodLabel(column)} {row.ItemNo}";
         if(_busy||_loading||!row.Data.Purchasable)return;
         args.Attributes["role"]="button";args.Attributes["tabindex"]=0;
+        args.Attributes["aria-pressed"]=row.SelectedThrough==date;
         args.Attributes["onkeydown"]=EventCallback.Factory.Create<KeyboardEventArgs>(this,e=>{if(e.Key is "Enter" or " ")SelectDate(row,date);});
     }
     static string Exact(decimal quantity)=>quantity.ToString("#,##0.######");
@@ -499,7 +504,7 @@
                     Supplier=string.Join(" / ",suppliers[m.ItemNo].Select(s=>$"{s.VendorID} · {s.VendorName}").Distinct(StringComparer.OrdinalIgnoreCase)),
                     Original=schedule
                 };
-                if(preserveQuantities && previous.TryGetValue(m.ItemNo,out var old)){row.Quantity=old.Quantity;row.Price=old.Price;row.CoverageSelected=old.CoverageSelected;}
+                if(preserveQuantities && previous.TryGetValue(m.ItemNo,out var old)){row.Quantity=old.Quantity;row.Price=old.Price;row.CoverageSelected=old.CoverageSelected;row.SelectedThrough=old.SelectedThrough;}
                 if(string.IsNullOrWhiteSpace(row.Supplier))row.Supplier=L["SCM.Forecast.Unlinked"];
                 return row;
             }).ToList();
@@ -528,7 +533,7 @@
         _periodLevel=0;_expandedDates.Clear();_rowViews.Clear();_due=DbClock.Today.AddDays(7);_destination="EOS";
         foreach(var row in _lines.Where(row=>row.Quantity!=0||row.CoverageSelected))
         {
-            row.Quantity=0;row.CoverageSelected=false;Recalculate(row);
+            row.Quantity=0;row.CoverageSelected=false;row.SelectedThrough=null;Recalculate(row);
         }
         _visibleLines=Rows.ToList();BuildDisplayRows();
     }
@@ -555,7 +560,7 @@
                 {
                     foreach(var w in warnings)
                     {
-                        var row=selected.First(r=>r.ItemNo==w.ItemNo);row.Quantity=row.WholeQuantity?decimal.Ceiling(w.Minimum):RoundQty(w.Minimum,row.Data.Unit);Recalculate(row);
+                        var row=selected.First(r=>r.ItemNo==w.ItemNo);row.Quantity=row.WholeQuantity?decimal.Ceiling(w.Minimum):RoundQty(w.Minimum,row.Data.Unit);row.SelectedThrough=null;Recalculate(row);
                     }
                     order=order with{Lines=selected.Select((r,i)=>r.ToPurchaseLine(i+1)).ToList()};
                 }
@@ -633,6 +638,7 @@
         public Forecast.PrefixTotals? Prefix {get;set;}
         public int Revision {get;set;}
         public bool CoverageSelected {get;set;}
+        public DateTime? SelectedThrough {get;set;}
         public string Supplier {get;set;}="";
         public string CarType=>string.IsNullOrWhiteSpace(Data.CarType)?"Unassigned":Data.CarType;
         public bool WholeQuantity=>Data.IsResin&&string.Equals(Data.Unit,"KG",StringComparison.OrdinalIgnoreCase);
