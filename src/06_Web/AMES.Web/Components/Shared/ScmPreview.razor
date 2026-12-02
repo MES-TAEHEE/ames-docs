@@ -43,10 +43,49 @@
     {
         <RadzenAlert AlertStyle="AlertStyle.Info" Variant="Variant.Flat" AllowClose="false">@_message</RadzenAlert>
     }
+    @if (!string.IsNullOrEmpty(_orderIssueError))
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" AllowClose="false">@_orderIssueError</RadzenAlert>
+    }
 
     <div class="@(IsPortal ? "ames-card" : "ames-card scm-orders-list")">
-        <div class="ames-card-h" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div class='ames-card-h @(IsInternalOrder?"scm-po-header":"")' style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <span style="white-space:nowrap;">▼ @Title · @(IsPortal && Mode=="Deliveries" ? PortalNoteRows.Count : Mode is "Deliveries" or "Receipts" ? DeliveryRows.Count : OrderItems.Count()) @L["Scm.Text.Items"]</span>
+            @if(IsInternalOrder)
+            {
+                <RadzenStack Orientation="Orientation.Vertical" AlignItems="AlignItems.End" Gap="10px" class="scm-po-toolbar">
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="8px" Wrap="FlexWrap.NoWrap" class="scm-po-primary">
+                        <AmesSearchBox @bind-Value="_search" Placeholder='@L["Btn.Search"]' Hint='@L["SCM.Search.OrderHint"]' Search="Search" />
+                        <div class="scm-date-range">
+                            <RadzenLabel Text='@L["Scm.Text.OrderDate"]' Component="ScmDateFrom" />
+                            <RadzenDatePicker NavigationMode="DatePickerNavigationMode.DropDown" TValue="DateTime?" Name="ScmDateFrom" @bind-Value="_from" @bind-Value:after="Search" DateFormat="@DateFmt.Date" AllowClear="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:150px;" />
+                            <span class="dim">~</span>
+                            <RadzenDatePicker NavigationMode="DatePickerNavigationMode.DropDown" TValue="DateTime?" Name="ScmDateTo" @bind-Value="_to" @bind-Value:after="Search" DateFormat="@DateFmt.Date" AllowClear="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:150px;" />
+                        </div>
+                        <RadzenButton Text='@L["Btn.Refresh"]' Icon="refresh" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click="Search" class="ames-rz-btn" />
+                        @if(Mode=="Orders" && CanEdit)
+                        {
+                            <RadzenButton Text='@L["Scm.Text.NewOrder"]' Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="NewOrder" class="ames-rz-btn" />
+                        }
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.End" Gap="8px" Wrap="FlexWrap.Wrap" class="scm-po-filters">
+                        <RadzenLabel Text='@L["Col.Status"]' Component="ScmOrderStatus" />
+                        <RadzenDropDown TValue="string" Name="ScmOrderStatus" @bind-Value:get="_status" @bind-Value:set="SetStatus" Data="@StatusFilterOptions" TextProperty="Text" ValueProperty="Value" InputSize="InputSize.Small" class="ames-rz-input" Style="width:190px;" />
+                        <RadzenLabel Text='@L["Scm.Text.Supplier"]' Component="ScmOrderSupplier" />
+                        <RadzenDropDown TValue="string" Name="ScmOrderSupplier" @bind-Value:get="_vendor" @bind-Value:set="SetVendor" Data="@OrderSupplierOptions" TextProperty="Text" ValueProperty="Value" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" InputSize="InputSize.Small" class="ames-rz-input" Style="width:230px;" />
+                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="4px">
+                            <RadzenCheckBox TValue="bool" Value="_includeCancelled" Change="ToggleCancelled" Name="ScmOrderIncludeCancelled" />
+                            <RadzenLabel Text='@L["SCM.Preview.Lbl.IncludeCancelled"]' Component="ScmOrderIncludeCancelled" style="cursor:pointer;white-space:nowrap;" />
+                        </RadzenStack>
+                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="4px">
+                            <RadzenCheckBox TValue="bool" Value="_includeClosed" Change="ToggleClosed" Name="ScmOrderIncludeReceived" />
+                            <RadzenLabel Text='@L["SCM.Preview.Lbl.IncludeReceived"]' Component="ScmOrderIncludeReceived" style="cursor:pointer;white-space:nowrap;" />
+                        </RadzenStack>
+                    </RadzenStack>
+                </RadzenStack>
+            }
+            else
+            {
             <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
                 <AmesSearchBox @bind-Value="_search" Placeholder='@(IsInternalOrder ? L["Btn.Search"] : Mode == "Deliveries" ? L["SCM.Preview.Ph.DeliverySearch"] : L["SCM.Preview.Ph.OrderSearch"])' Hint='@(IsInternalOrder ? L["SCM.Search.OrderHint"] : "")' Search="Search" />
                 @if (!IsPortal && !IsInternalOrder)
@@ -69,7 +108,7 @@
                     </RadzenStack>
                 }
                 <div class="scm-date-range">
-                    <RadzenLabel Text='@(Mode == "Deliveries" ? L["Scm.Text.DeliveryDate"] : L["Scm.Text.Due"])' Component="ScmDateFrom" />
+                    <RadzenLabel Text='@(IsInternalOrder ? L["Scm.Text.OrderDate"] : Mode == "Deliveries" ? L["Scm.Text.DeliveryDate"] : L["Scm.Text.Due"])' Component="ScmDateFrom" />
                     <RadzenDatePicker NavigationMode="DatePickerNavigationMode.DropDown" TValue="DateTime?" Name="ScmDateFrom" @bind-Value="_from" @bind-Value:after="Search" DateFormat="@DateFmt.Date" AllowClear="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:150px;" />
                     <span class="dim">~</span>
                     <RadzenDatePicker NavigationMode="DatePickerNavigationMode.DropDown" TValue="DateTime?" Name="ScmDateTo" @bind-Value="_to" @bind-Value:after="Search" DateFormat="@DateFmt.Date" AllowClear="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:150px;" />
@@ -86,6 +125,7 @@
                     @if(_choosingCreationPo){<RadzenButton Text='@L["Btn.Cancel"]' Icon="close" Click="CancelPoSelection" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />}
                 }
             </RadzenStack>
+            }
         </div>
         @if (_from > _to)
         {
@@ -164,9 +204,9 @@
         }
         else
         {
-            <RadzenDataGrid AllowColumnResize="true" @ref="_orderGrid" TItem="OrderItemRow" Data="@OrderItems" AllowPaging="true" PageSize="@_pageRows" PagerHorizontalAlign="HorizontalAlign.Center" AllowSorting="true"
+            <RadzenDataGrid AllowColumnResize="true" @ref="_orderGrid" TItem="OrderItemRow" Data="@OrderItems" AllowPaging="@(!IsInternalOrder)" PageSize="@_pageRows" PagerHorizontalAlign="HorizontalAlign.Center" AllowSorting="true"
                 PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="true" PagingSummaryFormat="@PagerSummary" PageSizeText="@PagerSize"
-                RowClick="e=>ClickOrderRow(e.Data)" RowRender="RowLinkOrder" EmptyText="@Empty" PageSizeChanged="s=>_pageRows=s" Style="@($"--ames-page-rows:{_pageRows};--scm-order-min-width:{(ShowOrderProgress?1545:1445)}px")" Class="ames-rz-grid ames-grid-fixed scm-order-items-grid">
+                RowClick="e=>ClickOrderRow(e.Data)" RowRender="RowLinkOrder" EmptyText="@Empty" PageSizeChanged="s=>_pageRows=s" Style="@($"--ames-page-rows:{_pageRows};--scm-order-min-width:{(ShowOrderProgress?1545:1445)}px;"+(IsInternalOrder?"height:100%;min-height:0;":""))" Class='@($"ames-rz-grid scm-order-items-grid{(IsInternalOrder?"":" ames-grid-fixed")}")'>
                 <Columns>
                         <RadzenDataGridColumn TItem="OrderItemRow" Visible="@(IsPortal && _choosingCreationPo)" OrderIndex="0" Frozen="true" FrozenPosition="FrozenColumnPosition.Left" Width="55px" MinWidth="55px" Sortable="false" Filterable="false">
                             <Template Context="row"><div @onclick:stopPropagation="true"><RadzenCheckBox TValue="bool" Value="@_creationPos.Contains(row.Number)" Change="value=>ToggleCreationPo(row.Order,value)" Disabled="@(!CanDeliverPo(row.Order))" aria-label='@(L["Scm.Text.Select"]+" "+row.Number)' /></div></Template>
@@ -183,6 +223,10 @@
                     <RadzenDataGridColumn TItem="OrderItemRow" Property="Line.Received" Title='@L["Scm.Text.Received.2c7750"]' Width='@(IsPortal ? "125px" : "100px")' TextAlign="TextAlign.Right"><Template Context="r">@QuantityText(r.Line.Received,r.Line.Unit,3)</Template></RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="OrderItemRow" Property="Remaining" Title='@L["Scm.Text.Remaining"]' Width='@(IsPortal ? "125px" : "100px")' TextAlign="TextAlign.Right"><Template Context="r">@QuantityText(r.Remaining,r.Line.Unit,3)</Template></RadzenDataGridColumn>
                     @if (IsPortal) { <RadzenDataGridColumn TItem="OrderItemRow" Property="Line.AvailableDelivery" Title='@L["SCM.Preview.Col.QtyToDeliver"]' Width="150px" TextAlign="TextAlign.Right"><Template Context="r">@QuantityText(r.Line.AvailableDelivery,r.Line.Unit,3)</Template></RadzenDataGridColumn> }
+                    @if(IsInternalOrder)
+                    {
+                        <RadzenDataGridColumn TItem="OrderItemRow" Property="Order.Ordered" Title='@L["Scm.Text.OrderDate"]' Width="115px"><Template Context="r">@r.Order.Ordered.ToString(DateFmt.Date)</Template></RadzenDataGridColumn>
+                    }
                     <RadzenDataGridColumn TItem="OrderItemRow" Property="Order.Due" Title='@L["Scm.Text.DueDate"]' Width='@(IsPortal ? "130px" : "115px")'><Template Context="r"><span class="@(IsInternalOrder && PortalOrderStatus(r.Order)=="Received" ? "scm-complete-due" : null)" style="@(r.Order.Due.Date<DbClock.Today && PortalOrderStatus(r.Order) is not ("Received" or "Cancelled") ? "color:var(--ames-tx-red-500)" : null)">@r.Order.Due.ToString(DateFmt.Date)</span></Template></RadzenDataGridColumn>
                     @if(IsInternalOrder)
                     {
@@ -568,8 +612,36 @@
     async Task PurchasePlanCreated(string number)
     {
         _showPurchasePlan=false;
-        if(await ReloadOrdersAsync(number))_message=L["Scm.Text.OrderIssued"];
-        else _message=L["Scm.Text.SavedButReloadFailedRefreshTheList"];
+        await ShowIssuedOrder(number);
+    }
+    string _orderIssueError="";
+    async Task ShowIssuedOrder(string number)
+    {
+        _message=_orderIssueError="";
+        ScmRepository.PurchaseOrder? saved;
+        try
+        {
+            saved=await Task.Run(()=>Scm.ListPurchaseOrders(filter:new(Search:number)).SingleOrDefault(o=>o.Number==number));
+        }
+        catch(Exception ex)
+        {
+            Logger.LogError(ex,"Issued purchase order verification failed for {Number}",number);
+            _orderIssueError=L["SCM.Order.VerifyFailed",number];return;
+        }
+        if(saved is null){_orderIssueError=L["SCM.Order.VerifyFailed",number];return;}
+        _search=_creator=_status="";_vendor=saved.Vendor;
+        var date=IsInternalOrder?saved.Ordered.Date:saved.Due.Date;
+        if(_from.HasValue && _from.Value.Date>date)_from=date;
+        if(_to.HasValue && _to.Value.Date<date)_to=date;
+        if(await ReloadOrdersAsync(number) && Rows.Any(o=>o.Number==number))
+        {
+            _message=$"{L["Scm.Text.OrderIssued"]} {number}";
+            await FirstPage();
+        }
+        else
+        {
+            _message="";_orderIssueError=L["SCM.Order.SavedListFailed",number];
+        }
     }
     bool _showImport;
     ScmPreviewStore.Order? _importEditor;
@@ -624,6 +696,7 @@
     public record LineOpt(int Id, string Text);
     IEnumerable<Opt> VendorCodeOptions => _vendors.Select(v => new Opt(v.VendorID, v.VendorID));
     IEnumerable<Opt> VendorNameOptions => _vendors.Select(v => new Opt(v.VendorID, v.VendorName ?? v.VendorID));
+    IEnumerable<Opt> OrderSupplierOptions => new[]{new Opt("",L["SCM.Filter.All"])}.Concat(_vendors.OrderBy(v=>v.VendorID).Select(v=>new Opt(v.VendorID,$"{v.VendorID} · {v.VendorName}")));
     readonly HashSet<string> _creators=new(StringComparer.OrdinalIgnoreCase);
     IEnumerable<Opt> CreatorFilterOptions => _creators.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).Select(x => new Opt(x, Actors.Display(x))).OrderBy(x => x.Text);
     IEnumerable<Opt> VendorEditOptions => _vendors.Where(v => v.ActiveFlag).Select(v => new Opt(v.VendorID, $"[{v.VendorID}] {v.VendorName}"));
@@ -729,7 +802,7 @@
         && _delivery?.Status == "Registered" && _deliveryEditLines.All(l=>l.Received==0);
     string Empty => L["Scm.Text.NoResults"];
     bool DeliveryContentEditable => DeliveryEditable && !(_delivery is not null && _noteDeliveries.TryGetValue(_delivery.Number,out var note) && note.NoteNumber is not null);
-    IEnumerable<string> OrderStatuses => IsInternalOrder ? ["Published","Shipped","PartiallyReceived","Received","Cancelled"]
+    IEnumerable<string> OrderStatuses => IsInternalOrder ? ["Published","Shipped","PartiallyReceived",..(_includeClosed ? new[]{"Received"} : []),..(_includeCancelled ? new[]{"Cancelled"} : [])]
         : IsPortal && Mode=="Due" ? ["Published","Confirmed"]
         : IsPortal && Mode=="Deliveries" ? ["Registered","Shipped","PartiallyReceived",..(_includeClosed ? new[]{"Received"} : []),..(_includeCancelled ? new[]{"Cancelled"} : [])]
         : IsPortal && Mode=="Orders" ? ["Published","Shipped","PartiallyReceived",..(_includeClosed ? new[]{"Received"} : []),..(_includeCancelled ? new[]{"Cancelled"} : [])]
@@ -746,13 +819,13 @@
     };
     List<ScmPreviewStore.Order> Rows => _dbOrders
         .Where(o=>!IsInternalOrder || o.Status!="Draft")
-        .Where(o=>!IsPortal || Mode!="Orders" || (_includeClosed || PortalOrderStatus(o)!="Received") && (_includeCancelled || PortalOrderStatus(o)!="Cancelled"))
+        .Where(o=>!(IsInternalOrder || IsPortal && Mode=="Orders") || (_includeClosed || PortalOrderStatus(o)!="Received") && (_includeCancelled || PortalOrderStatus(o)!="Cancelled"))
         .Where(o=>Mode!="Progress" || (_includeClosed || !ProgressReceived(o)) && (_includeCancelled || o.Status!="Cancelled"))
         .Where(o => !IsPortal || Mode!="Due" || ((o.Status is "Published" or "Confirmed") && o.Lines.Any(l=>l.AvailableDelivery>0)))
         .Where(o => Mode != "Entry" || (o.Status is "Published" or "Confirmed") && o.Lines.Any(l => l.AvailableDelivery > 0))
         .Where(o => (string.IsNullOrEmpty(_vendor) || o.Vendor == _vendor) && (string.IsNullOrEmpty(_creator) || o.CreatedBy == _creator) && (string.IsNullOrEmpty(_status) || (_status=="Outstanding" ? (o.Status is "Published" or "Confirmed") && o.Lines.Any(l=>l.AvailableDelivery>0) : IsInternalOrder || IsPortal && Mode=="Orders" ? PortalOrderStatus(o)==_status : Mode=="Progress" ? ProgressCode(o)==_status : o.Status == _status)))
         .Where(o => _from <= _to || _from == null || _to == null)
-        .Where(o => (!_from.HasValue || o.Due >= _from) && (!_to.HasValue || o.Due <= _to))
+        .Where(o => (!_from.HasValue || (IsInternalOrder?o.Ordered.Date:o.Due.Date) >= _from) && (!_to.HasValue || (IsInternalOrder?o.Ordered.Date:o.Due.Date) <= _to))
         .Where(o => string.IsNullOrWhiteSpace(_search) || (o.Number + " " + o.Vendor + " " + o.VendorName + " " + o.Item + " " + o.Name).Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))
         .OrderBy(o => !IsPortal && Mode == "Due" ? o.Due : o.Ordered).ThenBy(o => o.Number).ToList();
     string? _creationOrder;
@@ -923,11 +996,11 @@
         _ready = true;
     }
     // 필터는 입력 즉시 적용된다 — 조회는 조건을 둔 채 DB 에서 다시 읽는다(다른 사용자·외부 변경분 반영)
-    async Task Search() { if(_orderBusy)return; _message = ""; await ReloadOrdersAsync(); await FirstPage(); }
+    async Task Search() { if(_orderBusy)return; _message = _orderIssueError = ""; await ReloadOrdersAsync(); await FirstPage(); }
     Task SetVendor(string? value) { _vendor = value ?? ""; return Search(); }
     Task SetCreator(string? value) { _creator = value ?? ""; return Search(); }
     async Task SetStatus(string? value) { _status = value ?? ""; await FirstPage(); }
-    void Reset() { _search = _vendor = _creator = _message = _status = ""; _includeClosed=_includeCancelled=true; _from = IsInternalOrder ? DbClock.Today.AddDays(-1) : DbClock.Today.AddMonths(-1); _to = IsInternalOrder ? DbClock.Today.AddDays(1) : DbClock.Today.AddMonths(1); _selected = _edit = null; _delivery = null; _selectedNote=null; }
+    void Reset() { _search = _vendor = _creator = _message = _status = _orderIssueError = ""; _includeClosed=_includeCancelled=true; _from = IsInternalOrder ? DbClock.Today.AddDays(-1) : DbClock.Today.AddMonths(-1); _to = IsInternalOrder ? DbClock.Today.AddDays(1) : DbClock.Today.AddMonths(1); _selected = _edit = null; _delivery = null; _selectedNote=null; }
     async Task FirstPage()
     {
         if(_portalNoteGrid is not null)await _portalNoteGrid.GoToPage(0);
@@ -1143,8 +1216,7 @@
             return;
         }
         _edit = null;
-        if (await ReloadOrdersAsync(number)) _message = L["Scm.Text.OrderIssued"];
-        else _message = L["Scm.Text.SavedButReloadFailedRefreshTheList"];
+        await ShowIssuedOrder(number);
     }
     async Task ChangeStatus(string status)
     {
@@ -1174,7 +1246,7 @@
     List<ScmPreviewStore.Order> _dbOrders = new();
     static ScmRepository.PurchaseOrder ToDatabase(ScmPreviewStore.Order o) => new(o.Number,o.Vendor,o.Ordered,o.Due,o.Destination,o.Status,o.Currency,
         o.Lines.Select(l => new ScmRepository.PurchaseLine(l.Id,l.Item,l.Name,l.Unit,l.Quantity,l.Price,l.Received)).ToList(),DataIssue:o.DataIssue);
-    ScmRepository.PurchaseOrderFilter? CurrentFilter() => IsPortal ? null : new(_search,_vendor,_creator,_from,_to);
+    ScmRepository.PurchaseOrderFilter? CurrentFilter() => IsPortal ? null : new(_search,_vendor,_creator,_from,_to,ByOrderDate:IsInternalOrder);
     (List<ScmRepository.PurchaseOrder> Orders,List<ScmRepository.SupplierDelivery> Deliveries,Dictionary<int,decimal> Prepared) ReadOrderData(ScmRepository.PurchaseOrderFilter? filter=null)
     {
         var orders=Scm.ListPurchaseOrders(IsPortal,_portalUserId,filter:filter);

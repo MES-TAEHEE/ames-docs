@@ -14904,4 +14904,6 @@ Late = not shipped and past the requested date
   <data name="SCM.Forecast.NoDate" xml:space="preserve"><value>No date</value></data>
   <data name="SCM.Forecast.OutsideTransitHelp" xml:space="preserve"><value>Shipped but not received. These overdue or undated arrivals are shown separately and are not counted as received stock.</value></data>
   <data name="SCM.Plan.PlaceOrder" xml:space="preserve"><value>Place Order</value></data>
+  <data name="SCM.Order.VerifyFailed" xml:space="preserve"><value>Unable to verify order {0} in the database. Refresh and check this PO before placing another order.</value></data>
+  <data name="SCM.Order.SavedListFailed" xml:space="preserve"><value>Order {0} was saved, but the list could not be refreshed. Refresh and search for this PO.</value></data>
 </root>

@@ -14904,4 +14904,6 @@ Tardío = no enviado y con fecha vencida
   <data name="SCM.Forecast.NoDate" xml:space="preserve"><value>Sin fecha</value></data>
   <data name="SCM.Forecast.OutsideTransitHelp" xml:space="preserve"><value>Enviado pero no recibido. Las llegadas vencidas o sin fecha se muestran por separado y no se cuentan como existencias recibidas.</value></data>
   <data name="SCM.Plan.PlaceOrder" xml:space="preserve"><value>Realizar pedido</value></data>
+  <data name="SCM.Order.VerifyFailed" xml:space="preserve"><value>No se pudo verificar el pedido {0} en la base de datos. Actualice y compruebe este PO antes de realizar otro pedido.</value></data>
+  <data name="SCM.Order.SavedListFailed" xml:space="preserve"><value>El pedido {0} se guardó, pero no se pudo actualizar la lista. Actualice y busque este PO.</value></data>
 </root>

@@ -9,6 +9,16 @@
 .scm-log { line-height:1.9; font-size:.92em; }
 .scm-act { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .scm-date-range { display:flex; align-items:center; flex-wrap:nowrap; flex:0 0 auto; gap:8px; white-space:nowrap; }
+.scm-po-header { align-items:flex-start !important; }
+.scm-po-header>span { padding-top:6px; }
+.scm-po-header ::deep .scm-po-toolbar { flex:1; min-width:0; align-items:flex-end; }
+.scm-po-header ::deep .scm-po-primary { max-width:100%; overflow-x:auto; padding-bottom:2px; }
+.scm-po-header ::deep .scm-po-primary>* { flex-shrink:0; }
+.scm-po-header ::deep .scm-po-filters { justify-content:flex-end; }
+@media(max-width:1200px) {
+    .scm-po-header ::deep .scm-po-toolbar { flex-basis:100%; align-items:stretch !important; }
+    .scm-po-header ::deep .scm-po-filters { justify-content:flex-start !important; }
+}
 .scm-line-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .scm-lines { width:100%; }
 .scm-data-issue { color:var(--ames-tx-red-500); white-space:normal; overflow-wrap:anywhere; font-size:12px; }
