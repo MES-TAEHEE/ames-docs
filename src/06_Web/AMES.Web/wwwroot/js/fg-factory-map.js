@@ -7,6 +7,15 @@ export function rectangle(a, b) {
     return { x, y, width: clamp(Math.max(clamp(a.x), clamp(b.x)) - x), height: clamp(Math.max(clamp(a.y), clamp(b.y)) - y) };
 }
 
+export function retryImage(root) {
+    const state = maps.get(root);
+    if (!state) return false;
+    const url = new URL(state.image.src);
+    url.searchParams.set('retry', Date.now().toString());
+    state.image.src = url.href;
+    return true;
+}
+
 export function initialize(root, viewport, canvas, dotnet) {
     dispose(root);
     const image = canvas.querySelector('img');
@@ -22,7 +31,7 @@ export function initialize(root, viewport, canvas, dotnet) {
         invoke('MapReady', state.ready);
     };
     image.addEventListener('load', ready, options);
-    image.addEventListener('error', () => invoke('MapReady', false), options);
+    image.addEventListener('error', ready, options);
     if (image.complete) ready();
     const point = e => {
         const bounds = canvas.getBoundingClientRect();
