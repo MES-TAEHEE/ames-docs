@@ -15181,4 +15181,42 @@ Late = not shipped and past the requested date
   <data name="SCM.DeliveryProgress.SelectRow" xml:space="preserve"><value>Select a delivery row to view its unit item receipts.</value></data>
   <data name="SCM.DeliveryProgress.ResizePanels" xml:space="preserve"><value>Resize delivery list and receipt details</value></data>
   <data name="Portal.Create.Err.KgQuantity" xml:space="preserve"><value>Enter a kg quantity with up to {0} decimal places.</value></data>
+  <data name="LotTracking.WhTitle" xml:space="preserve"><value>Warehouse LOT Tracking</value></data>
+  <data name="LotTracking.FgTitle" xml:space="preserve"><value>FG Lot Tracking</value></data>
+  <data name="LotTracking.PartNo" xml:space="preserve"><value>Part No</value></data>
+  <data name="LotTracking.Info" xml:space="preserve"><value>LOT Info</value></data>
+  <data name="LotTracking.History" xml:space="preserve"><value>LOT History</value></data>
+  <data name="LotTracking.Origin" xml:space="preserve"><value>Local / CKD</value></data>
+  <data name="LotTracking.SelectHint" xml:space="preserve"><value>Select a LOT above to view its history.</value></data>
+  <data name="LotTracking.LoadError" xml:space="preserve"><value>Unable to load LOT tracking. Refresh and try again.</value></data>
+  <data name="LotTracking.Location" xml:space="preserve"><value>Location</value></data>
+  <data name="LotTracking.StockQty" xml:space="preserve"><value>Stock Qty</value></data>
+  <data name="LotTracking.Document" xml:space="preserve"><value>Reference</value></data>
+  <data name="LotTracking.ProductionDate" xml:space="preserve"><value>Production Date</value></data>
+  <data name="LotTracking.LastActivity" xml:space="preserve"><value>Last Activity</value></data>
+  <data name="LotTracking.ReceiptDate" xml:space="preserve"><value>Received Date</value></data>
+  <data name="LotTracking.Event" xml:space="preserve"><value>Event</value></data>
+  <data name="LotTracking.Balance" xml:space="preserve"><value>Balance</value></data>
+  <data name="LotTracking.Time" xml:space="preserve"><value>Time</value></data>
+  <data name="LotTracking.Worker" xml:space="preserve"><value>Worker</value></data>
+  <data name="LotTracking.Note" xml:space="preserve"><value>Note</value></data>
+  <data name="LotTracking.Event.CANCEL_RECEIPT" xml:space="preserve"><value>Receipt Cancelled</value></data>
+  <data name="LotTracking.Event.DEFECTIVE" xml:space="preserve"><value>Marked Defective</value></data>
+  <data name="LotTracking.Event.CUSTOMER_RETURN" xml:space="preserve"><value>Customer Return</value></data>
+  <data name="LotTracking.Event.PRODUCED" xml:space="preserve"><value>Produced</value></data>
+  <data name="LotTracking.Event.SHIPPED" xml:space="preserve"><value>Shipped</value></data>
+  <data name="LotTracking.Event.MOVE_LOCATION" xml:space="preserve"><value>Location Change</value></data>
+  <data name="LotTracking.Event.CONSUMED" xml:space="preserve"><value>Consumed</value></data>
+  <data name="LotTracking.Event.RELEASE_PICK" xml:space="preserve"><value>Released</value></data>
+  <data name="LotTracking.Event.LINE_RECEIVE" xml:space="preserve"><value>Received at Line</value></data>
+  <data name="LotTracking.Event.RECEIVE" xml:space="preserve"><value>Received</value></data>
+  <data name="LotTracking.Event.OUTBOUND" xml:space="preserve"><value>Outbound</value></data>
+  <data name="LotTracking.Event.ADJUST_SAVE" xml:space="preserve"><value>Quantity Adjusted</value></data>
+  <data name="LotTracking.Event.INSPECTING" xml:space="preserve"><value>Awaiting Inspection</value></data>
+  <data name="LotTracking.Event.LOADED" xml:space="preserve"><value>Trailer Loaded</value></data>
+  <data name="LotTracking.Event.STAGED" xml:space="preserve"><value>Ready to Ship</value></data>
+  <data name="LotTracking.Event.STORED" xml:space="preserve"><value>Stored</value></data>
+  <data name="LotTracking.Event.FLOOR" xml:space="preserve"><value>Floor</value></data>
+  <data name="LotTracking.Event.CONFIRMED" xml:space="preserve"><value>Confirmed</value></data>
+  <data name="LotTracking.Event.CREATED" xml:space="preserve"><value>Created</value></data>
 </root>

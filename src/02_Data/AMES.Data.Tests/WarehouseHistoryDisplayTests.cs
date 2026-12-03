@@ -344,7 +344,7 @@ public sealed class WarehouseHistoryDisplayTests
         Assert.Contains("N'Picking Orders','WH-02',2,1",sql);
         Assert.Contains("N'History','WH-03',3,1",sql);
         Assert.Contains("N'Location Map','WH-MAP',99,0",sql);
-        foreach(var (path, code) in new[]{("wh/inventory","WH-01"),("wh/picking-orders","WH-02"),("wh/log-history","WH-03")})
+        foreach(var (path, code) in new[]{("wh/inventory","WH-01"),("wh/picking-orders","WH-03"),("wh/log-history","WH-04")})
             Assert.Contains($"\"{path}\" => \"{code}\"",catalog);
         Assert.Contains("DisplayCode(s.HRef!)",catalog);
         Assert.Contains("MenuCatalog.DisplayCode(href)",Read("src/06_Web/AMES.Web/Components/Layout/AmesPageHeader.razor"));

@@ -1,0 +1,33 @@
+.lot-tracking-panels {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-rows: minmax(0, 7fr) minmax(0, 3fr);
+    gap: 8px;
+    min-height: 0;
+}
+.lot-tracking {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    margin-bottom: 0;
+    overflow: hidden;
+}
+.lot-tracking .master-list-toolbar { flex: 0 0 auto; }
+.lot-tracking ::deep .ames-grid-fill { flex: 1 1 0; }
+.lot-tracking ::deep .rz-cell-data { white-space: normal; }
+.lot-tracking ::deep .rz-column-title { white-space: normal; }
+.lot-cell-wrap { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.25; }
+.lot-tracking-empty {
+    display: grid;
+    flex: 1 1 auto;
+    min-height: 0;
+    place-items: center;
+    padding: 8px 12px;
+    color: var(--rz-text-secondary-color);
+    text-align: center;
+}
+.lot-history-selection { color: var(--rz-text-color); letter-spacing: normal; text-transform: none; }
+.lot-floor { color: var(--ames-tx-red-400); }
+.lot-tracking ::deep tr.lot-selected > td { background: color-mix(in srgb,var(--ames-tx-blue-300) 19%,var(--rz-base-background-color)); }
+.lot-tracking ::deep tr.lot-selected > td:first-child { box-shadow: inset 3px 0 var(--ames-tx-blue-300); }
