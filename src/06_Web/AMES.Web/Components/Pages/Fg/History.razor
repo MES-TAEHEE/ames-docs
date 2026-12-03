@@ -1,7 +1,5 @@
 @page "/fg/history"
+@rendermode AmesRender.Server
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
-@inject NavigationManager Nav
 
-@code {
-    protected override void OnInitialized() => Nav.NavigateTo("/wh/log-history", replace: true);
-}
+<AMES.Web.Components.Pages.Wh.LogHistory FinishedGoods="true" />

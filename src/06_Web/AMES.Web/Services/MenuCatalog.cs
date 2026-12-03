@@ -68,6 +68,7 @@ public sealed class MenuCatalog
         new("fg", "fg/shipping-orders",  "FG-03", "출하 오더 / 계획", "Shipment Orders / Plan"),
         new("fg", "fg/shipments",        "FG-04", "출하 목록", "Shipments"),
         new("fg", "fg/customer-returns", "FG-05", "고객사 리턴", "Customer Returns"),
+        new("fg", "fg/history",          "FG-06", "이력", "History"),
 
         // ── PP ──
         new("pp", "pp/forecast",         "PP-001", "수요 예측",        "Forecast"),
@@ -168,7 +169,6 @@ public sealed class MenuCatalog
         "wh/picking-requests",
         "fg/location-map",
         "fg/shipment-plan",
-        "fg/history",
         "rpt/report-center",
         "rpt/report-builder",
     };
@@ -187,6 +187,7 @@ public sealed class MenuCatalog
         "fg/shipping-orders" or "fg/shipment-plan" => "FG-03",
         "fg/shipments" => "FG-04",
         "fg/customer-returns" => "FG-05",
+        "fg/history" => "FG-06",
         "fg/lot-tracking" => "FG-02",
         "portal/orders" or "portal/due-orders" => "PORTAL-001",
         "portal/deliveries" => "PORTAL-002",
@@ -217,7 +218,6 @@ public sealed class MenuCatalog
         return path.Equals("wh/inventory-setting", StringComparison.OrdinalIgnoreCase)
             || path.Equals("scm/order-progress", StringComparison.OrdinalIgnoreCase)
             || path.Equals("wh/picking-requests", StringComparison.OrdinalIgnoreCase)
-            || path.Equals("fg/history", StringComparison.OrdinalIgnoreCase)
             || path.Equals("fg/location-map", StringComparison.OrdinalIgnoreCase)
             || path.Equals("fg/locations", StringComparison.OrdinalIgnoreCase)
             || path.Equals("rpt/report-builder", StringComparison.OrdinalIgnoreCase)

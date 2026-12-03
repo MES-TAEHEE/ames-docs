@@ -168,14 +168,20 @@ public sealed class WarehouseHistoryDisplayTests
     }
 
     [Fact]
-    public void Legacy_FG_history_redirects_to_Warehouse_and_is_removed_from_menus()
+    public void Warehouse_and_finished_goods_history_have_independent_routes_and_data_scopes()
     {
-        var old=Read("src/06_Web/AMES.Web/Components/Pages/Fg/History.razor");
-        Assert.Contains("Nav.NavigateTo(\"/wh/log-history\", replace: true)",old);
-        Assert.DoesNotContain("ListHistory",old);
+        var fg=Read("src/06_Web/AMES.Web/Components/Pages/Fg/History.razor");
+        var wh=Read("src/06_Web/AMES.Web/Components/Pages/Wh/History.razor");
+        Assert.Contains("@page \"/fg/history\"",fg);
+        Assert.Contains("FinishedGoods=\"true\"",fg);
+        Assert.Contains("@page \"/wh/log-history\"",wh);
+        Assert.DoesNotContain("FinishedGoods=\"true\"",wh);
         var catalog=Read("src/06_Web/AMES.Web/Services/MenuCatalog.cs");
-        Assert.Contains("path.Equals(\"fg/history\", StringComparison.OrdinalIgnoreCase)",catalog);
-        Assert.DoesNotContain("new(\"fg\", \"fg/history\"",catalog);
+        Assert.DoesNotContain("path.Equals(\"fg/history\", StringComparison.OrdinalIgnoreCase)",catalog);
+        Assert.Contains("\"fg/history\" => \"FG-06\"",catalog);
+        var migration=Read("dist/migrate_split_history_screens.sql");
+        Assert.Contains("SET LidLabel='FG-06',SortOrder=6,IsVisible=1",migration);
+        Assert.DoesNotContain("SYS_RolePermission",migration);
     }
 
     [SkippableFact]
@@ -232,7 +238,8 @@ public sealed class WarehouseHistoryDisplayTests
             WITH TestTransactions AS
             (
                 SELECT V.TransactionID,CONVERT(datetime2,'2026-11-02') TransactionTime,V.TransactionType,
-                    CAST(V.SourceType AS varchar(30)) SourceType,V.SourceID,V.LotNo,'PART' PartNo,
+                    CAST(V.SourceType AS varchar(30)) SourceType,V.SourceID,V.LotNo,
+                    CASE WHEN V.TransactionID=10 THEN 'SUBPART' ELSE 'PART' END PartNo,
                     CAST(NULL AS varchar(50)) LocationNo,CONVERT(decimal(18,3),V.QtyChange) QtyChange,
                     CONVERT(decimal(18,3),0) QtyBefore,CONVERT(decimal(18,3),V.QtyChange) QtyAfter,
                     'USER' OperatorID,CAST(NULL AS nvarchar(300)) Note,
@@ -241,9 +248,10 @@ public sealed class WarehouseHistoryDisplayTests
                     (3,'IN','FG_PUTAWAY',NULL,'LOT-C',1),(4,'IN','PALLET_RETURN',NULL,'PALLET-1',0),
                     (5,'IN','FG_RETURN',1,'LOT-R',1),(6,'OUT','FG_OUTBOUND',1,'LOT-S',-1),
                     (7,'OUT','PICK_SLIP',101,'LOT-PICK',-2),(8,'OUT','DIRECT_OUTGOING',NULL,'LOT-DIRECT',-3),
-                    (9,'OUT',NULL,NULL,'LOT-LEGACY-PICK',-1))
+                    (9,'OUT',NULL,NULL,'LOT-LEGACY-PICK',-1),(10,'MOVE','WH_Inventory',NULL,'LOT-SUB',0))
                     V(TransactionID,TransactionType,SourceType,SourceID,LotNo,QtyChange)
-            ), TestItems AS (SELECT 'PART' ItemNo,'Part' ItemName,'EA' DefaultUOM),
+            ), TestItems AS (SELECT 'PART' ItemNo,'Part' ItemName,'EA' DefaultUOM,'MATERIAL' ItemType
+                UNION ALL SELECT 'SUBPART','Semi-finished','EA','SUB'),
             TestShipments AS (SELECT 1 ShipmentID),
             TestReturns AS
             (
@@ -269,10 +277,11 @@ public sealed class WarehouseHistoryDisplayTests
         cmd.Parameters.Add("@OperationType",System.Data.SqlDbType.VarChar,40).Value=DBNull.Value;
         cmd.Parameters.Add("@DateFrom",System.Data.SqlDbType.Date).Value=DBNull.Value;
         cmd.Parameters.Add("@DateTo",System.Data.SqlDbType.Date).Value=DBNull.Value;
+        cmd.Parameters.Add("@FinishedGoods",System.Data.SqlDbType.Bit).Value=DBNull.Value;
         using var reader=cmd.ExecuteReader();
         var rows=new Dictionary<string,(string Event,decimal Qty,bool NoLocation)>();
         while(reader.Read())rows.Add((string)reader["RowKey"],((string)reader["EventType"],(decimal)reader["Qty"],reader["LocationID"] is DBNull));
-        Assert.Equal(9,rows.Count);
+        Assert.Equal(10,rows.Count);
         Assert.Equal("RECEIVE",rows["TX:1"].Event);
         Assert.Equal("OUTBOUND",rows["TX:2"].Event);
         Assert.Equal("MOVE_LOCATION",rows["TX:3"].Event);
@@ -320,6 +329,20 @@ public sealed class WarehouseHistoryDisplayTests
         }
         cmd.Parameters["@DateFrom"].Value=new DateTime(2026,11,3);
         using(var dated=cmd.ExecuteReader())Assert.False(dated.Read());
+
+        cmd.Parameters["@DateFrom"].Value=DBNull.Value;
+        cmd.Parameters["@Like"].Value=DBNull.Value;
+        foreach (bool finished in new[] { false, true })
+        {
+            cmd.Parameters["@FinishedGoods"].Value=finished;
+            using var scoped=cmd.ExecuteReader();
+            var keys=new List<string>();
+            while(scoped.Read()) keys.Add((string)scoped["RowKey"]);
+            string[] expected=finished
+                ? ["RETURN:1","TX:10","TX:3","TX:4"]
+                : ["REQUEST:101","TX:1","TX:2","TX:7","TX:8","TX:9"];
+            Assert.Equal(expected,keys.Order(StringComparer.Ordinal));
+        }
     }
 
     [Fact]
