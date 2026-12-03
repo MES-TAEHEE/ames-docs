@@ -15219,4 +15219,13 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="LotTracking.Event.FLOOR" xml:space="preserve"><value>Floor</value></data>
   <data name="LotTracking.Event.CONFIRMED" xml:space="preserve"><value>Confirmed</value></data>
   <data name="LotTracking.Event.CREATED" xml:space="preserve"><value>Created</value></data>
+  <data name="WH.StockView.Title" xml:space="preserve"><value>Stock View</value></data>
+  <data name="WH.StockView.PartNo" xml:space="preserve"><value>Part No</value></data>
+  <data name="WH.StockView.LocationNo" xml:space="preserve"><value>Location No</value></data>
+  <data name="WH.StockView.Qty" xml:space="preserve"><value>Qty.</value></data>
+  <data name="WH.StockView.NoteNo" xml:space="preserve"><value>Note No</value></data>
+  <data name="WH.StockView.InvoiceNo" xml:space="preserve"><value>Invoice No</value></data>
+  <data name="WH.StockView.Expand" xml:space="preserve"><value>Expand lots for {0}</value></data>
+  <data name="WH.StockView.Collapse" xml:space="preserve"><value>Collapse lots for {0}</value></data>
+  <data name="WH.StockView.LotView" xml:space="preserve"><value>LOT View</value></data>
 </root>

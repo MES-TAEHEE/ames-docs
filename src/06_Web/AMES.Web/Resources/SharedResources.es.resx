@@ -15219,4 +15219,13 @@ Tardío = no enviado y con fecha vencida
   <data name="LotTracking.Event.FLOOR" xml:space="preserve"><value>Sin ubicación</value></data>
   <data name="LotTracking.Event.CONFIRMED" xml:space="preserve"><value>Confirmado</value></data>
   <data name="LotTracking.Event.CREATED" xml:space="preserve"><value>Creado</value></data>
+  <data name="WH.StockView.Title" xml:space="preserve"><value>Vista de existencias</value></data>
+  <data name="WH.StockView.PartNo" xml:space="preserve"><value>Núm. de parte</value></data>
+  <data name="WH.StockView.LocationNo" xml:space="preserve"><value>Núm. de ubicación</value></data>
+  <data name="WH.StockView.Qty" xml:space="preserve"><value>Cant.</value></data>
+  <data name="WH.StockView.NoteNo" xml:space="preserve"><value>Núm. de nota</value></data>
+  <data name="WH.StockView.InvoiceNo" xml:space="preserve"><value>Núm. de factura</value></data>
+  <data name="WH.StockView.Expand" xml:space="preserve"><value>Expandir lotes de {0}</value></data>
+  <data name="WH.StockView.Collapse" xml:space="preserve"><value>Contraer lotes de {0}</value></data>
+  <data name="WH.StockView.LotView" xml:space="preserve"><value>Vista por lote</value></data>
 </root>

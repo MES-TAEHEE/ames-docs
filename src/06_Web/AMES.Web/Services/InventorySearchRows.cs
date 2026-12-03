@@ -18,12 +18,40 @@ public static class InventorySearchRows
         public decimal FloorQty => IsFloor ? Qty : 0;
     }
 
+    public sealed record StockViewRow(string PartNo, string? PartName, string Unit, decimal Qty,
+        string? LocationNo = null, string? LotNo = null, string? NoteNo = null, string? InvoiceNo = null)
+    {
+        public bool IsSummary => LotNo is null;
+        public (string Part, string Unit) GroupKey => (PartNo.ToUpperInvariant(), Unit.ToUpperInvariant());
+    }
+
+    public sealed record StockViewGroup(StockViewRow Summary, IReadOnlyList<StockViewRow> Lots);
+
+    public static List<StockViewGroup> StockView(IEnumerable<LocationMapStock> filtered)
+        => filtered.Where(HasStockLot)
+            .GroupBy(row => (Part: row.PartNo.ToUpperInvariant(), Unit: row.Unit.ToUpperInvariant()))
+            .OrderBy(group => group.Key.Part, StringComparer.Ordinal)
+            .ThenBy(group => group.Key.Unit, StringComparer.Ordinal)
+            .Select(group =>
+            {
+                var first = group.First();
+                var lots = group.OrderByDescending(row => IsFloor(row.LocationNo))
+                    .ThenBy(row => row.LocationNo, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(row => row.ReceivedAt ?? DateTime.MaxValue)
+                    .ThenBy(row => row.LotNo, StringComparer.OrdinalIgnoreCase)
+                    .Select(row => new StockViewRow(row.PartNo, row.PartName, row.Unit, row.Qty,
+                        IsFloor(row.LocationNo) ? "0000" : row.LocationNo.Trim(), row.LotNo, row.NoteNo, row.InvoiceNo))
+                    .ToList();
+                return new StockViewGroup(new(first.PartNo, first.PartName, first.Unit, lots.Sum(row => row.Qty)), lots);
+            }).ToList();
+
+    private static bool HasStockLot(LocationMapStock row) => row.Qty > 0 && !string.IsNullOrWhiteSpace(row.LotNo);
+
     public static List<LotRow> Lots(IEnumerable<LocationMapStock> inventory,
         IEnumerable<ScmRepository.ItemVendorRow> vendors, bool finishedGoods)
     {
         var byPart = vendors.ToLookup(x => x.ItemNo, StringComparer.OrdinalIgnoreCase);
-        return inventory.Where(x => x.Qty > 0 && !string.IsNullOrWhiteSpace(x.LotNo)
-                && IsSemiFinished(x.ItemType) == finishedGoods)
+        return inventory.Where(x => HasStockLot(x) && IsSemiFinished(x.ItemType) == finishedGoods)
             .Select(x => new LotRow(x.PartNo, x.PartName ?? "", x.LotNo!, IsFloor(x.LocationNo) ? "0000" : x.LocationNo,
                 x.ReceivedAt, x.Unit, x.Qty, x.ItemCategory,
                 !string.IsNullOrWhiteSpace(x.VendorCode) ? x.VendorCode :
