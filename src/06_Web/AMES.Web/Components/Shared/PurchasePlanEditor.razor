@@ -406,7 +406,7 @@
         null=>"SCM.Plan.StockQty",Forecast.Metric.Requirements=>"SCM.Forecast.Requirements",Forecast.Metric.OnTheWay=>"SCM.Forecast.OnTheWay",
         Forecast.Metric.BackOrder=>"SCM.Forecast.BackOrder",Forecast.Metric.Forecast=>"SCM.Forecast.Forecast",Forecast.Metric.OrderPlan=>"SCM.Forecast.OrderPlan",_=>"SCM.Forecast.Shortage"}];
     static string MetricClass(Forecast.Metric? metric)=>metric switch{Forecast.Metric.OnTheWay=>"purchase-plan-transit",Forecast.Metric.BackOrder=>"purchase-plan-pending",Forecast.Metric.Shortage=>"purchase-plan-shortage",_=>""};
-    string DailyQuantity(MaterialLine row,decimal value)=>row.WholeQuantity?decimal.Truncate(value).ToString("#,##0"):UomFmt.Qty(value,row.Data.Unit);
+    string DailyQuantity(MaterialLine row,decimal value)=>row.WholeQuantity?PortalResinUnits.KilogramText(value,"#,##0"):UomFmt.Qty(value,row.Data.Unit);
     static bool CellDate(RadzenDataGridColumn<DisplayLine>? column,out DateTime date)=>DateTime.TryParseExact(column?.Title,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out date);
     void SelectCell(DataGridCellMouseEventArgs<DisplayLine> args){if(args.Data is {IsSummary:true} row && CellDate(args.Column,out var date))SelectDate(row.Line,date);}
     void PaintDateFor(DataGridCellRenderEventArgs<DisplayLine> args)
@@ -452,7 +452,7 @@
             $"{L["SCM.Forecast.Shortage"]} = min(0, {Exact(row.Stock)} + {Exact(arriving)} + {Exact(added)} − {Exact(required)}) = {Exact(Math.Min(0,period.StockBalance))}",
             $"{L["SCM.Forecast.OrderPlan"]} = {Exact(existing)} ({L["SCM.Plan.ExistingPo"]}) + {Exact(newOnDate)} ({L["SCM.Plan.NewOrder"]}) = {Exact(period.OrderPlan)}"});
     }
-    string IncomingNumber(MaterialLine row,string unit,decimal value)=>row.WholeQuantity&&unit.Equals("KG",StringComparison.OrdinalIgnoreCase)?decimal.Truncate(value).ToString("#,##0"):UomFmt.Qty(value,unit);
+    string IncomingNumber(MaterialLine row,string unit,decimal value)=>row.WholeQuantity&&unit.Equals("KG",StringComparison.OrdinalIgnoreCase)?PortalResinUnits.KilogramText(value,"#,##0"):UomFmt.Qty(value,unit);
     static string IncomingClass(int stage)=>stage switch{0=>"purchase-incoming-pending",1=>"purchase-incoming-transit",_=>"purchase-incoming-received"};
     IEnumerable<(string Unit,decimal Quantity)> IncomingAmounts(MaterialLine row,int stage)
     {

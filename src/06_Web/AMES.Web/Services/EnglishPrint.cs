@@ -10,7 +10,7 @@ public static class EnglishPrint
     public static string DateTime(DateTime value) => value.ToString("MM/dd/yyyy HH:mm",CultureInfo.InvariantCulture);
     public static string Number(decimal value,int? digits=null) => UomQty.Format(value,digits,CultureInfo.InvariantCulture);
     public static string ShippingNumber(decimal value,string? unit) => PortalResinUnits.IsKilogram(unit)
-        ? Number(decimal.Truncate(value),0) : Number(value);
+        ? PortalResinUnits.KilogramText(value,provider:CultureInfo.InvariantCulture) : Number(value);
     public static string Quantity(decimal value,string? unit,int? digits=null,bool shipping=false) =>
         $"{(shipping ? ShippingNumber(value,unit) : Number(value,digits))} {unit?.Trim().ToUpperInvariant()}".TrimEnd();
     public static ShippingLabel DeliveryNote(ScmRepository.DeliveryNote n) => new(n.Number,"DELIVERY NOTE",n.Vendor,"",

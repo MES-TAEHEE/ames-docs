@@ -39,7 +39,8 @@
             <RadzenDataGridColumn TItem="EditRow" Property="Source.Unit" Title='@L["Scm.Text.Unit"]' Width="100px" MinWidth="100px" TextAlign="TextAlign.Center" />
             <RadzenDataGridColumn TItem="EditRow" Title='@L["Scm.Text.PackingQuantity"]' Width="240px" MinWidth="240px" Sortable="false">
                 <Template Context="r">
-                    @if (PortalResinUnits.IsKilogram(r.Source.Unit))
+                    @* 저장된 적입량이 1 kg 미만이면 정수 입력칸이 0 으로 보이므로 소수 입력칸을 쓴다 *@
+                    @if (PortalResinUnits.IsKilogram(r.Source.Unit) && r.Source.PackingQty is not (> 0m and < 1m))
                     {
                         <RadzenNumeric TValue="long?" @bind-Value="r.WholeKg" Disabled="@(!r.Source.CanSave || r.Saving)" Format="N0" Min="0" Max="999999999999999L" Step="1" ShowUpDown="false" Placeholder='@L["Portal.Text.NotSet"]' aria-label='@L["Portal.Accessibility.PackingQuantity", r.Source.ItemNo]' Style="width:100%;" class="@r.InputClass" />
                     }

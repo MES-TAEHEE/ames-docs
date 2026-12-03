@@ -1,3 +1,4 @@
+using System.Globalization;
 using AMES.Web.Services;
 using Xunit;
 
@@ -18,6 +19,20 @@ public sealed class PortalResinUnitsTests
         Assert.Equal(201m, displayQuantity / factor);
         Assert.False(PortalResinUnits.IsValidDeliveryQuantity(0.0000001m, "KG", factor));
     }
+
+    [Theory]
+    [InlineData("0.15", "0.15")]
+    [InlineData("0.000001", "0.000001")]
+    [InlineData("-0.15", "-0.15")]
+    [InlineData("0.999", "0.999")]
+    [InlineData("0", "0")]
+    [InlineData("1", "1")]
+    [InlineData("1.15", "1")]
+    [InlineData("-1.15", "-1")]
+    [InlineData("1234.9", "1,234")]
+    public void KilogramTextKeepsDecimalsOnlyBelowOne(string quantity, string expected)
+        => Assert.Equal(expected, PortalResinUnits.KilogramText(
+            decimal.Parse(quantity, CultureInfo.InvariantCulture), provider: CultureInfo.InvariantCulture));
 
     [Theory]
     [InlineData("RESIN-1", "KG")]

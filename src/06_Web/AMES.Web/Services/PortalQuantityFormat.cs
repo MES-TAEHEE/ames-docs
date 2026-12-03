@@ -35,6 +35,6 @@ public sealed class PortalQuantityFormat(UomFormat units,MasterDataRepository md
 
     public string Format(string? unit) => units.Digits(unit) is { } digits && digits <= 2 ? $"N{digits}" : "#,##0.00####";
     public string Text(decimal quantity, string? unit) => PortalResinUnits.IsKilogram(unit)
-        ? decimal.Truncate(quantity).ToString("N0")
+        ? PortalResinUnits.KilogramText(quantity)
         : AMES.Contracts.Formatting.UomQty.Format(quantity, units.Digits(unit) is { } digits ? Math.Min(digits, 2) : null);
 }

@@ -19,5 +19,5 @@
     [Parameter] public string ItemName {get;set;}="";
     [Parameter] public IReadOnlyList<ScmRepository.PurchaseIncomingOrder> Orders {get;set;}=[];
     [Parameter] public bool WholeQuantity {get;set;}
-    string Quantity(decimal qty,string unit)=>WholeQuantity&&string.Equals(unit.Trim(),"KG",StringComparison.OrdinalIgnoreCase)?$"{decimal.Truncate(qty):#,##0} {UomFmt.Sym(unit)}":UomFmt.QtyUnit(qty,unit);
+    string Quantity(decimal qty,string unit)=>WholeQuantity&&string.Equals(unit.Trim(),"KG",StringComparison.OrdinalIgnoreCase)?$"{PortalResinUnits.KilogramText(qty,"#,##0")} {UomFmt.Sym(unit)}":UomFmt.QtyUnit(qty,unit);
 }

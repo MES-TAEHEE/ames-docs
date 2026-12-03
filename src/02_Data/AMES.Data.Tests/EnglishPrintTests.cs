@@ -13,6 +13,10 @@ public sealed class EnglishPrintTests
     public void Portal_shipping_print_truncates_kg_only(string unit,string expected)
         => Assert.Equal(expected,EnglishPrint.Quantity(95.76m,unit,shipping:true));
 
+    [Fact]
+    public void Portal_shipping_print_keeps_kg_below_one()
+        => Assert.Equal("0.15 KG",EnglishPrint.Quantity(0.15m,"kg",shipping:true));
+
     [Theory]
     [InlineData("ko-KR")]
     [InlineData("es-ES")]

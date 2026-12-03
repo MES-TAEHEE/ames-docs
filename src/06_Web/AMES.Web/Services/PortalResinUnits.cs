@@ -12,6 +12,12 @@ public sealed class PortalResinUnits(IEnumerable<string> resinItems)
 
     public static bool IsKilogram(string? unit) => unit?.Trim().Equals("KG", StringComparison.OrdinalIgnoreCase) == true;
 
+    /// <summary>kg 정수 표시(소수부 버림). 단 0 &lt; |값| &lt; 1 은 0 으로 보이지 않게 소수 그대로 보인다(150 g → 0.15).</summary>
+    public static string KilogramText(decimal quantity, string format = "N0", IFormatProvider? provider = null)
+        => quantity != 0 && Math.Abs(quantity) < 1
+            ? quantity.ToString("0.######", provider)
+            : decimal.Truncate(quantity).ToString(format, provider);
+
     public static bool IsValidDeliveryQuantity(decimal qty, string displayUnit, decimal factor)
     {
         if (qty < 0 || qty > 999999999.999m * factor) return false;
