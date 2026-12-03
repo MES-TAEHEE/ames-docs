@@ -9523,6 +9523,12 @@
   <data name="Scm.Text.NoResults" xml:space="preserve">
     <value>조회 결과가 없습니다.</value>
   </data>
+  <data name="Scm.Text.SearchVendorCodeName" xml:space="preserve">
+    <value>업체 코드·이름 검색</value>
+  </data>
+  <data name="Scm.Text.NoVendorsMatchSearch" xml:space="preserve">
+    <value>검색어에 맞는 업체가 없습니다.</value>
+  </data>
   <data name="Scm.Text.OrdersConfirmation" xml:space="preserve">
     <value>Orders</value>
   </data>

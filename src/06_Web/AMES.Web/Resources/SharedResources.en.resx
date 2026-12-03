@@ -9523,6 +9523,12 @@
   <data name="Scm.Text.NoResults" xml:space="preserve">
     <value>No results.</value>
   </data>
+  <data name="Scm.Text.SearchVendorCodeName" xml:space="preserve">
+    <value>Search vendor code or name</value>
+  </data>
+  <data name="Scm.Text.NoVendorsMatchSearch" xml:space="preserve">
+    <value>No vendors match the search.</value>
+  </data>
   <data name="Scm.Text.OrdersConfirmation" xml:space="preserve">
     <value>Orders</value>
   </data>

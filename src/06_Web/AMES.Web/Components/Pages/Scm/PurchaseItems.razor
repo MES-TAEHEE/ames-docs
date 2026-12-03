@@ -95,16 +95,20 @@
                 </div>
                 <RadzenStack Gap="0.5rem">
                     <span class="pi-dsub">@L["Scm.Text.SelectVendorsToLink"]</span>
+                    @{ var vendorOptions = VendorOptions.ToList(); var shownVendors = FilterVendors(vendorOptions); }
+                    <RadzenTextBox @bind-Value="_vendorSearch" Immediate="true" Placeholder="@L["Scm.Text.SearchVendorCodeName"]" AutoComplete="false" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" aria-label="@L["Scm.Text.SearchVendorCodeName"]" />
                     <div class="vendor-check-list" role="group" aria-label="@L["Scm.Text.SelectVendorsToLink"]">
-                        @foreach (var vendor in VendorOptions)
+                        @foreach (var vendor in shownVendors)
                         {
                             <div class="vendor-check-item" @key="vendor.Value">
                                 <RadzenCheckBox TValue="bool" Value="@_selectedVendors.Contains(vendor.Value)" Change="@(v => ToggleVendor(vendor.Value, v))" Name="@($"PiChkVendor_{vendor.Value}")" />
                                 <RadzenLabel Text="@vendor.Text" Component="@($"PiChkVendor_{vendor.Value}")" style="cursor:pointer;" />
                             </div>
                         }
-                        @if (!VendorOptions.Any())
+                        @if (vendorOptions.Count == 0)
                         { <span class="dim">@L["Scm.Text.NoVendorsAvailableToLink"]</span> }
+                        else if (shownVendors.Count == 0)
+                        { <span class="dim">@L["Scm.Text.NoVendorsMatchSearch"]</span> }
                     </div>
                     <RadzenButton Text="@($"{L["Scm.Text.LinkVendors.53723e"]} ({_selectedVendors.Count})")" Icon="add_link" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="Link" Disabled="@(_busy || _selectedVendors.Count == 0)" Style="align-self:flex-start" class="ames-rz-btn" />
                 </RadzenStack>
@@ -153,9 +157,18 @@
     bool CanEdit => Permissions.CanEdit(Href);
     ILookup<string,ScmRepository.ItemVendorRow> _linksByItem=Array.Empty<ScmRepository.ItemVendorRow>().ToLookup(x=>x.ItemNo,StringComparer.OrdinalIgnoreCase);
     IEnumerable<ScmRepository.ItemVendorRow> Links(string itemNo) => _linksByItem[itemNo];
-    record VendorOption(string Value, string Text);
+    record VendorOption(string Value, string Name, string Text);
     IEnumerable<VendorOption> VendorOptions => _vendors.Where(x => x.ActiveFlag && !Links(_edit?.ItemNo ?? "").Any(m => m.VendorID == x.VendorID))
-        .Select(x => new VendorOption(x.VendorID, $"{x.VendorID} · {x.VendorName} ({x.VendorType})"));
+        .Select(x => new VendorOption(x.VendorID, x.VendorName ?? "", $"{x.VendorID} · {x.VendorName} ({x.VendorType})"));
+    // 연결할 업체 선택 목록 검색어 — 코드·이름 포함 검색(대소문자 무시). 걸러져 안 보이는 업체의 체크(_selectedVendors)는 그대로 둔다.
+    string _vendorSearch = "";
+    List<VendorOption> FilterVendors(List<VendorOption> options)
+    {
+        var term = (_vendorSearch ?? "").Trim();
+        if (term.Length == 0) return options;
+        return options.Where(o => o.Value.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || o.Name.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
     protected override async Task OnInitializedAsync()
     {
         await Permissions.EnsureAsync(Authentication);
@@ -197,7 +210,7 @@
     void Open(MasterDataRepository.ItemRow row)
     {
         if(!CanEdit || _busy)return;
-        _edit=row;_selectedVendors.Clear();_editError="";
+        _edit=row;_selectedVendors.Clear();_editError="";_vendorSearch="";
     }
     async Task EditPolicy(MasterDataRepository.ItemRow row)
     {
