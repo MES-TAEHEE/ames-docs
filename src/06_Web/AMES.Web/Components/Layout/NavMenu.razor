@@ -251,7 +251,7 @@
 
 
     List<MenuCatalog.Item> SectionItems(string section) =>
-        Catalog.Items.Where(item => item.Section == section && V(item.Href)).ToList();
+        Catalog.SectionItems(section).Where(item => V(item.Href)).ToList();
 
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -327,9 +327,14 @@
     void OnLocChanged(object? sender, LocationChangedEventArgs e)
     {
         _url = Nav.ToBaseRelativePath(e.Location);
-        _open.Clear();
-        foreach (var (prefix, key) in _prefixMap)
-            if (_url.StartsWith(prefix)) { _open.Add(key); OpenCurrentSub(_url); break; }
+        // 바로가기(SCM 의 MD-009 등)가 있는 대분류를 연 채로 그 화면에 가면 원래 대분류로 옮겨 펼치지 않고 그대로 둔다
+        var path = _url.Split('?', '#')[0].Trim('/');
+        if (!_open.Any(key => MenuCatalog.IsShortcut(key, path)))
+        {
+            _open.Clear();
+            foreach (var (prefix, key) in _prefixMap)
+                if (_url.StartsWith(prefix)) { _open.Add(key); OpenCurrentSub(_url); break; }
+        }
         StateHasChanged();
         _ = InvokeAsync(RefreshPermissions);
     }

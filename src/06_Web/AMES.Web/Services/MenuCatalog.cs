@@ -275,9 +275,32 @@ public sealed class MenuCatalog
         UsingFallback = true;
     }
 
-    /// <summary>대분류의 화면 목록(권한 필터 없음, 숨김 항목 제외). SYS_Screen.SortOrder 순.</summary>
-    public List<Item> SectionItems(string sectionKey) =>
-        Items.Where(i => i.Section == sectionKey && !IsHidden(i.Href)).ToList();
+    // 다른 대분류에도 함께 보이는 바로가기 — SYS_Screen 은 화면당 대분류가 하나라 여기서 얹는다.
+    // Items 에는 넣지 않는다(검색·즐겨찾기·현재 화면 판정은 화면당 한 건). 권한은 Href 기준이라 원본 화면 권한 그대로다.
+    static readonly (string Section, string Href)[] Shortcuts =
+    {
+        ("scm", "md/re/vendor"),   // MD-009 공급업체 기준정보 관리
+    };
+
+    public static bool IsShortcut(string section, string href) =>
+        Shortcuts.Any(s => s.Section == section && s.Href.Equals(href, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// 대분류의 화면 목록(권한 필터 없음, 숨김 항목 제외). SYS_Screen.SortOrder 순이고 바로가기는 맨 아래.
+    /// 원본 화면이 목록에 없으면(SYS_Screen 숨김 등) 바로가기도 없다.
+    /// </summary>
+    public List<Item> SectionItems(string sectionKey)
+    {
+        var all = Items;   // ReloadFor 가 목록을 바꿔 끼워도 한 목록만 본다
+        var list = all.Where(i => i.Section == sectionKey && !IsHidden(i.Href)).ToList();
+        foreach (var (section, href) in Shortcuts)
+        {
+            if (section != sectionKey || IsHidden(href) || list.Any(i => i.Href == href)) continue;
+            if (all.FirstOrDefault(i => i.Href == href) is { } source)
+                list.Add(source with { Section = section, Sub = null });
+        }
+        return list;
+    }
 
     public List<MdGroup> GroupedMd(List<Item> mdItems)
     {
