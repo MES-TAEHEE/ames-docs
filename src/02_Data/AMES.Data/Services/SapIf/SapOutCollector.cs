@@ -5,9 +5,9 @@ using Microsoft.Data.SqlClient;
 
 namespace AMES.Data.Services.SapIf;
 
-public sealed record SapCollectResult(int Issues, int Receipts, int Rejects, int Closes, int Cancels, string? Error, int Deliveries = 0)
+public sealed record SapCollectResult(int Issues, int Receipts, int Rejects, int Closes, int Cancels, string? Error, int Deliveries = 0, int PoReceipts = 0)
 {
-    public int Total => Issues + Receipts + Rejects + Closes + Cancels + Deliveries;
+    public int Total => Issues + Receipts + Rejects + Closes + Cancels + Deliveries + PoReceipts;
 }
 
 /// <summary>
@@ -17,6 +17,7 @@ public sealed record SapCollectResult(int Issues, int Receipts, int Rejects, int
 /// 대상은 IF-T01 생성(C)이 아웃박스에 있는 WO 뿐이다 — 연결 이전에 발행된 WO 는 B1 에 오더가 없어 보내지 않는다.
 /// 같은 키는 한 번만 들어가므로(아웃박스 UNIQUE) 다시 훑어도 중복되지 않는다. 마지막으로 보낸 지점은 아웃박스 키 끝의 번호(마지막 ID)로 안다.
 /// 키 형식(≤30자): 투입 I{WoID}-{마지막 거래ID} · 실적 R{WoID}-{yyMMdd}{교대}-{마지막 ResultID} · 불량 D{WoID}-{마지막 DefectID}.
+/// PO 입고(IF-T05, 12-03)는 SAP 에서 받은 PO(B1DocEntry)의 PDA 입고를 납품(G{DeliveryID}) 또는 직접 LOT 입고(L{PoID}) 묶음으로 — SAP_IF_GRPO_FROM 을 넣어야 켜진다.
 /// 출하(IF-T07, 11-25)는 WO 와 무관하게 출하 확정된 DCR 한 건을 B1 납품 한 건으로(키 = DCR 번호) — SAP_IF_DELIVERY_FROM 을 넣어야 켜진다.
 /// </summary>
 public sealed class SapOutCollector(AmesConnectionFactory f, SapIfLogRepository log)
@@ -30,7 +31,7 @@ public sealed class SapOutCollector(AmesConnectionFactory f, SapIfLogRepository 
 
     public SapCollectResult Collect(CancellationToken ct = default)
     {
-        int iss = 0, rec = 0, rej = 0, cls = 0, can = 0, dlv = 0;
+        int iss = 0, rec = 0, rej = 0, cls = 0, can = 0, dlv = 0, grpo = 0;
         var errors = new List<string>();
         var runId = Guid.NewGuid();
         try
@@ -59,12 +60,13 @@ public sealed class SapOutCollector(AmesConnectionFactory f, SapIfLogRepository 
             }
 
             dlv = CollectDeliveries(conn, runId, whs, errors, ct);
+            grpo = CollectPoReceipts(conn, runId, whs, errors, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             errors.Add(SapIfRules.ErrorMessage(ex));
         }
-        return new SapCollectResult(iss, rec, rej, cls, can, errors.Count == 0 ? null : SapIfRules.Truncate(string.Join(" | ", errors), 1000), dlv);
+        return new SapCollectResult(iss, rec, rej, cls, can, errors.Count == 0 ? null : SapIfRules.Truncate(string.Join(" | ", errors), 1000), dlv, grpo);
     }
 
     // ── IF-T07 출하: 출하 확정(트럭 출발)된 DCR 한 건 = B1 납품(ODLN) 한 건 ─────────────────────────────
@@ -189,6 +191,144 @@ public sealed class SapOutCollector(AmesConnectionFactory f, SapIfLogRepository 
         Enqueue(conn, runId, "IF-T07", d.No, "C", SapOutPayload.ToJson(hdr, lines),
             $"{d.No} 출하 {d.CardCode} {lines.Count}종 {lines.Sum(l => (decimal)l["Qty"]!):0.###}");
         return 1;
+    }
+
+    // ── IF-T05 PO 입고: SAP 에서 받은 PO 의 PDA 입고 = B1 입고(GRPO, PO 기반) ───────────────────────────────
+    /// <summary>T05 수집 시작일(yyyy-MM-dd). 없으면 PO 입고는 수집하지 않는다.</summary>
+    public const string PoReceiptFromKey = "SAP_IF_GRPO_FROM";
+    /// <summary>입고 창고 코드(IF-T05 라인 WhsCode). 없으면 IF-T01 창고(SAP_IF_WO_WHSCODE, 기본 W1MN).</summary>
+    public const string PoReceiptWhsKey = "SAP_IF_GRPO_WHSCODE";
+    /// <summary>마지막 입고·취소 뒤 이만큼(분) 조용하면 보낸다 — 박스를 이어 스캔하는 동안 문서가 쪼개지지 않게, 그리고 잘못 찍은 것을 취소할 시간.</summary>
+    public const string PoReceiptWaitKey = "SAP_IF_GRPO_WAIT_MIN";
+    public const int PoReceiptWaitDefault = 10;
+    /// <summary>아웃박스 성공 행은 90일 뒤 정리(usp_Cleanup_SAP_If)된다 — 첫 입고가 이보다 오래된 묶음은 이미 보낸 수량을 알 수 없어 다시 계산하지 않는다.</summary>
+    private const int PoReceiptMaxAgeDays = 80;
+
+    private sealed record Rcv(long TxId, string Group, decimal Qty, DateTime At, bool Cancelled, int IdleSec,
+        int DocEntry, int LineNum, string ItemNo, string VendorId, string PoNumber, string? NoteNo);
+
+    private int CollectPoReceipts(SqlConnection conn, Guid runId, string woWhs, List<string> errors, CancellationToken ct)
+    {
+        var fromText = ReadConfig(conn, PoReceiptFromKey);
+        if (fromText is null) return 0;
+        if (!DateTime.TryParseExact(fromText, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var from))
+        {
+            errors.Add($"{PoReceiptFromKey} 형식 오류(yyyy-MM-dd): {fromText}");
+            return 0;
+        }
+        var oldest = DbClock.Today.AddDays(-PoReceiptMaxAgeDays);
+        var whs = ReadConfig(conn, PoReceiptWhsKey) ?? woWhs;
+        int waitMin = int.TryParse(ReadConfig(conn, PoReceiptWaitKey), out var w) ? Math.Max(w, SettleMinutes) : PoReceiptWaitDefault;
+
+        // 입고 거래마다 '다음 입고/취소 거래'가 취소면 취소된 입고다(같은 바코드의 취소 후 재입고는 새 행이 유효).
+        var rows = new List<Rcv>();
+        using (var cmd = new SqlCommand("""
+            SELECT t.TransactionID, t.QtyChange, t.TransactionTime AS At,
+                   CASE WHEN t.SourceType = 'LOT' THEN CONCAT('L', p.PoID) ELSE CONCAT('G', dl.DeliveryID) END AS Grp,
+                   CASE WHEN nx.ReasonCode = 'INBOUND_CANCEL' THEN 1 ELSE 0 END AS Cancelled,
+                   DATEDIFF(SECOND, ISNULL(nx.TransactionTime, t.TransactionTime), SYSDATETIME()) AS IdleSec,
+                   p.B1DocEntry, p.B1LineNum, p.ItemNo, p.VendorID, p.PoNumber,
+                   (SELECT TOP 1 n.NoteNumber FROM dbo.SCM_DeliveryNoteDelivery nd
+                    JOIN dbo.SCM_DeliveryNote n ON n.NoteID = nd.NoteID
+                    WHERE nd.DeliveryID = dl.DeliveryID ORDER BY n.NoteID DESC) AS NoteNumber
+            FROM   dbo.WH_InventoryTransaction t
+            LEFT JOIN dbo.SCM_DeliveryLine dl ON t.SourceType = 'SCM_DeliveryLine' AND dl.DeliveryLineID = t.SourceID
+            JOIN   dbo.WH_PurchaseOrder p ON p.PoID = CASE WHEN t.SourceType = 'LOT' THEN t.SourceID ELSE dl.PoID END
+            OUTER APPLY (SELECT TOP 1 x.ReasonCode, x.TransactionTime FROM dbo.WH_InventoryTransaction x
+                         WHERE x.LotNo = t.LotNo AND x.SourceType = t.SourceType AND x.SourceID = t.SourceID
+                           AND x.ReasonCode IN ('INBOUND_RECEIVE', 'INBOUND_CANCEL') AND x.TransactionID > t.TransactionID
+                         ORDER BY x.TransactionID) nx
+            WHERE  t.ReasonCode = 'INBOUND_RECEIVE' AND t.SourceType IN ('SCM_DeliveryLine', 'LOT')
+              AND  t.TransactionTime >= @From
+              AND  p.B1DocEntry IS NOT NULL AND p.B1LineNum IS NOT NULL
+            ORDER  BY t.TransactionID;
+            """, conn) { CommandTimeout = 30 })
+        {
+            cmd.Parameters.Add("@From", SqlDbType.DateTime2).Value = from;
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+                rows.Add(new Rcv(Convert.ToInt64(r["TransactionID"]), (string)r["Grp"], Convert.ToDecimal(r["QtyChange"]), (DateTime)r["At"],
+                    Convert.ToInt32(r["Cancelled"]) == 1, Convert.ToInt32(r["IdleSec"]),
+                    Convert.ToInt32(r["B1DocEntry"]), Convert.ToInt32(r["B1LineNum"]), (string)r["ItemNo"],
+                    r["VendorID"] as string ?? "", r["PoNumber"] as string ?? "", r["NoteNumber"] as string));
+        }
+
+        int n = 0;
+        foreach (var g in rows.GroupBy(x => x.Group))
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                if (g.Min(x => x.IdleSec) < waitMin * 60 || g.Min(x => x.At) < oldest) continue;
+                n += EnqueuePoReceipt(conn, runId, g.Key, g.ToList(), whs);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                errors.Add($"{g.Key}: {SapIfRules.ErrorMessage(ex)}");
+                log.Write(runId, "IF-T05", "OUT", g.Key, null, "C", "FAIL", "아웃박스 적재 실패: " + SapIfRules.ErrorMessage(ex));
+            }
+        }
+        return n;
+    }
+
+    /// <summary>묶음의 (유효 입고 수량 − 이미 아웃박스에 넣은 수량)만 B1 PO 라인별로 보낸다.</summary>
+    private int EnqueuePoReceipt(SqlConnection conn, Guid runId, string group, List<Rcv> rows, string whs)
+    {
+        var sent = SentPoReceiptQty(conn, group);
+        var lines = new List<IDictionary<string, object?>>();
+        var over = new List<string>();
+        foreach (var l in rows.GroupBy(x => (x.DocEntry, x.LineNum)).OrderBy(x => x.Key))
+        {
+            var delta = l.Where(x => !x.Cancelled).Sum(x => x.Qty) - sent.GetValueOrDefault(l.Key);
+            if (delta > 0)
+                lines.Add(new Dictionary<string, object?>
+                {
+                    ["B1_DOCENTRY"] = l.Key.DocEntry, ["LINENUM"] = l.Key.LineNum,
+                    ["ItemNo"] = l.First().ItemNo, ["Qty"] = delta, ["WhsCode"] = whs,
+                });
+            else if (delta < 0)
+                over.Add($"PO {l.First().PoNumber} 라인 {l.Key.LineNum} {l.First().ItemNo} {-delta:0.######}");
+        }
+
+        // 보낸 뒤 취소된 수량은 IF 로 되돌릴 수 없다(키당 1행, 취소 액션 없음) — 한 번만 알린다.
+        if (over.Count > 0 && !LogExists(conn, "IF-T05", group, "SKIP"))
+            log.Write(runId, "IF-T05", "OUT", group, null, "C", "SKIP",
+                "입고 취소가 이미 SAP 로 보낸 수량보다 많다 — B1 에서 직접 처리 필요: " + string.Join(", ", over));
+
+        if (lines.Count == 0) return 0;
+        var live = rows.Where(x => !x.Cancelled).ToList();
+        var vendor = live[0].VendorId;
+        var note = live.Select(x => x.NoteNo).FirstOrDefault(x => !string.IsNullOrEmpty(x));
+        var key = $"{group}-{live.Max(x => x.TxId)}";
+        var hdr = new Dictionary<string, object?>
+        {
+            ["MES_GR_NO"] = key, ["VendorID"] = vendor, ["PostDate"] = live.Max(x => x.At).Date,
+            ["Remarks"] = SapIfRules.Truncate($"MES {note ?? key} · PO {string.Join(",", live.Select(x => x.PoNumber).Distinct())}", 254),
+        };
+        if (note is not null) hdr["VendorRefNo"] = note;
+        Enqueue(conn, runId, "IF-T05", key, "C", SapOutPayload.ToJson(hdr, lines),
+            $"{note ?? key} 입고 {vendor} {lines.Count}라인 {lines.Sum(l => (decimal)l["Qty"]!):0.###}");
+        return 1;
+    }
+
+    private static Dictionary<(int, int), decimal> SentPoReceiptQty(SqlConnection conn, string group)
+    {
+        var payloads = new List<string>();
+        using (var cmd = new SqlCommand("SELECT PayloadJson FROM dbo.SAP_IfOutbox WHERE IfID = 'IF-T05' AND MesKey LIKE @Pat;", conn))
+        {
+            cmd.Parameters.Add("@Pat", SqlDbType.VarChar, 40).Value = group + "-%";
+            using var r = cmd.ExecuteReader();
+            while (r.Read()) payloads.Add(r.GetString(0));
+        }
+        var sum = new Dictionary<(int, int), decimal>();
+        foreach (var json in payloads)
+            foreach (var l in SapOutPayload.Parse(SapOutSpecs.Find("IF-T05")!, json).Lines)
+            {
+                var k = (Convert.ToInt32(l["B1_DOCENTRY"]), Convert.ToInt32(l["LINENUM"]));
+                sum[k] = sum.GetValueOrDefault(k) + Convert.ToDecimal(l["Qty"]);
+            }
+        return sum;
     }
 
     private static bool LogExists(SqlConnection conn, string ifId, string key, string result)

@@ -402,4 +402,89 @@ public class SapOutTests
         }
         finally { Clean(); }
     }
+
+    // ── IF-T05 PO 입고: SAP PO 의 PDA 입고(납품 묶음) → 아웃박스 ───────────────────────────────────
+    [SkippableFact]
+    public void Po_receipts_of_sap_orders_are_enqueued_once_and_only_for_the_net_quantity()
+    {
+        var f = TryFactory(); Skip.If(f is null, Skipped);
+        const int Doc = 987654;
+        void Clean() => Exec(f!, """
+            DELETE o FROM dbo.SAP_IfOutbox o WHERE o.IfID = 'IF-T05' AND o.PayloadJson LIKE '%"B1_DOCENTRY":987654%';
+            DELETE dbo.SAP_IfLog WHERE IfID = 'IF-T05' AND KeyValue IN (SELECT CONCAT('G', DeliveryID) FROM dbo.SCM_Delivery WHERE DeliveryNumber = 'ITEST-GR-DN');
+            DELETE dbo.WH_InventoryTransaction WHERE LotNo LIKE 'ITEST-GR-%';
+            DELETE l FROM dbo.SCM_DeliveryLine l JOIN dbo.SCM_Delivery d ON d.DeliveryID = l.DeliveryID WHERE d.DeliveryNumber = 'ITEST-GR-DN';
+            DELETE dbo.SCM_Delivery WHERE DeliveryNumber = 'ITEST-GR-DN';
+            DELETE dbo.WH_PurchaseOrder WHERE B1DocEntry = 987654;
+            DELETE dbo.SYS_Config WHERE ConfigKey IN ('SAP_IF_GRPO_FROM', 'SAP_IF_GRPO_WAIT_MIN') AND CreatedBy = 'ITEST';
+            """);
+        Clean();
+        try
+        {
+            var vendor = Scalar(f!, "SELECT TOP 1 VendorID FROM dbo.MD_Vendor ORDER BY VendorID") as string;
+            Skip.If(vendor is null, "no vendor in the local DB");
+            var po = Convert.ToInt32(Scalar(f!, """
+                INSERT dbo.WH_PurchaseOrder (PoNumber, PoLineNo, VendorID, ItemNo, UnitCode, OrderQty, ReceivedQty, Status, B1DocEntry, B1LineNum, CreatedBy)
+                OUTPUT inserted.PoID VALUES ('ITEST-GR', 1, @V, 'ITEST-GR-ITEM', 'EA', 100, 0, 'Open', 987654, 0, 'ITEST');
+                """, ("@V", vendor!)));
+            var dlv = Convert.ToInt32(Scalar(f!, """
+                INSERT dbo.SCM_Delivery (DeliveryNumber, RequestID, PoNumber, VendorID, DeliveryDate, Status, CreatedUserID, CreatedBy, CreatedTS)
+                OUTPUT inserted.DeliveryID VALUES ('ITEST-GR-DN', NEWID(), 'ITEST-GR', @V, SYSDATETIME(), 'Shipped', 'ITEST', 'ITEST', SYSDATETIME());
+                """, ("@V", vendor!)));
+            var line = Convert.ToInt32(Scalar(f!, "INSERT dbo.SCM_DeliveryLine (DeliveryID, PoID, Quantity, ReceivedQty) OUTPUT inserted.DeliveryLineID VALUES (@D, @P, 100, 0)",
+                ("@D", dlv), ("@P", po)));
+            void Move(string lot, decimal qty, bool cancel = false) => Exec(f!, """
+                INSERT dbo.WH_InventoryTransaction (TransactionType, ReasonCode, SourceType, SourceID, PartNo, LotNo, QtyChange, TransactionTime, CreatedBy, CreatedTS)
+                VALUES (@T, @R, 'SCM_DeliveryLine', @L, 'ITEST-GR-ITEM', @Lot, @Q, DATEADD(MINUTE, -30, SYSDATETIME()), 'ITEST', SYSDATETIME());
+                """, ("@T", cancel ? "ADJ" : "IN"), ("@R", cancel ? "INBOUND_CANCEL" : "INBOUND_RECEIVE"), ("@L", line), ("@Lot", lot), ("@Q", qty));
+            void Config(string key, string value) => Exec(f!,
+                "INSERT dbo.SYS_Config (ConfigKey, ConfigType, Category, ConfigValue, IsActive, CreatedBy, CreatedTS) VALUES (@K, 'TEXT', 'SAP_IF', @V, 1, 'ITEST', SYSDATETIME())",
+                ("@K", key), ("@V", value));
+            List<SapOutPayload> Sent()
+            {
+                var list = new List<SapOutPayload>();
+                using var c = f!.OpenConnection();
+                using var cmd = new Microsoft.Data.SqlClient.SqlCommand(
+                    $"SELECT PayloadJson FROM dbo.SAP_IfOutbox WHERE IfID = 'IF-T05' AND MesKey LIKE 'G{dlv}-%' ORDER BY OutboxID", c);
+                using var r = cmd.ExecuteReader();
+                while (r.Read()) list.Add(SapOutPayload.Parse(SapOutSpecs.Find("IF-T05")!, r.GetString(0)));
+                return list;
+            }
+
+            Move("ITEST-GR-A", 40m);
+            Move("ITEST-GR-B", 30m);
+            Move("ITEST-GR-B", -30m, cancel: true);       // 취소한 박스는 빠진다
+            var col = new SapOutCollector(f!, new SapIfLogRepository(f!));
+            col.Collect();
+            Assert.Empty(Sent());                          // 시작일 설정이 없으면 수집하지 않는다
+
+            Config("SAP_IF_GRPO_FROM", "2026-01-01");
+            Config("SAP_IF_GRPO_WAIT_MIN", "60");
+            col.Collect();
+            Assert.Empty(Sent());                          // 30분 전 입고 — 대기 60분이 안 지났다
+
+            Exec(f!, "UPDATE dbo.SYS_Config SET ConfigValue = '10' WHERE ConfigKey = 'SAP_IF_GRPO_WAIT_MIN' AND CreatedBy = 'ITEST'");
+            col.Collect();
+            var p = Assert.Single(Sent());
+            Assert.Equal(vendor, p.Hdr["VendorID"]);
+            var l = Assert.Single(p.Lines);
+            Assert.Equal(Doc, Convert.ToInt32(l["B1_DOCENTRY"]));
+            Assert.Equal(0, Convert.ToInt32(l["LINENUM"]));
+            Assert.Equal(40m, Convert.ToDecimal(l["Qty"]));
+            col.Collect();
+            Assert.Single(Sent());                         // 다시 훑어도 중복되지 않는다
+
+            Move("ITEST-GR-B", 30m);                       // 취소했던 박스를 다시 입고 → 새 문서에 그 수량만
+            col.Collect();
+            Assert.Equal(2, Sent().Count);
+            Assert.Equal(30m, Convert.ToDecimal(Assert.Single(Sent()[1].Lines)["Qty"]));
+
+            Move("ITEST-GR-A", -40m, cancel: true);        // 이미 보낸 입고를 취소 — 보내지 않고 한 번만 알린다
+            col.Collect();
+            col.Collect();
+            Assert.Equal(2, Sent().Count);
+            Assert.Equal(1, Convert.ToInt32(Scalar(f!, "SELECT COUNT(*) FROM dbo.SAP_IfLog WHERE IfID = 'IF-T05' AND KeyValue = @K AND Result = 'SKIP'", ("@K", $"G{dlv}"))));
+        }
+        finally { Clean(); }
+    }
 }
