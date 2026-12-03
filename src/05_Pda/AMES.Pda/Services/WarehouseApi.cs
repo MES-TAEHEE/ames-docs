@@ -53,6 +53,36 @@ public sealed class WarehouseApi(HttpClient http, AuthState auth, SparePartsApi 
             $"/api/wh/inbound/deliveries?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}&search={Uri.EscapeDataString(search ?? "")}",
             "Delivery schedule service is unavailable.");
 
+    public Task<List<AMES.Contracts.Dto.SupplierDeliveryProgressDto>> InboundTrackingAsync(bool includeConfirmed)
+        => GetRequiredAsync<List<AMES.Contracts.Dto.SupplierDeliveryProgressDto>>(
+            $"/api/wh/inbound/tracking?includeConfirmed={(includeConfirmed ? "true" : "false")}",
+            "Inbound tracking is unavailable. Please retry.");
+
+    public Task<bool> HasPendingInboundReceiptsAsync()
+        => GetRequiredAsync<bool>("/api/wh/inbound/tracking/attention", "Inbound tracking is unavailable.");
+
+    public Task<AMES.Contracts.Dto.InboundArrivalDto> CheckInboundArrivalAsync(string number)
+        => GetRequiredAsync<AMES.Contracts.Dto.InboundArrivalDto>(
+            $"/api/wh/inbound/tracking/arrival?number={Uri.EscapeDataString(number.Trim())}",
+            "Delivery Note lookup is unavailable.");
+
+    public async Task<bool> RecordInboundArrivalAsync(string number)
+    {
+        Authorize();
+        using var response = await _http.PostAsJsonAsync("/api/wh/inbound/tracking/arrival", new { Number = number });
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException(await ReadServiceErrorAsync(response, "Unable to record the arrival."));
+        return await response.Content.ReadFromJsonAsync<bool>();
+    }
+
+    public async Task ConfirmInboundReceiptAsync(string number, long receiptVersion)
+    {
+        Authorize();
+        using var response = await _http.PostAsJsonAsync("/api/wh/inbound/tracking/confirm", new { Number = number, ReceiptVersion = receiptVersion });
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException(await ReadServiceErrorAsync(response, "Unable to confirm the receipt."));
+    }
+
     public Task<List<string>> WhAdjustmentLinesAsync() => GetRequiredAsync<List<string>>(
         "/api/wh/adjust/lines", "Line inventory service is unavailable.");
 

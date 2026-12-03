@@ -7780,6 +7780,11 @@ CREATE TABLE [dbo].[SCM_DeliveryNote](
 	[IssuedAt] [datetime2](7) NOT NULL,
 	[IssuedBy] [varchar](20) COLLATE DATABASE_DEFAULT NOT NULL,
 	[IssuedUserID] [nvarchar](450) COLLATE DATABASE_DEFAULT NOT NULL,
+	[ArrivedAt] [datetime2](7) NULL,
+	[ArrivedBy] [varchar](20) COLLATE DATABASE_DEFAULT NULL,
+	[ReceiptConfirmedAt] [datetime2](7) NULL,
+	[ReceiptConfirmedBy] [varchar](20) COLLATE DATABASE_DEFAULT NULL,
+	[ConfirmedReceiptVersion] [bigint] NULL,
 PRIMARY KEY CLUSTERED 
 (
 	[NoteID] ASC

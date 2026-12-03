@@ -13385,3 +13385,22 @@ body .pda-shell.wh-adjust-box-label .label-master-body > small {
 .pda-tbar-server { margin-left: 10px; padding: 3px 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; border: 1px solid; border-radius: 4px; }
 .pda-tbar-server.local { color: #fbbf24; border-color: rgba(251,191,36,.6); background: rgba(251,191,36,.12); }
 .pda-tbar-server.dev { color: #4ade80; border-color: rgba(74,222,128,.6); background: rgba(74,222,128,.12); }
+
+.wh-inbound-attention {
+    display:inline-block;
+    width:.55rem;
+    height:.55rem;
+    border-radius:50%;
+    background:#f87171;
+    flex:none;
+}
+.pda-shell.wh.wh-home-shell .wh-home-tile.delivery-check { position:relative; border-top-color:#f9a8d4 !important; }
+.delivery-check .delivery-check-badge { position:absolute; top:10px; right:10px; }
+.wh-inbound-options, .wh-inbound-row { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+.wh-inbound-options { flex-wrap:wrap; margin-bottom:.5rem; }
+.wh-inbound-options label { display:flex; align-items:center; gap:.45rem; color:#dce7f5; }
+.wh-inbound-row { width:100%; flex-wrap:wrap; text-align:left; }
+.wh-inbound-row strong { overflow-wrap:anywhere; }
+.wh-inbound-row > span { font-size:.75rem; }
+.wh-inbound-missing, .pending-receipt .supplier-delivery-receipt { color:#fca5a5; font-weight:700; }
+.pending-receipt { border-left:4px solid #f87171; }
