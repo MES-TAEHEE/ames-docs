@@ -13,6 +13,11 @@ internal static class SapInPo
 {
     public const string LineEosTable = "IF_TX_PO_LINE";
 
+    /// <summary>납품장소 설정(SYS_Config). B1 PO 에는 납품장소가 없는데 비어 있으면 포탈에서 납품서를 만들 수 없다(12-03).</summary>
+    public const string DestinationConfigKey = "SAP_IF_PO_DESTINATION";
+    /// <summary>설정이 없을 때의 납품장소 — SCM 에서 만든 PO 가 쓰는 값.</summary>
+    public const string DefaultDestination = "EOS · WH-01";
+
     private static readonly string[] Cols =
         ["PoNumber", "PoLineNo", "VendorID", "ItemNo", "OrderQty", "ReceivedQty", "UnitCode", "UnitPrice",
          "Currency", "OrderDate", "DueDate", "Status"];
@@ -24,6 +29,7 @@ internal static class SapInPo
         var docStatus = h.GetValueOrDefault("DocStatus") as string;
         int affected = 0, created = 0, changed = 0, same = 0;
         var changes = new List<string>();
+        var destination = ReadDestination(conn, tx);
 
         foreach (var l in lines)
         {
@@ -41,7 +47,7 @@ internal static class SapInPo
                     if (changes.Count < 5) changes.Add($"[L{l["LINENUM"]} {SapIfRules.FormatDiff(diffs)}]");
                 }
             }
-            affected += Merge(conn, tx, docEntry, l["LINENUM"], incoming);
+            affected += Merge(conn, tx, docEntry, l["LINENUM"], incoming, destination);
             _ = kind;
         }
 
@@ -96,11 +102,24 @@ internal static class SapInPo
         return d;
     }
 
-    private static int Merge(SqlConnection c, SqlTransaction tx, object? docEntry, object? lineNum, IReadOnlyDictionary<string, object?> v)
+    private static string ReadDestination(SqlConnection c, SqlTransaction tx)
+    {
+        using var cmd = new SqlCommand("""
+            SELECT TOP 1 NULLIF(LTRIM(RTRIM(ConfigValue)), '') FROM dbo.SYS_Config
+            WHERE ConfigKey = @K AND ISNULL(IsActive, 1) = 1 ORDER BY ConfigID;
+            """, c, tx) { CommandTimeout = 30 };
+        ColumnParams.Add(cmd, "@K", "SYS_Config.ConfigKey", DestinationConfigKey);
+        return cmd.ExecuteScalar() as string ?? DefaultDestination;
+    }
+
+    // 납품장소는 B1 값이 아니라 MES 값 — 비어 있을 때만 채우고, 있는 값은 덮지 않는다.
+    private static int Merge(SqlConnection c, SqlTransaction tx, object? docEntry, object? lineNum, IReadOnlyDictionary<string, object?> v,
+        string destination)
     {
         using var cmd = new SqlCommand { Connection = c, Transaction = tx, CommandTimeout = 30 };
         ColumnParams.Add(cmd, "@E", "WH_PurchaseOrder.B1DocEntry", docEntry);
         ColumnParams.Add(cmd, "@L", "WH_PurchaseOrder.B1LineNum", lineNum);
+        ColumnParams.Add(cmd, "@Dest", "WH_PurchaseOrder.DeliveryDestination", destination);
         var sets = new List<string>(); var insCols = new List<string>(); var insVals = new List<string>();
         for (int i = 0; i < Cols.Length; i++)
         {
@@ -111,9 +130,10 @@ internal static class SapInPo
             MERGE dbo.WH_PurchaseOrder WITH (HOLDLOCK) AS t
             USING (SELECT @E AS E, @L AS L) AS src ON t.B1DocEntry = src.E AND t.B1LineNum = src.L
             WHEN MATCHED THEN UPDATE SET {string.Join(", ", sets)}, SapSyncedAt = SYSDATETIME(),
+                 DeliveryDestination = COALESCE(NULLIF(LTRIM(RTRIM(t.DeliveryDestination)), N''), @Dest),
                  ModifiedBy = '{SapIfRules.Actor}', ModifiedTS = SYSDATETIME()
-            WHEN NOT MATCHED THEN INSERT (B1DocEntry, B1LineNum, {string.Join(", ", insCols)}, SapSyncedAt, CreatedBy)
-                 VALUES (@E, @L, {string.Join(", ", insVals)}, SYSDATETIME(), '{SapIfRules.Actor}');
+            WHEN NOT MATCHED THEN INSERT (B1DocEntry, B1LineNum, {string.Join(", ", insCols)}, DeliveryDestination, SapSyncedAt, CreatedBy)
+                 VALUES (@E, @L, {string.Join(", ", insVals)}, @Dest, SYSDATETIME(), '{SapIfRules.Actor}');
             """;
         return cmd.ExecuteNonQuery();
     }

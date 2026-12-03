@@ -115,6 +115,17 @@ public class SapInApplyDbTests
             Assert.Equal(30m, One<decimal>(c, tx, "SELECT ReceivedQty FROM dbo.WH_PurchaseOrder WHERE B1DocEntry=@e AND B1LineNum=2", "@e", 999001));
             Assert.Equal("Partial", One<string>(c, tx, "SELECT Status FROM dbo.WH_PurchaseOrder WHERE B1DocEntry=@e AND B1LineNum=2", "@e", 999001));
             Assert.Equal("SAP-IF", One<string>(c, tx, "SELECT CreatedBy FROM dbo.WH_PurchaseOrder WHERE B1DocEntry=@e AND B1LineNum=1", "@e", 999001));
+            // 납품장소: 비어 있으면 기본값을 채우고, MES 에서 바꾼 값은 B1 재수신이 덮지 않는다
+            const string Dest = "SELECT DeliveryDestination FROM dbo.WH_PurchaseOrder WHERE B1DocEntry=@e AND B1LineNum=";
+            Assert.False(string.IsNullOrWhiteSpace(One<string>(c, tx, Dest + "1", "@e", 999001)));
+            using (var cmd = new Microsoft.Data.SqlClient.SqlCommand("""
+                UPDATE dbo.WH_PurchaseOrder SET DeliveryDestination = N'ITEST-DOCK' WHERE B1DocEntry = 999001 AND B1LineNum = 1;
+                UPDATE dbo.WH_PurchaseOrder SET DeliveryDestination = NULL WHERE B1DocEntry = 999001 AND B1LineNum = 2;
+                """, c, tx))
+                cmd.ExecuteNonQuery();
+            SapInPo.Apply(c, tx, PoHdr("U"), [PoLine(1, 100m, 100m), PoLine(2, 50m, 20m)]);
+            Assert.Equal("ITEST-DOCK", One<string>(c, tx, Dest + "1", "@e", 999001));
+            Assert.False(string.IsNullOrWhiteSpace(One<string>(c, tx, Dest + "2", "@e", 999001)));
 
             // GRPO 로 잔량이 줄어 U 로 다시 온다 → 변경(라인 1 만), 라인 2 는 동일
             (_, kind, note) = SapInPo.Apply(c, tx, PoHdr("U"), [PoLine(1, 100m, 60m), PoLine(2, 50m, 20m)]);
