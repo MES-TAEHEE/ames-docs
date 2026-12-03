@@ -4,6 +4,10 @@
 
 ## AMES.Web 배포
 
+### IIS WebSocket 기능
+
+- 웹 서버에는 IIS 의 WebSocket 기능(`IIS-WebSockets`)을 켠다. 꺼져 있으면 Blazor Server 가 long polling 으로 내려가 화면 조작이 느려진다. 운영 서버는 12-03 에 켰다(`Enable-WindowsOptionalFeature -Online -FeatureName IIS-WebSockets -All -NoRestart` 후 앱풀 `AMES` 재시작, 재부팅 없었음).
+
 ### Web/API 접속문자열·CORS
 
 - Web/API의 `appsettings*.json`에는 DB 비밀번호를 넣지 않는다. 실행 프로세스 또는 각 IIS 앱풀에 `ConnectionStrings__AMES`로 전체 접속문자열을 설정한다. 비어 있으면 DB 접근 전에 설정 오류로 중단한다. POP·InjAgent 설정은 별개다.
