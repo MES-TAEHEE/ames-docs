@@ -15228,4 +15228,27 @@ Late = not shipped and past the requested date
   <data name="WH.StockView.Expand" xml:space="preserve"><value>Expand lots for {0}</value></data>
   <data name="WH.StockView.Collapse" xml:space="preserve"><value>Collapse lots for {0}</value></data>
   <data name="WH.StockView.LotView" xml:space="preserve"><value>LOT View</value></data>
+  <data name="WH.InboundTracking.Title" xml:space="preserve"><value>Inbound Tracking</value></data>
+  <data name="WH.InboundTracking.Pending" xml:space="preserve"><value>Pending receipts</value></data>
+  <data name="WH.InboundTracking.Ready" xml:space="preserve"><value>Ready to confirm</value></data>
+  <data name="WH.InboundTracking.IncludeConfirmed" xml:space="preserve"><value>Include confirmed</value></data>
+  <data name="WH.InboundTracking.ArrivedAt" xml:space="preserve"><value>Arrived at</value></data>
+  <data name="WH.InboundTracking.Confirmed" xml:space="preserve"><value>Confirmed</value></data>
+  <data name="WH.InboundTracking.Partial" xml:space="preserve"><value>Partially received</value></data>
+  <data name="WH.InboundTracking.Arrived" xml:space="preserve"><value>Arrived / Not received</value></data>
+  <data name="WH.InboundTracking.Received" xml:space="preserve"><value>Received</value></data>
+  <data name="WH.InboundTracking.NotReceived" xml:space="preserve"><value>Not received</value></data>
+  <data name="WH.InboundTracking.Remaining" xml:space="preserve"><value>Pending qty</value></data>
+  <data name="WH.InboundTracking.UnitItem" xml:space="preserve"><value>Unit Item Barcode</value></data>
+  <data name="WH.InboundTracking.ShippingUnit" xml:space="preserve"><value>Shipping Unit</value></data>
+  <data name="WH.InboundTracking.ConfirmReceipt" xml:space="preserve"><value>Confirm receipt</value></data>
+  <data name="WH.InboundTracking.ConfirmSaved" xml:space="preserve"><value>Receipt confirmed for {0}.</value></data>
+  <data name="WH.InboundTracking.Denied" xml:space="preserve"><value>You do not have permission to change receipt tracking.</value></data>
+  <data name="WH.InboundTracking.NotFound" xml:space="preserve"><value>Scan a valid Delivery Note barcode.</value></data>
+  <data name="WH.InboundTracking.NotShipped" xml:space="preserve"><value>The delivery note must be shipped and have active unit items.</value></data>
+  <data name="WH.InboundTracking.NoArrival" xml:space="preserve"><value>Record the delivery note arrival first.</value></data>
+  <data name="WH.InboundTracking.ReceiptChanged" xml:space="preserve"><value>The receipt is incomplete or has changed. Refresh and review the remaining items.</value></data>
+  <data name="WH.InboundTracking.Unavailable" xml:space="preserve"><value>Inbound tracking is unavailable. Refresh and retry.</value></data>
+  <data name="WH.InboundTracking.NoPending" xml:space="preserve"><value>No deliveries awaiting receipt.</value></data>
+  <data name="WH.InboundTracking.NoMatchingPending" xml:space="preserve"><value>No deliveries awaiting receipt match the current filters.</value></data>
 </root>

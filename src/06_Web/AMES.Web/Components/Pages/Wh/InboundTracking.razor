@@ -1,0 +1,275 @@
+@page "/wh/inbound-tracking"
+@rendermode AmesRender.Server
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using AMES.Contracts.Dto
+@using InboundDate = AMES.Data.Repositories.ScmRepository.InboundTrackingDate
+@using Microsoft.Data.SqlClient
+@inject ScmRepository Scm
+@inject MasterDataRepository Master
+@inject PermissionService Permissions
+@inject AuthenticationStateProvider Authentication
+@inject AuditLogger Audit
+@inject UomFormat Uom
+@inject IStringLocalizer<SharedResources> L
+@inject ILogger<InboundTracking> Logger
+
+<PageTitle>WH-04 @L["WH.InboundTracking.Title"] · AMES</PageTitle>
+<AmesPageHeader Code="WH-04" TitleKey="WH.InboundTracking.Title" />
+
+<div class="ames-kpis">
+    <div class="ames-kpi bad">
+        <div class="ames-kpi-l">
+            @if (_rows.Any(d => d.NeedsReceipt)) { <span class="receipt-dot" aria-hidden="true"></span> }
+            @L["WH.InboundTracking.Pending"]
+        </div>
+        <div class="ames-kpi-v">@_rows.Count(d => d.NeedsReceipt)</div>
+    </div>
+    <div class="ames-kpi warn">
+        <div class="ames-kpi-l">@L["WH.InboundTracking.Ready"]</div>
+        <div class="ames-kpi-v">@_rows.Count(d => d.CanConfirmReceipt)</div>
+    </div>
+</div>
+@if (_message.Length > 0)
+{
+    <RadzenAlert AlertStyle="@(_error ? AlertStyle.Danger : AlertStyle.Success)" Variant="Variant.Flat">@_message</RadzenAlert>
+}
+
+<div class="ames-card receipt-list">
+    <div class="ames-card-h master-list-toolbar">
+        <span>▼ @L["WH.InboundTracking.Title"] · @_rows.Count @L["Lbl.Items"]</span>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap" Gap=".5rem">
+            <AmesSearchBox @bind-Value="_search" Placeholder='@L["Btn.Search"]' Hint='@L["SCM.Search.DeliveryHint"]' Search="Reload" Disabled="_busy" />
+            <div class="receipt-filter">
+                <RadzenLabel Component="InboundSupplier" Text='@L["Scm.Text.Supplier"]' />
+                <RadzenDropDown TValue="string" Name="InboundSupplier" @bind-Value="_supplier" @bind-Value:after="Reload"
+                                Data="_vendors" TextProperty="VendorID" ValueProperty="VendorID" Placeholder='@L["SCM.Filter.All"]'
+                                AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:125px" />
+            </div>
+            <div class="receipt-filter">
+                <RadzenDropDown TValue="InboundDate" @bind-Value="_dateBasis" @bind-Value:after="Reload" Data="DateOptions"
+                                TextProperty="Text" ValueProperty="Value" aria-label='@L["Lbl.Period"].Value'
+                                Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:135px" />
+                <RadzenDatePicker TValue="DateTime?" @bind-Value="_from" @bind-Value:after="Reload" aria-label='@L["Col.From"].Value'
+                                  AllowClear="true" DateFormat="@DateFmt.Date" NavigationMode="DatePickerNavigationMode.DropDown"
+                                  Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:145px" />
+                <span aria-hidden="true">–</span>
+                <RadzenDatePicker TValue="DateTime?" @bind-Value="_to" @bind-Value:after="Reload" aria-label='@L["Col.To"].Value'
+                                  AllowClear="true" DateFormat="@DateFmt.Date" NavigationMode="DatePickerNavigationMode.DropDown"
+                                  Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:145px" />
+            </div>
+            <div class="receipt-filter">
+                <RadzenCheckBox TValue="bool" Name="IncludeConfirmedReceipts" @bind-Value="_includeConfirmed" @bind-Value:after="Reload" Disabled="_busy" />
+                <RadzenLabel Component="IncludeConfirmedReceipts" Text='@L["WH.InboundTracking.IncludeConfirmed"]' />
+            </div>
+            <RadzenButton Text='@L["Btn.Refresh"]' Icon="refresh" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base"
+                          class="ames-rz-btn" Click="Reload" Disabled="_busy" />
+        </RadzenStack>
+    </div>
+    @if (_loaded && !_busy && !_error && !_rows.Any(d => d.NeedsReceipt))
+    {
+        <div class="ames-empty receipt-empty @(_rows.Count == 0 ? "receipt-empty-full" : "")" role="status">
+            <RadzenIcon Icon="check_circle_outline" aria-hidden="true" />
+            <span>@L[HasFilters ? "WH.InboundTracking.NoMatchingPending" : "WH.InboundTracking.NoPending"]</span>
+        </div>
+    }
+    @if (_rows.Count > 0 || _busy)
+    {
+    <RadzenDataGrid TItem="SupplierDeliveryProgressDto" Data="_rows" IsLoading="_busy" AllowSorting="true" AllowColumnResize="true"
+                    AllowPaging="true" PageSize="25" Class="ames-rz-grid ames-grid-fixed compact-record-grid" RowClick="e => _selected = e.Data">
+        <Columns>
+            <RadzenDataGridColumn TItem="SupplierDeliveryProgressDto" Property="Number" Title='@L["Scm.Text.DeliveryNote"]' Width="14%">
+                <Template Context="d"><span class="code">@d.Number</span></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="SupplierDeliveryProgressDto" Property="VendorId" Title='@L["Scm.Text.Supplier"]' Width="10%">
+                <Template Context="d"><span class="code" title="@d.VendorName">@d.VendorId</span></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="SupplierDeliveryProgressDto" Property="OrderDate" Title='@L["Scm.Text.OrderDate"]' Width="11%">
+                <Template Context="d">@(d.OrderDate?.ToString(DateFmt.Date) ?? "—")</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="SupplierDeliveryProgressDto" Property="DueDate" Title='@L["Scm.Text.DueDate"]' Width="11%">
+                <Template Context="d">@(d.DueDate?.ToString(DateFmt.Date) ?? "—")</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="SupplierDeliveryProgressDto" Property="ShipDate" Title='@L["Scm.Text.ShipDate"]' Width="11%">
+                <Template Context="d">@(d.ShipDate?.ToString(DateFmt.Date) ?? "—")</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="SupplierDeliveryProgressDto" Property="ArrivedAt" Title='@L["WH.InboundTracking.ArrivedAt"]' Width="15%">
+                <Template Context="d">@Stamp(d.ArrivedAt)</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="SupplierDeliveryProgressDto" Property="ReceivedItems" Title='@L["SCM.DeliveryProgress.ReceivedLabels"]' Width="13%" TextAlign="TextAlign.Right">
+                <Template Context="d">@d.ReceivedItems / @d.UnitItems</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="SupplierDeliveryProgressDto" Property="TrackingStatus" Title='@L["Col.Status"]' Width="15%" TextAlign="TextAlign.Center">
+                <Template Context="d">
+                    <span class="pill @(d.NeedsReceipt ? "bad" : d.CanConfirmReceipt ? "warn" : "ok")">
+                        @if (d.NeedsReceipt) { <span class="receipt-dot" aria-hidden="true"></span> }
+                        @L[$"WH.InboundTracking.{d.TrackingStatus}"]
+                    </span>
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+    }
+</div>
+
+@if (_selected is {} selected)
+{
+    <div class="ames-modal-bg" @onclick="CloseDetail">
+        <div class="ames-modal ames-modal-wide ames-movable receipt-detail" role="dialog" aria-modal="true"
+             aria-labelledby="receipt-detail-title" @onclick:stopPropagation>
+            <div class="ames-modal-h receipt-header">
+                <span id="receipt-detail-title">@selected.Number</span>
+                <RadzenButton Icon="close" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn"
+                              aria-label='@L["Btn.Close"].Value' Click="CloseDetail" Disabled="_busy" />
+            </div>
+            <div class="ames-modal-body">
+                @if (_error) { <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@_message</RadzenAlert> }
+                <div class="receipt-facts">
+                    <span>@selected.VendorId · @selected.VendorName</span>
+                    <span>@L["WH.InboundTracking.ArrivedAt"] · @Stamp(selected.ArrivedAt) · @selected.ArrivedBy</span>
+                    @if (selected.ConfirmedAt.HasValue)
+                    {
+                        <span>@L["WH.InboundTracking.Confirmed"] · @Stamp(selected.ConfirmedAt) · @selected.ConfirmedBy</span>
+                    }
+                </div>
+                @foreach (var line in selected.Lines.OrderByDescending(l => l.Remaining > 0 || l.Items.Any(i => !i.Received)))
+                {
+                    <section class="receipt-line ames-card" @key="line.Id">
+                        <div class="ames-card-h">
+                            <strong data-item="@line.PartNo">@line.PartNo · @line.PartName</strong>
+                            <span>@line.OrderNumber</span>
+                            <span>@L["WH.InboundTracking.Received"] @Quantity(line, line.Received) / @Quantity(line, line.Quantity)</span>
+                            @if (line.Remaining > 0)
+                            {
+                                <span class="pill bad">@L["WH.InboundTracking.Remaining"] @Quantity(line, line.Remaining)</span>
+                            }
+                        </div>
+                        @if (line.Items.Count > 0)
+                        {
+                            <RadzenDataGrid TItem="SupplierDeliveryItemDto" Data="@line.Items.OrderBy(i => i.Received)" Class="ames-rz-grid">
+                                <Columns>
+                                    <RadzenDataGridColumn TItem="SupplierDeliveryItemDto" Property="Barcode" Title='@L["WH.InboundTracking.UnitItem"]' />
+                                    <RadzenDataGridColumn TItem="SupplierDeliveryItemDto" Property="ShippingUnitNo" Title='@L["WH.InboundTracking.ShippingUnit"]' />
+                                    <RadzenDataGridColumn TItem="SupplierDeliveryItemDto" Property="Quantity" Title='@L["Col.Qty"]' TextAlign="TextAlign.Right">
+                                        <Template Context="item">@Quantity(line, item.Quantity)</Template>
+                                    </RadzenDataGridColumn>
+                                    <RadzenDataGridColumn TItem="SupplierDeliveryItemDto" Property="Received" Title='@L["Col.Status"]'>
+                                        <Template Context="item"><span class="pill @(item.Received ? "ok" : "bad")">@(item.Received ? L["WH.InboundTracking.Received"] : L["WH.InboundTracking.NotReceived"])</span></Template>
+                                    </RadzenDataGridColumn>
+                                </Columns>
+                            </RadzenDataGrid>
+                        }
+                    </section>
+                }
+            </div>
+            @if (selected.CanConfirmReceipt && _canEdit)
+            {
+                <div class="ames-modal-footer">
+                    <RadzenButton Text='@L["WH.InboundTracking.ConfirmReceipt"]' Icon="check" Size="ButtonSize.Small"
+                                  class="ames-rz-btn" Click="ConfirmReceipt" Disabled="_busy" />
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    sealed record DateOption(InboundDate Value, string Text);
+
+    const string Route = "wh/inbound-tracking";
+    List<SupplierDeliveryProgressDto> _rows = [];
+    List<MasterDataRepository.VendorRow>? _vendors;
+    SupplierDeliveryProgressDto? _selected;
+    string _search = "", _message = "";
+    string? _supplier;
+    DateTime? _from, _to;
+    InboundDate _dateBasis = InboundDate.Order;
+    bool _busy, _error, _loaded, _includeConfirmed, _canEdit;
+    bool HasFilters => _from.HasValue || _to.HasValue || _supplier is not null || !string.IsNullOrWhiteSpace(_search);
+
+    DateOption[] DateOptions =>
+    [
+        new(InboundDate.Order, L["Scm.Text.OrderDate"]),
+        new(InboundDate.Due, L["Scm.Text.DueDate"]),
+        new(InboundDate.Ship, L["Scm.Text.ShipDate"]),
+        new(InboundDate.Arrived, L["WH.InboundTracking.ArrivedAt"])
+    ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Permissions.EnsureAsync(Authentication);
+        _canEdit = Permissions.CanEdit(Route);
+        var today = DbClock.Today;
+        _from = today.AddDays(-1);
+        _to = today.AddDays(1);
+        if (Permissions.IsVisible(Route)) await Reload();
+    }
+
+    async Task Reload()
+    {
+        if (_busy || !Permissions.IsVisible(Route)) return;
+        _busy = true;
+        _error = false;
+        _message = "";
+        try
+        {
+            if (_from?.Date > _to?.Date || _to?.Date == DateTime.MaxValue.Date)
+            {
+                _error = true;
+                _message = L["Err.DateRange"];
+                return;
+            }
+            _vendors ??= await Task.Run(() => Master.ListVendors());
+            await ReadRows();
+        }
+        catch (Exception ex) { LoadError(ex); }
+        finally { _busy = false; }
+    }
+
+    async Task ReadRows()
+    {
+        var search = _search.Length > 120 ? _search[..120] : _search;
+        var includeConfirmed = _includeConfirmed;
+        var (from, to, supplier, dateBasis) = (_from, _to, _supplier, _dateBasis);
+        _rows = await Task.Run(() => Scm.ListInboundTracking(search, includeConfirmed, from, to, supplier, dateBasis));
+        _loaded = true;
+        if (_selected is {} selected)
+            _selected = _rows.FirstOrDefault(d => d.Number == selected.Number);
+    }
+
+    Task ConfirmReceipt() => _selected is { CanConfirmReceipt: true } selected
+        ? Save(selected.Number, selected.ReceiptVersion) : Task.CompletedTask;
+
+    async Task Save(string number, long version)
+    {
+        if (_busy || string.IsNullOrWhiteSpace(number)) return;
+        _busy = true;
+        _error = false;
+        _message = "";
+        try
+        {
+            _canEdit = await Permissions.RecheckEditAsync(Authentication, Route);
+            if (!_canEdit || !Permissions.IsVisible(Route)) { SetError("Denied"); return; }
+
+            var actor = ActorCode.Of((await Authentication.GetAuthenticationStateAsync()).User);
+            var changed = await Task.Run(() => Scm.SaveInboundTracking(number, actor, version));
+            if (changed)
+                Audit.Log("WH-04", "CONFIRM_RECEIPT", "SCM_DeliveryNote", number, null, null, actor: actor);
+            await ReadRows();
+            _message = L["WH.InboundTracking.ConfirmSaved", number];
+        }
+        catch (SqlException ex) when (ex.Number is >= 51461 and <= 51465)
+        {
+            SetError(ex.Number switch { 51461 => "NotFound", 51462 => "NotShipped", 51463 => "NoArrival", _ => "ReceiptChanged" });
+        }
+        catch (ArgumentException) { SetError("NotFound"); }
+        catch (Exception ex) { LoadError(ex); }
+        finally { _busy = false; }
+    }
+
+    void CloseDetail() { if (!_busy) _selected = null; }
+    void SetError(string key) { _error = true; _message = L[$"WH.InboundTracking.{key}"]; }
+    void LoadError(Exception error) { Logger.LogError(error, "Inbound tracking failed"); SetError("Unavailable"); }
+    string Quantity(SupplierDeliveryLineDto line, decimal value) => Uom.OperQtyUnit(line.PartNo, value, line.Unit);
+    static string Stamp(DateTime? value) => value?.ToString(DateFmt.DateTimeSec) ?? "—";
+}

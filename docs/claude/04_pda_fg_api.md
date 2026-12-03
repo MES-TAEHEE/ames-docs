@@ -64,3 +64,10 @@ Health check: `GET /api/health`
 - DCR 인쇄는 `GetShippingDeliveryForPrint`로 문서 헤더만 조회하고 화면의 출하 오더 품목을 사용한다. PDA용 `GetShippingDelivery`의 출하 대기·창고 추천 조회와 분리하므로 `FG_DeliveryLoad`/재고 조회 오류로 문서 인쇄가 막히지 않는다. 인쇄 조회 실패 시 이전 미리보기를 비우며, 존재하지 않는 DCR은 조회 실패 원인을 표시한다.
 
 - **PDA FG Defect Registration** (`/fg/defect`, `/api/fg/defects`): 개별 ASSY LOT → 사진 1장(JPEG/PNG, 3 MB 이하)·사유 → 확인 후 판정 대기 등록. 기존 `FG-DEFECT` Inventory Defect 승인(A) 권한을 사용하며 API가 스캔·사진 조회·저장 시 확인하고 저장 트랜잭션에서도 재확인한다. `PR_DefectDetail`의 Disposition NULL 및 기존 DEFECT 상태/생산 역분개·팔렛 재고 분리 로직을 재사용하므로 가용 재고에서 빠지지만 폐기로 확정되지는 않는다. 등록 뒤 재작업/폐기는 기존 REWORK 판정 경로를 따른다. 사진은 `FG_DefectPhoto`에 같은 트랜잭션으로 저장하고 RequestID로 재전송의 이중 역분개를 방지한다. 고객 반품 검사 대기·출하 준비/적재 중·비ASSY·양수 1 EA가 아닌 LOT는 거부하고, 기존 판정 대기는 재스캔 조회만 허용한다. API 교체 전 `dist/migrate_fg_defect_photo.sql`을 대상 DB에 적용한다. 마이그레이션은 사진 테이블만 추가하며 재구축/재고 변경을 실행하지 않는다.
+
+### WH 입고 추적
+
+- PDA Warehouse의 Delivery Check에서 납품서(DLN) 바코드를 스캔하고 확인을 누르면 최초 도착 시각과 작업자가 저장된다. 같은 화면에 미입고 납품서가 표시되고, 미입고가 있으면 Warehouse 메뉴의 Delivery Check 타일에 빨간 점이 나타난다. Web WH-04는 입고 추적과 입고 확인을 제공한다.
+- PDA·Web Inbound Tracking은 도착한 납품서의 입고 수량과 미입고 단위 품목을 조회한다. 부분 입고를 선택하면 스캔된 품목과 개별 스캔이 필요 없는 품목을 저장하고 나머지는 미입고로 남긴다.
+- 단위 품목과 납품 수량이 모두 입고된 뒤 최종 확인할 수 있다. 확인은 재고 수량을 바꾸지 않는다. 입고 취소로 미입고가 생기면 기존 확인이 만료되고, 재입고 후 다시 확인한다.
+- 스키마 및 Web 메뉴 등록은 migrate_wh_inbound_tracking.sql을 사용한다. WH-04의 최초 조회·편집 권한은 Picking Orders의 역할별 권한을 따르며 Permission Matrix에서 조정한다.

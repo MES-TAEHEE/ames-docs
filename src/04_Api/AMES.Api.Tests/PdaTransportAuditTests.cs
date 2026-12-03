@@ -180,6 +180,34 @@ public sealed class PdaTransportAuditTests
         Assert.True(content.WasDisposed);
     }
 
+    [Fact]
+    public async Task Delivery_check_and_inbound_lookup_are_read_only_until_arrival_confirmation()
+    {
+        var requests = new List<(HttpMethod Method, string Path)>();
+        using var client = Client(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            requests.Add((request.Method, path));
+            var content = path == "/api/wh/inbound/document"
+                ? JsonContent.Create(new { lines = Array.Empty<object>(), boxes = Array.Empty<object>() })
+                : request.Method == HttpMethod.Get
+                    ? JsonContent.Create(new AMES.Contracts.Dto.InboundArrivalDto("DLN-1", "Supplier", null))
+                    : JsonContent.Create(true);
+            return new(HttpStatusCode.OK) { Content = content };
+        });
+        var auth = new AuthState();
+        var api = new WarehouseApi(client, auth, new(client, auth), new(client, auth));
+
+        await api.WhInboundDocumentAsync("LOCAL", "DLN-1");
+        var note = await api.CheckInboundArrivalAsync("DLN-1");
+        Assert.Equal("DLN-1", note.Number);
+        Assert.True(await api.RecordInboundArrivalAsync(note.Number));
+        Assert.Equal(
+            [(HttpMethod.Get, "/api/wh/inbound/document"),
+             (HttpMethod.Get, "/api/wh/inbound/tracking/arrival"),
+             (HttpMethod.Post, "/api/wh/inbound/tracking/arrival")], requests);
+    }
+
     private static HttpClient Client(Func<HttpRequestMessage, HttpResponseMessage> response)
         => new(new Handler(response)) { BaseAddress = new Uri("https://example.test") };
 

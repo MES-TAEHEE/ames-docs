@@ -59,7 +59,8 @@ public sealed class MenuCatalog
         new("wh", "wh/inventory",       "WH-01", "자재 재고조회",   "Material Inventory Search"),
         new("wh", "wh/lot-tracking",    "WH-02", "창고 LOT 추적", "Warehouse LOT Tracking"),
         new("wh", "wh/picking-orders",   "WH-03", "피킹 오더", "Picking Orders"),
-        new("wh", "wh/log-history",      "WH-04", "이력", "History"),
+        new("wh", "wh/inbound-tracking", "WH-04", "입고 추적", "Inbound Tracking"),
+        new("wh", "wh/log-history",      "WH-05", "이력", "History"),
         new("wh", "wh/location-map",    "WH-003", "로케이션 맵", "Location Map"),
 
         // -- FG --
@@ -181,7 +182,8 @@ public sealed class MenuCatalog
         "scm/portal-users" => "SCM-004",
         "wh/inventory" => "WH-01",
         "wh/picking-orders" => "WH-03",
-        "wh/log-history" => "WH-04",
+        "wh/inbound-tracking" => "WH-04",
+        "wh/log-history" => "WH-05",
         "wh/lot-tracking" => "WH-02",
         "fg/inventory" => "FG-01",
         "fg/shipping-orders" or "fg/shipment-plan" => "FG-03",
@@ -361,6 +363,7 @@ public sealed class MenuCatalog
         ["wh/picking-orders"] = "Órdenes de Picking",
         ["wh/picking-requests"] = "Solicitud de picking",
         ["wh/log-history"] = "Historial",
+        ["wh/inbound-tracking"] = "Seguimiento de recepciones",
         ["wh/lot-tracking"] = "Rastreo de lotes de almacén",
         ["fg/lot-tracking"] = "Rastreo de lotes de productos terminados",
         ["fg/customer-returns"] = "Devoluciones de Clientes",

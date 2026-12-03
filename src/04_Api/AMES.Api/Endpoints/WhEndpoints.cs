@@ -147,6 +147,7 @@ public static class WhEndpoints
         var maintenance = new MntRepository(factory);
         var g = app.MapGroup("/api/wh").WithTags("Warehouse");
         g.MapSupplierDeliveries(factory);
+        g.MapInboundTracking(factory);
         g.MapPickingRequests(factory);
         g.MapTransactionFeed(factory);
         g.MapAdjustmentLocation(factory, finishedGoods: false);
@@ -183,9 +184,11 @@ public static class WhEndpoints
                 r["Vendor"] as string, r["ArrivedAt"] as DateTime?));
         });
 
-        g.MapGet("/inbound/document", (HttpContext ctx, string mode, string barcode) =>
+        IResult InboundDocument(HttpContext ctx, string mode, string barcode)
         {
             if (ctx.GetSession() is not { } s) return Results.Unauthorized();
+            if (string.IsNullOrWhiteSpace(barcode) || barcode.Trim().Length > 50 || mode.Trim().Length > 10)
+                return Results.BadRequest(new { Message = "Scan a valid inbound barcode." });
 
             try
             {
@@ -212,7 +215,9 @@ public static class WhEndpoints
                     ? StatusCodes.Status400BadRequest
                     : StatusCodes.Status503ServiceUnavailable);
             }
-        });
+        }
+        g.MapGet("/inbound/document", InboundDocument);
+        g.MapPost("/inbound/document", InboundDocument);
 
         g.MapGet("/inbound/scan", (HttpContext ctx, string mode, string barcode) =>
         {
@@ -294,7 +299,7 @@ public static class WhEndpoints
             }
             catch (Exception ex)
             {
-                var message = WarehouseErrorMessage(ex);
+                var message = ex is InvalidOperationException or ArgumentException ? ex.Message : WarehouseErrorMessage(ex);
                 WarehouseOperationLogger.TryWrite(factory, ctx, WarehouseOperationLogger.FromSession(
                     s, "RECEIVE", "WH002", isDeliveryNote ? "DELIVERY_NOTE" : "CASE", body.Barcode, "FAIL", message, lotNo: body.Barcode));
                 var validation = ex is InvalidOperationException or ArgumentException
@@ -304,8 +309,8 @@ public static class WhEndpoints
         }
         g.MapPost("/inbound/receive-case",ReceiveInboundDocument);
         g.MapPost("/inbound/receive-document",ReceiveInboundDocument)
-          .WithSummary("Receive all pending unit items in a Delivery Note or Shipping Unit")
-          .WithDescription("One atomic receipt. Unscanned required unit items need explicit ConfirmUnscanned acknowledgement. Received items are skipped and any failure rolls back the entire receipt.");
+          .WithSummary("Receive eligible unit items in a Delivery Note or Shipping Unit")
+          .WithDescription("One atomic receipt. ConfirmUnscanned allows the receipt to continue with eligible items while unscanned required items remain pending. Any failure rolls back the selected receipt.");
 
         g.MapGet("/putaway/scan", (HttpContext ctx, string barcode) =>
         {

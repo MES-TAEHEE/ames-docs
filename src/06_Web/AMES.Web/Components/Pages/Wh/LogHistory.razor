@@ -94,7 +94,7 @@
 }
 @code {
     [Parameter] public bool FinishedGoods { get; set; }
-    private string Code => FinishedGoods ? "FG-06" : "WH-04";
+    private string Code => FinishedGoods ? "FG-06" : "WH-05";
     private string TitleKey => FinishedGoods ? "FG.History.Title" : "WH.LogHistory.Title";
 
     async Task ExportHistory()

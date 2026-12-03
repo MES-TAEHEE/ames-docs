@@ -408,7 +408,7 @@ public sealed class ScmDeliveryCaseTests
             Assert.Throws<InvalidOperationException>(()=>repo.ReceiveDeliveryCase(mixed,"LOCAL","case-user"));
             Assert.Throws<InvalidOperationException>(()=>repo.ReceiveDeliveryCase(mixed,"LOCAL","case-user",["WRONG-BOX"]));
             Assert.Equal(beforePolicyCheck,Count("SELECT COUNT(*) FROM WH_Inventory"));
-            Assert.Equal(2,repo.ReceiveDeliveryCase(mixed,"LOCAL","case-user",confirmUnscanned:true));
+            Assert.Equal(2,repo.ReceiveDeliveryCase(mixed,"LOCAL","case-user",mixedBoxes));
             Assert.Throws<InvalidOperationException>(()=>repo.ReceiveDeliveryCase(mixed,"LOCAL","case-user",confirmUnscanned:true));
             Assert.Equal(2,Count("SELECT ReceivedQty FROM WH_PurchaseOrder WHERE PoID=4"));
             Assert.Equal(5,Count("SELECT ReceivedQty FROM WH_PurchaseOrder WHERE PoID=5"));
@@ -514,12 +514,74 @@ public sealed class ScmDeliveryCaseTests
                 Assert.Single(repo.ListNoteDeliveries("case-user").Where(d=>d.NoteNumber==partOnly.Number)).Number,"case-user")).Number);
             Assert.Throws<InvalidOperationException>(()=>repo.CreateDeliveryNoteFromDraftCases([],DateTime.Today,"case-user","case-user",
                 [new("PO-LOOSE",7,5,false)]));
-            // Delivery Note receipt includes both the grouped and loose labels in one transaction.
+            // Check arrival and confirmation against the same document that supplies the PDA's receipt labels.
+            Sql("""
+                CREATE TABLE SYS_Screen(ScreenCode varchar(20) PRIMARY KEY,ModuleCode varchar(20),ProcessCode varchar(20),
+                    ScreenName nvarchar(120),ScreenNameEn nvarchar(120),HRef varchar(200),LidLabel varchar(20),
+                    PermissionCriteria varchar(10),SortOrder int,IsVisible bit,CreatedBy varchar(20));
+                CREATE TABLE SYS_RolePermission(RoleID nvarchar(450),RoleName nvarchar(256),ModuleCode varchar(20),
+                    ProcessCode varchar(20),ScreenCode varchar(20),PermissionLevel varchar(10),IsSystemRole bit,
+                    EffectiveTS datetime2,CreatedBy varchar(20));
+                INSERT SYS_Screen(ScreenCode,ModuleCode,ProcessCode,HRef,LidLabel,SortOrder)
+                VALUES('TEST-PICK','WEB','WH','wh/picking-orders','WH-03',3),('TEST-LOG','WEB','WH','wh/log-history','WH-04',4);
+                INSERT SYS_RolePermission(RoleID,RoleName,ModuleCode,ProcessCode,ScreenCode,PermissionLevel,IsSystemRole)
+                VALUES('editor','Editor','WEB','WH','TEST-PICK','REX',0),('reader','Reader','WEB','WH','TEST-PICK','R_X',0);
+                """);
+            var trackingMigration=File.ReadAllText(Path.Combine(root.FullName,"dist","migrate_wh_inbound_tracking.sql"));
+            Sql(trackingMigration);
+            Sql(trackingMigration);
+            Assert.Equal(1,Count("SELECT COUNT(*) FROM SYS_Screen WHERE ScreenCode='WH-RECEIPT' AND LidLabel='WH-04' AND SortOrder=4"));
+            Assert.Equal(1,Count("SELECT COUNT(*) FROM SYS_Screen WHERE ScreenCode='TEST-LOG' AND LidLabel='WH-05' AND SortOrder=5"));
+            Assert.Equal(1,Count("SELECT COUNT(*) FROM SYS_RolePermission WHERE ScreenCode='WH-RECEIPT' AND PermissionLevel='REX'"));
+            Assert.Equal(1,Count("SELECT COUNT(*) FROM SYS_RolePermission WHERE ScreenCode='WH-RECEIPT' AND PermissionLevel='R_X'"));
+            Assert.Empty(repo.ListInboundTracking());
             var receiptCountBefore=Count("SELECT COUNT(*) FROM WH_InventoryTransaction");
+            var preview=repo.CheckInboundArrival(looseNote.Number);
+            Assert.Equal(looseNote.Number,preview.Number);
+            Assert.Null(preview.ArrivedAt);
+            Assert.Empty(repo.ListInboundTracking());
+            Assert.Equal(51461,Assert.Throws<SqlException>(()=>repo.CheckInboundArrival(looseLabels[0].Number)).Number);
+            Assert.True(repo.SaveInboundTracking(preview.Number,"arrived-user"));
+            Assert.NotNull(repo.CheckInboundArrival(looseNote.Number).ArrivedAt);
+            Assert.False(repo.SaveInboundTracking(looseNote.Number,"another-user"));
+            Assert.Equal(receiptCountBefore,Count("SELECT COUNT(*) FROM WH_InventoryTransaction"));
+            var arrived=Assert.Single(repo.ListInboundTracking());
+            Assert.Equal("arrived-user",arrived.ArrivedBy);
+            Assert.Equal("Arrived",arrived.TrackingStatus);
+            Assert.True(arrived.NeedsReceipt);
+            var orderDate=Assert.IsType<DateTime>(arrived.OrderDate);
+            var dueDate=Assert.IsType<DateTime>(arrived.DueDate);
+            Assert.True(orderDate<dueDate);
+            var filtered=Assert.Single(repo.ListInboundTracking(from:orderDate,to:orderDate,vendor:"V1"));
+            Assert.Equal(arrived.UnitItems,filtered.UnitItems);
+            Assert.Empty(repo.ListInboundTracking(from:orderDate,to:orderDate,vendor:"V2"));
+            Assert.Empty(repo.ListInboundTracking(from:dueDate,to:dueDate));
+            Assert.Equal(arrived.Number,Assert.Single(repo.ListInboundTracking(from:dueDate,to:dueDate,
+                dateBasis:ScmRepository.InboundTrackingDate.Due)).Number);
+            Assert.True(repo.HasPendingInboundReceipts());
+            Assert.Throws<SqlException>(()=>repo.SaveInboundTracking(looseNote.Number,"confirm-user",1));
             Assert.Throws<InvalidOperationException>(()=>repo.ReceiveDeliveryNote(looseNote.Number,"LOCAL","case-user"));
             Assert.Equal(receiptCountBefore,Count("SELECT COUNT(*) FROM WH_InventoryTransaction"));
-            Assert.Equal(looseLabels.Length,repo.ReceiveDeliveryNote(looseNote.Number,"LOCAL","case-user",looseLabels.Select(b=>b.Number).ToArray()));
+            Assert.Throws<InvalidOperationException>(()=>repo.ReceiveDeliveryNote(looseNote.Number,"LOCAL","case-user",confirmUnscanned:true));
+            Assert.Equal(1,repo.ReceiveDeliveryNote(looseNote.Number,"LOCAL","case-user",[looseLabels[0].Number],confirmUnscanned:true));
+            var partial=Assert.Single(repo.ListInboundTracking());
+            Assert.True(partial.NeedsReceipt);
+            Assert.Equal("Partial",partial.TrackingStatus);
+            Assert.Equal(1,partial.ReceivedItems);
+            Assert.Equal(looseLabels.Length-1,partial.Lines.SelectMany(l=>l.Items).Count(b=>!b.Received));
+            Assert.Throws<SqlException>(()=>repo.SaveInboundTracking(looseNote.Number,"confirm-user",partial.ReceiptVersion));
+
+            Assert.Equal(looseLabels.Length-1,repo.ReceiveDeliveryNote(looseNote.Number,"LOCAL","case-user",looseLabels.Select(b=>b.Number).ToArray()));
             Assert.Equal(5,Count("SELECT ReceivedQty FROM WH_PurchaseOrder WHERE PoID=7"));
+            var ready=Assert.Single(repo.ListInboundTracking());
+            Assert.True(ready.CanConfirmReceipt);
+            Assert.False(repo.HasPendingInboundReceipts());
+            Assert.True(repo.SaveInboundTracking(looseNote.Number,"confirm-user",ready.ReceiptVersion));
+            Assert.False(repo.SaveInboundTracking(looseNote.Number,"another-user",ready.ReceiptVersion));
+            Assert.Empty(repo.ListInboundTracking());
+            var confirmed=Assert.Single(repo.ListInboundTracking(includeConfirmed:true));
+            Assert.Equal("confirm-user",confirmed.ConfirmedBy);
+            Assert.Equal("Confirmed",confirmed.TrackingStatus);
             Assert.Throws<InvalidOperationException>(()=>repo.ReceiveDeliveryNote(looseNote.Number,"LOCAL","case-user",looseLabels.Select(b=>b.Number).ToArray()));
             Assert.Equal(receiptCountBefore+looseLabels.Length,Count("SELECT COUNT(*) FROM WH_InventoryTransaction"));
             using(var connection=factory.OpenConnection())
@@ -530,12 +592,20 @@ public sealed class ScmDeliveryCaseTests
                 cancel.Parameters.Add("@UserId",SqlDbType.VarChar,20).Value="case-user";
                 cancel.ExecuteNonQuery();
             }
+            var reopened=Assert.Single(repo.ListInboundTracking());
+            Assert.True(reopened.NeedsReceipt);
+            Assert.Null(reopened.ConfirmedAt);
+            Assert.True(repo.HasPendingInboundReceipts());
             Sql("UPDATE MD_Item SET ScanRequired=0 WHERE ItemNo='PART-1';");
             Assert.Equal(1,repo.ReceiveDeliveryNote(looseNote.Number,"LOCAL","case-user"));
+            Assert.True(Assert.Single(repo.ListInboundTracking()).CanConfirmReceipt);
+            Assert.Equal(51465,Assert.Throws<SqlException>(()=>repo.SaveInboundTracking(looseNote.Number,"confirm-user",ready.ReceiptVersion)).Number);
             Assert.Equal(5,Count("SELECT ReceivedQty FROM WH_PurchaseOrder WHERE PoID=7"));
             Sql("UPDATE MD_Item SET ScanRequired=1 WHERE ItemNo='PART-1';");
             Assert.Throws<InvalidOperationException>(()=>repo.ReceiveDeliveryNote(partOnly.Number,"LOCAL","case-user"));
-            Assert.Equal(1,repo.ReceiveDeliveryNote(partOnly.Number,"LOCAL","case-user",confirmUnscanned:true));
+            var partLabel=Assert.Single(repo.ListNoteDeliveries("case-user"),d=>d.NoteNumber==partOnly.Number);
+            var partBarcode=Assert.Single(repo.ListDeliveryBoxes(partLabel.Number,"case-user")).Number;
+            Assert.Equal(1,repo.ReceiveDeliveryNote(partOnly.Number,"LOCAL","case-user",[partBarcode]));
             Assert.Equal(6,Count("SELECT ReceivedQty FROM WH_PurchaseOrder WHERE PoID=7"));
             Assert.Throws<InvalidOperationException>(()=>repo.ReceiveDeliveryNote(partOnly.Number,"LOCAL","case-user",confirmUnscanned:true));
             // A whole multi-PO note is cancelled atomically; old labels stay void and replacements get new numbers.

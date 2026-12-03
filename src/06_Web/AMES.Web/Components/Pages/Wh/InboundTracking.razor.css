@@ -1,0 +1,30 @@
+.receipt-dot {
+    display: inline-block;
+    width: .5rem;
+    height: .5rem;
+    margin-inline-end: .25rem;
+    border-radius: 50%;
+    background: var(--ames-tx-red-400, var(--rz-danger));
+    vertical-align: middle;
+}
+.receipt-detail { width: min(960px, 94vw); }
+.receipt-detail .ames-modal-body { max-height: min(66vh, 720px); overflow: auto; }
+.receipt-header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.receipt-facts, .receipt-line .ames-card-h { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.receipt-facts { margin-bottom: .75rem; }
+.receipt-line + .receipt-line { margin-top: .5rem; }
+.receipt-filter { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.receipt-list ::deep thead .rz-column-title,
+.receipt-list ::deep tbody .rz-cell-data,
+.receipt-list ::deep tbody .code,
+.receipt-list ::deep tbody .pill { white-space: normal !important; overflow-wrap: anywhere; }
+
+.receipt-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+}
+.receipt-empty-full { min-height: clamp(220px, 42vh, 420px); }
+.receipt-empty ::deep .rzi { color: var(--ames-tx-green-400); font-size: 1.75rem; }

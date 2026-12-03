@@ -1,5 +1,6 @@
 @page "/wh"
 @inject AuthState Auth
+@inject WarehouseApi Api
 @inject NavigationManager Nav
 
 <div class="pda-shell wh wh-home-shell">
@@ -22,6 +23,17 @@
                 <div class="wh-home-tile-copy">
                     <div class="pda-tile-cap">Inbound</div>
                 </div>
+                <span class="wh-home-tile-go">&gt;</span>
+            </button>
+            <button class="pda-tile sm wh-home-tile delivery-check" @onclick='@(() => Nav.NavigateTo("/wh/delivery-check"))'>
+                <span class="wh-home-tile-ic"><RadzenIcon Icon="fact_check" /></span>
+                <div class="wh-home-tile-copy">
+                    <div class="pda-tile-cap">Delivery Check</div>
+                </div>
+                @if (_pendingReceipts)
+                {
+                    <span class="wh-inbound-attention delivery-check-badge" role="img" aria-label="Pending receipts"></span>
+                }
                 <span class="wh-home-tile-go">&gt;</span>
             </button>
             <button class="pda-tile sm wh-home-tile putaway" @onclick='@(() => Nav.NavigateTo("/wh/putaway"))'>
@@ -70,3 +82,14 @@
         </div>
     </div>
 </div>
+
+@code {
+    bool _pendingReceipts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Auth.Session is null) return;
+        try { _pendingReceipts = await Api.HasPendingInboundReceiptsAsync(); }
+        catch (Exception) { /* The other Warehouse tiles stay available if the badge query fails. */ }
+    }
+}

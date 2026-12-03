@@ -15228,4 +15228,27 @@ Tardío = no enviado y con fecha vencida
   <data name="WH.StockView.Expand" xml:space="preserve"><value>Expandir lotes de {0}</value></data>
   <data name="WH.StockView.Collapse" xml:space="preserve"><value>Contraer lotes de {0}</value></data>
   <data name="WH.StockView.LotView" xml:space="preserve"><value>Vista por lote</value></data>
+  <data name="WH.InboundTracking.Title" xml:space="preserve"><value>Seguimiento de recepciones</value></data>
+  <data name="WH.InboundTracking.Pending" xml:space="preserve"><value>Recepciones pendientes</value></data>
+  <data name="WH.InboundTracking.Ready" xml:space="preserve"><value>Pendiente de confirmación</value></data>
+  <data name="WH.InboundTracking.IncludeConfirmed" xml:space="preserve"><value>Incluir confirmadas</value></data>
+  <data name="WH.InboundTracking.ArrivedAt" xml:space="preserve"><value>Hora de llegada</value></data>
+  <data name="WH.InboundTracking.Confirmed" xml:space="preserve"><value>Confirmada</value></data>
+  <data name="WH.InboundTracking.Partial" xml:space="preserve"><value>Recibida parcialmente</value></data>
+  <data name="WH.InboundTracking.Arrived" xml:space="preserve"><value>Entregada / Sin recepción</value></data>
+  <data name="WH.InboundTracking.Received" xml:space="preserve"><value>Recibido</value></data>
+  <data name="WH.InboundTracking.NotReceived" xml:space="preserve"><value>Sin recepción</value></data>
+  <data name="WH.InboundTracking.Remaining" xml:space="preserve"><value>Cantidad pendiente</value></data>
+  <data name="WH.InboundTracking.UnitItem" xml:space="preserve"><value>Código de la unidad</value></data>
+  <data name="WH.InboundTracking.ShippingUnit" xml:space="preserve"><value>Unidad de envío</value></data>
+  <data name="WH.InboundTracking.ConfirmReceipt" xml:space="preserve"><value>Confirmar recepción</value></data>
+  <data name="WH.InboundTracking.ConfirmSaved" xml:space="preserve"><value>Recepción confirmada para {0}.</value></data>
+  <data name="WH.InboundTracking.Denied" xml:space="preserve"><value>No tiene permiso para modificar el seguimiento.</value></data>
+  <data name="WH.InboundTracking.NotFound" xml:space="preserve"><value>Escanee una nota de entrega válida.</value></data>
+  <data name="WH.InboundTracking.NotShipped" xml:space="preserve"><value>La nota debe estar enviada y tener unidades activas.</value></data>
+  <data name="WH.InboundTracking.NoArrival" xml:space="preserve"><value>Registre primero la llegada de la nota.</value></data>
+  <data name="WH.InboundTracking.ReceiptChanged" xml:space="preserve"><value>La recepción está incompleta o cambió. Actualice y revise las unidades pendientes.</value></data>
+  <data name="WH.InboundTracking.Unavailable" xml:space="preserve"><value>No se puede cargar el seguimiento. Actualice e inténtelo de nuevo.</value></data>
+  <data name="WH.InboundTracking.NoPending" xml:space="preserve"><value>No hay entregas pendientes de recepción.</value></data>
+  <data name="WH.InboundTracking.NoMatchingPending" xml:space="preserve"><value>No hay entregas pendientes de recepción que coincidan con los filtros.</value></data>
 </root>
