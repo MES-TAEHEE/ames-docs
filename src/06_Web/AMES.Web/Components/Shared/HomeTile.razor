@@ -1,0 +1,70 @@
+@* 홈 사이트맵의 모듈 타일 — 스타일 5종(디오라마·타이포·글래스·스튜디오·소프트)이 같은 마크업을 쓰고
+   home/home.css 가 고른 스타일(<html data-home>, 미리보기는 .hs-pv[data-hs])에 맞춰 필요한 부분만 보인다.
+   장면 그림(.hs-scene)은 CSS 배경이라 고른 스타일·테마의 그림만 내려받는다. 아이콘 정의(HomeStyleDefs)는 NavMenu 에 한 번 있다. *@
+<div class="ames-map-tile hs-tile hs-@Key" title="@Title">
+    <div class="hs-art" aria-hidden="true"><div class="hs-scene"></div></div>
+    <div class="hs-top">
+        <span class="hs-sock" aria-hidden="true">
+            <span class="hs-ico">
+                <span class="hs-shadow"><i></i></span>
+                <span class="hs-halo"></span>
+                <span class="hs-face">
+                    <span class="hs-ms">@Glyph(Key)</span>
+                    <svg class="hs-rim" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                        <path class="hs-rim-a" d="@SquirclePath" />
+                        <path class="hs-rim-b2" d="@SquirclePath" />
+                        <path class="hs-rim-b" d="@SquirclePath" />
+                    </svg>
+                </span>
+            </span>
+        </span>
+        <span class="hs-idx"><i class="hs-dot"></i><span class="hs-num">@Index.ToString("00")</span>@if (!string.IsNullOrEmpty(Sub)) {<span class="hs-sub">@Sub</span>}</span>
+        <span class="hs-code">@Code</span>
+    </div>
+    <div class="hs-big" aria-hidden="true">@Code</div>
+    <div class="hs-name">@Name</div>
+    <div class="hs-metric">
+        <div class="hs-row">
+            <span class="hs-val">@Open<small>/ @Total</small></span>
+            <span class="hs-lbl">@Label</span>
+        </div>
+        <div class="hs-track"><i style="width:@Pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%"></i></div>
+    </div>
+</div>
+
+@code {
+    /// <summary>스쿼클(연속 곡률) 외곽선 — 0~1 좌표. clipPath(HomeStyleDefs)와 테두리 선이 같은 모양을 쓴다.</summary>
+    public const string SquirclePath = "M0.34196 0L0.65804 0C0.7565 0 0.80574 0 0.85014 0.01465L0.85873 0.01676C0.9166 0.03782 0.96218 0.0834 0.98324 0.14127L0.98535 0.14986C1 0.19426 1 0.2435 1 0.34196L1 0.65804C1 0.7565 1 0.80574 0.98535 0.85014L0.98324 0.85873C0.96218 0.9166 0.9166 0.96218 0.85873 0.98324L0.85014 0.98535C0.80574 1 0.7565 1 0.65804 1L0.34196 1C0.2435 1 0.19426 1 0.14986 0.98535L0.14127 0.98324C0.0834 0.96218 0.03782 0.9166 0.01676 0.85873L0.01465 0.85014C0 0.80574 0 0.7565 0 0.65804L0 0.34196C0 0.2435 0 0.19426 0.01465 0.14986L0.01676 0.14127C0.03782 0.0834 0.0834 0.03782 0.14127 0.01676L0.14986 0.01465C0.19426 0 0.2435 0 0.34196 0Z";
+
+    /// <summary>모듈 키(MenuCatalog.Sections 의 Key: scm·pp·mnt·rpt·wh·fg·md·sys).</summary>
+    [Parameter, EditorRequired] public string Key { get; set; } = "";
+    /// <summary>모듈 이름(현재 언어).</summary>
+    [Parameter] public string Name { get; set; } = "";
+    /// <summary>타이포 스타일의 작은 머리말(영문 모듈 이름 등). 비우면 번호만.</summary>
+    [Parameter] public string? Sub { get; set; }
+    /// <summary>화면에 보이는 순번(1부터).</summary>
+    [Parameter] public int Index { get; set; } = 1;
+    [Parameter] public int Open { get; set; }
+    [Parameter] public int Total { get; set; }
+    /// <summary>숫자 옆 문구(예: 「화면 접근 가능」).</summary>
+    [Parameter] public string Label { get; set; } = "";
+    /// <summary>타일 툴팁(잠김 안내 등).</summary>
+    [Parameter] public string? Title { get; set; }
+
+    string Code => Key.ToUpperInvariant();
+    double Pct => Total <= 0 ? 0 : Math.Clamp(Open * 100.0 / Total, 0, 100);
+
+    // 글래스·소프트 아이콘 글리프(Material Symbols, Radzen 번들 Outlined 를 FILL 1 로) — 시안 v5 와 같은 글리프
+    public static string Glyph(string key) => key switch
+    {
+        "scm" => "shopping_cart",
+        "pp"  => "calendar_month",
+        "mnt" => "build",
+        "rpt" => "bar_chart",
+        "wh"  => "warehouse",
+        "fg"  => "local_shipping",
+        "md"  => "database",
+        "sys" => "settings",
+        _     => "apps",
+    };
+}

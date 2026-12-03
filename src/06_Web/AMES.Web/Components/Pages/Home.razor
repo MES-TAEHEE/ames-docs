@@ -46,19 +46,22 @@
     </div>
 </div>
 
-@* ── 사이트맵(제목 없음): 좌측 메뉴와 동일하게 R 권한이 있는 화면만 표시 ── *@
-<div class="ames-sitemap">
+@* ── 사이트맵(제목 없음): 좌측 메뉴와 동일하게 R 권한이 있는 화면만 표시 ──
+   타일 모양은 개인 설정의 홈 스타일(<html data-home>)을 home/home.css 가 고른다 — .hs-live 가 그 기준 *@
+<div class="ames-sitemap hs-live">
+    @{ var rowNo = 0; }
     @foreach (var sec in MenuCatalog.Sections)
     {
         var items = Catalog.SectionItems(sec.Key).Where(i => Vis(i.Href)).ToList();
         if (items.Count == 0) { continue; }
         var open  = items.Count(i => Vis(i.Href));
-        <div class="ames-map-row @sec.Key @(open == 0 ? "is-locked" : "")">
+        rowNo++;
+        <div class="ames-map-row @sec.Key hs-@sec.Key @(open == 0 ? "is-locked" : "")">
             @* 타일은 링크가 아니다(사용자 요청) — 이동은 우측 화면 칩으로만 *@
-            <div class="ames-tile ames-map-tile @sec.Key" title="@(open == 0 ? L["Home.Map.Locked"].Value : "")">
-                <div class="ames-map-tile-top"><span class="ames-tile-ic">@sec.Icon</span><span class="ames-tile-h">@sec.Key.ToUpperInvariant() · @MenuCatalog.Label(sec, _lang)</span></div>
-                <div class="ames-tile-sub ames-map-tile-cnt">@string.Format(L["Home.Map.Access"].Value, open, items.Count)</div>
-            </div>
+            <HomeTile Key="@sec.Key" Name="@MenuCatalog.Label(sec, _lang)" Sub="@(_lang == "en" ? null : sec.En)" Index="rowNo"
+                      Open="open" Total="items.Count"
+                      Label="@(open == 0 ? L["Home.Map.Locked"].Value : L["Home.Style.Access"].Value)"
+                      Title="@(open == 0 ? L["Home.Map.Locked"].Value : null)" />
             <div class="ames-map-links">
                 @if (sec.Key == "md" && Catalog.SubprocessItems.Count > 0)
                 {

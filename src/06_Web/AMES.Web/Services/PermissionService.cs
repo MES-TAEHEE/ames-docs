@@ -20,8 +20,9 @@ namespace AMES.Web.Services;
 public sealed class PermissionService
 {
     static readonly TimeSpan MaxAge = TimeSpan.FromSeconds(60);
-    // 권한을 못 읽었을 때도 여는 경로 — /unauthorized 까지 막으면 그리로 보내는 것이 되돌아와 반복된다
-    static readonly string[] OpenWhenFailed = ["", "unauthorized", "error", "account"];
+    // 권한을 못 읽었을 때도 여는 경로 — /unauthorized 까지 막으면 그리로 보내는 것이 되돌아와 반복된다.
+    // "my" = 개인 설정(/my/settings, 브라우저에만 저장) — DB 장애 때도 화면 모드를 바꿀 수 있게
+    static readonly string[] OpenWhenFailed = ["", "unauthorized", "error", "account", "my"];
 
     private readonly ScreenAccessCache _cache;
     private readonly ScreenCatalogNotifier _notifier;

@@ -1,0 +1,207 @@
+@page "/my/settings"
+@rendermode AmesRender.Server
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using System.Globalization
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject MenuCatalog Catalog
+@inject PermissionService PermSvc
+@inject IStringLocalizer<SharedResources> L
+
+@* 개인 설정 — 로그인한 내부 사용자 누구나(SYS_Screen 미등록 → MainLayout 권한 검사가 허용, DB 장애 때도 OpenWhenFailed 의 "my").
+   값은 DB 가 아니라 이 브라우저(localStorage + 쿠키)에 둔다: 화면 모드 = amesTheme(ames.theme), 홈 스타일 = amesHome(ames.home).
+   바꾸면 <html> 속성이 바로 바뀌어 새로 고치지 않아도 반영된다(홈은 home/home.css 가 그 속성으로 타일 모양을 고른다). *@
+
+<PageTitle>MY @L["My.Settings.Title"] · AMES</PageTitle>
+<AmesPageHeader Code="MY" TitleKey="My.Settings.Title" />
+
+<div class="my-set">
+    <section class="ames-card my-sec">
+        <div class="ames-card-h">@L["My.Settings.Mode"]</div>
+        <div class="my-sec-d">@L["My.Settings.ModeHint"]</div>
+        <div class="my-modes" role="radiogroup" aria-label="@L["My.Settings.Mode"]">
+            @foreach (var m in Modes)
+            {
+                var on = _ready && _theme == m.Key;
+                <button type="button" class="my-mode my-pick @(on ? "on" : "")" role="radio" aria-checked="@(on ? "true" : "false")"
+                        @onclick="() => SetTheme(m.Key)">
+                    <span class="my-mode-pv is-@m.Key" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="my-mode-t">
+                        <RadzenIcon Icon="@m.Icon" />@L[m.LabelKey]
+                        @if (on) { <span class="my-check"><RadzenIcon Icon="check_circle" />@L["My.Settings.InUse"]</span> }
+                    </span>
+                </button>
+            }
+        </div>
+    </section>
+
+    <section class="ames-card my-sec">
+        <div class="ames-card-h">@L["My.Settings.Home"]</div>
+        <div class="my-sec-d">@L["My.Settings.HomeHint"]</div>
+        <div class="my-styles" role="radiogroup" aria-label="@L["My.Settings.Home"]">
+            @foreach (var st in Styles)
+            {
+                var on = _ready && _style == st.Key;
+                var name = L[st.LabelKey].Value;
+                <div class="my-style @(on ? "on" : "")">
+                    <div class="my-pick" role="radio" tabindex="0" aria-checked="@(on ? "true" : "false")" aria-label="@name"
+                         @onclick="() => SetHome(st.Key, null)" @onkeydown="e => OnStyleKey(e, st.Key)">
+                        <div class="my-pv hs-pv" data-hs="@st.Key" data-fin="@_fin" aria-hidden="true">
+                            <HomeTile Key="pp" Name="@_pvName" Sub="@_pvSub" Index="2" Open="_pvCount" Total="_pvCount"
+                                      Label="@L["Home.Style.Access"].Value" />
+                            @* 오른쪽 화면 칩(보통 하나 + 잠긴 것 하나)과 좌측 메뉴 아이콘도 같은 스타일로 바뀐다 — 미리보기라 링크가 아닌 span *@
+                            @if (_pvChips.Count > 0)
+                            {
+                                <div class="ames-map-row hs-pp my-pv-chips">
+                                    <div class="ames-map-links">
+                                        <div class="ames-map-chips">
+                                            @for (var i = 0; i < _pvChips.Count; i++)
+                                            {
+                                                var c = _pvChips[i];
+                                                <span class="ames-map-link @(i == 1 ? "is-off" : "")"><span class="lid">@c.Lid</span><span class="t">@c.Name</span>@if (i == 1) {<RadzenIcon Icon="lock" />}</span>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                            @* 각 화면 상단 지표 칸도 같은 스타일 — 숫자는 모양 보기용 예시 *@
+                            <div class="ames-kpi ok my-pv-kpi">
+                                <div class="ames-kpi-l">@L["Home.Kpi.Releasable"]</div>
+                                <div class="ames-kpi-row"><div class="ames-kpi-v">12</div><div class="ames-kpi-s">@L["Home.Kpi.ReleasableSub"]</div></div>
+                            </div>
+                            @* 좌측 메뉴 아이콘도 같은 스타일로 바뀐다 *@
+                            <div class="my-pv-nav">@foreach (var k in PvNav) { <NavModuleIcon Key="@k" /> }</div>
+                        </div>
+                        <div class="my-style-foot">
+                            <span class="my-style-name">@name</span>
+                            @if (on) { <span class="my-check"><RadzenIcon Icon="check_circle" />@L["My.Settings.InUse"]</span> }
+                        </div>
+                    </div>
+                    @if (st.HasFinish)
+                    {
+                        <div class="my-fin">
+                            <span class="my-fin-l">@L["Home.Style.Finish"]</span>
+                            <span class="my-seg" role="group" aria-label="@L["Home.Style.Finish"]">
+                                <button type="button" aria-pressed="@(_ready && _fin == "solid" ? "true" : "false")" @onclick='() => SetHome(st.Key, "solid")'>@L["Home.Style.Fin.Solid"]</button>
+                                <button type="button" aria-pressed="@(_ready && _fin == "glass" ? "true" : "false")" @onclick='() => SetHome(st.Key, "glass")'>@L["Home.Style.Fin.Glass"]</button>
+                            </span>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+</div>
+
+@code {
+    [CascadingParameter] Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState>? AuthState { get; set; }
+
+    record Mode(string Key, string Icon, string LabelKey);
+    record Style(string Key, string LabelKey, bool HasFinish);
+
+    static readonly Mode[] Modes =
+    [
+        new("light", "light_mode", "My.Settings.Light"),
+        new("dark",  "dark_mode",  "My.Settings.Dark"),
+    ];
+    // 순서·키는 theme.js(amesHome)·App.razor 의 값 목록과 같다. 마감(솔리드/리퀴드)은 아이콘이 있는 글래스·소프트만
+    static readonly Style[] Styles =
+    [
+        new("glass",   "Home.Style.Glass",   true),
+        new("type",    "Home.Style.Type",    false),
+        new("diorama", "Home.Style.Diorama", false),
+        new("studio",  "Home.Style.Studio",  false),
+        new("soft",    "Home.Style.Soft",    true),
+    ];
+
+    static readonly string[] PvNav = ["scm", "pp", "wh", "fg", "md"];
+
+    bool _ready;                 // 브라우저 값을 읽기 전에는 선택 표시를 하지 않는다(잘못된 선택이 잠깐 보이지 않게)
+    string _theme = "dark";
+    string _style = "glass";
+    string _fin = "solid";
+    int? _watchId;
+    DotNetObjectReference<Settings>? _self;
+
+    // 미리보기 타일 — 홈과 같은 판정으로 센 PP 모듈(권한이 없으면 전체 화면 수)
+    string _pvName = "";
+    string? _pvSub;
+    int _pvCount;
+    List<(string Lid, string Name)> _pvChips = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var lang = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+        var sec = MenuCatalog.Sections.First(s => s.Key == "pp");
+        _pvName = MenuCatalog.Label(sec, lang);
+        _pvSub = lang == "en" ? null : sec.En;
+        try
+        {
+            Catalog.Load();
+            if (AuthState is not null) await PermSvc.EnsureAsync(AuthState);
+            var all = Catalog.SectionItems("pp");
+            var open = all.Count(i => Catalog.UsingFallback || PermSvc.IsVisible(i.Href.TrimStart('/')));
+            _pvCount = open > 0 ? open : all.Count;
+            _pvChips = all.Take(2).Select(i => (i.Lid, MenuCatalog.Label(i, lang))).ToList();
+        }
+        catch { _pvCount = 0; /* DB 장애 — 미리보기 숫자만 0 */ }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            _theme = await JS.InvokeAsync<string>("amesTheme.get");
+            ApplyHome(await JS.InvokeAsync<string>("amesHome.get"));
+            _self = DotNetObjectReference.Create(this);
+            _watchId = await JS.InvokeAsync<int>("amesTheme.watch", _self);   // 상단바 버튼으로 바꿔도 여기 표시가 따라온다
+            _ready = true;
+            StateHasChanged();
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { }
+    }
+
+    void ApplyHome(string? v)
+    {
+        var p = (v ?? "").Split('.');
+        _style = p.Length > 0 && Styles.Any(s => s.Key == p[0]) ? p[0] : "glass";
+        _fin = p.Length > 1 && p[1] is "solid" or "glass" ? p[1] : "solid";
+    }
+
+    async Task SetTheme(string t)
+    {
+        try { _theme = await JS.InvokeAsync<string>("amesTheme.set", t); }   // 상단바 버튼도 watch 로 같이 바뀐다
+        catch (JSDisconnectedException) { }
+        catch (JSException) { }
+    }
+
+    async Task SetHome(string style, string? fin)
+    {
+        try { ApplyHome(await JS.InvokeAsync<string>("amesHome.set", style, fin)); }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { }
+    }
+
+    Task OnStyleKey(KeyboardEventArgs e, string style) =>
+        e.Key is "Enter" or " " or "Spacebar" ? SetHome(style, null) : Task.CompletedTask;
+
+    [JSInvokable]
+    public Task OnAmesThemeChanged(string t)
+    {
+        _theme = t == "light" ? "light" : "dark";
+        return InvokeAsync(StateHasChanged);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_watchId is int id)
+        {
+            try { await JS.InvokeVoidAsync("amesTheme.unwatch", id); }
+            catch (JSDisconnectedException) { }
+            catch (JSException) { }
+        }
+        _self?.Dispose();
+    }
+}

@@ -13,6 +13,8 @@
 @using Microsoft.AspNetCore.Components.Authorization
 
 <aside class="ames-side @(_collapsed ? "ames-side--collapsed" : "")">
+    @* 홈 스타일 아이콘의 공용 SVG 정의(스쿼클 clipPath·테두리 그라디언트) — 메뉴·홈 타일·개인 설정 미리보기가 함께 쓴다(페이지에 하나) *@
+    <HomeStyleDefs />
     @* ── 검색 + 사이드바 토글 (스크롤과 무관한 고정 헤더) ── *@
     <div class="ames-nav-top">
         <div class="ames-nav-search">
@@ -84,8 +86,9 @@
             var secItems = SectionItems(sec.Key);
             if (secItems.Count == 0) { continue; }
             <div class="ames-nav-section @sec.Key @(IsOpen(sec.Key) ? "open" : "")" data-nav-sec="@sec.Key" @onclick="() => Toggle(sec.Key)">
-                <span class="ames-nav-section-ic">@sec.Icon</span>
-                <span class="ames-nav-section-t">@sec.Key.ToUpperInvariant() · @SL(sec.Ko, sec.En, sec.Es)</span>
+                @* 모듈 아이콘은 개인 설정의 홈 스타일을 따른다(이모지 대신, home/home.css). 타이포 스타일은 아이콘이 코드라 글자의 「코드 · 」를 숨긴다 *@
+                <NavModuleIcon Key="@sec.Key" Class="ames-nav-section-ic" />
+                <span class="ames-nav-section-t"><span class="hs-nt-code">@sec.Key.ToUpperInvariant() · </span>@SL(sec.Ko, sec.En, sec.Es)</span>
                 <span class="ames-nav-section-n">@secItems.Count</span>
                 <span class="ames-nav-chevron">@Chev(sec.Key)</span>
             </div>

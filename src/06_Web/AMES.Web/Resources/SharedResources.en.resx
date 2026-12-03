@@ -15251,4 +15251,55 @@ Late = not shipped and past the requested date
   <data name="WH.InboundTracking.Unavailable" xml:space="preserve"><value>Inbound tracking is unavailable. Refresh and retry.</value></data>
   <data name="WH.InboundTracking.NoPending" xml:space="preserve"><value>No deliveries awaiting receipt.</value></data>
   <data name="WH.InboundTracking.NoMatchingPending" xml:space="preserve"><value>No deliveries awaiting receipt match the current filters.</value></data>
+  <data name="My.Settings.Title" xml:space="preserve">
+    <value>My Settings</value>
+  </data>
+  <data name="My.Settings.Mode" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="My.Settings.ModeHint" xml:space="preserve">
+    <value>Same setting as the sun/moon button in the top bar.</value>
+  </data>
+  <data name="My.Settings.Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="My.Settings.Dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="My.Settings.InUse" xml:space="preserve">
+    <value>In use</value>
+  </data>
+  <data name="My.Settings.Home" xml:space="preserve">
+    <value>Home style</value>
+  </data>
+  <data name="My.Settings.HomeHint" xml:space="preserve">
+    <value>How the module tiles look on the home screen. Saved in this browser.</value>
+  </data>
+  <data name="Home.Style.Glass" xml:space="preserve">
+    <value>Glass</value>
+  </data>
+  <data name="Home.Style.Type" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="Home.Style.Diorama" xml:space="preserve">
+    <value>Diorama</value>
+  </data>
+  <data name="Home.Style.Studio" xml:space="preserve">
+    <value>Studio</value>
+  </data>
+  <data name="Home.Style.Soft" xml:space="preserve">
+    <value>Soft</value>
+  </data>
+  <data name="Home.Style.Finish" xml:space="preserve">
+    <value>Icon finish</value>
+  </data>
+  <data name="Home.Style.Fin.Solid" xml:space="preserve">
+    <value>Solid</value>
+  </data>
+  <data name="Home.Style.Fin.Glass" xml:space="preserve">
+    <value>Liquid</value>
+  </data>
+  <data name="Home.Style.Access" xml:space="preserve">
+    <value>screens accessible</value>
+  </data>
 </root>

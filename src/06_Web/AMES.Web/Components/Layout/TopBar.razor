@@ -55,6 +55,8 @@
                     <div class="ames-user-role">@RoleText(context.User)</div>
                 </div>
                 <button type="button" class="ames-user-cred" title="@L["TopBar.Cred.Button"]" aria-label="@L["TopBar.Cred.Button"]" @onclick="() => _cred = true"><RadzenIcon Icon="key" /></button>
+                @* 개인 설정(화면 모드·홈 스타일) — 열쇠 버튼과 같은 모양 *@
+                <a class="ames-user-cred" href="my/settings" title="@L["My.Settings.Title"]" aria-label="@L["My.Settings.Title"]"><RadzenIcon Icon="tune" /></a>
                 <form action="Account/Logout" method="post" style="display:inline;">
                     <AntiforgeryToken />
                     <input type="hidden" name="ReturnUrl" value="@_url" />
@@ -78,6 +80,9 @@
     string? _url;
     string _theme = "dark";
     bool _cred;
+    // 개인 설정 화면에서 테마를 바꿔도 이 버튼 아이콘이 따라오게 theme.js(amesTheme.watch)에 등록한다
+    DotNetObjectReference<TopBar>? _self;
+    int? _watchId;
     // 로그인 사용자의 역할 ID — 역할 이름은 바뀔 수 있어 쿠키의 이름이 아니라 ID 로 DB 에서 읽는다(null = 못 읽음 → 쿠키 기준)
     HashSet<string>? _roleIds;
 
@@ -105,6 +110,19 @@
         if (!firstRender) return;
         try { _theme = await JS.InvokeAsync<string>("amesTheme.get"); StateHasChanged(); }
         catch { /* 프리렌더/연결 끊김 무시 */ }
+        try
+        {
+            _self = DotNetObjectReference.Create(this);
+            _watchId = await JS.InvokeAsync<int>("amesTheme.watch", _self);
+        }
+        catch { /* 연결 끊김 — 토글 버튼은 그대로 동작 */ }
+    }
+
+    [JSInvokable]
+    public Task OnAmesThemeChanged(string t)
+    {
+        _theme = t == "light" ? "light" : "dark";
+        return InvokeAsync(StateHasChanged);
     }
 
     async Task ToggleTheme()
@@ -154,5 +172,16 @@
         return $"{RoleText(user)}\n{L[descKey]}";
     }
 
-    public void Dispose() => Header.OnChanged -= OnHeaderChanged;
+    public void Dispose()
+    {
+        Header.OnChanged -= OnHeaderChanged;
+        if (_watchId is int id) _ = UnwatchAsync(id);
+        _self?.Dispose();
+    }
+
+    async Task UnwatchAsync(int id)
+    {
+        try { await JS.InvokeVoidAsync("amesTheme.unwatch", id); }
+        catch { /* 회로가 끝나 페이지와 함께 사라짐 */ }
+    }
 }

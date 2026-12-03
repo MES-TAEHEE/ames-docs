@@ -15251,4 +15251,55 @@ Tardío = no enviado y con fecha vencida
   <data name="WH.InboundTracking.Unavailable" xml:space="preserve"><value>No se puede cargar el seguimiento. Actualice e inténtelo de nuevo.</value></data>
   <data name="WH.InboundTracking.NoPending" xml:space="preserve"><value>No hay entregas pendientes de recepción.</value></data>
   <data name="WH.InboundTracking.NoMatchingPending" xml:space="preserve"><value>No hay entregas pendientes de recepción que coincidan con los filtros.</value></data>
+  <data name="My.Settings.Title" xml:space="preserve">
+    <value>Mi configuración</value>
+  </data>
+  <data name="My.Settings.Mode" xml:space="preserve">
+    <value>Apariencia</value>
+  </data>
+  <data name="My.Settings.ModeHint" xml:space="preserve">
+    <value>Es el mismo ajuste que el botón de sol/luna de la barra superior.</value>
+  </data>
+  <data name="My.Settings.Light" xml:space="preserve">
+    <value>Claro</value>
+  </data>
+  <data name="My.Settings.Dark" xml:space="preserve">
+    <value>Oscuro</value>
+  </data>
+  <data name="My.Settings.InUse" xml:space="preserve">
+    <value>En uso</value>
+  </data>
+  <data name="My.Settings.Home" xml:space="preserve">
+    <value>Estilo de inicio</value>
+  </data>
+  <data name="My.Settings.HomeHint" xml:space="preserve">
+    <value>Aspecto de los mosaicos de módulos en la pantalla de inicio. Se guarda en este navegador.</value>
+  </data>
+  <data name="Home.Style.Glass" xml:space="preserve">
+    <value>Cristal</value>
+  </data>
+  <data name="Home.Style.Type" xml:space="preserve">
+    <value>Tipo</value>
+  </data>
+  <data name="Home.Style.Diorama" xml:space="preserve">
+    <value>Diorama</value>
+  </data>
+  <data name="Home.Style.Studio" xml:space="preserve">
+    <value>Estudio</value>
+  </data>
+  <data name="Home.Style.Soft" xml:space="preserve">
+    <value>Suave</value>
+  </data>
+  <data name="Home.Style.Finish" xml:space="preserve">
+    <value>Acabado del icono</value>
+  </data>
+  <data name="Home.Style.Fin.Solid" xml:space="preserve">
+    <value>Sólido</value>
+  </data>
+  <data name="Home.Style.Fin.Glass" xml:space="preserve">
+    <value>Líquido</value>
+  </data>
+  <data name="Home.Style.Access" xml:space="preserve">
+    <value>pantallas accesibles</value>
+  </data>
 </root>

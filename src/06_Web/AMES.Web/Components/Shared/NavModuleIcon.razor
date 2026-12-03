@@ -1,0 +1,26 @@
+@* 좌측 메뉴 모듈 아이콘 — 홈 스타일(<html data-home data-home-fin>, 미리보기는 .hs-pv[data-hs][data-fin])에 따라
+   home/home.css 가 한 가지만 보인다: 글래스·소프트 = 작은 스쿼클 앱 아이콘, 디오라마·스튜디오 = 32px 단순 아이소(CSS 배경, 고른 것만 받음),
+   타이포 = 모듈 색 코드. 스쿼클 모양·테두리 그라디언트는 HomeStyleDefs(NavMenu 에 한 번)를 쓴다. *@
+<span class="hs-nic hs-@Key @Class" aria-hidden="true">
+    <span class="hs-nic-app">
+        <span class="hs-ico">
+            <span class="hs-halo"></span>
+            <span class="hs-face">
+                <span class="hs-ms">@HomeTile.Glyph(Key)</span>
+                <svg class="hs-rim" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                    <path class="hs-rim-a" d="@HomeTile.SquirclePath" />
+                    <path class="hs-rim-b" d="@HomeTile.SquirclePath" />
+                </svg>
+            </span>
+        </span>
+    </span>
+    <span class="hs-nic-iso"></span>
+    <span class="hs-nic-code">@Key.ToUpperInvariant()</span>
+</span>
+
+@code {
+    /// <summary>모듈 키(MenuCatalog.Sections 의 Key).</summary>
+    [Parameter, EditorRequired] public string Key { get; set; } = "";
+    /// <summary>덧붙일 클래스(예: 기존 메뉴 자리 클래스 ames-nav-section-ic).</summary>
+    [Parameter] public string? Class { get; set; }
+}
