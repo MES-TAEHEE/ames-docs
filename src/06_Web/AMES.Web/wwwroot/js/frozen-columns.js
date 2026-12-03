@@ -8,6 +8,7 @@
     const OVERLAP = 2;
 
     function fixTable(table) {
+        let edge = 0;
         for (const row of table.rows) {
             let left = 0, i = 0;
             for (const cell of row.cells) {
@@ -17,7 +18,12 @@
                 left += cell.getBoundingClientRect().width;
                 i++;
             }
+            if (i > 0) edge = Math.max(edge, left - (i - 1) * OVERLAP);
         }
+        // 고정 구역 전체 폭(12-02) — app.css 가 첫 고정 칸에 이 폭만큼 불투명 바탕판을 깔아
+        // 고정 칸 사이 이음새(경계선·서브픽셀 틈)로 가로 스크롤한 열이 비치지 않게 한다
+        const w = Math.ceil(edge) + 'px';
+        if (table.style.getPropertyValue('--ames-frozen-w') !== w) table.style.setProperty('--ames-frozen-w', w);
     }
 
     let raf = 0;

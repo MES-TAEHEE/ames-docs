@@ -22,9 +22,17 @@ public sealed class HttpDemandPlanSource(IHttpClientFactory http, IConfiguration
         if (s.IsEos)
         {
             var rows = new List<EosPlanRow>();
+            var raws = new List<string>();
             foreach (var vend in AMES.Data.Services.Srm.SrmVendorCheck.Split(s.VendCd))
-                rows.AddRange(EosPlanMapper.ParseRows(await SendAsync(client, BuildEosRequest(s, vend, planDate), ct)));
-            return EosPlanMapper.ToMip(rows, s.VendCd, planDate);
+            {
+                var body = await SendAsync(client, BuildEosRequest(s, vend, planDate), ct);
+                raws.Add(body);
+                rows.AddRange(EosPlanMapper.ParseRows(body));
+            }
+            var mip = EosPlanMapper.ToMip(rows, s.VendCd, planDate);
+            mip.EosRows = rows;   // 계획 이력 저장용(12-02) — 받은 그대로
+            mip.RawJson = raws.Count == 1 ? raws[0] : "[" + string.Join(",", raws) + "]";
+            return mip;
         }
         using var req  = BuildRequest(s, planDate);
         using var resp = await client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);

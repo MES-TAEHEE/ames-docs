@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using AMES.Data.Repositories;
 using AMES.Data.Services.PoSync;
 using AMES.Data.Services.Srm;
 
@@ -53,14 +54,7 @@ public static class EosPlanMapper
     /// </summary>
     public static SrmMipResponse ToMip(IEnumerable<EosPlanRow> rows, string vendorCodes, DateOnly planDate)
     {
-        var vend = new HashSet<string>(SrmVendorCheck.Split(vendorCodes), StringComparer.OrdinalIgnoreCase);
-        var ours = rows.Where(r => r.VENDOR_CODE is not { } v || vend.Contains(v.Trim())).ToList();
-
-        // 협력사·품번별 최신 계획 차수만
-        var latest = ours
-            .GroupBy(r => ((r.VENDOR_CODE ?? "").Trim().ToUpperInvariant(), (r.PART_NO ?? "").Trim().ToUpperInvariant()))
-            .SelectMany(g => { var max = g.Max(r => r.PLAN_SEQ ?? 0); return g.Where(r => (r.PLAN_SEQ ?? 0) == max); })
-            .ToList();
+        var latest = Latest(rows, vendorCodes);
 
         var cells = new List<(string Part, string? Unit, DateOnly Week, decimal Qty)>();
         foreach (var r in latest)
@@ -95,6 +89,36 @@ public static class EosPlanMapper
             Data     = data,
             WindowTo = weeks[^1].AddDays(6),   // 마지막 주 일요일까지 창 교체
         };
+    }
+
+    /// <summary>우리 협력사 코드 행 중 협력사·품번별 최신 계획 차수(PLAN_SEQ)만 — 매핑(<see cref="ToMip"/>)과 이력 저장(<see cref="SnapshotCells"/>)이 같은 행을 쓴다.</summary>
+    public static List<EosPlanRow> Latest(IEnumerable<EosPlanRow> rows, string vendorCodes)
+    {
+        var vend = new HashSet<string>(SrmVendorCheck.Split(vendorCodes), StringComparer.OrdinalIgnoreCase);
+        return rows.Where(r => r.VENDOR_CODE is not { } v || vend.Contains(v.Trim()))
+            .GroupBy(r => ((r.VENDOR_CODE ?? "").Trim().ToUpperInvariant(), (r.PART_NO ?? "").Trim().ToUpperInvariant()))
+            .SelectMany(g => { var max = g.Max(r => r.PLAN_SEQ ?? 0); return g.Where(r => (r.PLAN_SEQ ?? 0) == max); })
+            .ToList();
+    }
+
+    /// <summary>
+    /// 계획 이력(PP_DemandPlanSnapRow, 12-02) 행 — 받은 그대로(0 수량 포함, 이번 주 WEEK_NO 0 도 월요일 WEEK_START_DATE 그대로).
+    /// 품번·주 시작일이 없거나 날짜를 읽을 수 없는 행은 뺀다. 같은 협력사·품번·주가 두 번 오면 마지막 값.
+    /// </summary>
+    public static List<PpRepository.DemandPlanSnapCell> SnapshotCells(IEnumerable<EosPlanRow> rows, string vendorCodes)
+    {
+        var cells = new Dictionary<(string, string, DateOnly), PpRepository.DemandPlanSnapCell>();
+        foreach (var r in Latest(rows, vendorCodes))
+        {
+            var part = (r.PART_NO ?? "").Trim();
+            if (part.Length == 0
+                || !DateOnly.TryParseExact(r.WEEK_START_DATE?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var w))
+                continue;
+            var vend = r.VENDOR_CODE?.Trim();
+            cells[((vend ?? "").ToUpperInvariant(), part.ToUpperInvariant(), w)] = new PpRepository.DemandPlanSnapCell(
+                vend, part, (short)(r.WEEK_NO ?? 0), w, r.PLAN_QTY ?? 0, r.BASE_QTY, r.UNIT?.Trim(), (int)(r.PLAN_SEQ ?? 0));
+        }
+        return cells.Values.ToList();
     }
 
     static string Day(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

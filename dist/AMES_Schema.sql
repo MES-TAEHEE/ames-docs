@@ -276,6 +276,8 @@ DROP TABLE IF EXISTS [dbo].[PP_ApsRunWo];
 DROP TABLE IF EXISTS [dbo].[PP_CustomerOrder];
 DROP TABLE IF EXISTS [dbo].[PP_DemandPlan];
 DROP TABLE IF EXISTS [dbo].[PP_DemandPlanBatch];
+DROP TABLE IF EXISTS [dbo].[PP_DemandPlanSnap];
+DROP TABLE IF EXISTS [dbo].[PP_DemandPlanSnapRow];
 DROP TABLE IF EXISTS [dbo].[PP_EquipSignal];
 DROP TABLE IF EXISTS [dbo].[PP_Forecast];
 DROP TABLE IF EXISTS [dbo].[PP_ForecastHistory];
@@ -4841,6 +4843,66 @@ GO
 ALTER TABLE [dbo].[PP_DemandPlanBatch] ADD  DEFAULT (sysdatetime()) FOR [CreatedTS]
 GO
 EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'일별 구매계획 업로드/수집 1건 — 날짜 창·건수·미등록·포장 불일치 집계' , @level0type=N'SCHEMA',@level0name=N'dbo', @level1type=N'TABLE',@level1name=N'PP_DemandPlanBatch'
+GO
+-- Table: dbo.PP_DemandPlanSnap
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[PP_DemandPlanSnap](
+	[SnapID] [int] IDENTITY(1,1) NOT NULL,
+	[SourceKey] [varchar](20) COLLATE DATABASE_DEFAULT NOT NULL,
+	[CustomerID] [varchar](20) COLLATE DATABASE_DEFAULT NOT NULL,
+	[PlanDate] [date] NOT NULL,
+	[PlanSeq] [int] NOT NULL,
+	[ItemCount] [int] NOT NULL,
+	[RowCount] [int] NOT NULL,
+	[RawBytes] [int] NULL,
+	[RawJson] [varbinary](max) NULL,
+	[FetchedAt] [datetime2](7) NOT NULL,
+	[CreatedBy] [varchar](20) COLLATE DATABASE_DEFAULT NOT NULL,
+	[CreatedTS] [datetime2](7) NOT NULL,
+ CONSTRAINT [PK_PP_DemandPlanSnap] PRIMARY KEY CLUSTERED
+(
+	[SnapID] ASC
+)
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [UX_PP_DemandPlanSnap_Src_Date_Seq] ON [dbo].[PP_DemandPlanSnap]
+(
+	[SourceKey] ASC,
+	[PlanDate] ASC,
+	[PlanSeq] ASC
+)
+GO
+ALTER TABLE [dbo].[PP_DemandPlanSnap] ADD  CONSTRAINT [DF_PP_DemandPlanSnap_CreatedTS]  DEFAULT (sysdatetime()) FOR [CreatedTS]
+GO
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'고객 주 계획 이력 헤더(12-02) — 소스·기준일·차수마다 1행, 응답 원문 JSON 은 COMPRESS 로 보관' , @level0type=N'SCHEMA',@level0name=N'dbo', @level1type=N'TABLE',@level1name=N'PP_DemandPlanSnap'
+GO
+-- Table: dbo.PP_DemandPlanSnapRow
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[PP_DemandPlanSnapRow](
+	[SnapID] [int] NOT NULL,
+	[PlanDate] [date] NOT NULL,
+	[VendorCode] [varchar](20) COLLATE DATABASE_DEFAULT NULL,
+	[ItemNo] [varchar](20) COLLATE DATABASE_DEFAULT NOT NULL,
+	[WeekNo] [smallint] NOT NULL,
+	[WeekStart] [date] NOT NULL,
+	[PlanQty] [decimal](14, 3) NOT NULL,
+	[BaseQty] [decimal](14, 3) NULL,
+	[Unit] [varchar](10) COLLATE DATABASE_DEFAULT NULL,
+	[CreatedBy] [varchar](20) COLLATE DATABASE_DEFAULT NOT NULL,
+	[CreatedTS] [datetime2](7) NOT NULL
+) ON [PRIMARY]
+GO
+CREATE CLUSTERED COLUMNSTORE INDEX [CCI_PP_DemandPlanSnapRow] ON [dbo].[PP_DemandPlanSnapRow]
+GO
+ALTER TABLE [dbo].[PP_DemandPlanSnapRow] ADD  CONSTRAINT [DF_PP_DemandPlanSnapRow_CreatedTS]  DEFAULT (sysdatetime()) FOR [CreatedTS]
+GO
+EXEC sys.sp_addextendedproperty @name=N'MS_Description', @value=N'고객 주 계획 이력 행(12-02) — 품번 × 주, 추가만 하는 이력이라 클러스터형 컬럼스토어' , @level0type=N'SCHEMA',@level0name=N'dbo', @level1type=N'TABLE',@level1name=N'PP_DemandPlanSnapRow'
 GO
 -- Table: dbo.PP_EquipSignal
 SET ANSI_NULLS ON

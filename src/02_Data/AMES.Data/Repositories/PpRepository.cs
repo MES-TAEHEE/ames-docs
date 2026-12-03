@@ -39,7 +39,9 @@ public sealed partial class PpRepository
         string? Confidence, string? Source);
 
     public sealed record WeeklyCell(string? CustomerId, string ItemNo, string? ItemName, string? PartName,
-        string? Unit, decimal? BaseInv, DateTime WeekStartDate, string? WeekLabel, decimal Qty, bool ItemExists);
+        string? Unit, decimal? BaseInv, DateTime WeekStartDate, string? WeekLabel, decimal Qty, bool ItemExists,
+        bool HasPo = false,    // 12-02 — 그 주 합계에 고객 PO(수주) 수량이 들어 있다(예측 현황에 PO 표시)
+        bool PoDone = false);  // 12-02 — 그 주 PO 칸이 전부 생산 완료(예측 현황에 C 표시)
 
     public sealed record WeeklyImportRow(string ItemNo, string PartName, string Unit,
         decimal BaseInv, DateTime WeekStartDate, string WeekLabel, decimal Qty);

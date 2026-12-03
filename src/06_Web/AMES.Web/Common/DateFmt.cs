@@ -22,4 +22,10 @@ public static class DateFmt
 
     /// <summary>Radzen FormatString 용 — FormatString="@DateFmt.Fmt(DateFmt.Date)" → "{0:yyyy-MM-dd}"</summary>
     public static string Fmt(string format) => "{0:" + format + "}";
+
+    /// <summary>주 열 머리글 주차 표시(12-02) — "[연중 주차/몇 번째 주W]", 예 [49/1W].
+    /// 연중 주차 = 1월 1일이 든 주가 1주, 월요일 시작(고객 계획표와 같게 2026-12-28 = 53, 2027-01-04 = 2). index = 0부터인 열 순번</summary>
+    public static string WeekTag(DateTime weekStart, int index) =>
+        $"[{CultureInfo.InvariantCulture.Calendar.GetWeekOfYear(weekStart, CalendarWeekRule.FirstDay, DayOfWeek.Monday)}/{index + 1}W]";
+    public static string WeekTag(DateOnly weekStart, int index) => WeekTag(weekStart.ToDateTime(TimeOnly.MinValue), index);
 }

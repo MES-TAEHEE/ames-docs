@@ -1,5 +1,6 @@
 using AMES.Data.Connection;
 using AMES.Data.Repositories;
+using Microsoft.Data.SqlClient;
 
 namespace AMES.Data.Services.DemandPlan;
 
@@ -8,8 +9,12 @@ public interface IDemandPlanSource
     Task<SrmMipResponse> FetchAsync(DemandPlanSource source, DateOnly planDate, CancellationToken ct);
 }
 
+/// <param name="SnapSaved">계획 이력(PP_DemandPlanSnap)에 새로 저장한 기준일·차수 수(12-02) — 같은 차수가 이미 있으면 0</param>
+/// <param name="SnapRows">그 이력 행 수</param>
+/// <param name="SnapSkipped">「이력 수집」에서 이미 있는 차수라 건너뛴 기준일 수</param>
 public sealed record DemandPlanRunResult(string Source, bool Ok, int Fetched, int Mapped, int Skipped, int Items, int Cells, int Unmatched, int PackMismatch,
-                                         DateOnly? From, DateOnly? To, string? Error, IReadOnlyList<string>? Warnings = null);
+                                         DateOnly? From, DateOnly? To, string? Error, IReadOnlyList<string>? Warnings = null,
+                                         int SnapSaved = 0, int SnapRows = 0, int SnapSkipped = 0);
 
 /// <summary>
 /// 소스 1개 실행: fetch → map → PP_DemandPlan 창 교체 → SYS_InterfaceMonitor 기록. PoSyncRunner 와 같은 원칙 —
@@ -26,18 +31,22 @@ public sealed class DemandPlanRunner(AmesConnectionFactory f, IDemandPlanSource 
 
     public async Task<DemandPlanRunResult> RunAsync(DemandPlanSource s, CancellationToken ct)
     {
+        if (s.HistoryFrom is not null) return await CollectHistoryAsync(s, ct);
+
         var databaseNow = DbClock.ReadNow(f);
         var planDate = databaseNow.Date;
         try
         {
             var response = await source.FetchAsync(s, DateOnly.FromDateTime(planDate), ct);
             var mapped   = SrmMipMapper.Map(response);
+            var snap     = TrySnapshot(s, DateOnly.FromDateTime(planDate), response, mapped.Warnings);
 
             if (mapped.Cells.Count == 0)
             {
                 _sys.UpsertInterfaceMonitor(s.InterfaceCode, s.Name, s.Url, s.IntervalMin, ok: true,
                     recordCount: 0, error: null, actor: Actor);
-                return new DemandPlanRunResult(s.Key, true, response.Data?.Count ?? 0, mapped.Rows, mapped.Skipped, 0, 0, 0, 0, null, null, null, mapped.Warnings);
+                return new DemandPlanRunResult(s.Key, true, response.Data?.Count ?? 0, mapped.Rows, mapped.Skipped, 0, 0, 0, 0, null, null, null, mapped.Warnings,
+                    snap?.Saved == true ? 1 : 0, snap?.Rows ?? 0);
             }
 
             var batch  = "DS" + databaseNow.ToString("yyyyMMddHHmmssfff");
@@ -49,7 +58,8 @@ public sealed class DemandPlanRunner(AmesConnectionFactory f, IDemandPlanSource 
             _sys.UpsertInterfaceMonitor(s.InterfaceCode, s.Name, s.Url, s.IntervalMin, ok: true,
                 recordCount: mapped.Cells.Count, error: null, actor: Actor);
             return new DemandPlanRunResult(s.Key, true, response.Data?.Count ?? 0, mapped.Rows, mapped.Skipped,
-                import.ItemCount, mapped.Cells.Count, import.UnmatchedItems, import.PackMismatch, import.From, import.To, null, mapped.Warnings);
+                import.ItemCount, mapped.Cells.Count, import.UnmatchedItems, import.PackMismatch, import.From, import.To, null, mapped.Warnings,
+                snap?.Saved == true ? 1 : 0, snap?.Rows ?? 0);
         }
         // HttpClient 타임아웃은 TaskCanceledException(OperationCanceledException 파생)이라
         // 호출자 취소(ct)와 구분해야 한다 — ct 가 취소되지 않았으면 타임아웃/기타 실패로 보고 ERROR 기록.
@@ -58,6 +68,52 @@ public sealed class DemandPlanRunner(AmesConnectionFactory f, IDemandPlanSource 
             var msg = ex.GetType().Name + ": " + ex.Message;
             TryRecord(s.InterfaceCode, s.Name, s.Url, s.IntervalMin, msg);
             return new DemandPlanRunResult(s.Key, false, 0, 0, 0, 0, 0, 0, 0, null, null, msg);
+        }
+    }
+
+    /// <summary>
+    /// 계획 이력 저장(12-02) — EOS 주 계획 응답이 있을 때만. 이력 저장이 실패해도 수집(PP_DemandPlan)은 막지 않고 경고로만 남긴다.
+    /// </summary>
+    private PpRepository.DemandPlanSnapSave? TrySnapshot(DemandPlanSource s, DateOnly planDate, SrmMipResponse response, List<string> warnings)
+    {
+        if (response.EosRows is not { Count: > 0 } rows) return null;
+        try
+        {
+            return _pp.SaveDemandPlanSnapshot(s.Key, s.CustomerId, planDate, response.RawJson, EosPlanMapper.SnapshotCells(rows, s.VendCd), Actor);
+        }
+        catch (Exception ex) when (ex is SqlException or InvalidOperationException or ArgumentException)
+        {
+            warnings.Add("계획 이력 저장 실패: " + ex.Message);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 수동 「이력 수집」(12-02) — HistoryFrom ~ HistoryTo 의 기준일마다 계획을 받아 이력에만 저장한다. PP_DemandPlan·모니터는 건드리지 않는다.
+    /// 고객 서버가 지난 기준일 계획을 그날 마지막 차수로 돌려주므로 지난 이력을 채울 수 있다. EOS 소스만.
+    /// </summary>
+    private async Task<DemandPlanRunResult> CollectHistoryAsync(DemandPlanSource s, CancellationToken ct)
+    {
+        var from = s.HistoryFrom!.Value;
+        var to   = s.HistoryTo ?? from;
+        if (!s.IsEos)
+            return new DemandPlanRunResult(s.Key, false, 0, 0, 0, 0, 0, 0, 0, from, to, "계획 이력 수집은 EOS 소스만 지원합니다.");
+        int saved = 0, rows = 0, skipped = 0, fetched = 0;
+        try
+        {
+            for (var d = from; d <= to; d = d.AddDays(1))
+            {
+                var response = await source.FetchAsync(s, d, ct);
+                fetched += response.EosRows?.Count ?? 0;
+                if (response.EosRows is not { Count: > 0 } eos) continue;
+                var r = _pp.SaveDemandPlanSnapshot(s.Key, s.CustomerId, d, response.RawJson, EosPlanMapper.SnapshotCells(eos, s.VendCd), Actor);
+                if (r.Saved) { saved++; rows += r.Rows; } else skipped++;
+            }
+            return new DemandPlanRunResult(s.Key, true, fetched, 0, 0, 0, 0, 0, 0, from, to, null, null, saved, rows, skipped);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            return new DemandPlanRunResult(s.Key, false, fetched, 0, 0, 0, 0, 0, 0, from, to, ex.GetType().Name + ": " + ex.Message, null, saved, rows, skipped);
         }
     }
 

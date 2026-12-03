@@ -15,6 +15,10 @@ public sealed class SrmMipResponse
     [JsonPropertyName("data")] public List<SrmMipRow>? Data { get; set; }
     /// <summary>창 끝을 dates 의 마지막 날보다 늘릴 때(EOS 주 계획 — 마지막 주 일요일). 응답 JSON 에는 없다.</summary>
     [JsonIgnore] public DateOnly? WindowTo { get; set; }
+    /// <summary>EOS 주 계획 응답 행 그대로(12-02 계획 이력 저장용). 응답 JSON 에는 없다 — HttpDemandPlanSource 가 채운다.</summary>
+    [JsonIgnore] public IReadOnlyList<EosPlanRow>? EosRows { get; set; }
+    /// <summary>받은 응답 원문(협력사 코드가 여럿이면 응답들을 JSON 배열로 묶음). 이력 헤더에 압축 보관.</summary>
+    [JsonIgnore] public string? RawJson { get; set; }
 }
 
 /// <summary>응답 데이터 행 1개. 날짜별 예정량은 `D{k}_PR_QTY`/`D{k}_PO_QTY` 로 오므로 확장 데이터로 받는다.</summary>

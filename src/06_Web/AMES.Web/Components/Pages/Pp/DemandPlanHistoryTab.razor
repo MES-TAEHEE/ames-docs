@@ -1,0 +1,394 @@
+@* PP-001 「계획 이력」 탭(12-02) — 고객 EOS 주 계획을 기준일·차수마다 쌓은 이력(PP_DemandPlanSnap·SnapRow).
+   목록 = 고른 기준일의 계획(품번 × 주) + 비교 기준일 대비 증감. 행을 펼치면 그 품번 바로 아래에 이전 기준일·차수(최근 30개) 행이 들어온다 —
+   같은 표의 행이라 주 열이 위 품번 행과 그대로 맞는다. 펼치기를 고른 이유: 목록에서 바뀐 품번을 보고 그 자리에서 여러 품번을 열어 비교(팝업은 한 번에 하나, 목록이 가려진다). *@
+@using AMES.Data.Services.DemandPlan
+@using AMES.Data.Services.PoSync
+@using AMES.Web.Services
+@inject AMES.Data.Repositories.PpRepository Pp
+@inject AMES.Data.Repositories.MasterDataRepository MD
+@inject AMES.Web.Services.DemandPlanSyncClient DpSync
+@inject AMES.Web.Services.AuditLogger Audit
+@inject IJSRuntime JS
+@inject IStringLocalizer<SharedResources> L
+
+<div class="ames-card ames-card-fill">
+<div class="ames-card-h" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <span style="white-space:nowrap;">▼ @L["PP.Snap.Tab"] · @_view.Count @L["Lbl.Items"]@(_cur is { } c ? $" · {c.PlanDate.ToString(DateFmt.Date)} #{c.PlanSeq}" : "")</span>
+    <span class="dim" style="white-space:nowrap;font-size:.85em;">@L["PP.Snap.Note"]</span>
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+        <RadzenLabel Text="@L["PP.Snap.Fld.Source"]" />
+        <RadzenDropDown Data="_sources" TextProperty="Label" ValueProperty="Key" @bind-Value="_source" @bind-Value:after="OnSource"
+                        InputSize="InputSize.Small" class="ames-rz-input" Style="width:200px" />
+        <RadzenLabel Text="@L["PP.Snap.Fld.PlanDate"]" />
+        <RadzenDropDown Data="_heads" TextProperty="Label" ValueProperty="Id" TValue="int?" @bind-Value="_curId" @bind-Value:after="OnPick" Placeholder="@L["PP.Snap.NoSnap"].Value"
+                        InputSize="InputSize.Small" class="ames-rz-input" Style="width:210px" PopupStyle="max-height:300px;" />
+        <RadzenLabel Text="@L["PP.Snap.Fld.Compare"]" />
+        <RadzenDropDown Data="_cmpOptions" TextProperty="Label" ValueProperty="Id" TValue="int?" @bind-Value="_cmpId" @bind-Value:after="Load"
+                        AllowClear="true" Placeholder="@L["PP.Snap.NoCompare"].Value"
+                        InputSize="InputSize.Small" class="ames-rz-input" Style="width:210px" PopupStyle="max-height:300px;" />
+        <RadzenTextBox @bind-Value="_partNo" @bind-Value:after="ApplyPartNo" Placeholder="@L["PP.Forecast.Fld.PartNoPh"].Value"
+                       InputSize="InputSize.Small" class="ames-rz-input" Style="width:160px" />
+        <RadzenCheckBox TValue="bool" @bind-Value="_changedOnly" @bind-Value:after="ApplyPartNo" Name="phChanged" />
+        <RadzenLabel Text="@L["PP.Snap.Fld.ChangedOnly"]" Component="phChanged" />
+        <RadzenButton Text="@L["Btn.Search"].Value" Icon="search" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" Click="Reload" />
+        <RadzenButton Text="@L["PP.Snap.Btn.Raw"].Value" Icon="data_object" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="ames-rz-btn"
+                      Disabled="_curId is null" Click="DownloadRaw" />
+        @if (CanEdit)
+        {
+            <span class="ph-collect">
+                <RadzenDatePicker TValue="DateTime" NavigationMode="DatePickerNavigationMode.DropDown" @bind-Value="_colFrom" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" class="ames-rz-input" Style="width:135px" />
+                <span class="dim">~</span>
+                <RadzenDatePicker TValue="DateTime" NavigationMode="DatePickerNavigationMode.DropDown" @bind-Value="_colTo" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" class="ames-rz-input" Style="width:135px" />
+                <RadzenButton Text="@(_busy ? L["Lbl.Loading"].Value : L["PP.Snap.Btn.Collect"].Value)" Icon="history" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                              class="ames-rz-btn" Disabled="_busy || string.IsNullOrEmpty(_source)" Click="Collect" title="@L["PP.Snap.Btn.Collect.Tip"]" />
+            </span>
+        }
+    </RadzenStack>
+</div>
+<div class="ames-grid-virtual">
+@if (_items.Count == 0)
+{
+    <div class="ames-empty">@L["PP.Snap.Empty"]</div>
+}
+else
+{
+    @* 12-02 — 펼친 이력은 같은 표의 행으로 넣는다(열이 위 품번 행과 그대로 맞는다). 정렬은 품번·이력 묶음이 깨지므로 끈다 *@
+    <RadzenDataGrid @ref="_grid" Data="_rows" TItem="RowVm" Style="height:100%" RowRender="OnRowRender"
+                    AllowPaging="true" PageSize="50" PagerHorizontalAlign="HorizontalAlign.Center" PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="true" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]"
+                    AllowSorting="false" EmptyText="@L["Grid.Empty"].Value" AllowColumnResize="true" Density="Density.Compact"
+                    class="ames-rz-grid ames-row-hover">
+        <Columns>
+            <RadzenDataGridColumn TItem="RowVm" MinWidth="40px" Width="40px" Sortable="false" Filterable="false" TextAlign="TextAlign.Center" Frozen="true" Title="">
+                <Template Context="r">
+                    @if (r.Hist is null)
+                    {
+                        var open = _open.Contains(r.Item.ItemNo);
+                        <button type="button" class="ames-expander @(open ? "open" : "")" aria-expanded="@(open ? "true" : "false")"
+                                title="@L["PP.Snap.Expand.Tip"]" @onclick="() => Toggle(r.Item)"><span class="rzi">chevron_right</span></button>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="RowVm" MinWidth="56px" Width="56px" Sortable="false" Filterable="false" TextAlign="TextAlign.Center" Frozen="true" Title="@L["Col.RowNo"].Value">
+                <Template Context="r">@if (r.Hist is null) { <span class="dim">@(_view.IndexOf(r.Item) + 1)</span> }</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="RowVm" MinWidth="170px" Width="170px" Title="@L["Col.PartNo"].Value" Frozen="true">
+                <Template Context="r">
+                    @if (r.Hist is { } h)
+                    {
+                        <span class="ph-h-date">@h.PlanDate.ToString(DateFmt.Date) <span class="ph-h-seq">#@h.Seq</span></span>
+                    }
+                    else
+                    {
+                        <span class="code" data-item="@(r.Item.Exists ? r.Item.ItemNo : null)">@r.Item.ItemNo</span>
+                        @if (!r.Item.Exists) { <span class="badge-bad">@L["PP.Forecast.Badge.Unregistered"]</span> }
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="RowVm" MinWidth="180px" Width="180px" Title="@L["Col.PartName"].Value" Frozen="true">
+                <Template Context="r">
+                    @if (r.Hist is { } h) { <span class="dim">@L["PP.Snap.Col.Fetched"] @h.Fetched.ToString(DateFmt.DateTime)</span> }
+                    else { <span class="fc-name" title="@r.Item.Name">@r.Item.Name</span> }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="RowVm" MinWidth="100px" Width="100px" Title="@L["Col.BaseInv"].Value" Frozen="true" TextAlign="TextAlign.Right">
+                <Template Context="r">
+                    @if (r.Hist is { } h) { @Num(h.Base)@Delta(h.Base, h.OlderBase) }
+                    else { @Num(r.Item.BaseQty)@Delta(r.Item.BaseQty, r.Item.PrevBase) }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="RowVm" MinWidth="110px" Width="110px" Title="@L["PP.Forecast.Col.Total"].Value" Frozen="true" TextAlign="TextAlign.Right"
+                                  CssClass="fc-total" HeaderCssClass="fc-total">
+                <Template Context="r">
+                    @if (r.Hist is { } h) { @h.Total.ToString("#,0")@Delta(h.Total, h.OlderTotal) }
+                    else { @r.Item.Total.ToString("#,0")@Delta(r.Item.Total, r.Item.PrevTotal) }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="RowVm" MinWidth="80px" Width="80px" Title="@L["PP.Snap.Col.Changed"].Value" TextAlign="TextAlign.Center">
+                <Template Context="r">
+                    @{ var (chg, cnt, has) = r.Hist is { } h ? (h.Changed, h.Qty.Count, h.Older is not null) : (r.Item.Changed, r.Item.Qty.Count, _cmp is not null); }
+                    @if (!has) { <span class="dim">—</span> } else if (chg == 0) { <span class="dim">0</span> } else { <b>@chg</b><span class="dim">/@cnt</span> }
+                </Template>
+            </RadzenDataGridColumn>
+            @foreach (var w in _weeks)
+            {
+                var week = w;
+                var first = week == _weeks[0] && _week0;
+                <RadzenDataGridColumn TItem="RowVm" MinWidth="86px" Width="86px" Sortable="false" Filterable="false" TextAlign="TextAlign.Right"
+                                      Title="@week.ToString(DateFmt.DateShort)">
+                    <HeaderTemplate><span class="wk-h" title="@(first ? L["PP.Snap.Week0.Tip"].Value : week.ToString(DateFmt.Date))">@week.ToString(DateFmt.DateShort)@(first ? "*" : "")<span class="wk-tag">@DateFmt.WeekTag(week, _weeks.IndexOf(week))</span></span></HeaderTemplate>
+                    <Template Context="r">
+                        @{
+                            var qty  = r.Hist?.Qty ?? r.Item.Qty;
+                            var prev = r.Hist is { } hh ? hh.Older : r.Item.Prev;   // 이력 행 = 바로 이전 기준일·차수, 품번 행 = 비교 기준일
+                            var has  = qty.TryGetValue(week, out var q);
+                            decimal? p = prev is null ? null : prev.TryGetValue(week, out var pv) ? pv : 0m;
+                        }
+                        @if (has) { @q.ToString("#,0") } else { <span class="dim">—</span> }
+                        @Delta(has ? q : 0m, p)
+                    </Template>
+                </RadzenDataGridColumn>
+            }
+        </Columns>
+    </RadzenDataGrid>
+}
+</div>
+</div>
+
+@code {
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public Action<string, bool>? Notify { get; set; }
+
+    static readonly int[] _pageSizeOptions = [25, 50, 100];
+    const int HistTake = 30;   // 펼치기 — 품번마다 최근 기준일·차수 30개
+
+    sealed record SourceOption(string Key, string Label, string CustomerId);
+    sealed record HeadOption(int Id, string Label, PpRepository.DemandPlanSnapHead Head);
+    sealed record ItemVm(string ItemNo, string Name, bool Exists, decimal? BaseQty, Dictionary<DateOnly, decimal> Qty,
+                         decimal? PrevBase, Dictionary<DateOnly, decimal>? Prev)
+    {
+        public decimal Total => Qty.Values.Sum();
+        public decimal? PrevTotal => Prev?.Values.Sum();
+        // 비교 기준일 대비 수량이 다른 주 수(이번 목록의 주 기준)
+        public int Changed => Prev is null ? 0 : Qty.Count(kv => (Prev.TryGetValue(kv.Key, out var p) ? p : 0m) != kv.Value);
+    }
+
+    // 표 한 줄 — 품번 행(Hist null) 또는 그 아래 펼친 이력 행(기준일·차수 하나)
+    // Gap = 펼친 이력 묶음 아래 얇은 빈 줄(다음 품번과 구분, 12-02) — 내용은 CSS(ph-gap)로 감춘다
+    sealed record RowVm(ItemVm Item, HistVm? Hist, bool Gap = false, bool Sep = false);   // Sep = 품번 행과 이력 사이 구분선, Gap = 묶음 끝 빈 줄
+    sealed record HistVm(int SnapId, DateOnly PlanDate, int Seq, DateTime Fetched, decimal? Base, Dictionary<DateOnly, decimal> Qty,
+                         decimal? OlderBase, Dictionary<DateOnly, decimal>? Older)
+    {
+        public decimal Total => Qty.Values.Sum();
+        public decimal? OlderTotal => Older?.Values.Sum();
+        // 바로 이전 기준일·차수 대비 수량이 다른 주 수
+        public int Changed => Older is null ? 0 : Qty.Keys.Union(Older.Keys).Count(k => (Qty.TryGetValue(k, out var a) ? a : 0m) != (Older.TryGetValue(k, out var b) ? b : 0m));
+    }
+
+    RadzenDataGrid<RowVm>? _grid;
+    List<RowVm> _rows = new();
+    HashSet<string> _open = new(StringComparer.OrdinalIgnoreCase);   // 펼친 품번
+    List<SourceOption> _sources = new();
+    string? _source;
+    List<PpRepository.DemandPlanSnapHead> _all = new();   // 고른 소스의 헤더 전체(최신부터)
+    List<HeadOption> _heads = new(), _cmpOptions = new();
+    int? _curId, _cmpId;
+    PpRepository.DemandPlanSnapHead? _cur, _cmp;
+    List<DateOnly> _weeks = new();
+    bool _week0;   // 첫 주 열이 이번 주(WEEK_NO 0 — 기준일~일요일 남은 양)
+    List<ItemVm> _items = new(), _view = new();
+    Dictionary<string, List<PpRepository.DemandPlanSnapRowView>> _hist = new(StringComparer.OrdinalIgnoreCase);
+    string _partNo = "";
+    bool _changedOnly;
+    DateTime _colFrom = DbClock.Today.AddDays(-7), _colTo = DbClock.Today;
+    bool _busy;
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            // EOS 주 계획 소스(SW_DPSYNC_SOURCE 설명란 TYPE=EOS)만 — 계획 이력은 EOS 응답만 쌓는다
+            var customers = MD.ListCustomers();
+            _sources = MD.ListCodeItems(DemandPlanConfig.GroupSource)
+                .Where(r => r.UseFlag && !string.IsNullOrWhiteSpace(r.CodeValue)
+                            && (r.Description ?? "").Contains("TYPE=EOS", StringComparison.OrdinalIgnoreCase))
+                .Select(r => new SourceOption(r.CodeValue!.Trim(),
+                    string.IsNullOrWhiteSpace(r.Attribute1) ? r.CodeValue!.Trim() : $"{r.CodeValue!.Trim()} · {MasterDataRepository.CustomerLabel(customers, r.Attribute1.Trim())}",
+                    r.Attribute1?.Trim() ?? ""))
+                .ToList();
+        }
+        catch (Exception ex) { Notify?.Invoke(string.Format(L["Err.LoadFailed"].Value, ex.Message), true); }
+        // 기본 소스 = 가장 최근 이력이 있는 소스(12-02 — 이력 없는 SEMS 가 먼저 골라져 기준일 목록이 비던 문제)
+        string? latest = null;
+        try   { latest = Pp.ListDemandPlanSnapshots(null, 1).FirstOrDefault()?.SourceKey; }
+        catch { /* 목록은 OnSource 에서 다시 읽고 실패를 알린다 */ }
+        _source = _sources.FirstOrDefault(x => string.Equals(x.Key, latest, StringComparison.OrdinalIgnoreCase))?.Key ?? _sources.FirstOrDefault()?.Key;
+        OnSource();
+    }
+
+    void OnSource()
+    {
+        try   { _all = string.IsNullOrEmpty(_source) ? new() : Pp.ListDemandPlanSnapshots(_source); }
+        catch (Exception ex) { _all = new(); Notify?.Invoke(string.Format(L["Err.LoadFailed"].Value, ex.Message), true); }
+        _heads = _all.Select(h => new HeadOption(h.SnapId, HeadLabel(h), h)).ToList();
+        _curId = _heads.FirstOrDefault()?.Id;
+        OnPick();
+    }
+
+    // 기준일을 바꾸면 비교는 바로 이전 기준일·차수로 맞춘다
+    void OnPick()
+    {
+        var idx = _all.FindIndex(h => h.SnapId == _curId);
+        _cmpOptions = idx < 0 ? new() : _all.Skip(idx + 1).Select(h => new HeadOption(h.SnapId, HeadLabel(h), h)).ToList();
+        _cmpId = _cmpOptions.FirstOrDefault()?.Id;
+        Load();
+    }
+
+    void Reload()
+    {
+        var keep = (_curId, _cmpId);
+        try   { _all = string.IsNullOrEmpty(_source) ? new() : Pp.ListDemandPlanSnapshots(_source); }
+        catch (Exception ex) { _all = new(); Notify?.Invoke(string.Format(L["Err.LoadFailed"].Value, ex.Message), true); }
+        _heads = _all.Select(h => new HeadOption(h.SnapId, HeadLabel(h), h)).ToList();
+        _curId = _all.Any(h => h.SnapId == keep._curId) ? keep._curId : _heads.FirstOrDefault()?.Id;
+        var idx = _all.FindIndex(h => h.SnapId == _curId);
+        _cmpOptions = idx < 0 ? new() : _all.Skip(idx + 1).Select(h => new HeadOption(h.SnapId, HeadLabel(h), h)).ToList();
+        _cmpId = _cmpOptions.Any(o => o.Id == keep._cmpId) ? keep._cmpId : _cmpOptions.FirstOrDefault()?.Id;
+        Load();
+    }
+
+    string HeadLabel(PpRepository.DemandPlanSnapHead h) => $"{h.PlanDate.ToString(DateFmt.Date)} · #{h.PlanSeq} · {h.FetchedAt:HH:mm}";
+
+    void Load()
+    {
+        _hist.Clear();
+        _open.Clear();
+        _cur = _all.FirstOrDefault(h => h.SnapId == _curId);
+        _cmp = _all.FirstOrDefault(h => h.SnapId == _cmpId);
+        if (_cur is null) { _items = new(); _weeks = new(); ApplyPartNo(); return; }
+        List<PpRepository.DemandPlanSnapRowView> rows;
+        try   { rows = Pp.ListDemandPlanSnapRows(_cmp is null ? [_cur.SnapId] : [_cur.SnapId, _cmp.SnapId]); }
+        catch (Exception ex) { rows = new(); Notify?.Invoke(string.Format(L["Err.LoadFailed"].Value, ex.Message), true); }
+
+        var cur = rows.Where(r => r.SnapId == _cur.SnapId).ToList();
+        var cmp = _cmp is null ? null : rows.Where(r => r.SnapId == _cmp.SnapId).ToLookup(r => r.ItemNo, StringComparer.OrdinalIgnoreCase);
+        _weeks = cur.Select(r => r.WeekStart).Distinct().Order().ToList();
+        _week0 = cur.Any(r => r.WeekNo == 0 && _weeks.Count > 0 && r.WeekStart == _weeks[0]);
+        _items = cur.GroupBy(r => r.ItemNo, StringComparer.OrdinalIgnoreCase)
+            .Select(g =>
+            {
+                var prev = cmp?[g.Key].ToList();
+                return new ItemVm(g.Key, g.First().ItemName ?? g.Key, g.First().ItemExists, g.First().BaseQty,
+                    g.GroupBy(r => r.WeekStart).ToDictionary(x => x.Key, x => x.Sum(r => r.PlanQty)),
+                    prev is { Count: > 0 } ? prev[0].BaseQty : null,
+                    cmp is null ? null : (prev ?? new()).GroupBy(r => r.WeekStart).ToDictionary(x => x.Key, x => x.Sum(r => r.PlanQty)));
+            })
+            .OrderBy(i => i.ItemNo).ToList();
+        ApplyPartNo();
+    }
+
+    void ApplyPartNo()
+    {
+        IEnumerable<ItemVm> v = _items;
+        if (!string.IsNullOrWhiteSpace(_partNo))
+            v = v.Where(i => i.ItemNo.Contains(_partNo, StringComparison.OrdinalIgnoreCase) || i.Name.Contains(_partNo, StringComparison.OrdinalIgnoreCase));
+        if (_changedOnly) v = v.Where(i => i.Changed > 0 || i.BaseQty != i.PrevBase);
+        _view = v.ToList();
+        BuildRows();
+    }
+
+    // 품번 행 + 펼친 품번 아래에 이전 기준일·차수 행(최신부터, 고른 기준일 자신은 품번 행이라 뺀다)
+    void BuildRows()
+    {
+        var rows = new List<RowVm>();
+        foreach (var it in _view)
+        {
+            rows.Add(new RowVm(it, null));
+            if (!_open.Contains(it.ItemNo) || !_hist.TryGetValue(it.ItemNo, out var hist)) continue;
+            var snaps = hist.GroupBy(r => r.SnapId).Select(g => g.ToList()).ToList();   // 최신 기준일·차수부터
+            if (snaps.Any(g => g[0].SnapId != _cur?.SnapId)) rows.Add(new RowVm(it, null, Sep: true));
+            for (var i = 0; i < snaps.Count; i++)
+            {
+                var sn = snaps[i];
+                if (sn[0].SnapId == _cur?.SnapId) continue;
+                var older = i + 1 < snaps.Count ? snaps[i + 1] : null;
+                rows.Add(new RowVm(it, new HistVm(sn[0].SnapId, sn[0].PlanDate, sn[0].PlanSeq, sn[0].FetchedAt, sn[0].BaseQty,
+                    sn.GroupBy(r => r.WeekStart).ToDictionary(x => x.Key, x => x.Sum(r => r.PlanQty)),
+                    older?[0].BaseQty, older?.GroupBy(r => r.WeekStart).ToDictionary(x => x.Key, x => x.Sum(r => r.PlanQty)))));
+            }
+            rows.Add(new RowVm(it, null, Gap: true));
+        }
+        _rows = rows;
+    }
+
+    void Toggle(ItemVm it)
+    {
+        if (!_open.Remove(it.ItemNo))
+        {
+            OnExpand(it);
+            _open.Add(it.ItemNo);
+        }
+        BuildRows();
+    }
+
+    void OnRowRender(RowRenderEventArgs<RowVm> args)
+    {
+        if (args.Data.Gap)
+            args.Attributes["class"] = "ph-gap";
+        else if (args.Data.Sep)
+            args.Attributes["class"] = "ph-sep";
+        else if (args.Data.Hist is { } h)
+            args.Attributes["class"] = "ph-hist-row" + (h.SnapId == _cmp?.SnapId ? " cmp" : "");
+        else if (_open.Contains(args.Data.Item.ItemNo))
+            args.Attributes["class"] = "ph-open-row";
+    }
+
+    // 처음 펼칠 때 그 품번의 최근 기준일·차수(고른 기준일까지) 이력을 읽는다
+    void OnExpand(ItemVm it)
+    {
+        if (_hist.ContainsKey(it.ItemNo) || _cur is null) return;
+        var idx = _all.FindIndex(h => h.SnapId == _cur.SnapId);
+        var ids = _all.Skip(Math.Max(idx, 0)).Take(HistTake).Select(h => h.SnapId).ToList();
+        try   { _hist[it.ItemNo] = Pp.ListDemandPlanSnapRows(ids, it.ItemNo); }
+        catch (Exception ex) { _hist[it.ItemNo] = new(); Notify?.Invoke(string.Format(L["Err.LoadFailed"].Value, ex.Message), true); }
+    }
+
+    static string Num(decimal? v) => v is decimal d ? d.ToString("#,0") : "—";
+
+    // 증감 표시 — 이전 값이 없으면(비교 안 함) 아무것도 그리지 않는다
+    RenderFragment Delta(decimal? cur, decimal? prev) => __builder =>
+    {
+        if (cur is not decimal c || prev is not decimal p || c == p) return;
+        var d = c - p;
+        <span class="ph-d @(d > 0 ? "up" : "dn")" title="@($"{L["PP.Snap.Prev"]} {p:#,0} → {c:#,0}")">@(d > 0 ? "▲" : "▼")@Math.Abs(d).ToString("#,0")</span>
+    };
+
+    async Task DownloadRaw()
+    {
+        if (_cur is null) return;
+        string? raw;
+        try   { raw = Pp.GetDemandPlanSnapRaw(_cur.SnapId); }
+        catch (Exception ex) { Notify?.Invoke(string.Format(L["Err.LoadFailed"].Value, ex.Message), true); return; }
+        if (string.IsNullOrEmpty(raw)) { Notify?.Invoke(L["PP.Snap.Err.NoRaw"].Value, true); return; }
+        var name = $"Plan_{_cur.SourceKey}_{_cur.PlanDate:yyyyMMdd}_{_cur.PlanSeq}.json";
+        await JS.InvokeVoidAsync("amesDownload", name, Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(raw)), "application/json");
+    }
+
+    async Task Collect()
+    {
+        if (!CanEdit || _busy || string.IsNullOrEmpty(_source)) return;   // 버튼을 숨겨도 핸들러에서 한 번 더 막는다
+        var from = DateOnly.FromDateTime(_colFrom);
+        var to   = DateOnly.FromDateTime(_colTo);
+        if (to < from || to.DayNumber - from.DayNumber + 1 > DemandPlanConfig.MaxHistoryDays)
+        {
+            Notify?.Invoke(string.Format(L["PP.Snap.Err.Range"].Value, DemandPlanConfig.MaxHistoryDays), true);
+            return;
+        }
+        _busy = true;
+        try
+        {
+            var o = await DpSync.CollectHistoryAsync(_source, from, to);
+            Audit.Log("PP-001", "RUN", "DemandPlanHistory", _source, null,
+                (object?)o.Result ?? new { Failure = o.Failure.ToString(), o.Detail, From = from, To = to });
+            var err = o.Failure switch
+            {
+                WorkerRunFailure.None         => o.Result is { Ok: false } r ? r.Error ?? "" : "",
+                WorkerRunFailure.NoApiUrl     => L["PP.SupplyPlanImport.Api.Err.NoApiUrl"].Value,
+                WorkerRunFailure.NoServiceKey => string.Format(L["PP.SupplyPlanImport.Api.Err.NoServiceKey"].Value, PoSyncConfig.GroupAuth, PoSyncConfig.ServiceKeyCode),
+                WorkerRunFailure.Unauthorized => L["PP.SupplyPlanImport.Api.Err.Unauthorized"].Value,
+                WorkerRunFailure.NotFound     => string.Format(L["PP.SupplyPlanImport.Api.Err.NotFound"].Value, _source, DemandPlanConfig.GroupSource),
+                WorkerRunFailure.Busy         => L["PP.SupplyPlanImport.Api.Err.Busy"].Value,
+                WorkerRunFailure.Unreachable  => $"{L["PP.SupplyPlanImport.Api.Err.Unreachable"]} — {o.Detail}",
+                WorkerRunFailure.Timeout      => L["PP.SupplyPlanImport.Api.Err.Timeout"].Value,
+                _                             => $"{L["PP.SupplyPlanImport.Api.Err.Unexpected"]} — {o.Detail}",
+            };
+            if (!string.IsNullOrEmpty(err)) Notify?.Invoke(err, true);
+            else if (o.Result is { } ok)
+            {
+                Notify?.Invoke(string.Format(L["PP.Snap.Ok.Collected"].Value, ok.SnapSaved, ok.SnapRows, ok.SnapSkipped), false);
+                OnSource();
+            }
+        }
+        catch (Exception ex) { Notify?.Invoke(ex.Message, true); }
+        finally { _busy = false; }
+    }
+}

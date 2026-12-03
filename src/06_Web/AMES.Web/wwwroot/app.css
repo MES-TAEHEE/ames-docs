@@ -1551,6 +1551,26 @@ select.ames-rz-input {
 .ames-rz-grid th.rz-frozen-cell-left-end {
     box-shadow: -12px 0 0 var(--ames-frozen-bg), 5px 0 5px -5px rgba(0,0,0,.12) !important;
 }
+/* 고정 구역 바탕판(12-02) — 칸마다 따로 sticky 라 칸 사이 이음새(열 경계선·서브픽셀 틈)로 뒤 열이 비쳤다.
+   첫 고정 칸의 ::after 를 고정 구역 전체 폭(--ames-frozen-w, js/frozen-columns.js 가 잰다)으로 늘려 불투명 판을 깐다.
+   첫 칸(z-index 1 쌓임 맥락) 안 맨 뒤라 뒤 고정 칸들은 그 위에, 스크롤되는 열은 그 아래에 그려진다.
+   (왼쪽 고정 칸의 ::after 는 Radzen 이 오른쪽 고정 칸 강조에만 쓰므로 비어 있다. 헤더 th 는 overflow:hidden 이라 첫 칸만 풀어 준다) */
+.ames-rz-grid tr > td.rz-frozen-cell-left:first-child::after,
+.ames-rz-grid tr > th.rz-frozen-cell-left:first-child::after {
+    content: "" !important; position: absolute !important; top: 0 !important; bottom: 0 !important;
+    inset-inline-start: 0 !important; inset-inline-end: auto !important; width: var(--ames-frozen-w, 100%) !important;
+    background: var(--ames-frozen-bg) !important; z-index: -2 !important; pointer-events: none;
+}
+.ames-rz-grid tr > th.rz-frozen-cell-left:first-child { overflow: visible !important; }
+/* 고정 구역 오른쪽 끝 — 스크롤되는 열이 그 밑으로 들어가는 게 보이게 뚜렷한 경계선 + 그림자 */
+.ames-rz-grid td.rz-frozen-cell-left-end,
+.ames-rz-grid th.rz-frozen-cell-left-end {
+    box-shadow: -12px 0 0 var(--ames-frozen-bg), 1px 0 0 var(--ames-bd-white-a12, rgba(255,255,255,.12)), 6px 0 8px -3px rgba(0,0,0,.55) !important;
+}
+html[data-theme="light"] .ames-rz-grid td.rz-frozen-cell-left-end,
+html[data-theme="light"] .ames-rz-grid th.rz-frozen-cell-left-end {
+    box-shadow: -12px 0 0 var(--ames-frozen-bg), 1px 0 0 rgba(15,23,42,.18), 6px 0 8px -3px rgba(15,23,42,.18) !important;
+}
 /* 고정 셀 sticky 오프셋은 js/frozen-columns.js가 실제 렌더 폭 기준으로 재계산한다
    (Radzen의 선언 폭 기반 인라인 오프셋은 auto 레이아웃 실제 폭과 어긋나 틈 발생). */
 .ames-rz-grid tr.rz-state-highlight td.rz-frozen-cell,
@@ -1572,6 +1592,11 @@ select.ames-rz-input {
     background: linear-gradient(rgba(99,179,237,.15), rgba(99,179,237,.15)), var(--ames-frozen-bg) !important;
     box-shadow: -12px 0 0 color-mix(in srgb, rgb(99,179,237) 15%, var(--ames-frozen-bg)) !important;
 }
+/* 5b-2. 고정 머리글이 위로(12-02) — Radzen 은 머리글 th 를 전부 sticky + z-index 1 로 두어, 가로로 밀면 DOM 뒤쪽(움직이는) 머리글이
+   앞쪽 고정 머리글 위에 그려졌다. 고정 머리글만 한 단계 올린다(thead 자체가 z-index 2 라 그 안에서만 앞선다 — 본문 고정 칸은
+   그대로 1 이어야 세로 스크롤 때 머리글 아래로 지나간다). */
+.ames-rz-grid thead th.rz-frozen-cell { z-index: 3 !important; }
+
 /* 5c. 줄무늬(12-01) — Radzen 은 홀·짝 행에 줄 색을 깔지만 고정 셀은 위에서 단색(--ames-frozen-bg)으로 덮어
    No·오더 같은 고정 열만 줄무늬가 없었다. 고정 셀의 불투명 바탕을 그 행의 줄 색으로 바꾼다
    (홀수 행 = 불투명 줄 색으로 변수 자체를 바꿔 틈 메우기 그림자·강조 합성도 따라가고, 짝수 행 = 반투명 줄 색을 바탕 위에 덧칠). */
@@ -6244,5 +6269,86 @@ html[data-theme="light"] { --ames-row-hover: rgba(37,99,235,.10); --ames-row-hov
 }
 /* 고정(Frozen) 첫 칸은 틈 메우기 그림자(-12px, !important)를 쓰므로 막대를 그 그림자와 합쳐 그린다 */
 :is(.ames-row-hover.ames-row-hover, .ames-content.ames-sec-pp) .ames-rz-grid tr.rz-data-row:hover > td.rz-frozen-cell:first-child {
-    box-shadow: inset 3px 0 0 var(--ames-row-hover-bar), -12px 0 0 var(--ames-frozen-bg) !important;
+    /* 오른쪽 12px 연장도 그대로 — 빼면 마우스가 올라간 줄에서 첫 고정 칸과 다음 고정 칸 사이로 뒤 열이 비친다(12-02) */
+    box-shadow: inset 3px 0 0 var(--ames-row-hover-bar), -12px 0 0 var(--ames-frozen-bg), 12px 0 0 var(--ames-frozen-bg) !important;
 }
+
+/* ── PP-001 예측 현황·일별 구매계획 — 수량이 고객 PO(수주)에서 온 칸 표시(12-02). 계획과 구분되게 작은 PO 배지를 숫자 앞에 */
+.fc-po {
+    display: inline-block; margin-right: 5px; padding: 0 4px; border-radius: 3px; vertical-align: 1px;
+    font-size: 10px; font-weight: 700; line-height: 14px; letter-spacing: .02em; cursor: help;
+    color: var(--ames-tx-blue-300); border: 1px solid color-mix(in srgb, var(--ames-tx-blue-300) 45%, transparent);
+    background: color-mix(in srgb, var(--ames-tx-blue-300) 12%, transparent);
+}
+/* C = 그 칸 PO 가 전부 생산 완료 */
+.fc-po.done {
+    color: var(--ames-tx-green-400, #4ade80); border-color: color-mix(in srgb, var(--ames-tx-green-400, #4ade80) 45%, transparent);
+    background: color-mix(in srgb, var(--ames-tx-green-400, #4ade80) 12%, transparent);
+}
+
+/* ── PP-001 예측 현황·일별 구매계획 가독성(12-02) — 「PO 제외」 체크, 품명 … 줄임, 고정 합계 열 강조 */
+.fc-xpo { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; cursor: pointer; }
+.fc-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ames-rz-grid td.fc-total { font-weight: 700; color: var(--ames-tx-blue-300) !important; font-variant-numeric: tabular-nums; }
+.ames-rz-grid th.fc-total { color: var(--ames-tx-blue-300) !important; }
+html[data-theme="light"] .ames-rz-grid td.fc-total, html[data-theme="light"] .ames-rz-grid th.fc-total { color: #1d4ed8 !important; }
+
+/* ── PP-001 「계획 이력」 탭(12-02) — 증감 ▲▼, 펼친 행의 기준일별 이력 표 */
+.ph-collect { display: inline-flex; align-items: center; gap: 4px; padding-left: 8px; border-left: 1px solid var(--ames-border, rgba(148,163,184,.3)); }
+.ph-d { display: block; font-size: 10px; line-height: 12px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: help; }
+.ph-d.up { color: var(--ames-tx-green-400); }
+.ph-d.dn { color: var(--ames-tx-red-400); }
+html[data-theme="light"] .ph-d.up { color: #15803d; }
+html[data-theme="light"] .ph-d.dn { color: #b91c1c; }
+/* 펼친 이력 행(12-02) — 같은 표의 행. 품번 칸에 기준일·차수, 조금 어둡게·작게, 비교 기준일 행은 노란 띠 */
+.ames-rz-grid tr.ph-hist-row > td { font-size: 12px; color: var(--ames-tx-slate-300); }
+.ames-rz-grid tr.ph-hist-row > td:not(.rz-frozen-cell) { background: color-mix(in srgb, var(--ames-tx-blue-300) 5%, transparent); }
+.ames-rz-grid tr.ph-hist-row.cmp > td:not(.rz-frozen-cell) { background: color-mix(in srgb, var(--ames-tx-amber-400) 10%, transparent); }
+.ames-rz-grid tr.ph-open-row > td { font-weight: 600; }
+.ph-h-date { padding-left: 14px; font-variant-numeric: tabular-nums; }
+.ph-h-date::before { content: "└ "; color: var(--ames-tx-slate-500); }
+.ph-h-seq { color: var(--ames-tx-slate-400); margin-left: 4px; }
+/* 주 열 머리글 두 줄(12-02) — 날짜 아래 [연중 주차/몇 번째 주W] (PP-001 예측 현황·계획 이력) */
+.wk-h { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
+.wk-tag { font-size: 11px; font-weight: 400; color: var(--ames-tx-slate-400); font-variant-numeric: tabular-nums; }
+html[data-theme="light"] .wk-tag { color: #64748b; }
+
+/* 품번 행과 펼친 이력 사이 구분선(ph-sep) · 묶음 끝 얇은 빈 줄(ph-gap) — 내용은 숨긴다.
+   고정 열 칸은 불투명 바탕(--ames-frozen-bg)을 그대로 둬야 가로 스크롤한 열이 그 뒤로 비치지 않는다 */
+.ames-rz-grid tr.ph-gap > td, .ames-rz-grid tr.ph-sep > td {
+    padding: 0 !important; border: 0 !important; font-size: 0 !important; line-height: 0 !important;
+}
+.ames-rz-grid tr.ph-gap > td { height: 8px !important; }
+.ames-rz-grid tr.ph-sep > td { height: 5px !important; }
+.ames-rz-grid tr.ph-gap > td *, .ames-rz-grid tr.ph-sep > td * { display: none !important; }
+.ames-rz-grid tr.ph-gap > td:not(.rz-frozen-cell), .ames-rz-grid tr.ph-gap:hover > td:not(.rz-frozen-cell) { background: transparent !important; }
+.ames-rz-grid tr.ph-gap > td.rz-frozen-cell, .ames-rz-grid tr.ph-gap:hover > td.rz-frozen-cell { background: var(--ames-frozen-bg) !important; }
+/* 구분선 = 5px 줄 가운데 1px 선(고정 열은 불투명 바탕 위에) */
+.ames-rz-grid tr.ph-sep > td, .ames-rz-grid tr.ph-sep:hover > td {
+    --ph-sep-line: color-mix(in srgb, var(--ames-tx-blue-300) 55%, transparent);
+    background: linear-gradient(to bottom, transparent 2px, var(--ph-sep-line) 2px, var(--ph-sep-line) 3px, transparent 3px) !important;
+}
+.ames-rz-grid tr.ph-sep > td.rz-frozen-cell, .ames-rz-grid tr.ph-sep:hover > td.rz-frozen-cell {
+    background: linear-gradient(to bottom, transparent 2px, var(--ph-sep-line) 2px, var(--ph-sep-line) 3px, transparent 3px), var(--ames-frozen-bg) !important;
+}
+html[data-theme="light"] .ames-rz-grid tr.ph-sep > td { --ph-sep-line: rgba(29,78,216,.45); }
+
+/* ── 표 펼침 버튼(12-02) — 꺾쇠 › 만(테두리·배경 없음), 열면 아래(⌄)로 돈다.
+   직접 그린 버튼(.ames-expander, 계획 이력)과 Radzen 기본 펼침 버튼(작업지시 등 Template 펼침)을 같은 모양으로 */
+.ames-expander,
+.ames-rz-grid td.rz-col-icon > .rz-button {
+    display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+    width: 22px; height: 22px; min-width: 22px; padding: 0; cursor: pointer;
+    color: var(--ames-tx-blue-300); background: transparent !important; border: 0; box-shadow: none;
+}
+.ames-expander:hover,
+.ames-rz-grid td.rz-col-icon > .rz-button:hover { color: var(--ames-tx-white); }
+.ames-expander .rzi { font-size: 20px; line-height: 1; transition: transform .15s; }
+.ames-expander.open .rzi { transform: rotate(90deg); }
+.ames-rz-grid td.rz-col-icon > .rz-button .rz-row-toggler { font-size: 20px; line-height: 1; color: inherit; transition: transform .15s; }
+.ames-rz-grid td.rz-col-icon > .rz-button .rz-row-toggler::before { content: "chevron_right"; }
+.ames-rz-grid td.rz-col-icon > .rz-button[aria-expanded="true"] .rz-row-toggler { transform: rotate(90deg); }
+html[data-theme="light"] .ames-expander,
+html[data-theme="light"] .ames-rz-grid td.rz-col-icon > .rz-button { color: #1d4ed8; }
+html[data-theme="light"] .ames-expander:hover,
+html[data-theme="light"] .ames-rz-grid td.rz-col-icon > .rz-button:hover { color: #0f172a; }

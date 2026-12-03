@@ -33,6 +33,10 @@
         <span style="white-space:nowrap;">▼ @L["PP.Forecast.Tab.Status"] · @_view.Count @L["Lbl.Items"]@(_view.Count < _items.Count ? $" / {L["Lbl.TotalOf"]} {_items.Count}" : "")</span>
         <span class="dim" style="white-space:nowrap;font-size:.85em;">@L["PP.Forecast.Derived"]</span>
         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+            <span class="fc-xpo" title="@L["PP.Forecast.Fld.ExcludePo.Tip"]">
+                <RadzenCheckBox TValue="bool" @bind-Value="_excludePo" @bind-Value:after="OnExcludePo" Name="fcXpoW" />
+                <RadzenLabel Text="@L["PP.Forecast.Fld.ExcludePo"]" Component="fcXpoW" />
+            </span>
             <RadzenLabel Text="@L["Col.Customer"]" />
             <RadzenDropDown AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Data="_customers" TextProperty="Label" ValueProperty="CustomerID" PopupStyle="max-height:200px;overflow-x:hidden;min-width:max-content;padding-right:12px;white-space:nowrap;"
                             @bind-Value="_fCustomer" AllowClear="true" Placeholder="@L["Filter.All"].Value"
@@ -81,8 +85,8 @@
                     <RadzenDataGridColumn TItem="ItemVm" MinWidth="130px" Property="CustomerId" Title="@L["Col.Customer"].Value"
                                           Frozen="true" Width="130px" />
                 }
-                <RadzenDataGridColumn TItem="ItemVm" MinWidth="250px" Property="ItemNo" Title="@L["Col.PartNo"].Value"
-                                      Frozen="true" Width="250px">
+                <RadzenDataGridColumn TItem="ItemVm" MinWidth="190px" Property="ItemNo" Title="@L["Col.PartNo"].Value"
+                                      Frozen="true" Width="190px">
                     <Template Context="it">
                         <span class="code" data-item="@(it.ItemExists ? it.ItemNo : null)">@it.ItemNo</span>
                         @if (!it.ItemExists)
@@ -91,10 +95,18 @@
                         }
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="ItemVm" MinWidth="200px" Property="Name" Title="@L["Col.PartName"].Value" />
-                <RadzenDataGridColumn TItem="ItemVm" MinWidth="110px" Property="BaseInv" Title="@L["Col.BaseInv"].Value"
-                                      Filterable="false" TextAlign="TextAlign.Right" Width="110px">
-                    <Template Context="it">@(it.BaseInv?.ToString("#,0") ?? "—")</Template>
+                @* 12-02 — 품명·기초재고·합계까지 고정(가로 스크롤해도 품번·합계가 보이게). 품명은 폭을 정하고 넘치면 … + 툴팁 *@
+                <RadzenDataGridColumn TItem="ItemVm" MinWidth="220px" Property="Name" Title="@L["Col.PartName"].Value" Frozen="true" Width="220px">
+                    <Template Context="it"><span class="fc-name" title="@it.Name">@it.Name</span></Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ItemVm" MinWidth="100px" Property="BaseInv" Title="@L["Col.BaseInv"].Value"
+                                      Filterable="false" TextAlign="TextAlign.Right" Width="100px" Frozen="true">
+                    <Template Context="it">@if (it.BaseInv is decimal b) { @b.ToString("#,0") } else { <span class="dim">—</span> }</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ItemVm" MinWidth="110px" Property="Total" Title="@L["PP.Forecast.Col.Total"].Value"
+                                      Filterable="false" TextAlign="TextAlign.Right" Width="110px" Frozen="true"
+                                      CssClass="fc-total" HeaderCssClass="fc-total">
+                    <Template Context="it">@it.Total.ToString("#,0")</Template>
                 </RadzenDataGridColumn>
                 @foreach (var w in _weeks)
                 {
@@ -103,9 +115,9 @@
                     <RadzenDataGridColumn TItem="ItemVm" MinWidth="80px" Title="@week.ToString(DateFmt.DateShort)" Sortable="false"
                                           Filterable="false" TextAlign="TextAlign.Right" Width="80px">
                         <HeaderTemplate>
-                            <span title="@($"{week.ToString(DateFmt.Date)} {label}")">@week.ToString(DateFmt.DateShort)</span>
+                            <span class="wk-h" title="@($"{week.ToString(DateFmt.Date)} {label}")">@week.ToString(DateFmt.DateShort)<span class="wk-tag">@DateFmt.WeekTag(week, _weeks.IndexOf(week))</span></span>
                         </HeaderTemplate>
-                        <Template Context="it">@(it.Qty.TryGetValue(week, out var q) ? q.ToString("#,0") : "—")</Template>
+                        <Template Context="it">@if (it.Done.Contains(week)) { <span class="fc-po done" data-tip="@WeekTip(it, week, true)">C</span> } else if (it.Po.Contains(week)) { <span class="fc-po" data-tip="@WeekTip(it, week, false)">PO</span> }@if (it.Qty.TryGetValue(week, out var q)) { @q.ToString("#,0") } else { <span class="dim">—</span> }</Template>
                     </RadzenDataGridColumn>
                 }
             </Columns>
@@ -121,6 +133,10 @@
         <span style="white-space:nowrap;">▼ @L["PP.Forecast.Tab.Daily"] · @L["PP.DemandPlan.Kpi.Items"] @_dItems.Count · @L["PP.DemandPlan.Kpi.Days"] @_dDates.Count · @L["PP.DemandPlan.Kpi.TotalQty"] @UomFmt.Qty(_dItems.Sum(i => i.Qty.Values.Sum()), null) · @L["PP.DemandPlan.Kpi.Unmatched"] @_dItems.Count(i => !i.ItemExists)</span>
         <span class="dim" style="white-space:nowrap;font-size:.85em;">@L["PP.Forecast.Effective.Note"]</span>
         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+            <span class="fc-xpo" title="@L["PP.Forecast.Fld.ExcludePo.Tip"]">
+                <RadzenCheckBox TValue="bool" @bind-Value="_excludePo" @bind-Value:after="OnExcludePo" Name="fcXpoD" />
+                <RadzenLabel Text="@L["PP.Forecast.Fld.ExcludePo"]" Component="fcXpoD" />
+            </span>
             <RadzenLabel Text="@L["Col.Customer"]" />
             <RadzenDropDown AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Data="_customers" TextProperty="Label" ValueProperty="CustomerID" PopupStyle="max-height:200px;overflow-x:hidden;min-width:max-content;padding-right:12px;white-space:nowrap;"
                             @bind-Value="_dCustomer" AllowClear="true" Placeholder="@L["Filter.All"].Value"
@@ -170,8 +186,8 @@
                     <RadzenDataGridColumn TItem="DailyVm" MinWidth="130px" Property="CustomerId" Title="@L["Col.Customer"].Value"
                                           Frozen="true" Width="130px" />
                 }
-                <RadzenDataGridColumn TItem="DailyVm" MinWidth="250px" Property="ItemNo" Title="@L["Col.PartNo"].Value"
-                                      Frozen="true" Width="250px">
+                <RadzenDataGridColumn TItem="DailyVm" MinWidth="190px" Property="ItemNo" Title="@L["Col.PartNo"].Value"
+                                      Frozen="true" Width="190px">
                     <Template Context="it">
                         <span class="code" data-item="@(it.ItemExists ? it.ItemNo : null)">@it.ItemNo</span>
                         @if (!it.ItemExists)
@@ -180,9 +196,12 @@
                         }
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="DailyVm" MinWidth="200px" Property="Name" Title="@L["Col.PartName"].Value" />
-                <RadzenDataGridColumn TItem="DailyVm" MinWidth="140px" Title="@L["PP.DemandPlan.Col.Pack"].Value"
-                                      Filterable="false" TextAlign="TextAlign.Right" Width="140px">
+                @* 12-02 — 예측 현황과 같이 품명·포장·합계까지 고정 *@
+                <RadzenDataGridColumn TItem="DailyVm" MinWidth="220px" Property="Name" Title="@L["Col.PartName"].Value" Frozen="true" Width="220px">
+                    <Template Context="it"><span class="fc-name" title="@it.Name">@it.Name</span></Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="DailyVm" MinWidth="120px" Title="@L["PP.DemandPlan.Col.Pack"].Value"
+                                      Filterable="false" TextAlign="TextAlign.Right" Width="120px" Frozen="true">
                     <Template Context="it">
                         @UomFmt.Qty(it.PackQty, it.Unit)
                         @if (it.PackMismatch)
@@ -191,12 +210,17 @@
                         }
                     </Template>
                 </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="DailyVm" MinWidth="110px" Property="Total" Title="@L["PP.Forecast.Col.Total"].Value"
+                                      Filterable="false" TextAlign="TextAlign.Right" Width="110px" Frozen="true"
+                                      CssClass="fc-total" HeaderCssClass="fc-total">
+                    <Template Context="it">@UomFmt.Qty(it.Total, it.Unit)</Template>
+                </RadzenDataGridColumn>
                 @foreach (var d in _dDates)
                 {
                     var date = d;
                     <RadzenDataGridColumn TItem="DailyVm" MinWidth="70px" Title="@date.ToString(DateFmt.DateShort)" Sortable="false"
                                           Filterable="false" TextAlign="TextAlign.Right" Width="70px">
-                        <Template Context="it">@(it.Qty.TryGetValue(date, out var q) && q != 0 ? UomFmt.Qty(q, it.Unit) : "—")</Template>
+                        <Template Context="it">@if (it.Done.Contains(date)) { <span class="fc-po done" data-tip="@DayTip(it, date, true)">C</span> } else if (it.Po.Contains(date)) { <span class="fc-po" data-tip="@DayTip(it, date, false)">PO</span> }@if (it.Qty.TryGetValue(date, out var q) && q != 0) { @UomFmt.Qty(q, it.Unit) } else { <span class="dim">—</span> }</Template>
                     </RadzenDataGridColumn>
                 }
             </Columns>
@@ -239,13 +263,13 @@
     {
         <RadzenDataGrid @ref="_gRecon" Data="_recon" TItem="ReconVm" Style="height:100%"
                         AllowPaging="true" PageSize="25" PagerHorizontalAlign="HorizontalAlign.Center" PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="true" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]"
-                        AllowSorting="true" EmptyText="@L["Grid.Empty"].Value" AllowColumnResize="true" Density="Density.Compact" class="ames-row-hover">
+                        AllowSorting="true" EmptyText="@L["Grid.Empty"].Value" AllowColumnResize="true" Density="Density.Compact" class="ames-rz-grid ames-row-hover">
             <Columns>
-                <RadzenDataGridColumn TItem="ReconVm" MinWidth="56px" Width="56px" Sortable="false" Filterable="false" TextAlign="TextAlign.Center" Title="@L["Col.RowNo"].Value">
+                <RadzenDataGridColumn TItem="ReconVm" MinWidth="56px" Width="56px" Sortable="false" Filterable="false" TextAlign="TextAlign.Center" Frozen="true" Title="@L["Col.RowNo"].Value">
                     <Template Context="rn"><span class="dim">@RowNo(_gRecon, rn)</span></Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="ReconVm" Property="Customer" Title="@L["Col.Customer"].Value" MinWidth="130px" />
-                <RadzenDataGridColumn TItem="ReconVm" Property="Item" Title="@L["Col.PartNo"].Value" MinWidth="150px" />
+                <RadzenDataGridColumn TItem="ReconVm" Property="Customer" Title="@L["Col.Customer"].Value" MinWidth="130px" Width="130px" Frozen="true" />
+                <RadzenDataGridColumn TItem="ReconVm" Property="Item" Title="@L["Col.PartNo"].Value" MinWidth="190px" Width="190px" Frozen="true" />
                 <RadzenDataGridColumn TItem="ReconVm" Property="Date" Title="@L["PP.Recon.Col.Date"].Value" MinWidth="120px">
                     <Template Context="it">@it.Date.ToString(DateFmt.Date)</Template>
                 </RadzenDataGridColumn>
@@ -264,6 +288,11 @@
     }
     </div>
     </div>
+    </AmesTab>
+
+    @* 12-02 — 고객 EOS 주 계획 이력(기준일·차수별) 비교 — 테스트용 *@
+    <AmesTab Title="@L["PP.Snap.Tab"].Value">
+        <DemandPlanHistoryTab CanEdit="_canEdit" Notify="NotifyFromTab" />
     </AmesTab>
 
     <AmesTab Title="@L["PP.Forecast.Tab.History"].Value">
@@ -286,15 +315,15 @@
     {
         <RadzenDataGrid @ref="_gHist" Data="_history" TItem="PpRepository.ImportHistoryRow" Style="height:100%"
                         AllowPaging="true" PageSize="25" PagerHorizontalAlign="HorizontalAlign.Center" PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="true" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]"
-                        AllowSorting="true" EmptyText="@L["Grid.Empty"].Value" AllowColumnResize="true" Density="Density.Compact" class="ames-row-hover">
+                        AllowSorting="true" EmptyText="@L["Grid.Empty"].Value" AllowColumnResize="true" Density="Density.Compact" class="ames-rz-grid ames-row-hover">
             <Columns>
-                <RadzenDataGridColumn TItem="PpRepository.ImportHistoryRow" MinWidth="56px" Width="56px" Sortable="false" Filterable="false" TextAlign="TextAlign.Center" Title="@L["Col.RowNo"].Value">
+                <RadzenDataGridColumn TItem="PpRepository.ImportHistoryRow" MinWidth="56px" Width="56px" Sortable="false" Filterable="false" TextAlign="TextAlign.Center" Frozen="true" Title="@L["Col.RowNo"].Value">
                     <Template Context="rn"><span class="dim">@RowNo(_gHist, rn)</span></Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="PpRepository.ImportHistoryRow" Property="Kind" Title="@L["PP.Hist.Col.Kind"].Value" MinWidth="170px">
+                <RadzenDataGridColumn TItem="PpRepository.ImportHistoryRow" Property="Kind" Title="@L["PP.Hist.Col.Kind"].Value" MinWidth="170px" Width="170px" Frozen="true">
                     <Template Context="b">@KindName(b.Kind)</Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="PpRepository.ImportHistoryRow" Property="CustomerId" Title="@L["Col.Customer"].Value" MinWidth="120px" />
+                <RadzenDataGridColumn TItem="PpRepository.ImportHistoryRow" Property="CustomerId" Title="@L["Col.Customer"].Value" MinWidth="120px" Width="120px" Frozen="true" />
                 <RadzenDataGridColumn TItem="PpRepository.ImportHistoryRow" Property="Batch" Title="@L["PP.Hist.Col.Batch"].Value" MinWidth="160px">
                     <Template Context="b"><span class="code">@b.Batch</span></Template>
                 </RadzenDataGridColumn>
@@ -356,8 +385,44 @@
     string    _hCustomer = "";
 
     // 피벗 표시 모델. CustomerId는 전체 고객 조회에서만 표시.
+    // Po = 그 칸 수량이 고객 PO(수주)에서 왔다(적용 수량 PO > 일별 발주 > 계획 — 계획을 지워도 수주 칸은 남는다, 12-02)
     record ItemVm(string? CustomerId, string ItemNo, string Name, decimal? BaseInv, bool ItemExists,
-                  Dictionary<DateTime, decimal> Qty);
+                  Dictionary<DateTime, decimal> Qty, HashSet<DateTime> Po, HashSet<DateTime> Done)
+    { public decimal Total => Qty.Values.Sum(); }   // 조회 기간 합계(12-02)
+    // C = 그 칸의 PO(수주)가 전부 생산 완료 — WO(취소 제외) 완료 수량 합 ≥ 수주 수량(12-02)
+    // PO·C 배지 툴팁(js/kpi-tip.js 의 data-tip) — 수주마다 고객 PO 번호·요청일·주문/출하/완료 수량·작업지시번호
+    List<PpRepository.PoCellDetail> _poWeek = new(), _poDay = new();
+
+    // 「PO 제외」(12-02) — 켜면 수주(PO)를 빼고 일별 발주 > 일별 계획만 본다. 예측 현황·일별 구매계획 두 탭이 같은 값을 쓴다
+    bool _excludePo;
+    void OnExcludePo() { Search(); SearchDaily(); }
+
+    string WeekTip(ItemVm it, DateTime week, bool done)
+    {
+        var w = DateOnly.FromDateTime(week);
+        return PoTip(_poWeek.Where(d => d.ItemNo == it.ItemNo && (it.CustomerId is null || d.CustomerId == it.CustomerId)
+                                        && d.Date >= w && d.Date < w.AddDays(7)), done);
+    }
+
+    string DayTip(DailyVm it, DateOnly date, bool done)
+        => PoTip(_poDay.Where(d => d.ItemNo == it.ItemNo && (it.CustomerId is null || d.CustomerId == it.CustomerId) && d.Date == date), done);
+
+    string PoTip(IEnumerable<PpRepository.PoCellDetail> rows, bool done)
+    {
+        var sb = new System.Text.StringBuilder(done ? $"{L["PP.WoDetail.Done"]} · {L["Col.CustomerPO"]}" : L["Col.CustomerPO"].Value);
+        foreach (var d in rows)
+        {
+            sb.Append("\n\n").Append(d.SoNumber ?? "—");
+            if (d.SoLineNo is int ln) sb.Append('-').Append(ln);
+            sb.Append(" · ").Append(L["Col.Requested"]).Append(' ').Append(d.Date.ToString(DateFmt.Date));
+            if (d.Done) sb.Append(" · ").Append(L["PP.WoDetail.Done"]);
+            sb.Append("\n").Append(L["Col.Order"]).Append(' ').Append(d.OrderQty.ToString("#,0"))
+              .Append(" · ").Append(L["Col.Ship"]).Append(' ').Append(d.ShippedQty.ToString("#,0"))
+              .Append(" · ").Append(L["Col.Done"]).Append(' ').Append(d.CompletedQty.ToString("#,0"));
+            if (!string.IsNullOrEmpty(d.WoNumbers)) sb.Append("\n").Append(L["Col.WoNo"]).Append(' ').Append(d.WoNumbers);
+        }
+        return sb.ToString();
+    }
     bool _showCustomerCol;   // 조회 시점 스냅샷 (드롭다운만 바꾸고 조회 안 한 상태와 분리)
     List<DateTime> _weeks = new();
     List<string>   _weekLabels = new();
@@ -366,8 +431,11 @@
     List<PpRepository.ImportHistoryRow> _history = new();
 
     // 일별 구매계획(MM30011) 탭 — 조회 필터·표시 모델
-    record DailyVm(string? CustomerId, string ItemNo, string Name, string? Unit, decimal? PackQty, decimal? PalletQty, bool ItemExists, Dictionary<DateOnly, decimal> Qty)
-    { public bool PackMismatch => PackQty is > 0 && PalletQty is > 0 && PackQty != PalletQty; }
+    record DailyVm(string? CustomerId, string ItemNo, string Name, string? Unit, decimal? PackQty, decimal? PalletQty, bool ItemExists, Dictionary<DateOnly, decimal> Qty, HashSet<DateOnly> Po, HashSet<DateOnly> Done)
+    {
+        public bool PackMismatch => PackQty is > 0 && PalletQty is > 0 && PackQty != PalletQty;
+        public decimal Total => Qty.Values.Sum();   // 조회 기간 합계(12-02)
+    }
     string _dCustomer = "", _dPartNo = "";
     DateTime _dFrom = DbClock.Today, _dTo = DbClock.Today.AddDays(30);
     List<DateOnly> _dDates = new();
@@ -407,16 +475,18 @@
     // ── 일별 구매계획(MM30011) 조회 ──────────────────────────────
     void SearchDaily()
     {
-        List<PpRepository.DemandPlanCellRow> cells;
-        try   { cells = Pp.ListEffectiveDaily(string.IsNullOrEmpty(_dCustomer) ? null : _dCustomer, DateOnly.FromDateTime(_dFrom), DateOnly.FromDateTime(_dTo))
-                .Select(e => new PpRepository.DemandPlanCellRow(e.CustomerId, e.ItemNo, e.ItemName, e.PartName, e.Unit, e.PackQty, e.PalletQty,
-                                                                e.PlanDate, e.Qty, 0m, e.ItemExists)).ToList(); }
+        List<PpRepository.EffectiveRow> cells;
+        try   { cells = Pp.ListEffectiveDaily(string.IsNullOrEmpty(_dCustomer) ? null : _dCustomer, DateOnly.FromDateTime(_dFrom), DateOnly.FromDateTime(_dTo), !_excludePo); }
         catch (Exception ex) { ShowMsg(string.Format(L["Err.LoadFailed"].Value, ex.Message), true); cells = new(); }
+        try   { _poDay = Pp.ListPoCellDetails(string.IsNullOrEmpty(_dCustomer) ? null : _dCustomer, DateOnly.FromDateTime(_dFrom), DateOnly.FromDateTime(_dTo)); }
+        catch { _poDay = new(); }   // 툴팁용 — 실패해도 표는 그린다
         _dShowCustomer = string.IsNullOrEmpty(_dCustomer);
         _dDates = cells.Select(c => c.PlanDate).Distinct().Order().ToList();
         _dItems = cells.GroupBy(c => (c.CustomerId, c.ItemNo))
             .Select(g => new DailyVm(g.Key.CustomerId, g.Key.ItemNo, g.First().ItemName ?? g.First().PartName ?? g.Key.ItemNo, g.First().Unit,
-                g.First().PackQty, g.First().PalletQty, g.First().ItemExists, g.ToDictionary(c => c.PlanDate, c => c.ScheduledQty)))
+                g.First().PackQty, g.First().PalletQty, g.First().ItemExists, g.ToDictionary(c => c.PlanDate, c => c.Qty),
+                g.Where(c => c.Source == "PO").Select(c => c.PlanDate).ToHashSet(),
+                g.Where(c => c.Source == "PO" && c.PoDone).Select(c => c.PlanDate).ToHashSet()))
             .OrderBy(i => i.CustomerId).ThenBy(i => i.ItemNo).ToList();
         ApplyDailyPartNo();
     }
@@ -594,9 +664,17 @@
     {
         _weekLabels = new();
         List<PpRepository.WeeklyCell> cells;
-        try   { cells = Pp.ListWeeklyFromDailyPlan(string.IsNullOrEmpty(_fCustomer) ? null : _fCustomer, DateOnly.FromDateTime(_fFrom), DateOnly.FromDateTime(_fTo)); }
+        try   { cells = Pp.ListWeeklyFromDailyPlan(string.IsNullOrEmpty(_fCustomer) ? null : _fCustomer, DateOnly.FromDateTime(_fFrom), DateOnly.FromDateTime(_fTo), !_excludePo); }
         catch (Exception ex) { cells = new(); ShowMsg(string.Format(L["Err.LoadFailed"].Value, ex.Message), true); }
 
+        // 툴팁용 PO 상세 — 주 합산이라 시작 주 월요일 ~ 끝 주 일요일까지
+        try
+        {
+            var f0 = DateOnly.FromDateTime(_fFrom); var t0 = DateOnly.FromDateTime(_fTo);
+            _poWeek = Pp.ListPoCellDetails(string.IsNullOrEmpty(_fCustomer) ? null : _fCustomer,
+                f0.AddDays(-(((int)f0.DayOfWeek + 6) % 7)), t0.AddDays(6 - (((int)t0.DayOfWeek + 6) % 7)));
+        }
+        catch { _poWeek = new(); }
         _showCustomerCol = string.IsNullOrEmpty(_fCustomer);
         _weeks = cells.Select(c => c.WeekStartDate).Distinct().Order().ToList();
         _weekLabels = _weeks
@@ -606,7 +684,9 @@
             .Select(g => new ItemVm(g.Key.CustomerId, g.Key.ItemNo,
                 g.First().ItemName ?? g.First().PartName ?? g.Key.ItemNo,
                 g.First().BaseInv, g.First().ItemExists,
-                g.ToDictionary(c => c.WeekStartDate, c => c.Qty)))
+                g.ToDictionary(c => c.WeekStartDate, c => c.Qty),
+                g.Where(c => c.HasPo).Select(c => c.WeekStartDate).ToHashSet(),
+                g.Where(c => c.PoDone).Select(c => c.WeekStartDate).ToHashSet()))
             .OrderBy(i => i.CustomerId).ThenBy(i => i.ItemNo)
             .ToList();
         ApplyPartNo();
@@ -626,6 +706,9 @@
     // 탭 줄 오른쪽 끝 알림(화면 구조를 밀지 않는다). 4초 뒤 사라진다.
     RenderFragment? MsgBadge => string.IsNullOrEmpty(_msg) ? null
         : @<span class="@(_isErr ? "ames-tab-msg bad" : "ames-tab-msg ok")" title="@_msg">@_msg</span>;
+
+    // 하위 탭(계획 이력)이 알림을 띄울 때 — 부모를 다시 그려야 탭 줄 알림이 보인다
+    void NotifyFromTab(string msg, bool isErr) { ShowMsg(msg, isErr); InvokeAsync(StateHasChanged); }
 
     void ShowMsg(string msg, bool isErr)
     {

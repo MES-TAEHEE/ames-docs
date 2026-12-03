@@ -13614,6 +13614,78 @@
   <data name="PP.Forecast.Effective.Note" xml:space="preserve">
     <value>적용 순서: 수주 &gt; 일별 발주 &gt; 일별 계획 (같은 품번·날짜는 한 번만 셉니다)</value>
   </data>
+  <data name="PP.Forecast.Fld.ExcludePo" xml:space="preserve">
+    <value>PO 제외</value>
+  </data>
+  <data name="PP.Forecast.Fld.ExcludePo.Tip" xml:space="preserve">
+    <value>고객 PO(수주) 수량을 빼고 일별 발주·일별 계획만 봅니다</value>
+  </data>
+  <data name="PP.Forecast.Col.Total" xml:space="preserve">
+    <value>합계</value>
+  </data>
+  <data name="PP.Snap.Tab" xml:space="preserve">
+    <value>계획 이력</value>
+  </data>
+  <data name="PP.Snap.Note" xml:space="preserve">
+    <value>행을 펼치면 기준일별 변화 · 1주차(*)는 기준일~일요일 남은 양</value>
+  </data>
+  <data name="PP.Snap.Fld.Source" xml:space="preserve">
+    <value>소스</value>
+  </data>
+  <data name="PP.Snap.Fld.PlanDate" xml:space="preserve">
+    <value>기준일</value>
+  </data>
+  <data name="PP.Snap.Fld.Compare" xml:space="preserve">
+    <value>비교</value>
+  </data>
+  <data name="PP.Snap.Fld.ChangedOnly" xml:space="preserve">
+    <value>바뀐 품번만</value>
+  </data>
+  <data name="PP.Snap.NoCompare" xml:space="preserve">
+    <value>비교 안 함</value>
+  </data>
+  <data name="PP.Snap.NoSnap" xml:space="preserve">
+    <value>이력 없음</value>
+  </data>
+  <data name="PP.Snap.Expand.Tip" xml:space="preserve">
+    <value>기준일별 이력 펼치기/접기</value>
+  </data>
+  <data name="PP.Snap.Col.Changed" xml:space="preserve">
+    <value>바뀐 주</value>
+  </data>
+  <data name="PP.Snap.Col.Seq" xml:space="preserve">
+    <value>차수</value>
+  </data>
+  <data name="PP.Snap.Col.Fetched" xml:space="preserve">
+    <value>수집 시각</value>
+  </data>
+  <data name="PP.Snap.Week0.Tip" xml:space="preserve">
+    <value>이번 주 — 기준일부터 일요일까지 남은 양(주중에 줄어든다)</value>
+  </data>
+  <data name="PP.Snap.Prev" xml:space="preserve">
+    <value>이전</value>
+  </data>
+  <data name="PP.Snap.Btn.Raw" xml:space="preserve">
+    <value>원문 JSON</value>
+  </data>
+  <data name="PP.Snap.Btn.Collect" xml:space="preserve">
+    <value>이력 수집</value>
+  </data>
+  <data name="PP.Snap.Btn.Collect.Tip" xml:space="preserve">
+    <value>고른 기간의 기준일마다 고객 계획을 받아 이력에만 저장합니다(현재 계획은 바뀌지 않음)</value>
+  </data>
+  <data name="PP.Snap.Empty" xml:space="preserve">
+    <value>저장된 계획 이력이 없습니다. API 가져오기를 하거나 「이력 수집」으로 지난 기준일 계획을 받으세요.</value>
+  </data>
+  <data name="PP.Snap.Ok.Collected" xml:space="preserve">
+    <value>이력 수집 완료 — 새 기준일 {0}건 · {1}행 (이미 있는 차수 {2}건 건너뜀)</value>
+  </data>
+  <data name="PP.Snap.Err.Range" xml:space="preserve">
+    <value>기간이 잘못됐습니다(시작 ≤ 끝, 최대 {0}일).</value>
+  </data>
+  <data name="PP.Snap.Err.NoRaw" xml:space="preserve">
+    <value>저장된 원문이 없습니다.</value>
+  </data>
   <data name="Upload.Diff.None" xml:space="preserve">
     <value>변경된 사항이 없습니다. 기존 데이터와 같아서 저장하지 않아도 됩니다.</value>
   </data>

@@ -13614,6 +13614,78 @@
   <data name="PP.Forecast.Effective.Note" xml:space="preserve">
     <value>Prioridad: OC &gt; pedido diario &gt; plan diario (cada artículo-día se cuenta una vez)</value>
   </data>
+  <data name="PP.Forecast.Fld.ExcludePo" xml:space="preserve">
+    <value>Excluir OC</value>
+  </data>
+  <data name="PP.Forecast.Fld.ExcludePo.Tip" xml:space="preserve">
+    <value>Oculta las cantidades de OC del cliente (pedidos) y muestra solo el pedido diario y el plan diario</value>
+  </data>
+  <data name="PP.Forecast.Col.Total" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="PP.Snap.Tab" xml:space="preserve">
+    <value>Historial del plan</value>
+  </data>
+  <data name="PP.Snap.Note" xml:space="preserve">
+    <value>Expanda una fila para ver cambios por fecha · La semana 1 (*) es el saldo hasta el domingo</value>
+  </data>
+  <data name="PP.Snap.Fld.Source" xml:space="preserve">
+    <value>Origen</value>
+  </data>
+  <data name="PP.Snap.Fld.PlanDate" xml:space="preserve">
+    <value>Fecha de referencia</value>
+  </data>
+  <data name="PP.Snap.Fld.Compare" xml:space="preserve">
+    <value>Comparar con</value>
+  </data>
+  <data name="PP.Snap.Fld.ChangedOnly" xml:space="preserve">
+    <value>Solo cambiados</value>
+  </data>
+  <data name="PP.Snap.NoCompare" xml:space="preserve">
+    <value>Sin comparación</value>
+  </data>
+  <data name="PP.Snap.NoSnap" xml:space="preserve">
+    <value>Sin historial</value>
+  </data>
+  <data name="PP.Snap.Expand.Tip" xml:space="preserve">
+    <value>Mostrar/ocultar historial por fecha</value>
+  </data>
+  <data name="PP.Snap.Col.Changed" xml:space="preserve">
+    <value>Sem. cambiadas</value>
+  </data>
+  <data name="PP.Snap.Col.Seq" xml:space="preserve">
+    <value>Rev.</value>
+  </data>
+  <data name="PP.Snap.Col.Fetched" xml:space="preserve">
+    <value>Obtenido</value>
+  </data>
+  <data name="PP.Snap.Week0.Tip" xml:space="preserve">
+    <value>Esta semana — saldo desde la fecha de referencia hasta el domingo (disminuye durante la semana)</value>
+  </data>
+  <data name="PP.Snap.Prev" xml:space="preserve">
+    <value>Anterior</value>
+  </data>
+  <data name="PP.Snap.Btn.Raw" xml:space="preserve">
+    <value>JSON original</value>
+  </data>
+  <data name="PP.Snap.Btn.Collect" xml:space="preserve">
+    <value>Recopilar historial</value>
+  </data>
+  <data name="PP.Snap.Btn.Collect.Tip" xml:space="preserve">
+    <value>Obtiene el plan del cliente para cada fecha del rango y lo guarda solo en el historial (el plan actual no cambia)</value>
+  </data>
+  <data name="PP.Snap.Empty" xml:space="preserve">
+    <value>Aún no hay historial del plan. Ejecute la importación por API o use “Recopilar historial” para obtener fechas anteriores.</value>
+  </data>
+  <data name="PP.Snap.Ok.Collected" xml:space="preserve">
+    <value>Historial recopilado — {0} fechas nuevas · {1} filas ({2} ya guardadas, omitidas)</value>
+  </data>
+  <data name="PP.Snap.Err.Range" xml:space="preserve">
+    <value>Rango no válido (inicio ≤ fin, máximo {0} días).</value>
+  </data>
+  <data name="PP.Snap.Err.NoRaw" xml:space="preserve">
+    <value>No hay respuesta original guardada.</value>
+  </data>
   <data name="Upload.Diff.None" xml:space="preserve">
     <value>Sin cambios. Los datos son idénticos a los guardados; no hay nada que guardar.</value>
   </data>

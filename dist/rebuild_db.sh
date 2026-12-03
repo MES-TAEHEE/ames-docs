@@ -123,6 +123,7 @@ FILES=(
   migrate_pp_lot_screen.sql           # PP-LOT LOT 조회 화면 등록 + Admin 읽기 권한(11-17, seed_admin_permissions 이후)
   migrate_fg_shipping_order_approve.sql # FG 출하 오더 승인(A) 기능 + Admin REA — 재고 부족 승인 생성(11-17, seed_admin_permissions 이후)
   migrate_demand_plan.sql             # 일별 구매계획(MM30011) 테이블·PP_ApsRun.IncludeDailyPlan·SW_DPSYNC* (migrate_aps 이후)
+  migrate_demand_plan_snapshot.sql    # 고객 주 계획 이력 PP_DemandPlanSnap·SnapRow(컬럼스토어, 12-02 — 순서 무관)
   migrate_po_sync.sql                 # SW_POSYNC* code groups
   migrate_po_sync_service_key.sql     # Web→API manual import key; created once per DB
   migrate_aps_plan_line_shift.sql     # APS 계획 행 교대별 수량 PP_ApsPlanLineShift (migrate_aps 이후)

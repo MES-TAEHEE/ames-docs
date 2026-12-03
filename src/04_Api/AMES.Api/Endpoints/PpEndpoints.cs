@@ -4,6 +4,7 @@ using AMES.Api.Workers.DemandPlanSync;
 using AMES.Api.Workers.PoSync;
 using AMES.Data.Connection;
 using AMES.Data.Repositories;
+using AMES.Data.Services.DemandPlan;
 using AMES.Data.Services.PoSync;
 
 namespace AMES.Api.Endpoints;
@@ -84,12 +85,23 @@ public static class PpEndpoints
                           "(EOS = 납기일, SRM = 발주일, 최대 366일 — EOS 는 7일씩 나눠 부른다). " +
                           "Bearer 세션 또는 X-AMES-Service-Key(공통코드 SW_POSYNC_AUTH / AMES_SERVICE_KEY) 필요.");
 
-        g.MapPost("/demand-plan-sync/run", (HttpContext ctx, string? source, DemandPlanSyncWorker worker) =>
-            ScheduledWorkerEndpoints.RunAsync(ctx, worker, source, CancellationToken.None, () =>
+        g.MapPost("/demand-plan-sync/run", (HttpContext ctx, string? source, DateOnly? historyFrom, DateOnly? historyTo, DemandPlanSyncWorker worker) =>
+        {
+            // 12-02 「이력 수집」 — historyFrom~historyTo 기준일마다 계획 이력만 받는다(EOS 소스, 최대 62일)
+            if (historyTo is not null && historyFrom is null)
+                return Task.FromResult<IResult>(Results.BadRequest(new { error = "historyTo 만 줄 수 없습니다." }));
+            if (historyFrom is { } hf && (historyTo ?? hf) is var ht
+                && (ht < hf || ht.DayNumber - hf.DayNumber + 1 > DemandPlanConfig.MaxHistoryDays))
+                return Task.FromResult<IResult>(Results.BadRequest(new { error = $"기간이 잘못됐습니다(시작 ≤ 끝, 최대 {DemandPlanConfig.MaxHistoryDays}일)." }));
+            Func<DemandPlanSource, DemandPlanSource>? adjust = historyFrom is null ? null
+                : s => s with { HistoryFrom = historyFrom, HistoryTo = historyTo ?? historyFrom };
+            return ScheduledWorkerEndpoints.RunAsync(ctx, worker, source, CancellationToken.None, () =>
             {
                 using var conn = factory.OpenConnection();
                 return PoSyncConfig.LoadServiceKey(conn);   // 서비스 키는 PO Sync 것을 같이 쓴다(스펙 §6)
-            }))
-         .WithDescription("고객사 SRM 일별 구매계획(MM30011) 수집을 즉시 실행. source 생략 시 활성 소스 전부. Bearer 세션 또는 X-AMES-Service-Key 필요.");
+            }, adjust);
+        })
+         .WithDescription("고객사 SRM 일별 구매계획(MM30011) 수집을 즉시 실행. source 생략 시 활성 소스 전부. Bearer 세션 또는 X-AMES-Service-Key 필요. " +
+                          "historyFrom·historyTo(yyyy-MM-dd)를 주면 그 기준일마다 계획 이력(PP_DemandPlanSnap)만 받는다(EOS, 최대 62일).");
     }
 }

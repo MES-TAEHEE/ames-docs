@@ -40,9 +40,10 @@
 
     function resolve(t) {
         if (!t || !t.closest) return null;
-        var h = t.closest('.ames-kpi-l, .ames-kpi-help');
+        // .fc-po[data-tip] — PP-001 예측 현황·일별 구매계획의 PO·C 배지(12-02), 수주 상세를 같은 상자로 보인다
+        var h = t.closest('.ames-kpi-l, .ames-kpi-help, .fc-po[data-tip]');
         if (!h) return null;
-        var helpEl = h.classList.contains('ames-kpi-help') ? h : h.querySelector('.ames-kpi-help');
+        var helpEl = h.hasAttribute('data-tip') ? h : h.querySelector('.ames-kpi-help');
         return helpEl ? { host: h, help: helpEl } : null;
     }
 

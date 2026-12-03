@@ -14,4 +14,9 @@ public sealed class DemandPlanSyncClient(IHttpClientFactory http, IConfiguration
 
     public Task<WorkerRunOutcome<DemandPlanRunResult>> RunAsync(string sourceKey, CancellationToken ct = default)
         => WorkerRunClient.RunAsync<DemandPlanRunResult>(http, cfg, factory, "/api/pp/demand-plan-sync/run", sourceKey, Timeout, ct);
+
+    /// <summary>PP-001 「계획 이력」 탭 「이력 수집」(12-02) — from~to 기준일마다 계획 이력만 받는다(EOS 소스, PP_DemandPlan 은 그대로).</summary>
+    public Task<WorkerRunOutcome<DemandPlanRunResult>> CollectHistoryAsync(string sourceKey, DateOnly from, DateOnly to, CancellationToken ct = default)
+        => WorkerRunClient.RunAsync<DemandPlanRunResult>(http, cfg, factory, "/api/pp/demand-plan-sync/run", sourceKey, TimeSpan.FromMinutes(5), ct,
+            $"historyFrom={from:yyyy-MM-dd}&historyTo={to:yyyy-MM-dd}");
 }

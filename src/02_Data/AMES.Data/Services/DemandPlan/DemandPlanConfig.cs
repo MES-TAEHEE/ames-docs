@@ -20,7 +20,9 @@ public sealed record DemandPlanSource(
     int? TimeoutSec = null,
     string Type = AMES.Data.Services.PoSync.PoSyncConfig.TypeSrm,   // SRM = MM30011(GET) · EOS = EOS 계획 조회(POST, 12-01 Georgia)
     string? Sql = null,                                              // EOS 전용 — 조회 이름(기본 SIS.EOS_GET_PLAN)
-    string? DateParam = null)                                        // EOS 전용 — 기준일 파라미터 이름(기본 IN_PLAN_DATE, Savannah 는 IN_STD_DATE — 12-02)
+    string? DateParam = null,                                        // EOS 전용 — 기준일 파라미터 이름(기본 IN_PLAN_DATE, Savannah 는 IN_STD_DATE — 12-02)
+    DateOnly? HistoryFrom = null,                                    // 수동 「이력 수집」(12-02) — 이 기간의 기준일마다 계획 이력만 받는다(PP_DemandPlan 은 그대로)
+    DateOnly? HistoryTo = null)
 {
     public bool IsEos => string.Equals(Type, AMES.Data.Services.PoSync.PoSyncConfig.TypeEos, StringComparison.OrdinalIgnoreCase);
 
@@ -40,6 +42,8 @@ public static class DemandPlanConfig
     /// <summary>모니터 행 접두어. Worker 의 Code 와 소스 행 InterfaceCode 가 모두 이 값을 쓴다.</summary>
     public const string MonitorCode = "DPSYNC";
     public const int DefaultIntervalMin = 60;
+    /// <summary>수동 「이력 수집」 한 번에 받을 기준일 수 상한(12-02) — 하루 한 번씩 고객 API 를 부른다.</summary>
+    public const int MaxHistoryDays = 62;
 
     public const string GroupGlobal = "SW_" + MonitorCode;
     public const string GroupSource = GroupGlobal + "_SOURCE";

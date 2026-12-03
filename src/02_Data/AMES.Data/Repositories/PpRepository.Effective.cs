@@ -15,22 +15,31 @@ public sealed partial class PpRepository
     public const string EffectiveSourcePlan    = "PLAN";
 
     public sealed record EffectiveRow(string CustomerId, string ItemNo, string? ItemName, string? PartName, string? Unit,
-        decimal? PackQty, decimal? PalletQty, DateOnly PlanDate, decimal Qty, string Source, bool ItemExists);
+        decimal? PackQty, decimal? PalletQty, DateOnly PlanDate, decimal Qty, string Source, bool ItemExists,
+        bool PoDone = false);   // 12-02 — Source=PO 이고 그 날 수주가 전부 생산 완료(취소 제외 WO 완료 수량 합 ≥ 수주 수량)
 
     public sealed record ImportHistoryRow(string Kind, string Batch, string? CustomerId, string? FileName,
         DateTime? DateFrom, DateTime? DateTo, int RowCount, int ItemCount, DateTime ImportedAt, string? ImportedBy, string? Note);
 
-    /// <summary>고객(null = 전체) × 기간의 적용 수량. 칸마다 출처(PO·DAILYPO·PLAN)를 함께 준다.</summary>
-    public List<EffectiveRow> ListEffectiveDaily(string? customerId, DateOnly from, DateOnly to)
+    /// <summary>
+    /// 고객(null = 전체) × 기간의 적용 수량. 칸마다 출처(PO·DAILYPO·PLAN)를 함께 준다.
+    /// <paramref name="includePo"/> = false 면 수주(PO)를 빼고 일별 발주 &gt; 일별 계획만 본다(PP-001 「PO 제외」, 12-02).
+    /// </summary>
+    public List<EffectiveRow> ListEffectiveDaily(string? customerId, DateOnly from, DateOnly to, bool includePo = true)
     {
         const string sql = """
             WITH po AS (
-                SELECT CustomerID, ItemNo, RequestedDeliveryDate AS D, SUM(OrderQty) AS Q
-                FROM dbo.PP_CustomerOrder
-                WHERE Status IN ('Confirmed', 'Open')
-                  AND RequestedDeliveryDate BETWEEN @From AND @To
-                  AND (@Cust IS NULL OR CustomerID = @Cust)
-                GROUP BY CustomerID, ItemNo, RequestedDeliveryDate),
+                -- 생산 완료 = 그 수주에 걸린 WO(취소 제외) 완료 수량 합이 수주 수량 이상. 그 날 수주가 전부 완료일 때만 Done = 1
+                -- (집계 안에 하위 쿼리를 둘 수 없어 수주별 완료 수량을 OUTER APPLY 로 먼저 구한다)
+                SELECT s.CustomerID, s.ItemNo, s.RequestedDeliveryDate AS D, SUM(s.OrderQty) AS Q,
+                       MIN(CASE WHEN ISNULL(wc.Qty, 0) >= s.OrderQty THEN 1 ELSE 0 END) AS Done
+                FROM dbo.PP_CustomerOrder s
+                OUTER APPLY (SELECT SUM(w.CompletedQty) AS Qty FROM dbo.PP_WorkOrder w
+                             WHERE w.SoID = s.SoID AND w.Status <> 'Cancelled') wc
+                WHERE @IncPo = 1 AND s.Status IN ('Confirmed', 'Open')
+                  AND s.RequestedDeliveryDate BETWEEN @From AND @To
+                  AND (@Cust IS NULL OR s.CustomerID = @Cust)
+                GROUP BY s.CustomerID, s.ItemNo, s.RequestedDeliveryDate),
             dpo AS (
                 SELECT CustomerID, ItemNo, PlanDate AS D, SUM(OrderQty) AS Q,
                        MAX(PartName) AS PartName, MAX(Unit) AS Unit, MAX(PackQty) AS PackQty
@@ -53,7 +62,8 @@ public sealed partial class PpRepository
                    COALESCE(dpo.PackQty, pl.PackQty) AS PackQty,
                    CASE WHEN po.Q IS NOT NULL THEN po.Q WHEN dpo.Q IS NOT NULL THEN dpo.Q ELSE pl.Q END AS Qty,
                    CASE WHEN po.Q IS NOT NULL THEN 'PO' WHEN dpo.Q IS NOT NULL THEN 'DAILYPO' ELSE 'PLAN' END AS Src,
-                   CASE WHEN i.ItemNo IS NULL THEN 0 ELSE 1 END AS ItemExists
+                   CASE WHEN i.ItemNo IS NULL THEN 0 ELSE 1 END AS ItemExists,
+                   ISNULL(po.Done, 0) AS PoDone
             FROM k
             LEFT JOIN po  ON po.CustomerID  = k.CustomerID AND po.ItemNo  = k.ItemNo AND po.D  = k.D
             LEFT JOIN dpo ON dpo.CustomerID = k.CustomerID AND dpo.ItemNo = k.ItemNo AND dpo.D = k.D
@@ -66,13 +76,54 @@ public sealed partial class PpRepository
         cmd.Parameters.Add("@Cust", SqlDbType.VarChar, 20).Value = string.IsNullOrEmpty(customerId) ? DBNull.Value : customerId;
         cmd.Parameters.Add("@From", SqlDbType.Date).Value = from.ToDateTime(TimeOnly.MinValue);
         cmd.Parameters.Add("@To",   SqlDbType.Date).Value = to.ToDateTime(TimeOnly.MinValue);
+        cmd.Parameters.Add("@IncPo", SqlDbType.Bit).Value = includePo;
         using var rdr = cmd.ExecuteReader();
         var list = new List<EffectiveRow>();
         while (rdr.Read())
             list.Add(new EffectiveRow((string)rdr["CustomerID"], (string)rdr["ItemNo"], rdr["ItemName"] as string,
                 rdr["PartName"] as string, rdr["Unit"] as string,
                 rdr["PackQty"] is decimal p ? p : null, rdr["PalletQty"] is decimal pq ? pq : null,
-                DateOnly.FromDateTime((DateTime)rdr["D"]), (decimal)rdr["Qty"], (string)rdr["Src"], (int)rdr["ItemExists"] == 1));
+                DateOnly.FromDateTime((DateTime)rdr["D"]), (decimal)rdr["Qty"], (string)rdr["Src"], (int)rdr["ItemExists"] == 1,
+                Convert.ToInt32(rdr["PoDone"]) == 1));
+        return list;
+    }
+
+    /// <summary>예측 현황·일별 구매계획의 PO 칸 툴팁 한 줄 — 수주 1건(납기일 = 칸 날짜)과 그 수주의 WO(취소 제외) 진행.</summary>
+    public sealed record PoCellDetail(string CustomerId, string ItemNo, DateOnly Date, string? SoNumber, int? SoLineNo,
+        decimal OrderQty, decimal ShippedQty, decimal CompletedQty, string? WoNumbers)
+    {
+        /// <summary>생산 완료 — WO 완료 수량 합 ≥ 수주 수량(<see cref="ListEffectiveDaily"/> 의 PoDone 과 같은 기준).</summary>
+        public bool Done => CompletedQty >= OrderQty;
+    }
+
+    /// <summary>고객(null = 전체) × 기간의 PO 칸 상세(12-02) — 적용 수량의 PO 와 같은 수주(Confirmed·Open, 납기일 기준).</summary>
+    public List<PoCellDetail> ListPoCellDetails(string? customerId, DateOnly from, DateOnly to)
+    {
+        const string sql = """
+            SELECT s.CustomerID, s.ItemNo, s.RequestedDeliveryDate AS D, s.SoNumber, s.SoLineNo,
+                   ISNULL(s.OrderQty, 0) AS OrderQty, ISNULL(s.ShippedQty, 0) AS ShippedQty,
+                   ISNULL(wc.Qty, 0) AS CompletedQty, wc.Wos
+            FROM dbo.PP_CustomerOrder s
+            OUTER APPLY (SELECT SUM(w.CompletedQty) AS Qty,
+                                STRING_AGG(w.WoNumber, ', ') WITHIN GROUP (ORDER BY w.WoNumber) AS Wos
+                         FROM dbo.PP_WorkOrder w
+                         WHERE w.SoID = s.SoID AND w.Status <> 'Cancelled') wc
+            WHERE s.Status IN ('Confirmed', 'Open')
+              AND s.RequestedDeliveryDate BETWEEN @From AND @To
+              AND (@Cust IS NULL OR s.CustomerID = @Cust)
+            ORDER BY s.CustomerID, s.ItemNo, s.RequestedDeliveryDate, s.SoNumber, s.SoLineNo;
+            """;
+        using var conn = _f.OpenConnection();
+        using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@Cust", SqlDbType.VarChar, 20).Value = string.IsNullOrEmpty(customerId) ? DBNull.Value : customerId;
+        cmd.Parameters.Add("@From", SqlDbType.Date).Value = from.ToDateTime(TimeOnly.MinValue);
+        cmd.Parameters.Add("@To",   SqlDbType.Date).Value = to.ToDateTime(TimeOnly.MinValue);
+        using var rdr = cmd.ExecuteReader();
+        var list = new List<PoCellDetail>();
+        while (rdr.Read())
+            list.Add(new PoCellDetail((string)rdr["CustomerID"], (string)rdr["ItemNo"], DateOnly.FromDateTime((DateTime)rdr["D"]),
+                rdr["SoNumber"] as string, rdr["SoLineNo"] as int?,
+                (decimal)rdr["OrderQty"], (decimal)rdr["ShippedQty"], (decimal)rdr["CompletedQty"], rdr["Wos"] as string));
         return list;
     }
 
