@@ -18,6 +18,8 @@ public partial class FactoryLayoutMap
     private List<MasterDataRepository.LocationRow> _registered = [];
     private List<MapTarget> _targets = [];
     private bool _loading = true, _mapReady, _canEdit, _editing, _editorOpen, _saving, _confirmDelete, _redrawing, _disposed;
+    private bool _mapLoadFailed;
+    private bool MapLoading => _loading || (!_mapReady && !_mapLoadFailed);
     private string? _error, _editorError, _detailError, _lastJsState;
     private string _name = "", _targetKey = "", _code = "", _stockSearch = "";
     private bool _exampleMode;
@@ -48,6 +50,12 @@ public partial class FactoryLayoutMap
         _error = null;
         try
         {
+            if (_mapLoadFailed)
+            {
+                _mapLoadFailed = false;
+                if (_module is null || !await _module.InvokeAsync<bool>("retryImage", _root))
+                    await InitializeMap();
+            }
             await Permissions.EnsureAsync(Authentication);
             _canEdit = Permissions.CanEdit("md/fd/location");
             if (!_canEdit) _editing = false;
@@ -59,6 +67,8 @@ public partial class FactoryLayoutMap
                 await RefreshDetail(false);
             }
         }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { _mapLoadFailed = true; }
         catch (Exception ex) { _error = ex.Message; }
         finally { _loading = false; }
     }
@@ -97,12 +107,7 @@ public partial class FactoryLayoutMap
         if (_disposed) return;
         try
         {
-            if (firstRender)
-            {
-                _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/fg-factory-map.js");
-                _reference = DotNetObjectReference.Create(this);
-                await _module.InvokeVoidAsync("initialize", _root, _viewport, _canvas, _reference);
-            }
+            if (firstRender) await InitializeMap();
             var state = $"{_editing && !_loading && !_editorOpen && _selected is null}/{_editorOpen || _selected is not null}";
             if (_module is not null && state != _lastJsState)
             {
@@ -111,14 +116,27 @@ public partial class FactoryLayoutMap
             }
         }
         catch (JSDisconnectedException) { }
-        catch (JSException) { _error = L["FG.FactoryMap.MapError"]; await InvokeAsync(StateHasChanged); }
+        catch (JSException)
+        {
+            _mapLoadFailed = true;
+            _mapReady = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task InitializeMap()
+    {
+        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/fg-factory-map.js");
+        _reference ??= DotNetObjectReference.Create(this);
+        await _module.InvokeVoidAsync("initialize", _root, _viewport, _canvas, _reference);
+        _lastJsState = null;
     }
 
     [JSInvokable]
     public Task MapReady(bool ready) => InvokeAsync(() =>
     {
         _mapReady = ready;
-        if (!ready) _error = L["FG.FactoryMap.MapError"];
+        _mapLoadFailed = !ready;
         StateHasChanged();
     });
 

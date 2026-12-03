@@ -15181,4 +15181,51 @@ Tardío = no enviado y con fecha vencida
   <data name="SCM.DeliveryProgress.SelectRow" xml:space="preserve"><value>Seleccione una fila de entrega para ver los artículos recibidos.</value></data>
   <data name="SCM.DeliveryProgress.ResizePanels" xml:space="preserve"><value>Ajustar el ancho de la lista y el detalle de recepción</value></data>
   <data name="Portal.Create.Err.KgQuantity" xml:space="preserve"><value>Ingrese una cantidad en kg con hasta {0} decimales.</value></data>
+  <data name="LotTracking.WhTitle" xml:space="preserve"><value>Rastreo de lotes de almacén</value></data>
+  <data name="LotTracking.FgTitle" xml:space="preserve"><value>Rastreo de lotes de productos terminados</value></data>
+  <data name="LotTracking.PartNo" xml:space="preserve"><value>Núm. de parte</value></data>
+  <data name="LotTracking.Info" xml:space="preserve"><value>Información del lote</value></data>
+  <data name="LotTracking.History" xml:space="preserve"><value>Historial del lote</value></data>
+  <data name="LotTracking.Origin" xml:space="preserve"><value>Local / CKD</value></data>
+  <data name="LotTracking.SelectHint" xml:space="preserve"><value>Seleccione un lote para ver su historial.</value></data>
+  <data name="LotTracking.LoadError" xml:space="preserve"><value>No se pudo cargar el rastreo de lotes. Actualice e inténtelo de nuevo.</value></data>
+  <data name="LotTracking.Location" xml:space="preserve"><value>Ubicación</value></data>
+  <data name="LotTracking.StockQty" xml:space="preserve"><value>Cant. en inventario</value></data>
+  <data name="LotTracking.Document" xml:space="preserve"><value>Referencia</value></data>
+  <data name="LotTracking.ProductionDate" xml:space="preserve"><value>Fecha de producción</value></data>
+  <data name="LotTracking.LastActivity" xml:space="preserve"><value>Último movimiento</value></data>
+  <data name="LotTracking.ReceiptDate" xml:space="preserve"><value>Fecha de recepción</value></data>
+  <data name="LotTracking.Event" xml:space="preserve"><value>Evento</value></data>
+  <data name="LotTracking.Balance" xml:space="preserve"><value>Saldo</value></data>
+  <data name="LotTracking.Time" xml:space="preserve"><value>Hora</value></data>
+  <data name="LotTracking.Worker" xml:space="preserve"><value>Operador</value></data>
+  <data name="LotTracking.Note" xml:space="preserve"><value>Nota</value></data>
+  <data name="LotTracking.Event.CANCEL_RECEIPT" xml:space="preserve"><value>Recepción cancelada</value></data>
+  <data name="LotTracking.Event.DEFECTIVE" xml:space="preserve"><value>Marcado como defectuoso</value></data>
+  <data name="LotTracking.Event.CUSTOMER_RETURN" xml:space="preserve"><value>Devolución del cliente</value></data>
+  <data name="LotTracking.Event.PRODUCED" xml:space="preserve"><value>Producido</value></data>
+  <data name="LotTracking.Event.SHIPPED" xml:space="preserve"><value>Enviado</value></data>
+  <data name="LotTracking.Event.MOVE_LOCATION" xml:space="preserve"><value>Cambio de ubicación</value></data>
+  <data name="LotTracking.Event.CONSUMED" xml:space="preserve"><value>Consumido</value></data>
+  <data name="LotTracking.Event.RELEASE_PICK" xml:space="preserve"><value>Surtido</value></data>
+  <data name="LotTracking.Event.LINE_RECEIVE" xml:space="preserve"><value>Recibido en línea</value></data>
+  <data name="LotTracking.Event.RECEIVE" xml:space="preserve"><value>Recibido</value></data>
+  <data name="LotTracking.Event.OUTBOUND" xml:space="preserve"><value>Salida</value></data>
+  <data name="LotTracking.Event.ADJUST_SAVE" xml:space="preserve"><value>Cantidad ajustada</value></data>
+  <data name="LotTracking.Event.INSPECTING" xml:space="preserve"><value>Pendiente de inspección</value></data>
+  <data name="LotTracking.Event.LOADED" xml:space="preserve"><value>Cargado en remolque</value></data>
+  <data name="LotTracking.Event.STAGED" xml:space="preserve"><value>Listo para envío</value></data>
+  <data name="LotTracking.Event.STORED" xml:space="preserve"><value>Almacenado</value></data>
+  <data name="LotTracking.Event.FLOOR" xml:space="preserve"><value>Sin ubicación</value></data>
+  <data name="LotTracking.Event.CONFIRMED" xml:space="preserve"><value>Confirmado</value></data>
+  <data name="LotTracking.Event.CREATED" xml:space="preserve"><value>Creado</value></data>
+  <data name="WH.StockView.Title" xml:space="preserve"><value>Vista de existencias</value></data>
+  <data name="WH.StockView.PartNo" xml:space="preserve"><value>Núm. de parte</value></data>
+  <data name="WH.StockView.LocationNo" xml:space="preserve"><value>Núm. de ubicación</value></data>
+  <data name="WH.StockView.Qty" xml:space="preserve"><value>Cant.</value></data>
+  <data name="WH.StockView.NoteNo" xml:space="preserve"><value>Núm. de nota</value></data>
+  <data name="WH.StockView.InvoiceNo" xml:space="preserve"><value>Núm. de factura</value></data>
+  <data name="WH.StockView.Expand" xml:space="preserve"><value>Expandir lotes de {0}</value></data>
+  <data name="WH.StockView.Collapse" xml:space="preserve"><value>Contraer lotes de {0}</value></data>
+  <data name="WH.StockView.LotView" xml:space="preserve"><value>Vista por lote</value></data>
 </root>

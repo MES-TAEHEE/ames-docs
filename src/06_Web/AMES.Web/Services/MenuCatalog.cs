@@ -57,15 +57,18 @@ public sealed class MenuCatalog
         new("portal", "portal/packing-quantities", "PORTAL-003", "적입량 관리", "Packing Quantities"),
         // -- WH --
         new("wh", "wh/inventory",       "WH-01", "자재 재고조회",   "Material Inventory Search"),
+        new("wh", "wh/lot-tracking",    "WH-02", "창고 LOT 추적", "Warehouse LOT Tracking"),
+        new("wh", "wh/picking-orders",   "WH-03", "피킹 오더", "Picking Orders"),
+        new("wh", "wh/log-history",      "WH-04", "이력", "History"),
         new("wh", "wh/location-map",    "WH-003", "로케이션 맵", "Location Map"),
-        new("wh", "wh/picking-orders",  "WH-02", "피킹 오더",   "Picking Orders"),
-        new("wh", "wh/log-history",     "WH-03", "이력",       "History"),
 
         // -- FG --
         new("fg", "fg/inventory",       "FG-01", "완반제품 재고조회", "FG Inventory Search"),
-        new("fg", "fg/shipping-orders",  "FG-02", "출하 오더 / 계획", "Shipment Orders / Plan"),
-        new("fg", "fg/shipments",        "FG-03", "출하 목록",   "Shipments"),
-        new("fg", "fg/customer-returns", "FG-04", "고객사 리턴", "Customer Returns"),
+        new("fg", "fg/lot-tracking",    "FG-02", "완반제품 LOT 추적", "FG Lot Tracking"),
+        new("fg", "fg/shipping-orders",  "FG-03", "출하 오더 / 계획", "Shipment Orders / Plan"),
+        new("fg", "fg/shipments",        "FG-04", "출하 목록", "Shipments"),
+        new("fg", "fg/customer-returns", "FG-05", "고객사 리턴", "Customer Returns"),
+        new("fg", "fg/history",          "FG-06", "이력", "History"),
 
         // ── PP ──
         new("pp", "pp/forecast",         "PP-001", "수요 예측",        "Forecast"),
@@ -166,7 +169,6 @@ public sealed class MenuCatalog
         "wh/picking-requests",
         "fg/location-map",
         "fg/shipment-plan",
-        "fg/history",
         "rpt/report-center",
         "rpt/report-builder",
     };
@@ -178,12 +180,15 @@ public sealed class MenuCatalog
         "scm/purchase-items" => "SCM-003",
         "scm/portal-users" => "SCM-004",
         "wh/inventory" => "WH-01",
-        "wh/picking-orders" => "WH-02",
-        "wh/log-history" => "WH-03",
+        "wh/picking-orders" => "WH-03",
+        "wh/log-history" => "WH-04",
+        "wh/lot-tracking" => "WH-02",
         "fg/inventory" => "FG-01",
-        "fg/shipping-orders" or "fg/shipment-plan" => "FG-02",
-        "fg/shipments" => "FG-03",
-        "fg/customer-returns" => "FG-04",
+        "fg/shipping-orders" or "fg/shipment-plan" => "FG-03",
+        "fg/shipments" => "FG-04",
+        "fg/customer-returns" => "FG-05",
+        "fg/history" => "FG-06",
+        "fg/lot-tracking" => "FG-02",
         "portal/orders" or "portal/due-orders" => "PORTAL-001",
         "portal/deliveries" => "PORTAL-002",
         "portal/packing-quantities" => "PORTAL-003",
@@ -213,7 +218,6 @@ public sealed class MenuCatalog
         return path.Equals("wh/inventory-setting", StringComparison.OrdinalIgnoreCase)
             || path.Equals("scm/order-progress", StringComparison.OrdinalIgnoreCase)
             || path.Equals("wh/picking-requests", StringComparison.OrdinalIgnoreCase)
-            || path.Equals("fg/history", StringComparison.OrdinalIgnoreCase)
             || path.Equals("fg/location-map", StringComparison.OrdinalIgnoreCase)
             || path.Equals("fg/locations", StringComparison.OrdinalIgnoreCase)
             || path.Equals("rpt/report-builder", StringComparison.OrdinalIgnoreCase)
@@ -357,6 +361,8 @@ public sealed class MenuCatalog
         ["wh/picking-orders"] = "Órdenes de Picking",
         ["wh/picking-requests"] = "Solicitud de picking",
         ["wh/log-history"] = "Historial",
+        ["wh/lot-tracking"] = "Rastreo de lotes de almacén",
+        ["fg/lot-tracking"] = "Rastreo de lotes de productos terminados",
         ["fg/customer-returns"] = "Devoluciones de Clientes",
         ["fg/shipment-plan"] = "Plan de Envíos",
         ["fg/shipments"] = "Embarques",

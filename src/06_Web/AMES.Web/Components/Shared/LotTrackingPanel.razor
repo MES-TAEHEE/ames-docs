@@ -1,0 +1,280 @@
+@using TrackedLot = AMES.Data.Repositories.WarehouseRepository.TrackedLot
+@using TrackingEvent = AMES.Data.Repositories.WarehouseRepository.LotTrackingEvent
+@inject WarehouseRepository Warehouse
+@inject AuthenticationStateProvider Authentication
+@inject PermissionService Permissions
+@inject IStringLocalizer<SharedResources> L
+@inject ILogger<LotTrackingPanel> Logger
+@inject UomFormat Units
+@inject ActorNames Actors
+
+<PageTitle>@Code @L[TitleKey] · AMES</PageTitle>
+<AmesPageHeader Code="@Code" TitleKey="@TitleKey" />
+
+@if (_allowed)
+{
+    var filterVersion = _filterVersion;
+    <div class="ames-page-fill lot-tracking-page">
+        @if (_error is not null)
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@_error</RadzenAlert>
+        }
+        <div class="lot-tracking-panels">
+            <div class="ames-card lot-tracking">
+                <div class="ames-card-h master-list-toolbar">
+                    <span>▼ @L["LotTracking.Info"] · @_total @L["Lbl.Items"]</span>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+                        <RadzenLabel Text='@L["Col.LotNo"]' Component="TrackLot" />
+                        <RadzenTextBox Name="TrackLot" @bind-Value="_lot" @bind-Value:after="FilterAfterTyping" Immediate="true" @onkeydown="SearchOnEnter" MaxLength="50"
+                            InputSize="InputSize.Small" class="ames-rz-input" Style="width:240px" />
+                        <RadzenLabel Text='@L["LotTracking.PartNo"]' Component="TrackPart" />
+                        <RadzenTextBox Name="TrackPart" @bind-Value="_part" @bind-Value:after="FilterAfterTyping" Immediate="true" @onkeydown="SearchOnEnter" MaxLength="20"
+                            InputSize="InputSize.Small" class="ames-rz-input" Style="width:175px" />
+                        @if (!FinishedGoods)
+                        {
+                            <RadzenLabel Text='@L["LotTracking.Origin"]' Component="TrackOrigin" />
+                            <RadzenDropDown TValue="string" Name="TrackOrigin" @bind-Value="_origin" @bind-Value:after="RefreshList"
+                                Data="OriginOptions" TextProperty="Text" ValueProperty="Value" InputSize="InputSize.Small"
+                                class="ames-rz-input" Style="width:115px" />
+                        }
+                        <RadzenButton Text='@L["Btn.Refresh"]' Icon="refresh" Click="RefreshList" Disabled="_refreshingLots"
+                            ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
+                    </RadzenStack>
+                </div>
+                <RadzenDataGrid @key="filterVersion" TItem="TrackedLot" Data="_lots" Count="_total"
+                                LoadData="@(args => LoadLots(args, filterVersion))" KeyProperty="Key"
+                                RowClick="OnLotClick" RowRender="HighlightLot" AllowColumnResize="true"
+                                AllowSorting="true" AllowPaging="false" AllowVirtualization="true" IsLoading="_refreshingLots"
+                                EmptyText="@L["Grid.Empty"]" Class="ames-rz-grid ames-grid-fill lot-tracking-lots">
+                    <Columns>
+                        <RadzenDataGridColumn TItem="TrackedLot" Property="LotNo" Title='@L["Col.LotNo"]' Width="205px">
+                            <Template Context="row"><span class="code">@row.LotNo</span></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TrackedLot" Property="PartNo" Title='@L["LotTracking.PartNo"]' Width="155px" />
+                        <RadzenDataGridColumn TItem="TrackedLot" Property="PartName" Title='@L["Col.PartName"]' Width="232px">
+                            <Template Context="row"><span class="lot-cell-wrap" title="@row.PartName">@row.PartName</span></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TrackedLot" Property="LocationNo" Title='@L["LotTracking.Location"]' Width="120px">
+                            <Template Context="row"><span class="@(row.State=="FLOOR" ? "lot-floor" : null)">@(row.State=="FLOOR" ? "0000" : OrDash(row.LocationNo))</span></Template>
+                        </RadzenDataGridColumn>
+                        @if (!FinishedGoods)
+                        {
+                            <RadzenDataGridColumn TItem="TrackedLot" Property="Origin" Title='@L["LotTracking.Origin"]' Width="100px">
+                                <Template Context="row">@OriginLabel(row.Origin)</Template>
+                            </RadzenDataGridColumn>
+                        }
+                        <RadzenDataGridColumn TItem="TrackedLot" Property="StockQty" Title='@L["LotTracking.StockQty"]' Width="120px" TextAlign="TextAlign.Right">
+                            <Template Context="row">@Quantity(row.StockQty,row.PartNo,row.Unit)</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TrackedLot" Property="ReferenceNo" Title='@L["LotTracking.Document"]' Width="175px">
+                            <Template Context="row">@OrDash(row.ReferenceNo)</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TrackedLot" Property="State" Title='@L["Col.Status"]' Width="165px">
+                            <Template Context="row"><span class="pill @EventTone(row.State)">@EventLabel(row.State)</span></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TrackedLot" Property="ProducedAt" Title='@L["LotTracking.ProductionDate"]' Width="130px">
+                            <Template Context="row">@DateText(row.ProducedAt)</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TrackedLot" Property="LastActivity" Title='@L["LotTracking.LastActivity"]' Width="180px">
+                            <Template Context="row">@(row.LastActivity?.ToString(DateFmt.DateTimeSec) ?? "—")</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="TrackedLot" Property="ReceivedAt" Title='@L["LotTracking.ReceiptDate"]' Width="130px">
+                            <Template Context="row">@DateText(row.ReceivedAt)</Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </div>
+
+            <div class="ames-card lot-tracking">
+                <div class="ames-card-h master-list-toolbar">
+                    <span>▼ @L["LotTracking.History"]</span>
+                    @if (_selected is { } selected)
+                    {
+                        <span class="lot-history-selection"><strong class="code">@selected.LotNo</strong> · @selected.PartNo · @selected.PartName</span>
+                    }
+                </div>
+                @if (_selected is null)
+                {
+                    <div class="lot-tracking-empty">@L["LotTracking.SelectHint"]</div>
+                }
+                else
+                {
+                    var lot = _selected;
+                    <RadzenDataGrid @key="lot.Key" TItem="TrackingEvent" Data="_events" AllowColumnResize="true" AllowPaging="false"
+                                    AllowSorting="false" IsLoading="_loadingHistory" EmptyText="@L["Grid.Empty"]" Class="ames-rz-grid ames-grid-fill lot-tracking-history">
+                        <Columns>
+                            <RadzenDataGridColumn TItem="TrackingEvent" Property="Sequence" Title='@L["Col.Seq"]' Width="65px" TextAlign="TextAlign.Center" />
+                            <RadzenDataGridColumn TItem="TrackingEvent" Property="Event" Title='@L["LotTracking.Event"]' Width="176px">
+                                <Template Context="row"><span class="pill @EventTone(row.Event)">@EventLabel(row.Event)</span></Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="TrackingEvent" Property="LocationNo" Title='@L["LotTracking.Location"]' Width="180px">
+                                <Template Context="row">@LocationText(row)</Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="TrackingEvent" Property="Qty" Title='@L["Col.Quantity"]' Width="115px" TextAlign="TextAlign.Right">
+                                <Template Context="row">@Quantity(row.Qty,lot.PartNo,lot.Unit)</Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="TrackingEvent" Property="Balance" Title='@L["LotTracking.Balance"]' Width="115px" TextAlign="TextAlign.Right">
+                                <Template Context="row">@Quantity(row.Balance,lot.PartNo,lot.Unit)</Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="TrackingEvent" Property="At" Title='@L["Col.Date"]' Width="120px">
+                                <Template Context="row">@DateText(row.At)</Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="TrackingEvent" Title='@L["LotTracking.Time"]' Width="109px">
+                                <Template Context="row">@row.At.ToString("HH:mm:ss")</Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="TrackingEvent" Property="Worker" Title='@L["LotTracking.Worker"]' Width="145px">
+                                <Template Context="row">@Actors.Display(row.Worker)</Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="TrackingEvent" Property="ReferenceNo" Title='@L["LotTracking.Document"]' Width="168px">
+                                <Template Context="row">@OrDash(row.ReferenceNo)</Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="TrackingEvent" Property="Note" Title='@L["LotTracking.Note"]' Width="225px">
+                                <Template Context="row"><span class="lot-cell-wrap" title="@row.Note">@OrDash(row.Note)</span></Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                    </RadzenDataGrid>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool FinishedGoods { get; set; }
+
+    private string Href => FinishedGoods ? "fg/lot-tracking" : "wh/lot-tracking";
+    private string Code => FinishedGoods ? "FG-02" : "WH-02";
+    private string TitleKey => FinishedGoods ? "LotTracking.FgTitle" : "LotTracking.WhTitle";
+    private string _lot = "", _part = "", _origin = "";
+    private (string? Lot, string? Part, string? Origin) _filters;
+    private bool _allowed, _refreshingLots, _loadingHistory;
+    private int _total, _filterVersion, _typingVersion, _loadVersion, _historyVersion;
+    private string? _error;
+    private List<TrackedLot> _lots = [];
+    private List<TrackingEvent> _events = [];
+    private TrackedLot? _selected;
+
+    private sealed record OriginOption(string Value, string Text);
+    private OriginOption[] OriginOptions => [new("", L["SCM.Filter.All"]), new("LOCAL", "Local"), new("CKD", "CKD")];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Permissions.EnsureAsync(Authentication);
+        _allowed = Permissions.IsVisible(Href);
+        if (_allowed) await RefreshList();
+    }
+
+    private Task SearchOnEnter(KeyboardEventArgs args) =>
+        args.Key == "Enter" ? RefreshList() : Task.CompletedTask;
+
+    private async Task FilterAfterTyping()
+    {
+        var version = ++_typingVersion;
+        await Task.Delay(250);
+        if (version == _typingVersion) await RefreshList();
+    }
+
+    private async Task RefreshList()
+    {
+        ++_typingVersion;
+        var filterVersion = ++_filterVersion;
+        ++_historyVersion;
+        _filters = (_lot, _part, _origin);
+        _selected = null;
+        _lots = [];
+        _events = [];
+        _total = 0;
+        _loadingHistory = false;
+        _error = null;
+        _refreshingLots = true;
+        try
+        {
+            // Radzen's virtualized grid needs a nonempty first window before it requests more items.
+            await LoadLots(new LoadDataArgs { Skip = 0, Top = 50 }, filterVersion);
+        }
+        finally
+        {
+            if (filterVersion == _filterVersion) _refreshingLots = false;
+        }
+    }
+
+    private async Task LoadLots(LoadDataArgs args, int filterVersion)
+    {
+        if (!_allowed || filterVersion != _filterVersion) return;
+        var version = ++_loadVersion;
+        try
+        {
+            var (lot, part, origin) = _filters;
+            var fg = FinishedGoods;
+            var sort = args.Sorts?.FirstOrDefault();
+            var results = await Task.Run(() => Warehouse.FindTrackedLots(lot, part, fg, origin,
+                args.Skip ?? 0, args.Top ?? 30, sort?.Property, sort?.SortOrder == SortOrder.Descending));
+            if (version != _loadVersion) return;
+            _lots = results.Rows;
+            _total = results.Total;
+            if (_total == 1 && _lots.Count == 1 && _selected is null
+                && (!string.IsNullOrWhiteSpace(lot) || !string.IsNullOrWhiteSpace(part)))
+                await LoadHistory(_lots[0]);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "LOT tracking search failed");
+            if (version == _loadVersion) _error = L["LotTracking.LoadError"];
+        }
+    }
+
+    private Task OnLotClick(DataGridRowMouseEventArgs<TrackedLot> args) =>
+        args.Data is { } lot ? LoadHistory(lot) : Task.CompletedTask;
+
+    private async Task LoadHistory(TrackedLot lot)
+    {
+        if (!_allowed) return;
+        var version = ++_historyVersion;
+        _selected = lot;
+        _events = [];
+        _loadingHistory = true;
+        _error = null;
+        try
+        {
+            var fg = FinishedGoods;
+            var rows = await Task.Run(() => Warehouse.ListLotTrackingEvents(lot.LotNo, lot.PartNo, fg));
+            if (version == _historyVersion) _events = rows;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "LOT tracking history load failed");
+            if (version == _historyVersion) _error = L["LotTracking.LoadError"];
+        }
+        finally { if (version == _historyVersion) _loadingHistory = false; }
+    }
+
+    private void HighlightLot(RowRenderEventArgs<TrackedLot> args)
+    {
+        bool selected = _selected is not null && args.Data?.Key == _selected.Key;
+        args.Attributes["class"] = selected ? "ames-row-link lot-selected" : "ames-row-link";
+        args.Attributes["aria-selected"] = selected;
+    }
+
+    private static string OrDash(string? text) => string.IsNullOrWhiteSpace(text) ? "—" : text;
+    private static string DateText(DateTime? at) => at?.ToString(DateFmt.Date) ?? "—";
+    private string Quantity(decimal? qty, string part, string unit) => qty is { } n ? Units.OperQtyUnit(part,n,unit) : "—";
+    private static string OriginLabel(string? origin) => origin == "LOCAL" ? "Local" : OrDash(origin);
+    private static string LocationText(TrackingEvent row) =>
+        row.Event == "MOVE_LOCATION" && WorkOrderRepository.MoveFrom(row.Note) is { } from
+            ? $"{from} → {OrDash(row.LocationNo)}" : OrDash(row.LocationNo);
+    private string EventLabel(string code)
+    {
+        if (string.IsNullOrEmpty(code)) return "—";
+        var label = L[$"LotTracking.Event.{code}"];
+        return label.ResourceNotFound ? code.Replace('_', ' ') : label.Value;
+    }
+
+    private static string EventTone(string code) => code switch
+    {
+        "PRODUCED" or "RECEIVE" or "LINE_RECEIVE" or "STORED" => "ok",
+        "STAGED" or "LOADED" or "MOVE_LOCATION" or "ADJUST_SAVE" => "info",
+        "SHIPPED" or "OUTBOUND" or "RELEASE_PICK" or "CONSUMED" or "INSPECTING" or "FLOOR" => "warn",
+        "DEFECTIVE" or "CANCEL_RECEIPT" or "CUSTOMER_RETURN" => "bad",
+        _ => "ghost"
+    };
+}

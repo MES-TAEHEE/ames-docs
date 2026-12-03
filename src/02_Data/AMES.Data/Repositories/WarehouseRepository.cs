@@ -175,7 +175,8 @@ public sealed partial class WarehouseRepository
         string WarehouseName,
         string AreaCode,
         string AreaName,
-        decimal DefectQty = 0, decimal InspectionQty = 0, DateTime? ReceivedAt = null, string? VendorCode = null);
+        decimal DefectQty = 0, decimal InspectionQty = 0, DateTime? ReceivedAt = null, string? VendorCode = null,
+        string? NoteNo = null, string? InvoiceNo = null);
 
     public record LocationAreaLayoutRow(
         string AreaCode,
@@ -330,13 +331,13 @@ public sealed partial class WarehouseRepository
                 GROUP BY LotNo, PartNo, ISNULL(LocationNo, '')
             ), Inventory AS (
                 SELECT I.LocationNo, I.PartNo, I.PartName, I.LotNo, I.Qty, COALESCE(D.DefectQty, 0) AS DefectQty,
-                    I.ReceivedAt, I.CreatedAt, I.DeliveryNoteNo
+                    I.ReceivedAt, I.CreatedAt, I.DeliveryNoteNo, I.InvoiceNo
                 FROM dbo.WH_Inventory I
                 LEFT JOIN Defects D ON D.LotNo = I.LotNo AND D.PartNo = I.PartNo
                     AND ISNULL(D.LocationNo, '') = ISNULL(I.LocationNo, '')
                 WHERE I.Qty > 0 OR D.DefectQty > 0
                 UNION ALL
-                SELECT D.LocationNo, D.PartNo, NULL, D.LotNo, 0, D.DefectQty, NULL, NULL, NULL
+                SELECT D.LocationNo, D.PartNo, NULL, D.LotNo, 0, D.DefectQty, NULL, NULL, NULL, NULL
                 FROM Defects D
                 WHERE NOT EXISTS (SELECT 1 FROM dbo.WH_Inventory I WHERE I.LotNo = D.LotNo AND I.PartNo = D.PartNo
                     AND ISNULL(I.LocationNo, '') = ISNULL(D.LocationNo, ''))
@@ -349,6 +350,7 @@ public sealed partial class WarehouseRepository
                 I.Qty AS QTY,
                 I.DefectQty AS DEFECT_QTY,
                 I.ReceivedAt AS RECEIVED_AT, DN.VendorID AS VENDOR_CODE,
+                I.DeliveryNoteNo AS NOTE_NO, I.InvoiceNo AS INVOICE_NO,
                 CASE WHEN EXISTS(SELECT 1 FROM dbo.FG_CustomerReturn R WHERE R.LotNo=I.LotNo AND R.Status IN('Open','Inspecting'))
                     THEN I.Qty ELSE 0 END AS INSPECTION_QTY,
                 COALESCE(NULLIF(M.DefaultUOM, ''), 'EA') AS UOM,
@@ -380,7 +382,8 @@ public sealed partial class WarehouseRepository
                 GetString(r, "WH_NAME") ?? "EOS",
                 GetString(r, "AREA_CODE") ?? "",
                 GetString(r, "AREA_NAME") ?? "",
-                GetDecimal(r, "DEFECT_QTY"),GetDecimal(r, "INSPECTION_QTY"), r["RECEIVED_AT"] as DateTime?, GetString(r, "VENDOR_CODE")),
+                GetDecimal(r, "DEFECT_QTY"),GetDecimal(r, "INSPECTION_QTY"), r["RECEIVED_AT"] as DateTime?, GetString(r, "VENDOR_CODE"),
+                GetString(r, "NOTE_NO"), GetString(r, "INVOICE_NO")),
             ("@FinishedGoods", null, finishedGoods), ("@IncludeFinishedGoods", null, includeFinishedGoods),
             ("@IncludeDefects", null, includeDefects));
     }

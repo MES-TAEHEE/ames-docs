@@ -5,7 +5,7 @@ namespace AMES.Data.Repositories;
 public sealed partial class WarehouseRepository
 {
     public List<OperationLogRow> ListOperationLogs(string? search = null, string? eventType = null,
-        DateTime? from = null, DateTime? to = null)
+        DateTime? from = null, DateTime? to = null, bool? finishedGoods = null)
     {
         if (search?.Length > 120 || from?.Date > to?.Date || to?.Date == DateTime.MaxValue.Date)
             throw new ArgumentException("Invalid history search or date range.");
@@ -19,9 +19,9 @@ public sealed partial class WarehouseRepository
             HistoryKey:GetString(r,"RowKey"),ReferenceNo:GetString(r,"ReferenceNo"),
             Customer:GetString(r,"Customer"),Unit:GetString(r,"Unit"),PartName:GetString(r,"PartName")),
             ("@Like",null,Like(search)),("@OperationType",null,type),
-            ("@DateFrom",null,from?.Date),("@DateTo",null,to?.Date));
+            ("@DateFrom",null,from?.Date),("@DateTo",null,to?.Date),("@FinishedGoods",null,finishedGoods));
 
-        if (type is null or "OUTBOUND")
+        if (finishedGoods != false && (type is null or "OUTBOUND"))
             rows.AddRange(new FinishedGoodsRepository(_factory).ListShipmentHistoryRows(search,from,to,1000)
                 .Select(part =>
                 {
@@ -54,7 +54,13 @@ public sealed partial class WarehouseRepository
                         N' (',COALESCE(T.QtyBefore,0),N' -> ',COALESCE(T.QtyAfter,0),N')') END COLLATE DATABASE_DEFAULT Message,
                 T.SourceType COLLATE DATABASE_DEFAULT SourceType,T.SourceID,
                 CAST(NULL AS nvarchar(300)) COLLATE DATABASE_DEFAULT Customer,
-                M.DefaultUOM COLLATE DATABASE_DEFAULT Unit,M.ItemName COLLATE DATABASE_DEFAULT PartName
+                M.DefaultUOM COLLATE DATABASE_DEFAULT Unit,M.ItemName COLLATE DATABASE_DEFAULT PartName,
+                CASE
+                    WHEN T.SourceType LIKE 'FG[_]%' OR T.SourceType='PALLET_RETURN' OR T.ReasonCode='PALLET_RETURN' THEN 1
+                    WHEN T.SourceType IN('PICK_SLIP','DIRECT_OUTGOING') OR T.ReasonCode='RELEASE_PICK' THEN 0
+                    WHEN UPPER(TRIM(M.ItemType)) IN('ASSY','SUB') THEN 1
+                    ELSE 0
+                END FinishedGoods
             FROM dbo.WH_InventoryTransaction T
             LEFT JOIN dbo.MD_Item M ON M.ItemNo=T.PartNo
             CROSS APPLY(SELECT CASE
@@ -88,7 +94,7 @@ public sealed partial class WarehouseRepository
                 COALESCE(R.ReceivedBy,R.CreatedBy) COLLATE DATABASE_DEFAULT,R.Status COLLATE DATABASE_DEFAULT,
                 CONCAT(R.ReturnReason,CASE WHEN NULLIF(R.Note,N'') IS NOT NULL THEN CONCAT(N' · ',R.Note) END) COLLATE DATABASE_DEFAULT,
                 'FG_RETURN',R.ReturnID,CONCAT(R.CustomerID,N' · ',C.CustomerName) COLLATE DATABASE_DEFAULT,
-                M.DefaultUOM COLLATE DATABASE_DEFAULT,R.PartName COLLATE DATABASE_DEFAULT
+                M.DefaultUOM COLLATE DATABASE_DEFAULT,R.PartName COLLATE DATABASE_DEFAULT,1
             FROM dbo.FG_CustomerReturn R
             LEFT JOIN dbo.MD_Customer C ON C.CustomerID=R.CustomerID
             LEFT JOIN dbo.MD_Item M ON M.ItemNo=R.PartNo
@@ -100,13 +106,14 @@ public sealed partial class WarehouseRepository
                 COALESCE(NULLIF(P.ReqUserId,N''),P.CreatedBy) COLLATE DATABASE_DEFAULT,'SUCCESS',
                 CONCAT(N'Picking Request ',COALESCE(NULLIF(P.PickSlipNo,N''),CONCAT(N'RS-',P.PickSlipID)),
                     N' · ',P.ItemNo,N' · ',P.DemandQty,N' ',M.DefaultUOM,N' · ',P.ReqLocation) COLLATE DATABASE_DEFAULT,
-                'PICKING_REQUEST',P.PickSlipID,NULL,M.DefaultUOM COLLATE DATABASE_DEFAULT,M.ItemName COLLATE DATABASE_DEFAULT
+                'PICKING_REQUEST',P.PickSlipID,NULL,M.DefaultUOM COLLATE DATABASE_DEFAULT,M.ItemName COLLATE DATABASE_DEFAULT,0
             FROM dbo.WH_PickSlip P
             LEFT JOIN dbo.MD_Item M ON M.ItemNo=P.ItemNo
             WHERE P.CreatedBy='WH-REQUEST'
         )
         SELECT TOP(1000) * FROM Entries H
-        WHERE (@OperationType IS NULL OR H.OperationType=@OperationType)
+        WHERE (@FinishedGoods IS NULL OR H.FinishedGoods=@FinishedGoods)
+          AND (@OperationType IS NULL OR H.OperationType=@OperationType)
           AND (@DateFrom IS NULL OR H.EventTime>=@DateFrom)
           AND (@DateTo IS NULL OR H.EventTime<DATEADD(day,1,@DateTo))
           AND (@Like IS NULL OR H.ReferenceNo LIKE @Like OR H.LotNo LIKE @Like OR H.PartNo LIKE @Like

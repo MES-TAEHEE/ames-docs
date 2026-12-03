@@ -1,12 +1,39 @@
 .inventory-floor { color: var(--ames-tx-red-300, #ef4444); font-weight: 600; }
-.inventory-lookup, .inventory-panel {
+.inventory-lookup { gap: 0; }
+.inventory-panel {
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;
     min-height: 0;
 }
 
+.inventory-summary-panel { flex: 1 1 0; overflow: hidden; }
+.inventory-summary-panel ::deep .ames-grid-fill { flex: 1 1 0; }
+
 /* Let column widths override content sizing when the user drags a header edge. */
 .inventory-summary-panel ::deep .inventory-lot-grid .rz-data-grid-data > table {
     table-layout: fixed !important;
+}
+
+.inventory-summary-panel ::deep .inventory-stock-grid .rz-data-row > td { height: 32px; }
+.inventory-summary-panel ::deep .inventory-stock-grid .inventory-stock-subtotal > td {
+    background: color-mix(in srgb, var(--ames-tx-blue-300) 18%, var(--ames-surface));
+    font-weight: 700;
+}
+.stock-part-cell {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-inline-start: 26px;
+    position: relative;
+    min-width: 0;
+}
+.stock-part-cell .code { overflow: hidden; text-overflow: ellipsis; }
+.stock-part-cell ::deep .stock-group-toggle {
+    position: absolute;
+    inset-inline-start: 0;
+    width: 22px;
+    height: 22px;
+    min-height: 0;
+    padding: 0;
 }

@@ -1,6 +1,3 @@
-@page "/wh/log-history"
-@rendermode AmesRender.Server
-@attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @inject WarehouseRepository Wh
 @inject IStringLocalizer<SharedResources> L
 @inject UomFormat UomFmt
@@ -9,18 +6,24 @@
 @using AMES.Data.Repositories
 @using Radzen
 
-<PageTitle>WH-03 @L["WH.LogHistory.Title"] · AMES</PageTitle>
-<AmesPageHeader Code="WH-03" TitleKey="WH.LogHistory.Title" />
+<PageTitle>@Code @L[TitleKey] · AMES</PageTitle>
+<AmesPageHeader Code="@Code" TitleKey="@TitleKey" />
 
 <div class="ames-kpis">
     <div class="ames-kpi"><div class="ames-kpi-l">@L["WH.LogHistory.Kpi.Events"]</div><div class="ames-kpi-v">@EventCount</div></div>
     <div class="ames-kpi ok"><div class="ames-kpi-l">@L["WH.LogHistory.Kpi.Inbound"]</div><div class="ames-kpi-v">@CountEvent("INBOUND")</div></div>
-    <div class="ames-kpi"><div class="ames-kpi-l">@L["WH.LogHistory.Lbl.PickingRequest"]</div><div class="ames-kpi-v">@CountEvent("PICKING_REQUEST")</div></div>
-    <div class="ames-kpi warn"><div class="ames-kpi-l">@L["WH.LogHistory.Lbl.Release"]</div><div class="ames-kpi-v">@CountEvent("RELEASE")</div></div>
+    @if (!FinishedGoods)
+    {
+        <div class="ames-kpi"><div class="ames-kpi-l">@L["WH.LogHistory.Lbl.PickingRequest"]</div><div class="ames-kpi-v">@CountEvent("PICKING_REQUEST")</div></div>
+        <div class="ames-kpi warn"><div class="ames-kpi-l">@L["WH.LogHistory.Lbl.Release"]</div><div class="ames-kpi-v">@CountEvent("RELEASE")</div></div>
+    }
     <div class="ames-kpi warn"><div class="ames-kpi-l">@L["WH.LogHistory.Kpi.Outbound"]</div><div class="ames-kpi-v">@CountEvent("OUTBOUND")</div></div>
     <div class="ames-kpi"><div class="ames-kpi-l">@L["WH.LogHistory.Kpi.Adjustments"]</div><div class="ames-kpi-v">@CountEvent("ADJUSTMENT")</div></div>
-    <div class="ames-kpi bad"><div class="ames-kpi-l">@L["WH.LogHistory.Lbl.CustomerReturn"]</div><div class="ames-kpi-v">@_rows.Count(r=>r.EventType=="CUSTOMER_RETURN")</div></div>
-    <div class="ames-kpi info"><div class="ames-kpi-l">@L["WH.LogHistory.Lbl.PalletReturn"]</div><div class="ames-kpi-v">@_rows.Count(r=>r.EventType=="PALLET_RETURN")</div></div>
+    @if (FinishedGoods)
+    {
+        <div class="ames-kpi bad"><div class="ames-kpi-l">@L["WH.LogHistory.Lbl.CustomerReturn"]</div><div class="ames-kpi-v">@_rows.Count(r=>r.EventType=="CUSTOMER_RETURN")</div></div>
+        <div class="ames-kpi info"><div class="ames-kpi-l">@L["WH.LogHistory.Lbl.PalletReturn"]</div><div class="ames-kpi-v">@_rows.Count(r=>r.EventType=="PALLET_RETURN")</div></div>
+    }
 </div>
 @if (!string.IsNullOrWhiteSpace(_message)) { <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@_message</RadzenAlert> }
 <div class="ames-card history-page inventory-history-list" data-no-busy>
@@ -69,10 +72,16 @@
             <dl class="history-detail-fields">
                 <dt>@L["Col.DateTime"]</dt><dd>@(detail.EventTime?.ToString(DateFmt.DateTimeSec) ?? "—")</dd>
                 <dt>@L["Col.Event"]</dt><dd>@L[DisplayEvent(detail)]</dd>
-                <dt>@L["Shipment.PalletNo"]</dt><dd>@(detail.PalletNo??"—")</dd>
+                @if (FinishedGoods)
+                {
+                    <dt>@L["Shipment.PalletNo"]</dt><dd>@(detail.PalletNo??"—")</dd>
+                }
                 <dt>@L["Col.PartNo"]</dt><dd>@(detail.PartNo??"—")</dd>
                 <dt>@L["Col.LotNo"]</dt><dd>@(detail.LotNo??"—")</dd>
-                <dt>@L["Col.Customer"]</dt><dd>@(detail.Customer??"—")</dd>
+                @if (FinishedGoods)
+                {
+                    <dt>@L["Col.Customer"]</dt><dd>@(detail.Customer??"—")</dd>
+                }
                 <dt>@L["Col.Location"]</dt><dd>@(detail.LocationId??"—")</dd>
                 <dt>@L["Col.Qty"]</dt><dd>@(detail.Qty is null ? "—" : UomFmt.QtyUnit(detail.Qty.Value,detail.Unit))</dd>
                 <dt>@L["Col.Worker"]</dt><dd>@(detail.WorkerId??"—")</dd>
@@ -84,13 +93,17 @@
     </div>
 }
 @code {
+    [Parameter] public bool FinishedGoods { get; set; }
+    private string Code => FinishedGoods ? "FG-06" : "WH-04";
+    private string TitleKey => FinishedGoods ? "FG.History.Title" : "WH.LogHistory.Title";
+
     async Task ExportHistory()
     {
         if (_loading || _rows.Count==0) return;
         var headers=new[]{L["Col.DateTime"].Value,L["Col.Event"].Value,L["Col.Reference"].Value,"LOT",L["Col.PartNo"].Value,L["Col.PartName"].Value,L["Col.Qty"].Value,L["Col.Unit"].Value,L["Col.Location"].Value,L["Col.Customer"].Value,L["Col.Worker"].Value,L["Col.Result"].Value,L["Col.Details"].Value};
         var data=_rows.Select(r=>(IReadOnlyList<object?>)new object?[]{r.EventTime?.ToString(DateFmt.DateTimeSec),L[DisplayEvent(r)].Value,r.ReferenceNo,r.LotNo,r.PartNo,r.PartName,r.Qty,UomFmt.Sym(r.Unit),r.LocationId,r.Customer,r.WorkerId,r.Result,r.Message});
-        var bytes=XlsxWriter.Build(L["WH.LogHistory.Title"],headers,data,24);
-        await JS.InvokeVoidAsync("amesDownload",$"InventoryHistory_{DbClock.Now:yyyyMMdd_HHmmss}.xlsx",Convert.ToBase64String(bytes),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        var bytes=XlsxWriter.Build(L[TitleKey],headers,data,24);
+        await JS.InvokeVoidAsync("amesDownload",$"{(FinishedGoods ? "FG" : "WH")}_History_{DbClock.Now:yyyyMMdd_HHmmss}.xlsx",Convert.ToBase64String(bytes),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     }
     List<WarehouseRepository.OperationLogRow> _rows = [];
     readonly IEnumerable<int> _pageSizeOptions = [25,50,100];
@@ -102,15 +115,15 @@
     DateTime? _from = DbClock.Today.AddMonths(-1),_to = DbClock.Today.AddMonths(1);
     IEnumerable<object> OperationOptions => new[]
     {
-        new { Text=L["WH.LogHistory.Lbl.Inbound"].Value, Value="INBOUND" },
-        new { Text=L["WH.LogHistory.Lbl.PickingRequest"].Value, Value="PICKING_REQUEST" },
-        new { Text=L["WH.LogHistory.Lbl.Release"].Value, Value="RELEASE" },
-        new { Text=L["WH.LogHistory.Lbl.Outbound"].Value, Value="OUTBOUND" },
-        new { Text=L["WH.LogHistory.Lbl.Relocation"].Value, Value="RELOCATION" },
-        new { Text=L["WH.LogHistory.Lbl.Adjustment"].Value, Value="ADJUSTMENT" },
-        new { Text=L["WH.LogHistory.Lbl.CustomerReturn"].Value, Value="RETURN" },
-        new { Text=L["WH.LogHistory.Lbl.PalletReturn"].Value, Value="PALLET_RETURN" }
-    };
+        new { Text=L["WH.LogHistory.Lbl.Inbound"].Value, Value="INBOUND", Scope=(bool?)null },
+        new { Text=L["WH.LogHistory.Lbl.PickingRequest"].Value, Value="PICKING_REQUEST", Scope=(bool?)false },
+        new { Text=L["WH.LogHistory.Lbl.Release"].Value, Value="RELEASE", Scope=(bool?)false },
+        new { Text=L["WH.LogHistory.Lbl.Outbound"].Value, Value="OUTBOUND", Scope=(bool?)null },
+        new { Text=L["WH.LogHistory.Lbl.Relocation"].Value, Value="RELOCATION", Scope=(bool?)null },
+        new { Text=L["WH.LogHistory.Lbl.Adjustment"].Value, Value="ADJUSTMENT", Scope=(bool?)null },
+        new { Text=L["WH.LogHistory.Lbl.CustomerReturn"].Value, Value="RETURN", Scope=(bool?)true },
+        new { Text=L["WH.LogHistory.Lbl.PalletReturn"].Value, Value="PALLET_RETURN", Scope=(bool?)true }
+    }.Where(option => option.Scope is null || option.Scope == FinishedGoods);
     protected override Task OnInitializedAsync() => Reload();
     async Task Reload()
     {
@@ -120,12 +133,12 @@
         _loading=true;CloseDetail();
         try
         {
-            var rows=await Task.Run(()=>Wh.ListOperationLogs(search,type,from,to));
+            var rows=await Task.Run(()=>Wh.ListOperationLogs(search,type,from,to,FinishedGoods));
             if(request==_reloadRequest){_rows=rows;_message="";}
         }
         catch(Exception ex)
         {
-            Logger.LogError(ex,"Warehouse history load failed");
+            Logger.LogError(ex, "{ScreenCode} history load failed", Code);
             if(request==_reloadRequest){_rows=[];_message=L["Shipment.LoadError"];}
         }
         finally {if(request==_reloadRequest)_loading=false;}

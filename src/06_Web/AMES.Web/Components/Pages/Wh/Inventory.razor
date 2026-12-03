@@ -9,14 +9,8 @@
 <PageTitle>@L["WH.Inventory.Title"] · AMES</PageTitle>
 <AmesPageHeader Code="WH-01" TitleKey="WH.Inventory.Title" />
 
-@if (!string.IsNullOrWhiteSpace(_error))
-{
-    <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@_error</RadzenAlert>
-}
-else
-{
-    <InventoryLookup Inventory="_inventory" ItemVendors="_itemVendors" ItemCodes="_itemCodes" SearchId="wh-inventory-search" InventoryChanged="ReloadInventory" />
-}
+<InventoryLookup Inventory="_inventory" ItemVendors="_itemVendors" ItemCodes="_itemCodes" SearchId="wh-inventory-search"
+                 InventoryChanged="ReloadInventory" LoadError="@_error" />
 
 @code {
     private List<LocationMapStock> _inventory = [];
@@ -35,7 +29,7 @@ else
                 .Select(x => new LocationMapStock(
                     x.LocationNo, x.PartNo, x.PartName, x.LotNo, x.Qty, x.Unit,
                     x.WarehouseCode, x.WarehouseName, x.AreaCode, x.AreaName, InspectionQty:x.InspectionQty,
-                    ReceivedAt:x.ReceivedAt, VendorCode:x.VendorCode))
+                    ReceivedAt:x.ReceivedAt, VendorCode:x.VendorCode, NoteNo:x.NoteNo, InvoiceNo:x.InvoiceNo))
                 .ToList();
             _inventory = InventorySearchRows.FromMaster(MD.ListItems().Where(x => !InventorySearchRows.IsSemiFinished(x.ItemType)), stock);
             _itemVendors = SCM.ListItemVendors();

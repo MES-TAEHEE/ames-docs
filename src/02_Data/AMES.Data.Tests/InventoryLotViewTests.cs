@@ -84,12 +84,58 @@ public sealed class InventoryLotViewTests
         Assert.Contains("<ShippingOrders Embedded=\"true\"", workspace);
         Assert.Contains("<ShipmentPlan Embedded=\"true\"", workspace);
         var inventory = Read("src/06_Web/AMES.Web/Components/Shared/InventoryLookup.razor");
-        Assert.DoesNotContain("<AmesTabs", inventory);
+        Assert.Contains("Click=\"ToggleStockView\"", inventory);
+        Assert.Contains("@(_stockView ? StockGrid : LotGrid)", inventory);
+        Assert.Contains("<FactoryLayoutMap />", inventory);
         Assert.Contains("IsFinishedGoods => FinishedGoodsOnly", inventory);
         var catalog = Read("src/06_Web/AMES.Web/Services/MenuCatalog.cs");
-        foreach(var (route,code) in new[]{("fg/inventory","FG-01"),("fg/shipments","FG-03"),("fg/customer-returns","FG-04")})
+        foreach(var (route,code) in new[]{("fg/inventory","FG-01"),("fg/shipments","FG-04"),("fg/customer-returns","FG-05")})
             Assert.Contains($"\"{route}\" => \"{code}\"", catalog);
         Assert.DoesNotContain("path.Equals(\"fg/inventory\"", catalog);
+    }
+
+    [Fact]
+    public void Stock_view_groups_part_totals_across_locations_and_keeps_lot_references()
+    {
+        LocationMapStock[] stock = [
+            new("A1", "P1", "Fabric", "FIRST-LOT", 10.25m, "SH", "W1", NoteNo:"DN1", InvoiceNo:"INV1"),
+            new("A2", "p1", "Fabric", "NEXT-LOT", 2.50m, "sh", "W2", NoteNo:"DN2"),
+            new("A1", "P2", "Other", "OTHER-PART", 80m, "SH", "W1"),
+            new("A1", "P1", "", "OLD", 0, "SH", "W1", DefectQty:10)
+        ];
+        var groups = InventorySearchRows.StockView(stock);
+        Assert.Equal(2, groups.Count);
+        var group = groups[0];
+        Assert.True(group.Summary.IsSummary);
+        Assert.Equal("P1", group.Summary.PartNo);
+        Assert.Equal("Fabric", group.Summary.PartName);
+        Assert.Equal(12.75m, group.Summary.Qty);
+        Assert.Null(group.Summary.LocationNo);
+        Assert.Collection(group.Lots, first =>
+        {
+            Assert.Equal("FIRST-LOT", first.LotNo);
+            Assert.Equal("DN1", first.NoteNo);
+            Assert.Equal("INV1", first.InvoiceNo);
+        }, next => Assert.Equal("NEXT-LOT", next.LotNo));
+        var filtered = InventorySearchRows.Filter(stock, [], "FIRST-LOT", "", "", "", "", "");
+        Assert.Equal(10.25m, Assert.Single(InventorySearchRows.StockView(filtered)).Summary.Qty);
+    }
+
+    [Fact]
+    public void Stock_view_lists_floor_lots_first_and_keeps_different_units_in_separate_groups()
+    {
+        LocationMapStock[] stock = [
+            new("A1", "P1", "", "STORED", 5m, "KG", "W1"),
+            new("", "P1", "", "FLOOR1", 4m, "KG", "W1"),
+            new("0000", "P1", "", "FLOOR2", 0.5m, "kg", "W1"),
+            new("", "P1", "", "EA-LOT", 6m, "EA", "W1")
+        ];
+        var groups = InventorySearchRows.StockView(stock);
+        Assert.Equal(2, groups.Count);
+        var kg = Assert.Single(groups, group => group.Summary.Unit == "KG");
+        Assert.Equal(9.5m, kg.Summary.Qty);
+        Assert.Equal(new[] { "0000", "0000", "A1" }, kg.Lots.Select(row => row.LocationNo));
+        Assert.Equal(6m, Assert.Single(groups, group => group.Summary.Unit == "EA").Summary.Qty);
     }
 
     [Fact]
