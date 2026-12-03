@@ -408,7 +408,7 @@ public sealed class ScmDeliveryCaseTests
             Assert.Throws<InvalidOperationException>(()=>repo.ReceiveDeliveryCase(mixed,"LOCAL","case-user"));
             Assert.Throws<InvalidOperationException>(()=>repo.ReceiveDeliveryCase(mixed,"LOCAL","case-user",["WRONG-BOX"]));
             Assert.Equal(beforePolicyCheck,Count("SELECT COUNT(*) FROM WH_Inventory"));
-            Assert.Equal(2,repo.ReceiveDeliveryCase(mixed,"LOCAL","case-user",confirmUnscanned:true));
+            Assert.Equal(2,repo.ReceiveDeliveryCase(mixed,"LOCAL","case-user",mixedBoxes));
             Assert.Throws<InvalidOperationException>(()=>repo.ReceiveDeliveryCase(mixed,"LOCAL","case-user",confirmUnscanned:true));
             Assert.Equal(2,Count("SELECT ReceivedQty FROM WH_PurchaseOrder WHERE PoID=4"));
             Assert.Equal(5,Count("SELECT ReceivedQty FROM WH_PurchaseOrder WHERE PoID=5"));
@@ -518,7 +518,9 @@ public sealed class ScmDeliveryCaseTests
             var receiptCountBefore=Count("SELECT COUNT(*) FROM WH_InventoryTransaction");
             Assert.Throws<InvalidOperationException>(()=>repo.ReceiveDeliveryNote(looseNote.Number,"LOCAL","case-user"));
             Assert.Equal(receiptCountBefore,Count("SELECT COUNT(*) FROM WH_InventoryTransaction"));
-            Assert.Equal(looseLabels.Length,repo.ReceiveDeliveryNote(looseNote.Number,"LOCAL","case-user",looseLabels.Select(b=>b.Number).ToArray()));
+            Assert.Throws<InvalidOperationException>(()=>repo.ReceiveDeliveryNote(looseNote.Number,"LOCAL","case-user",confirmUnscanned:true));
+            Assert.Equal(1,repo.ReceiveDeliveryNote(looseNote.Number,"LOCAL","case-user",[looseLabels[0].Number],confirmUnscanned:true));
+            Assert.Equal(looseLabels.Length-1,repo.ReceiveDeliveryNote(looseNote.Number,"LOCAL","case-user",looseLabels.Select(b=>b.Number).ToArray()));
             Assert.Equal(5,Count("SELECT ReceivedQty FROM WH_PurchaseOrder WHERE PoID=7"));
             Assert.Throws<InvalidOperationException>(()=>repo.ReceiveDeliveryNote(looseNote.Number,"LOCAL","case-user",looseLabels.Select(b=>b.Number).ToArray()));
             Assert.Equal(receiptCountBefore+looseLabels.Length,Count("SELECT COUNT(*) FROM WH_InventoryTransaction"));
@@ -535,7 +537,9 @@ public sealed class ScmDeliveryCaseTests
             Assert.Equal(5,Count("SELECT ReceivedQty FROM WH_PurchaseOrder WHERE PoID=7"));
             Sql("UPDATE MD_Item SET ScanRequired=1 WHERE ItemNo='PART-1';");
             Assert.Throws<InvalidOperationException>(()=>repo.ReceiveDeliveryNote(partOnly.Number,"LOCAL","case-user"));
-            Assert.Equal(1,repo.ReceiveDeliveryNote(partOnly.Number,"LOCAL","case-user",confirmUnscanned:true));
+            var partLabel=Assert.Single(repo.ListNoteDeliveries("case-user"),d=>d.NoteNumber==partOnly.Number);
+            var partBarcode=Assert.Single(repo.ListDeliveryBoxes(partLabel.Number,"case-user")).Number;
+            Assert.Equal(1,repo.ReceiveDeliveryNote(partOnly.Number,"LOCAL","case-user",[partBarcode]));
             Assert.Equal(6,Count("SELECT ReceivedQty FROM WH_PurchaseOrder WHERE PoID=7"));
             Assert.Throws<InvalidOperationException>(()=>repo.ReceiveDeliveryNote(partOnly.Number,"LOCAL","case-user",confirmUnscanned:true));
             // A whole multi-PO note is cancelled atomically; old labels stay void and replacements get new numbers.

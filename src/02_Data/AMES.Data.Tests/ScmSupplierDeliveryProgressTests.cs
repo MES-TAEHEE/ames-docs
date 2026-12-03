@@ -234,7 +234,7 @@ public sealed class ScmSupplierDeliveryProgressTests
     }
 
     [Fact]
-    public void Schedule_opens_document_viewer_but_does_not_receive_on_click()
+    public void Schedule_opens_document_viewer_without_recording_arrival_or_receipt()
     {
         var schedule=Read("src/05_Pda/AMES.Pda/Components/Pages/Wh/Wh01DeliverySchedule.razor");
         Assert.Contains("SUPPLIER DELIVERIES",schedule);
@@ -243,7 +243,7 @@ public sealed class ScmSupplierDeliveryProgressTests
         Assert.DoesNotContain("WhReceive",schedule);
         var inbound=Read("src/05_Pda/AMES.Pda/Components/Pages/Wh/Wh02PdaInbound.razor");
         Assert.Contains("SupplyParameterFromQuery(Name = \"delivery\")",inbound);
-        Assert.Contains("Physical unit scans still control receipt",inbound);
+        Assert.Contains("await Scan();",inbound);
         Assert.Contains("!IsCaseDocument && !IsScheduledDelivery",inbound);
         Assert.Contains("_document is not null && !IsScheduledDelivery",inbound);
         Assert.Contains("This box does not belong to the scanned document.",inbound);

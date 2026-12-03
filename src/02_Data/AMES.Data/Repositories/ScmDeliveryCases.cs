@@ -444,15 +444,24 @@ public sealed partial class ScmRepository
         Filter(select,("@N", isNote ? "SCM_DeliveryNote.NoteNumber" : "SCM_DeliveryBox.CaseNo",number));
         select.Parameters.Add("@IsNote",System.Data.SqlDbType.Bit).Value=isNote;
         var boxes=new List<string>();
+        var skipped = 0;
         var scanned = new HashSet<string>(scannedBoxes ?? [], StringComparer.OrdinalIgnoreCase);
         using(var r=select.ExecuteReader())while(r.Read())
         {
             var barcode=r.GetString(0);
-            if(r.GetBoolean(1) && !scanned.Contains(barcode) && !confirmUnscanned)
-                throw new InvalidOperationException($"Scan required box {barcode} before receiving this document.");
+            if (r.GetBoolean(1) && !scanned.Contains(barcode))
+            {
+                if (!confirmUnscanned)
+                    throw new InvalidOperationException($"Scan required box {barcode} before receiving this document.");
+                skipped++;
+                continue;
+            }
             boxes.Add(barcode);
         }
-        if(boxes.Count==0)throw new InvalidOperationException("This document has already been fully received.");
+        if (boxes.Count == 0)
+            throw new InvalidOperationException(skipped > 0
+                ? "Scan at least one pending unit item before receiving."
+                : "This document has already been fully received.");
         foreach(var barcode in boxes)
         {
             using var receive=new SqlCommand(PdaWarehouseSql.InboundReceive,c,tx){CommandTimeout=60};

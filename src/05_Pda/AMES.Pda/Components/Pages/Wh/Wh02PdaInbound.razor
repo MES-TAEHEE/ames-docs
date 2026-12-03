@@ -358,7 +358,7 @@
         ResetAllForms();
         _mode = "LOCAL";
         _barcode = ScheduledDelivery;
-        await Scan(); // Opens the DN viewer only. Physical unit scans still control receipt.
+        await Scan();
     }
     private string _barcode = "";
     private string _loc = "";
@@ -966,8 +966,14 @@
             var missing = _documentBoxes.Where(b => !IsBoxReady(b)).ToList();
             if (missing.Count > 0)
             {
-                ShowConfirm("Receive Confirmation",
-                    $"{missing.Count} unit item(s) have not been scanned:\n{string.Join("\n", missing.Select(b => $"{b.BoxBarcode} · {b.PartNo}"))}\n\nReceive all remaining items anyway?",
+                if (!_documentBoxes.Any(b => !IsBoxReceived(b) && IsBoxReady(b)))
+                {
+                    ShowAlert("Scan Required", "Scan at least one pending unit item before receiving.", "warn");
+                    return;
+                }
+
+                ShowConfirm("Partial Receipt",
+                    $"{missing.Count} unscanned unit item(s) will remain pending. Receive the ready items?",
                     () => ReceiveDocumentAsync(true));
                 return;
             }
@@ -990,9 +996,19 @@
                     ShowAlert("Receive Failed", caseResult.Message, "danger");
                     return;
                 }
+                _pendingDocumentBoxes.Clear();
                 _msg = caseResult.Message;
                 _cls = "ok";
-                ShowAlert("Receive Complete", caseResult.Message, "success", ResetFormAsync);
+                try { await RefreshDocumentAsync(); }
+                catch (InvalidOperationException)
+                {
+                    ShowAlert("Items Received", $"{caseResult.Message} Scan the document again to see the current receipt status.",
+                        "success", ResetFormAsync);
+                    return;
+                }
+                ShowAlert(DocumentReceived ? "Receive Complete" : "Partial Receipt",
+                    DocumentReceived ? caseResult.Message : $"{caseResult.Message} Unreceived items remain pending.",
+                    "success", DocumentReceived ? ResetFormAsync : null);
                 return;
             }
             if (_document is not null && !IsScheduledDelivery)
@@ -1199,7 +1215,8 @@
         else
         {
             yield return ("Delivery Date", DateText(_document.DeliveryDate));
-            yield return ("Arrival Date", DateText(_document.ArrivalDate));
+            if (!_document.IsDeliveryNote)
+                yield return ("Arrival Date", DateText(_document.ArrivalDate));
         }
     }
 

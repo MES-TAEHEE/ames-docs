@@ -37,7 +37,9 @@ public sealed class WhInboundShippingUnitTests
         var receipt = repository[start..end];
         Assert.Contains("using var tx=c.BeginTransaction()", receipt);
         Assert.Contains("ISNULL(i.ScanRequired,1)", receipt);
-        Assert.Contains("if(r.GetBoolean(1) && !scanned.Contains(barcode) && !confirmUnscanned)", receipt);
+        Assert.Contains("if (r.GetBoolean(1) && !scanned.Contains(barcode))", receipt);
+        Assert.Contains("if (!confirmUnscanned)", receipt);
+        Assert.Contains("skipped++;", receipt);
         Assert.Contains("d.Status NOT IN('Shipped','Received')", receipt);
         Assert.Contains("tx.Commit();return boxes.Count;", receipt);
     }
