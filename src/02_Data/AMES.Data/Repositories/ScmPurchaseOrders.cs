@@ -45,7 +45,7 @@ public sealed partial class ScmRepository
         return "Published";
     }
 
-    public record PurchaseOrderFilter(string Search = "", string Vendor = "", string Creator = "", DateTime? From = null, DateTime? To = null);
+    public record PurchaseOrderFilter(string Search = "", string Vendor = "", string Creator = "", DateTime? From = null, DateTime? To = null, bool ByOrderDate = false);
 
     public List<PurchaseOrder> ListPurchaseOrders(bool portal = false, string? portalUserId = null, bool confirmedOnly = false, bool packableOnly = false, PurchaseOrderFilter? filter = null)
     {
@@ -65,8 +65,9 @@ public sealed partial class ScmRepository
               AND (@Vendor='' OR EXISTS(SELECT 1 FROM dbo.WH_PurchaseOrder q WHERE q.PoNumber=p.PoNumber AND q.VendorID=@Vendor))
               AND (@Creator='' OR EXISTS(SELECT 1 FROM dbo.WH_PurchaseOrder q WHERE q.PoNumber=p.PoNumber AND q.CreatedBy=@Creator))
               AND ((@From IS NULL AND @To IS NULL) OR EXISTS(SELECT 1 FROM dbo.WH_PurchaseOrder q
-                  WHERE q.PoNumber=p.PoNumber AND (@From IS NULL OR q.DueDate>=@From)
-                      AND (@To IS NULL OR q.DueDate<DATEADD(day,1,@To))))
+                  WHERE q.PoNumber=p.PoNumber AND (
+                      (@ByOrderDate=1 AND (@From IS NULL OR q.OrderDate>=@From) AND (@To IS NULL OR q.OrderDate<DATEADD(day,1,@To)))
+                      OR (@ByOrderDate=0 AND (@From IS NULL OR q.DueDate>=@From) AND (@To IS NULL OR q.DueDate<DATEADD(day,1,@To))))))
               AND (@Search='' OR CHARINDEX(@Search,p.PoNumber)>0 OR EXISTS (
                   SELECT 1 FROM dbo.WH_PurchaseOrder q LEFT JOIN dbo.MD_Item qi ON qi.ItemNo=q.ItemNo
                   LEFT JOIN dbo.MD_Vendor qv ON qv.VendorID=q.VendorID
@@ -98,7 +99,7 @@ public sealed partial class ScmRepository
               ))
             ORDER BY p.OrderDate DESC,p.PoNumber DESC,p.PoLineNo,p.PoID;
             """, conn);
-        Filter(cmd,("@Portal", null,portal),("@UserID", "SCM_PortalVendorUser.UserID",portalUserId ?? ""),("@ConfirmedOnly", null,confirmedOnly),("@PackableOnly", null,packableOnly));
+        Filter(cmd,("@Portal", null,portal),("@UserID", "SCM_PortalVendorUser.UserID",portalUserId ?? ""),("@ConfirmedOnly", null,confirmedOnly),("@PackableOnly", null,packableOnly),("@ByOrderDate",null,filter?.ByOrderDate??false));
         Filter(cmd,("@Vendor","WH_PurchaseOrder.VendorID",filter?.Vendor ?? ""),("@Creator","WH_PurchaseOrder.CreatedBy",filter?.Creator ?? ""),
             ("@From","WH_PurchaseOrder.DueDate",(object?)filter?.From?.Date ?? DBNull.Value),("@To","WH_PurchaseOrder.DueDate",(object?)filter?.To?.Date ?? DBNull.Value));
         cmd.Parameters.Add("@Search",System.Data.SqlDbType.NVarChar,-1).Value=filter?.Search.Trim() ?? "";

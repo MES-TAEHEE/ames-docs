@@ -764,7 +764,7 @@
     // ── 발주(OrderMode) ─────────────────────────────────────────────
     const string AccessHref = "scm/purchase-orders";           // 발주 권한은 SCM-001 기준
     bool _canOrder;
-    string _vendor = "", _destination = "EOS · WH-01", _actor = "";   // _vendor = 위쪽 필터(그 공급사 품번만 보기)
+    string _vendor = "", _destination = "EOS", _actor = "";   // _vendor = 위쪽 필터(그 공급사 품번만 보기)
     const string LinkHref = "scm/purchase-items";               // 품번–공급사 연결 권한은 SCM-003 기준
     bool _canLink;
     string? _linking;                                            // 연결 관리(연결·해제)를 연 품번
@@ -969,7 +969,7 @@
     void ResetOrder()
     {
         _cutoff = null; _qty.Clear(); _price.Clear(); _rowVendor.Clear(); _linking = null; _extra.Clear(); _addPick = null;
-        _vendor = ""; _destination = "EOS · WH-01"; _due = DbClock.Today.AddDays(7);
+        _vendor = ""; _destination = "EOS"; _due = DbClock.Today.AddDays(7);
         ResetPage();
     }
 

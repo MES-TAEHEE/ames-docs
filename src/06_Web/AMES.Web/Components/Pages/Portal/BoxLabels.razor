@@ -1,3 +1,4 @@
+@inject PortalQuantityFormat QtyFormat
 @inject IStringLocalizer<SharedResources> L
 @page "/portal/box-labels"
 @layout EmptyLayout
@@ -12,7 +13,7 @@
     <a href="/portal/deliveries">@L["Portal.Text.BackToDeliveryManagement"]</a>
     @if(_boxes.Count>0){
         <ShippingLabelPrint LoadLabels="ReloadLabels" BrowserPrint="PrintBrowser" AllowZebra="true">
-            <BrowserPreview><BoxLabelSheet Boxes="_boxes" QuantityText="@((decimal q,string u)=>EnglishPrint.Number(q))" /></BrowserPreview>
+            <BrowserPreview><BoxLabelSheet Boxes="_boxes" QuantityText="EnglishPrint.ShippingNumber" /></BrowserPreview>
         </ShippingLabelPrint>
     }
     @if(_message.Length>0){<p role="alert">@_message</p>}
@@ -32,8 +33,8 @@
         if (!PortalAuth.IsPortalUser(u) || u.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value != _user) return [];
         var boxes = await Task.Run(()=>Scm.ListDeliveryBoxes(_delivery,_user).Where(b=>_ids.Contains(b.Id)).ToList());
         if(boxes.Count!=_ids.Count)return [];
-        _boxes=boxes;
-        return boxes.Select(ToLabel).ToArray();
+        _boxes=boxes.Select(QtyFormat.ForDisplay).ToList();
+        return _boxes.Select(ToLabel).ToArray();
     }
     protected override async Task OnInitializedAsync()
     {
@@ -46,7 +47,7 @@
         if(ids.Count==0){_message=L["Portal.Text.SelectLabelsFromTheBoxList"];return;}
         _user=user; _delivery=delivery; _ids=ids;
         try{
-            _boxes=Scm.ListDeliveryBoxes(delivery,user).Where(b=>ids.Contains(b.Id)).ToList();
+            _boxes=Scm.ListDeliveryBoxes(delivery,user).Where(b=>ids.Contains(b.Id)).Select(QtyFormat.ForDisplay).ToList();
             if(_boxes.Count!=ids.Count){_boxes=[];_message=L["Portal.Text.TheDeliveryChangedOrWasCancelledSelectBoxesAgain"];}
         }catch(Exception ex){Logger.LogError(ex,"Box labels read failed");_message=L["Portal.Text.UnableToLoadLabels"];}
     }

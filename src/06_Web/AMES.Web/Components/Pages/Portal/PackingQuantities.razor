@@ -39,7 +39,14 @@
             <RadzenDataGridColumn TItem="EditRow" Property="Source.Unit" Title='@L["Scm.Text.Unit"]' Width="100px" MinWidth="100px" TextAlign="TextAlign.Center" />
             <RadzenDataGridColumn TItem="EditRow" Title='@L["Scm.Text.PackingQuantity"]' Width="240px" MinWidth="240px" Sortable="false">
                 <Template Context="r">
-                    <RadzenNumeric TValue="decimal?" @bind-Value="r.Quantity" Disabled="@(!r.Source.CanSave || r.Saving)" Format="@QtyFormat.Format(r.Source.Unit)" Min="0.001m" Max="999999999999999.999m" Step="0.001" ShowUpDown="false" Placeholder='@L["Portal.Text.NotSet"]' aria-label='@L["Portal.Accessibility.PackingQuantity", r.Source.ItemNo]' Style="width:100%;" class='@(r.Source.PackingQty is null or <=0 ? "ames-rz-input packing-input-missing" : "ames-rz-input")' />
+                    @if (PortalResinUnits.IsKilogram(r.Source.Unit))
+                    {
+                        <RadzenNumeric TValue="long?" @bind-Value="r.WholeKg" Disabled="@(!r.Source.CanSave || r.Saving)" Format="N0" Min="0" Max="999999999999999L" Step="1" ShowUpDown="false" Placeholder='@L["Portal.Text.NotSet"]' aria-label='@L["Portal.Accessibility.PackingQuantity", r.Source.ItemNo]' Style="width:100%;" class="@r.InputClass" />
+                    }
+                    else
+                    {
+                        <RadzenNumeric TValue="decimal?" @bind-Value="r.Quantity" Disabled="@(!r.Source.CanSave || r.Saving)" Format="@QtyFormat.Format(r.Source.Unit)" Min="0.001m" Max="999999999999999.999m" Step="0.001" ShowUpDown="false" Placeholder='@L["Portal.Text.NotSet"]' aria-label='@L["Portal.Accessibility.PackingQuantity", r.Source.ItemNo]' Style="width:100%;" class="@r.InputClass" />
+                    }
                     @if(r.Source.CanSave && r.Source.PackingQty is null or <=0){<div class="packing-quantity-hint">@L["Portal.PackingQty.NotSetHint"]</div>}
                 </Template>
             </RadzenDataGridColumn>
@@ -57,10 +64,18 @@
 @code {
     [SupplyParameterFromQuery(Name="part")] public string? RequestedPart {get;set;}
     [SupplyParameterFromQuery(Name="parts")] public string? RequestedParts {get;set;}
-    sealed class EditRow(ScmRepository.PackingQuantityRow source)
+    sealed class EditRow(ScmRepository.PackingQuantityRow source,string storedUnit,decimal? storedPackingQty)
     {
         public ScmRepository.PackingQuantityRow Source { get; set; }=source;
+        public string StoredUnit {get;}=storedUnit;
+        public decimal? StoredPackingQty {get;set;}=storedPackingQty;
         public decimal? Quantity { get; set; }=source.PackingQty;
+        public long? WholeKg
+        {
+            get => Quantity is { } qty ? (long)decimal.Truncate(qty) : null;
+            set { if (value != WholeKg) Quantity = value; }
+        }
+        public string InputClass => Source.PackingQty is null or <=0 ? "ames-rz-input packing-input-missing" : "ames-rz-input";
         public bool Dirty=>Quantity!=Source.PackingQty;
         public bool Saving { get; set; }
     }
@@ -96,7 +111,7 @@
     {
         _rows=[];_message="";_error=false;
         if(!_allowed||_user.Length==0){_error=true;_message=L["Portal.Text.YouDoNotHavePermissionToViewThisPage"];return;}
-        try{_rows=(await Task.Run(()=>Scm.ListPortalPackingQuantities(_user))).Select(r=>new EditRow(r)).ToList();}
+        try{_rows=(await Task.Run(()=>Scm.ListPortalPackingQuantities(_user))).Select(r=>new EditRow(QtyFormat.ForDisplay(r),r.Unit,r.PackingQty)).ToList();}
         catch(Exception ex){Logger.LogError(ex,"Packing quantity load failed");_error=true;_message=L["Portal.Text.UnableToLoadDataPleaseRetry"];}
     }
     async Task Save(EditRow row)
@@ -106,15 +121,15 @@
         if(row.Quantity is null or <=0 || decimal.Round(row.Quantity.Value,3)!=row.Quantity.Value)
         {_message=L["Portal.Text.EnterAPositivePackingQuantityWithUpToThree"];return;}
         row.Saving=true;
-        var quantity=row.Quantity;
+        var quantity=QtyFormat.Stored(row.Source.ItemNo,row.Quantity!.Value,row.StoredUnit);
         try
         {
-            var saved=await Task.Run(()=>Scm.SavePortalPackingQuantity(_user,row.Source.ItemNo,row.Source.VendorID,quantity,row.Source.PackingQty));
+            var saved=await Task.Run(()=>Scm.SavePortalPackingQuantity(_user,row.Source.ItemNo,row.Source.VendorID,quantity,row.StoredPackingQty));
             if(!saved)
             {_message=L["Portal.Text.TheItemMappingOrPackingQuantityChangedDiscardChanges"];return;}
             Audit.Updated("PORTAL-004", "SCM_ItemVendor", $"{row.Source.VendorID}/{row.Source.ItemNo}",
-                new { PackingQty=row.Source.PackingQty }, new { PackingQty=quantity });
-            row.Source=row.Source with {PackingQty=quantity,Linked=true};
+                new { PackingQty=row.StoredPackingQty }, new { PackingQty=quantity });
+            row.StoredPackingQty=quantity;row.Source=row.Source with {PackingQty=row.Quantity,Linked=true};
             _error=false;_message=L["Portal.Text.Saved"];
         }
         catch(Exception ex){Logger.LogError(ex,"Packing quantity save failed");_message=L["Portal.Text.UnableToSaveCheckYourEntriesAndRetry"];}

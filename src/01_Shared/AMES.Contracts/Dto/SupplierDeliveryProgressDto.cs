@@ -16,6 +16,7 @@ public sealed record SupplierDeliveryLineDto(int Id, string DeliveryNumber, stri
     string PartNo, string PartName, string Unit, decimal Quantity, decimal Received, bool Shipped,
     List<SupplierDeliveryItemDto> Items, bool Cancelled = false)
 {
+    public string VendorLotNo {get;init;}="";
     public decimal Remaining => Math.Max(0, Quantity - Received);
 }
 

@@ -101,11 +101,11 @@
                                     }
                                     else
                                     {
-                                        <td><label class="case-quantity-editor"><input class="ames-input" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0"
+                                        <td><label class="case-quantity-editor"><input class="ames-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0"
                                             @bind:get="row.QuantityText" @bind:set="value=>ChangeQuantity(row,value)" @bind:event="oninput" disabled="@(_busy || Available(row)<=0 || !CanPack(row))"
                                             aria-invalid="@(!row.InputValid || row.Quantity>Available(row)?"true":"false")" aria-label='@(L["Portal.Create.Col.TotalQty"]+" "+row.Order+" "+row.Part.Item)' /><span class="case-unit">@UomFmt.Sym(row.Part.Unit)</span></label>
                                             @if(!CanPack(row)){<div class="case-input-message">@IssueText(row.Part.Issue)</div>}
-                                            else if(!row.InputValid){<div class="case-input-message">@L["Portal.Create.Err.WholeNumber"]</div>}
+                                            else if(!row.InputValid){<div class="case-input-message">@(row.Part.Unit.Equals("KG",StringComparison.OrdinalIgnoreCase)?L["Portal.Create.Err.KgQuantity",row.Factor==1m?3:6]:L["Portal.Create.Err.WholeNumber"])</div>}
                                         </td>
                                         <td><div class="case-box-result"><RadzenNumeric TValue="decimal?" Value="@(decimal.Ceiling(row.Quantity/PackSize(row)))" Change="value=>ChangeUnitCount(row,value)"
                                             Min="0" Max="1000" Step="1" ShowUpDown="false" Format="0" Disabled="@(_busy || !CanPack(row) || Available(row)<=0)" InputSize="InputSize.Small" class="ames-rz-input" Style="width:90px" aria-label='@(L["Portal.Create.Col.BoxesNeeded"]+" "+row.Part.Item)' />
@@ -175,11 +175,13 @@
     [Parameter] public EventCallback Changed {get;set;}
     [Parameter] public EventCallback OnCancel {get;set;}
     [Parameter] public IReadOnlyList<string>? AllowedOrders {get;set;}
+    [Parameter] public IReadOnlySet<int>? AllowedPoIds {get;set;}
     [SupplyParameterFromQuery] public string? Order {get;set;}
     [SupplyParameterFromQuery] public string? OrderNumber {get;set;}
-    sealed class PartEdit(string order,ScmRepository.CasePart part)
+    sealed class PartEdit(string order,ScmRepository.CasePart part,decimal factor)
     {
         public string Order {get;}=order;
+        public decimal Factor {get;}=factor;
         public ScmRepository.CasePart Part {get;}=part;
         public decimal Quantity {get;set;}
         public string QuantityText {get;set;}="";
@@ -235,7 +237,7 @@
         _actor=ActorCode.Of(user);
         if(!_allowed||_user.Length==0){_allowed=false;_error=L["Portal.Text.YouDoNotHavePermissionToViewThisPage"];return;}
         var order=InitialOrder??Order??OrderNumber??"";
-        var key=$"{_user}|{order}|{string.Join("|",AllowedOrders ?? [])}";if(_loadedKey==key)return;_loadedKey=key;
+        var key=$"{_user}|{order}|{string.Join("|",AllowedOrders ?? [])}|{string.Join(",",(AllowedPoIds ?? new HashSet<int>()).Order())}";if(_loadedKey==key)return;_loadedKey=key;
         _editingCase=true;
         InitializeOrderSelection(order);
         await Reload();
@@ -249,6 +251,7 @@
         {
             var data=await Task.Run(()=>(Orders:Scm.ListPurchaseOrders(true,_user,confirmedOnly:true,packableOnly:true),Cases:Scm.ListDeliveryCases(null,_user),Deliveries:Scm.ListSupplierDeliveries(true,_user)));
             _orders=data.Orders.Where(o=>AllowedOrders is null || AllowedOrders.Contains(o.Number,StringComparer.OrdinalIgnoreCase))
+                .Select(o=>o with{Lines=o.Lines.Where(l=>AllowedPoIds is null || AllowedPoIds.Contains(l.PoID)).ToList()})
                 .Where(o=>o.Status is "Open" or "Partial" && o.Lines.Any(l=>l.ItemExists && MasterDataRepository.IsQuantityUnit(l.Unit))).ToList();
             _selectedOrders.RemoveWhere(n=>!_orders.Any(p=>p.Number==n));
             _cases=data.Cases;_deliveries=data.Deliveries;
@@ -299,10 +302,10 @@
         var request=++_partsLoadId;
         var orders=_selectedOrders.Order(StringComparer.Ordinal).ToArray();
         var parts=await Task.Run(()=>orders.SelectMany(order=>Scm.ListCaseParts(order,_user)
-            .Where(p=>p.Available>0 && MasterDataRepository.IsQuantityUnit(p.Unit)).Select(p=>(Order:order,Part:p))).ToList());
+            .Where(p=>(AllowedPoIds is null || AllowedPoIds.Contains(p.PoID)) && p.Available>0 && MasterDataRepository.IsQuantityUnit(p.Unit)).Select(p=>(Order:order,Part:p))).ToList());
         if(request!=_partsLoadId)return;
         var previous=_parts.ToDictionary(p=>p.Part.PoID);
-        _parts=parts.Select(p=>new PartEdit(p.Order,p.Part)
+        _parts=parts.Select(p=>new PartEdit(p.Order,QtyFormat.ForDisplay(p.Part),QtyFormat.Factor(p.Part.Item,p.Part.Unit))
             {
                 Quantity=preserve&&previous.TryGetValue(p.Part.PoID,out var old)?old.Quantity:0,
                 QuantityText=preserve&&previous.TryGetValue(p.Part.PoID,out var text)?text.QuantityText:"",
@@ -314,19 +317,19 @@
     {
         row.UnitInputValid=true;
         row.QuantityText=text??"";
-        var valid=decimal.TryParse(row.QuantityText,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out var qty);
-        row.Quantity=valid?qty:0;row.InputValid=row.QuantityText.Length==0||valid;RebuildBoxes();
+        var valid=decimal.TryParse(row.QuantityText,System.Globalization.NumberStyles.AllowDecimalPoint,System.Globalization.CultureInfo.InvariantCulture,out var qty);
+        row.Quantity=valid?qty:0;row.InputValid=row.QuantityText.Length==0||(valid&&PortalResinUnits.IsValidDeliveryQuantity(qty,row.Part.Unit,row.Factor));RebuildBoxes();
     }
     void ChangeUnitCount(PartEdit row,decimal? count)
     {
-        try { ChangeQuantity(row,count is null ? "" : PackingUnitQuantity.FromCount(count.Value,PackSize(row),Available(row)).ToString("0.###",System.Globalization.CultureInfo.InvariantCulture)); }
+        try { ChangeQuantity(row,count is null ? "" : PackingUnitQuantity.FromCount(count.Value,PackSize(row),Available(row)).ToString("0.######",System.Globalization.CultureInfo.InvariantCulture)); }
         catch(ArgumentException) { row.UnitInputValid=false;RebuildBoxes(); }
     }
     void RebuildBoxes()
     {
         var selected=_draft.Where(b=>b.Selected).Select(b=>(b.Row.Part.PoID,b.Sequence,b.Quantity)).ToHashSet();
         _draft=[];_error="";
-        bool Valid(PartEdit p)=>p.InputValid&&p.UnitInputValid&&p.Quantity>=0&&p.Quantity<=Available(p)&&decimal.Truncate(p.Quantity)==p.Quantity&&
+        bool Valid(PartEdit p)=>p.InputValid&&p.UnitInputValid&&p.Quantity>=0&&p.Quantity<=Available(p)&&PortalResinUnits.IsValidDeliveryQuantity(p.Quantity,p.Part.Unit,p.Factor)&&
             (p.Quantity==0||(PackSize(p)>0&&CanPack(p)));
         _quantityError=_parts.Any(p=>!Valid(p));
         if(_quantityError)_error=L["Portal.Create.Err.Quantities"];
@@ -401,8 +404,10 @@
             if(await RequirePackingSetup(currentParts))return;
             var cases=_draftCases.Select(boxes=>new ScmRepository.CaseDraftInput(
                 boxes.Select(b=>b.Row.Order).Distinct().ToArray(),
-                boxes.Select(b=>new ScmRepository.CaseBoxInput(b.Row.Part.PoID,b.Quantity)).ToArray())).ToArray();
+                boxes.Select(b=>new ScmRepository.CaseBoxInput(b.Row.Part.PoID,b.Quantity/b.Row.Factor)).ToArray())).ToArray();
             if(AllowedOrders is not null && cases.Any(c=>c.Orders.Any(n=>!AllowedOrders.Contains(n,StringComparer.OrdinalIgnoreCase))))
+                throw new InvalidOperationException(L["Portal.Create.SelectPurchaseOrders"]);
+            if(AllowedPoIds is not null && cases.Any(c=>c.Boxes.Any(b=>!AllowedPoIds.Contains(b.PoID))))
                 throw new InvalidOperationException(L["Portal.Create.SelectPurchaseOrders"]);
             var date=_deliveryDate;
             var note=await Task.Run(()=>Scm.CreateDeliveryNoteFromDraftCases(cases,date,_user,_actor));

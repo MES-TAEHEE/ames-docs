@@ -15119,4 +15119,60 @@ Late = not shipped and past the requested date
   <data name="MD.Items.Hint.SapLocked" xml:space="preserve">
     <value>Item received from SAP — fields sent by SAP (name, type, category, injection, routing, stock levels, unit cost, pallet qty, procurement type, active) can only be changed in SAP, and the item cannot be deleted.</value>
   </data>
+  <data name="SCM.Label.BluetoothSelecting" xml:space="preserve"><value>Select the printer in Chrome and click Connect.</value></data>
+  <data name="SCM.Label.BluetoothConnecting" xml:space="preserve"><value>Checking printer connection…</value></data>
+  <data name="SCM.Label.BluetoothReady" xml:space="preserve"><value>Connection verified. Ready to print.</value></data>
+  <data name="SCM.Label.BluetoothTimeout" xml:space="preserve"><value>The printer did not respond within 15 seconds. Check its power and pairing, then click Find Zebra again.</value></data>
+  <data name="SCM.Label.BluetoothBusy" xml:space="preserve"><value>A connection check or print is still in progress. Wait for it to finish before retrying.</value></data>
+  <data name="SCM.Label.Printing" xml:space="preserve"><value>Sending to printer…</value></data>
+  <data name="SCM.Label.SearchingPrinters" xml:space="preserve"><value>Finding printers…</value></data>
+  <data name="SCM.Label.PrintersFound" xml:space="preserve"><value>{0} printer(s) found.</value></data>
+  <data name="SCM.Label.DriverHelp" xml:space="preserve"><value>Windows printers are listed through Zebra Browser Print. If a new printer is missing, enable Driver Search in Browser Print, restart it, then click Find Zebra.</value></data>
+  <data name="SCM.Forecast.Requirements" xml:space="preserve"><value>Requirements</value></data>
+  <data name="SCM.Forecast.Forecast" xml:space="preserve"><value>Forecast</value></data>
+  <data name="SCM.Forecast.Unlinked" xml:space="preserve"><value>Unassigned</value></data>
+  <data name="SCM.Forecast.AllSuppliers" xml:space="preserve"><value>All suppliers</value></data>
+  <data name="SCM.Forecast.AllCarTypes" xml:space="preserve"><value>All car types</value></data>
+  <data name="SCM.Forecast.ScrollLeft" xml:space="preserve"><value>Scroll left</value></data>
+  <data name="SCM.Forecast.ScrollRight" xml:space="preserve"><value>Scroll right</value></data>
+  <data name="SCM.Forecast.HorizontalScroll" xml:space="preserve"><value>Drag to move across dates</value></data>
+  <data name="SCM.Forecast.OnTheWay" xml:space="preserve"><value>On the way</value></data>
+  <data name="SCM.Forecast.BackOrder" xml:space="preserve"><value>BackOrder</value></data>
+  <data name="SCM.Forecast.OrderPlan" xml:space="preserve"><value>Order Plan</value></data>
+  <data name="SCM.Forecast.Shortage" xml:space="preserve"><value>Shortage</value></data>
+  <data name="SCM.Plan.BackOrder" xml:space="preserve"><value>Back Order</value></data>
+  <data name="SCM.Plan.StockQty" xml:space="preserve"><value>Stock Qty</value></data>
+  <data name="SCM.Plan.StockSnapshot" xml:space="preserve"><value>Stock Qty (as of {0}) = {1}</value></data>
+  <data name="SCM.Plan.UnshippedThrough" xml:space="preserve"><value>unshipped POs placed through {0}</value></data>
+  <data name="SCM.Plan.ExistingPo" xml:space="preserve"><value>Existing PO</value></data>
+  <data name="SCM.Plan.NewOrder" xml:space="preserve"><value>New Order</value></data>
+  <data name="SCM.Plan.ShortageFrom" xml:space="preserve"><value>{0} · from {1}</value></data>
+  <data name="SCM.Forecast.BeforePeriod" xml:space="preserve"><value>Before {0}</value></data>
+  <data name="SCM.Forecast.NoDate" xml:space="preserve"><value>No date</value></data>
+  <data name="SCM.Forecast.OutsideTransitHelp" xml:space="preserve"><value>Shipped but not received. These overdue or undated arrivals are shown separately and are not counted as received stock.</value></data>
+  <data name="SCM.Plan.PlaceOrder" xml:space="preserve"><value>Place Order</value></data>
+  <data name="SCM.Order.VerifyFailed" xml:space="preserve"><value>Unable to verify order {0} in the database. Refresh and check this PO before placing another order.</value></data>
+  <data name="SCM.Order.SavedListFailed" xml:space="preserve"><value>Order {0} was saved, but the list could not be refreshed. Refresh and search for this PO.</value></data>
+  <data name="SCM.Plan.SourcePlan" xml:space="preserve"><value>Plan</value></data>
+  <data name="SCM.Plan.SourceMixed" xml:space="preserve"><value>PO + Plan</value></data>
+  <data name="SCM.Plan.SourceBreakdown" xml:space="preserve"><value>Customer PO: {0} · Plan: {1}</value></data>
+  <data name="SCM.Plan.Coverage" xml:space="preserve"><value>Coverage</value></data>
+  <data name="SCM.Plan.Daily" xml:space="preserve"><value>Daily</value></data>
+  <data name="SCM.Plan.Weekly" xml:space="preserve"><value>Weekly</value></data>
+  <data name="SCM.Plan.Monthly" xml:space="preserve"><value>Monthly</value></data>
+  <data name="SCM.Plan.BriefQty" xml:space="preserve"><value>Quantity Summary</value></data>
+  <data name="SCM.Plan.BriefView" xml:space="preserve"><value>Brief view</value></data>
+  <data name="SCM.Plan.UpdatingView" xml:space="preserve"><value>Updating view…</value></data>
+  <data name="SCM.Plan.ShowDetails" xml:space="preserve"><value>Show details</value></data>
+  <data name="SCM.Plan.HideDetails" xml:space="preserve"><value>Hide details</value></data>
+  <data name="SCM.DeliveryProgress.LabelCount" xml:space="preserve"><value>Unit Items</value></data>
+  <data name="SCM.DeliveryProgress.ReceivedLabels" xml:space="preserve"><value>Received Items</value></data>
+  <data name="SCM.DeliveryProgress.ReceiptDetails" xml:space="preserve"><value>Receipt Details</value></data>
+  <data name="SCM.DeliveryProgress.UnitItemBarcode" xml:space="preserve"><value>Unit Item Barcode</value></data>
+  <data name="SCM.DeliveryProgress.SupplierLot" xml:space="preserve"><value>Supplier LOT No</value></data>
+  <data name="SCM.DeliveryProgress.ReceivedDate" xml:space="preserve"><value>Received Date</value></data>
+  <data name="SCM.DeliveryProgress.ReceivedTime" xml:space="preserve"><value>Received Time</value></data>
+  <data name="SCM.DeliveryProgress.SelectRow" xml:space="preserve"><value>Select a delivery row to view its unit item receipts.</value></data>
+  <data name="SCM.DeliveryProgress.ResizePanels" xml:space="preserve"><value>Resize delivery list and receipt details</value></data>
+  <data name="Portal.Create.Err.KgQuantity" xml:space="preserve"><value>Enter a kg quantity with up to {0} decimal places.</value></data>
 </root>

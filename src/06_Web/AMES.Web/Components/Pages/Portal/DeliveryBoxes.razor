@@ -38,7 +38,7 @@
                 <RadzenButton Text='@L["Portal.Text.SelectAll"]' Click="SelectAll" Disabled="@(_boxes.Count==0)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" class="ames-rz-btn" />
                 <RadzenButton Text='@L["Portal.Text.ClearSelection"]' Click="()=>_selected.Clear()" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" class="ames-rz-btn" />
                 <ShippingLabelPrint LoadLabels="ReloadSelectedLabels" BrowserPrint="PrintBrowser" AllowZebra="true" Disabled="@(_selected.Count==0)">
-                    <BrowserPreview><BoxLabelSheet Boxes="_printBoxes" QuantityText="@((decimal q,string u)=>EnglishPrint.Number(q))" /></BrowserPreview>
+                    <BrowserPreview><BoxLabelSheet Boxes="_printBoxes" QuantityText="EnglishPrint.ShippingNumber" /></BrowserPreview>
                 </ShippingLabelPrint>
             </div>
         </div>
@@ -91,7 +91,7 @@
     async Task Select(ScmRepository.BoxDelivery d)
     {
         _document=d;_boxes=[];_selected.Clear();_error="";
-        try{var boxes=await Task.Run(()=>Scm.ListDeliveryBoxes(d.Number,_user));if(_document==d){_boxes=boxes;SelectAll();}}
+        try{var boxes=await Task.Run(()=>Scm.ListDeliveryBoxes(d.Number,_user));if(_document==d){_boxes=boxes.Select(QtyFormat.ForDisplay).ToList();SelectAll();}}
         catch(Exception ex){Logger.LogError(ex,"Box list failed");_error=L["Portal.Text.UnableToLoadBoxes"];}
     }
     void Toggle(long id,bool selected){if(selected)_selected.Add(id);else _selected.Remove(id);}
@@ -105,7 +105,7 @@
         var ids=_selected.ToHashSet();var delivery=_document.Number;
         var boxes=await Task.Run(()=>Scm.ListDeliveryBoxes(delivery,_user).Where(b=>ids.Contains(b.Id)).ToList());
         if(boxes.Count!=ids.Count)return [];
-        _printBoxes=boxes;
-        return boxes.Select(EnglishPrint.UnitItem).ToArray();
+        _printBoxes=boxes.Select(QtyFormat.ForDisplay).ToList();
+        return _printBoxes.Select(EnglishPrint.UnitItem).ToArray();
     }
 }

@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.resolve(__dirname, '../../../06_Web/AMES.Web/wwwroot/js/zebra-print.js'), 'utf8');
 
-function printerPort({ failWrite = false, failOpen = false, gate = null } = {}) {
+function printerPort({ failWrite = false, failOpen = false, gate = null, openGate = null, connected = true } = {}) {
     const state = { opens: 0, closes: 0, chunks: [], attempts: 0 };
     const writer = { async write(bytes) {
         state.attempts++;
@@ -13,14 +13,14 @@ function printerPort({ failWrite = false, failOpen = false, gate = null } = {}) 
         if (failWrite) throw new Error('Disconnected');
         state.chunks.push(Buffer.from(bytes));
     }, releaseLock() {} };
-    const port = { writable: null, connected: true,
+    const port = { writable: null, connected,
         getInfo: () => ({ bluetoothServiceClassId: 0x1101 }),
-        async open() { state.opens++; if (failOpen) throw new Error('Port in use'); this.writable = { getWriter: () => writer }; },
+        async open() { state.opens++; if (openGate) await openGate; if (failOpen) throw new Error('Port in use'); this.writable = { getWriter: () => writer }; },
         async close() { state.closes++; this.writable = null; } };
     return { port, state };
 }
 
-function browser({ storage = new Map(), port = printerPort().port, ports = [port], cancelled = false, secure = true, parent = null } = {}) {
+function browser({ storage = new Map(), port = printerPort().port, ports = [port], cancelled = false, secure = true, parent = null, timers = null } = {}) {
     const calls = [], requests = [];
     let available = true, click;
     let devices = [
@@ -30,6 +30,7 @@ function browser({ storage = new Map(), port = printerPort().port, ports = [port
     const window = { isSecureContext: secure };
     window.parent = parent || window;
     const context = { window, location: { protocol: 'https:', origin: 'https://mes.example' }, console, TextEncoder,
+        setTimeout: timers?.setTimeout || setTimeout, clearTimeout: timers?.clearTimeout || clearTimeout,
         localStorage: { getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value) },
         document: { addEventListener(type, handler, capture) { assert.equal(type, 'click'); assert.equal(capture, true); click = handler; } },
         navigator: { userActivation: { isActive: true }, serial: { async getPorts() { return ports; }, async requestPort(options) {
@@ -88,6 +89,35 @@ test('Bluetooth Find selects only SPP services, fixes the selected device, and s
     assert.equal(devices.defaultUid, found.printer.uid);
     assert.equal(devices.printers.find(p => p.uid === found.printer.uid).available, true);
     assert.equal(b.calls.length, 0); // Bluetooth does not require Browser Print to be installed.
+});
+
+test('An explicitly selected paired Bluetooth port is printable before its first connection', async () => {
+    const p = printerPort({ connected: false }), b = browser({ port: p.port });
+    const found = await b.api.amesZebraBluetoothFind();
+    assert.equal(found.ok, true);
+    assert.equal(found.printer.available, true);
+    const devices = await b.api.amesZebraPrinters({ portalDefault: true, transport: 'bluetooth' });
+    assert.equal(devices.ok, true);
+    assert.equal(devices.printers.find(p => p.uid === found.printer.uid).available, true);
+    assert.equal((await b.api.amesZebraSetDefault(found.printer.uid)).ok, true);
+    assert.equal(p.state.opens, 0);
+    assert.equal((await b.api.amesZebraWrite(found.printer.uid, '^XA^XZ', true)).ok, true);
+    assert.equal(p.state.opens, 1);
+    assert.equal(p.state.attempts, 1);
+    assert.equal(b.calls.length, 0);
+});
+
+test('An authorized saved Bluetooth port can be restored while logically disconnected', async () => {
+    const b = browser(), selected = await b.api.amesZebraBluetoothFind();
+    const p = printerPort({ connected: false }), reopened = browser({ storage: b.storage, ports: [p.port] });
+    const devices = await reopened.api.amesZebraPrinters({ portalDefault: true, transport: 'bluetooth' });
+    assert.equal(devices.ok, true);
+    assert.equal(devices.defaultUid, selected.printer.uid);
+    assert.equal(devices.printers[0].available, true);
+    assert.equal(p.state.opens, 0);
+    assert.equal((await reopened.api.amesZebraWrite(selected.printer.uid, '^XA^XZ', true)).ok, true);
+    assert.equal(p.state.opens, 1);
+    assert.equal(reopened.calls.length, 0);
 });
 
 test('Bluetooth print writes the exact ZPL in bounded chunks to only the selected port', async () => {
@@ -180,7 +210,7 @@ test('A single authorized SPP port restores the saved Bluetooth printer after re
 });
 
 test('An unavailable Bluetooth port fails before sending without helper fallback or retry', async () => {
-    const p = printerPort({ failOpen: true }), b = browser({ port: p.port });
+    const p = printerPort({ failOpen: true, connected: false }), b = browser({ port: p.port });
     const selected = await b.api.amesZebraBluetoothFind();
     const result = await b.api.amesZebraWrite(selected.printer.uid, '^XA^XZ', true);
     assert.equal(result.code, 'BluetoothOpenFailed');
@@ -247,7 +277,7 @@ test('USB, Network and Driver each list only devices of the selected connection 
         assert.equal(result.printers.length, 1);
         assert.equal(result.printers[0].uid, uid);
         assert.equal(result.defaultUid, uid);
-        assert.equal(b.api.amesZebraPreferredTransport(), transport);
+        assert.equal(b.api.amesZebraPreferredTransport(), 'driver');
     }
     // MD callers retain the combined Browser Print list.
     assert.equal((await b.api.amesZebraPrinters()).printers.filter(p => p.uid.endsWith('-printer')).length, 3);
@@ -295,4 +325,77 @@ test('Concurrent Bluetooth jobs cannot interleave on one printer', async () => {
     finish();
     assert.equal((await first).ok, true);
     assert.equal(p.state.attempts, 1);
+});
+
+test('Bluetooth connection check opens and releases the chosen port without printing', async () => {
+    const p = printerPort({ connected: false }), b = browser({ port: p.port });
+    const selected = await b.api.amesZebraBluetoothFind();
+    assert.equal((await b.api.amesZebraBluetoothConnect(selected.printer.uid)).ok, true);
+    assert.equal(p.state.opens, 1);
+    assert.equal(p.state.closes, 1);
+    assert.equal(p.state.attempts, 0);
+    assert.equal(b.calls.length, 0);
+    assert.equal((await b.api.amesZebraWrite(selected.printer.uid, '^XA^XZ', true)).ok, true);
+    assert.equal(p.state.opens, 2);
+    assert.equal(p.state.attempts, 1);
+});
+
+test('Bluetooth connection failure is returned immediately without sending or changing printers', async () => {
+    const p = printerPort({ failOpen: true }), b = browser({ port: p.port });
+    const selected = await b.api.amesZebraBluetoothFind();
+    const result = await b.api.amesZebraBluetoothConnect(selected.printer.uid);
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'BluetoothOpenFailed');
+    assert.match(result.error, /Port in use/);
+    assert.equal(p.state.attempts, 0);
+    assert.equal(b.calls.length, 0);
+    assert.equal((await b.api.amesZebraBluetoothFind()).printer.uid, selected.printer.uid);
+    assert.equal((await b.api.amesZebraBluetoothConnect(selected.printer.uid)).code, 'BluetoothOpenFailed');
+    assert.equal(p.state.opens, 2);
+});
+
+test('A stalled Bluetooth check times out, blocks overlapping sends, and releases a late connection', async () => {
+    let finishOpen, fireTimeout, timerCleared = false;
+    const openGate = new Promise(resolve => finishOpen = resolve);
+    const p = printerPort({ openGate }), b = browser({ port: p.port, timers: {
+        setTimeout(fn, ms) { assert.equal(ms, 15000); fireTimeout = fn; return 1; },
+        clearTimeout() { timerCleared = true; }
+    } });
+    const selected = await b.api.amesZebraBluetoothFind();
+    const checking = b.api.amesZebraBluetoothConnect(selected.printer.uid);
+    assert.equal((await b.api.amesZebraBluetoothConnect(selected.printer.uid)).code, 'BluetoothBusy');
+    assert.equal((await b.api.amesZebraWrite(selected.printer.uid, '^XA^XZ', true)).code, 'BluetoothBusy');
+    fireTimeout();
+    assert.equal((await checking).code, 'BluetoothTimeout');
+    assert.equal(timerCleared, true);
+    assert.equal(p.state.attempts, 0);
+    finishOpen();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(p.state.closes, 1);
+    assert.equal(p.port.writable, null);
+    assert.equal((await b.api.amesZebraBluetoothConnect(selected.printer.uid)).ok, true);
+});
+
+test('Find Zebra refreshes Windows driver discovery without browser caching or a print job', async () => {
+    const b = browser();
+    const first = await b.api.amesZebraPrinters({ portalDefault: true, transport: 'driver' });
+    const added = { uid: 'new-driver', name: 'ZDesigner ZD411-203dpi ZPL', connection: 'driver', provider: 'zebra-provider' };
+    b.setDevices([{ uid: first.defaultUid, name: 'Previous printer', connection: 'driver' }, added,
+        { uid: 'network', name: 'Direct network printer', connection: 'network' }]);
+    const refreshed = await b.api.amesZebraPrinters({ portalDefault: true, transport: 'driver', forceDiscovery: true });
+    assert.equal(refreshed.printers.length, 2);
+    assert.ok(refreshed.printers.some(p => p.uid === added.uid));
+    assert.equal(refreshed.defaultUid, first.defaultUid);
+    const discovery = b.calls.filter(c => c.url.endsWith('/available'));
+    assert.equal(discovery.length, 2);
+    assert.ok(discovery.every(c => c.options.cache === 'no-store'));
+    assert.equal(b.calls.filter(c => c.url.endsWith('/write')).length, 0);
+});
+
+test('Old USB and network preferences resolve to the remaining Windows Driver option', async () => {
+    for (const connection of ['usb', 'network', 'driver']) {
+        const storage = new Map([['ames.portal.label-printer', JSON.stringify({ uid: 'old', name: 'Old', connection })]]);
+        const b = browser({ storage });
+        assert.equal(b.api.amesZebraPreferredTransport(), 'driver');
+    }
 });

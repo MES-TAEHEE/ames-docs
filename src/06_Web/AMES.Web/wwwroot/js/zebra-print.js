@@ -22,7 +22,7 @@
         for (const h of body === undefined ? hosts() : [serviceHost || hosts()[0]]) {
             try {
                 const opt = body === undefined
-                    ? { method: 'GET' }
+                    ? { method: 'GET', cache: 'no-store' }
                     : { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body };
                 opt.targetAddressSpace = 'loopback';   // Chrome 로컬 네트워크 접근(LNA) — 다른 브라우저는 무시
                 if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) opt.signal = AbortSignal.timeout(body === undefined ? 2500 : 15000);
@@ -49,10 +49,11 @@
         const id = port.getInfo?.().bluetoothServiceClassId;
         return id === 0x1101 || String(id).toLowerCase() === SPP || String(id).toLowerCase() === '0x1101';
     };
-    const bluetoothPrinter = (uid, entry) => ({ uid, name: entry.name, connection: 'bluetooth-serial', available: entry.port.connected !== false });
+    // A paired RFCOMM port may be logically disconnected until the user explicitly prints.
+    const bluetoothPrinter = (uid, entry) => ({ uid, name: entry.name, connection: 'bluetooth-serial', available: true });
     window.amesZebraPreferredTransport = () => {
         const connection = String(savedPrinter()?.connection || '').toLowerCase();
-        return connection === 'bluetooth-serial' ? 'bluetooth' : ['usb', 'network', 'driver'].includes(connection) ? connection : 'bluetooth';
+        return ['usb', 'network', 'driver'].includes(connection) ? 'driver' : 'bluetooth';
     };
     window.amesZebraPrinters = async function (options = {}) {
         const portal = options.portalDefault === true;
@@ -72,7 +73,7 @@
                 // Web Serial exposes no persistent device identifier. Restore only an unambiguous saved port.
                 if (saved?.connection === 'bluetooth-serial' && !bluetooth.ports.has(saved.uid) && ports.length === 1)
                     bluetooth.ports.set(saved.uid, { port: ports[0], name: saved.name, writing: false });
-                printers = Array.from(bluetooth.ports, ([uid, entry]) => ({ ...bluetoothPrinter(uid, entry), available: ports.includes(entry.port) && entry.port.connected !== false }));
+                printers = Array.from(bluetooth.ports, ([uid, entry]) => ({ ...bluetoothPrinter(uid, entry), available: ports.includes(entry.port) }));
                 d = printers.find(p => p.uid === saved?.uid && p.available);
                 if (!d) code = 'BluetoothSelect';
             } catch (e) { code = 'BluetoothPermission'; error = String(e?.message || e); }
@@ -113,10 +114,12 @@
             // Called synchronously from a browser click, before the Blazor Server round trip.
             const port = await serial.requestPort({ filters: [{ bluetoothServiceClassId: SPP }] });
             if (!isSpp(port)) return { ok: false, cancelled: false, code: 'BluetoothSelect', error: 'Select a Bluetooth SPP printer.' };
-            const uid = 'bt:' + Date.now() + ':' + (++bluetooth.next);
-            const printer = { uid, name: 'Bluetooth printer (SPP)', connection: 'bluetooth-serial', available: port.connected !== false };
+            const existing = Array.from(bluetooth.ports).find(([, entry]) => entry.port === port);
+            const uid = existing?.[0] || 'bt:' + Date.now() + ':' + (++bluetooth.next);
+            const entry = existing?.[1] || { port, name: 'Bluetooth printer (SPP)', writing: false };
+            const printer = bluetoothPrinter(uid, entry);
             if (!remember(printer)) return { ok: false, cancelled: false, error: 'Browser storage is unavailable. The default printer could not be saved.' };
-            bluetooth.ports.set(uid, { port, name: printer.name, writing: false });
+            bluetooth.ports.set(uid, entry);
             knownPrinters = knownPrinters.filter(p => p.connection !== 'bluetooth-serial').concat(printer);
             return { ok: true, cancelled: false, printer, error: null };
         } catch (e) {
@@ -136,10 +139,35 @@
         finally { if (pendingBluetoothChoice === pending) pendingBluetoothChoice = null; }
     };
 
+    window.amesZebraBluetoothConnect = async function (uid) {
+        const entry = bluetooth.ports.get(uid);
+        if (!entry) return { ok: false, code: 'BluetoothSelect', error: null };
+        if (entry.writing || entry.checking) return { ok: false, code: 'BluetoothBusy', error: null };
+        entry.checking = true;
+        let timer;
+        // Probe without sending labels; release even if a slow open completes after the UI timeout.
+        const probe = (async () => {
+            try {
+                if (!entry.port.writable) {
+                    await entry.port.open({ baudRate: 9600 });
+                    await entry.port.close();
+                }
+                return { ok: true, error: null };
+            } catch (e) {
+                return { ok: false, code: 'BluetoothOpenFailed', error: String(e?.message || e) };
+            } finally { entry.checking = false; }
+        })();
+        try {
+            return await Promise.race([probe, new Promise(resolve => {
+                timer = setTimeout(() => resolve({ ok: false, code: 'BluetoothTimeout', error: null }), 15000);
+            })]);
+        } finally { clearTimeout(timer); }
+    };
+
     async function writeBluetooth(uid, zpl) {
         const entry = bluetooth.ports.get(uid);
         if (!entry) return { ok: false, code: 'BluetoothSelect', error: 'Select the saved Bluetooth printer again using Find Zebra.' };
-        if (entry.writing) return { ok: false, error: 'This Bluetooth printer is already printing.' };
+        if (entry.writing || entry.checking) return { ok: false, code: 'BluetoothBusy', error: null };
         entry.writing = true;
         let writer, attempted = false;
         try {
