@@ -124,7 +124,7 @@ public sealed class WorkOrderRepository
             WHERE  rs.RoutingType = @RT AND ISNULL(rs.ActiveFlag,1) = 1
             ORDER  BY rs.StepSeq;
 
-            SELECT wc.ProcessCode, l.LineID, l.LineName,
+            SELECT wc.ProcessCode, l.LineID, l.LineName, l.LineNameEn,
                    CAST(CASE WHEN wc.ProcessCode IN ({LotPrefixRules.LotProcessSqlList}) AND NULLIF(RTRIM(l.LotPrefix), '') IS NULL
                              THEN 1 ELSE 0 END AS bit) AS NoPrefix
             FROM   dbo.MD_Line l
@@ -159,7 +159,7 @@ public sealed class WorkOrderRepository
                     continue;
                 }
                 if (!cands.TryGetValue(proc, out var list)) cands[proc] = list = new();
-                list.Add(new LineOption((string)rdr["LineID"], rdr["LineName"] as string));
+                list.Add(new LineOption((string)rdr["LineID"], MasterDataRepository.LocalName(rdr["LineName"] as string, rdr["LineNameEn"] as string)));
             }
 
         return raw.Select(r => new RoutingStepPreview(

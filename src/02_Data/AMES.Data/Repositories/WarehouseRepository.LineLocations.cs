@@ -13,7 +13,7 @@ public sealed partial class WarehouseRepository
         using var connection=_factory.OpenConnection();
         var assignments=LocationPartAssignmentsSql(connection);
         return Query($"""
-        SELECT L.LocationID,L.LineID,COALESCE(NULLIF(M.LineNameEn,''),M.LineID) AreaName,
+        SELECT L.LocationID,L.LineID,NULLIF(M.LineName,'') LineName,NULLIF(M.LineNameEn,'') LineNameEn,
             L.Bay X,L.Aisle Y,L.Slot Floor,A.PartNo,I.ItemName,COALESCE(A.MinimumQty,0) MinimumQty,
             COALESCE(S.Qty,0) Qty
         FROM dbo.MD_Location L JOIN dbo.MD_Line M ON M.LineID=L.LineID
@@ -24,7 +24,7 @@ public sealed partial class WarehouseRepository
               AND NOT EXISTS(SELECT 1 FROM dbo.WH_Inventory C WHERE C.ParentLotNo=W.LotNo)) S
         WHERE (@Line IS NULL OR L.LineID=@Line) AND COALESCE(L.ActiveFlag,1)=1
         ORDER BY L.LineID,L.Slot,L.Aisle,L.Bay;
-        """,r=>new LineLocationRow(GetString(r,"LocationID")!,GetString(r,"LineID")!,GetString(r,"AreaName")!,
+        """,r=>new LineLocationRow(GetString(r,"LocationID")!,GetString(r,"LineID")!,MasterDataRepository.LocalName(GetString(r,"LineName"),GetString(r,"LineNameEn")) is { Length: > 0 } area ? area : GetString(r,"LineID")!,
             GetString(r,"X")!,GetString(r,"Y")!,GetString(r,"Floor")!,GetString(r,"PartNo"),GetString(r,"ItemName"),
             GetDecimal(r,"MinimumQty"),GetDecimal(r,"Qty")),("@Line","MD_Line.LineID",NullIfBlank(lineId)));
     }

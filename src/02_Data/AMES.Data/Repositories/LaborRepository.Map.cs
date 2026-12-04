@@ -76,7 +76,7 @@ public sealed partial class LaborRepository
     {
         using var conn = _factory.OpenConnection();
         using var cmd = new SqlCommand("""
-            SELECT s.StationCode, s.StationName, s.StationNameEn, s.LineID, l.LineName, wc.ProcessCode
+            SELECT s.StationCode, s.StationName, s.StationNameEn, s.LineID, l.LineName, wc.ProcessCode, l.LineNameEn
             FROM   dbo.MD_Station s
             JOIN   dbo.MD_Line l ON l.LineID = s.LineID
             LEFT JOIN dbo.MD_WorkCenter wc ON wc.WCID = l.WCID
@@ -87,7 +87,7 @@ public sealed partial class LaborRepository
         using var r = cmd.ExecuteReader();
         var list = new List<StationRow>();
         while (r.Read())
-            list.Add(new StationRow(r.GetString(0), r.GetString(1), Str(r, 2), r.GetString(3), r.GetString(4), Str(r, 5)));
+            list.Add(new StationRow(r.GetString(0), r.GetString(1), Str(r, 2), r.GetString(3), MasterDataRepository.LocalName(Str(r, 4), Str(r, 6)), Str(r, 5)));
         return list;
     }
 

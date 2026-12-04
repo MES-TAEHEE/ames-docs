@@ -25,7 +25,7 @@
         <RadzenRow Gap="8px" Style="padding:12px">
             @if (string.IsNullOrEmpty(LineId))
             {
-                <RadzenColumn Size="6"><RadzenLabel Text="Line" Component="LineLocationLine" /><RadzenDropDown Name="LineLocationLine" TValue="string" Data="_lines" TextProperty="LineNameEn" ValueProperty="LineID" @bind-Value="_line" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" /></RadzenColumn>
+                <RadzenColumn Size="6"><RadzenLabel Text="Line" Component="LineLocationLine" /><RadzenDropDown Name="LineLocationLine" TValue="string" Data="_lineOptions" TextProperty="Name" ValueProperty="LineID" @bind-Value="_line" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" /></RadzenColumn>
             }
             <RadzenColumn Size="6"><RadzenLabel Text="Part" Component="LineLocationPart" /><RadzenDropDown Name="LineLocationPart" TValue="string" Data="_parts" TextProperty="ItemNo" ValueProperty="ItemNo" @bind-Value="_part" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" /></RadzenColumn>
             <RadzenColumn Size="3"><RadzenLabel Text="X" Component="LineLocationX" /><RadzenNumeric Name="LineLocationX" TValue="int" @bind-Value="_x" Min="1" Max="99" InputSize="InputSize.Small" Style="width:100%" class="ames-rz-input" /></RadzenColumn>
@@ -46,6 +46,8 @@
     [Parameter] public EventCallback Changed {get;set;}
     List<WarehouseRepository.LineLocationRow> _rows=[];
     List<MasterDataRepository.LineRow> _lines=[];
+    sealed record LineOption(string LineID,string Name);
+    List<LineOption> _lineOptions=[];   // 라인 선택 목록 — 화면 언어의 라인 이름
     List<MasterDataRepository.ItemRow> _parts=[];
     string _line="",_part="",_actor="",_error="";
     int _x=1,_y=1,_floor=1; decimal _minimum; bool _busy,_canEdit;
@@ -56,7 +58,7 @@
         await PermSvc.EnsureAsync(AuthPrvd);
         _canEdit=PermSvc.CanEdit(string.IsNullOrEmpty(LineId)?"md/fd/location":"md/rp/line");
         _actor=ActorCode.Of((await AuthPrvd.GetAuthenticationStateAsync()).User,"system");
-        try { _lines=(await Task.Run(()=>MD.ListLines())).Where(x=>x.LotPrefix?.Trim() is { Length:2 } prefix && prefix.All(char.IsAsciiLetterOrDigit) && !string.IsNullOrWhiteSpace(x.LineNameEn) && x.Status is null or "ACTIVE").ToList();_parts=await Task.Run(()=>MD.ListItems());await Reload();if(_rows.FirstOrDefault(x=>x.LocationId==LocationId) is {} selected)Select(selected); }
+        try { _lines=(await Task.Run(()=>MD.ListLines())).Where(x=>x.LotPrefix?.Trim() is { Length:2 } prefix && prefix.All(char.IsAsciiLetterOrDigit) && !string.IsNullOrWhiteSpace(x.LineNameEn) && x.Status is null or "ACTIVE").ToList();_lineOptions=_lines.Select(x=>new LineOption(x.LineID,MasterDataRepository.LocalName(x.LineName,x.LineNameEn))).ToList();_parts=await Task.Run(()=>MD.ListItems());await Reload();if(_rows.FirstOrDefault(x=>x.LocationId==LocationId) is {} selected)Select(selected); }
         catch(Exception ex) { _error=ex.Message; }
     }
     async Task Reload() => _rows=await Task.Run(()=>Warehouse.ListLineLocations(LineId));

@@ -63,7 +63,7 @@ public sealed class NotificationRepository(AmesConnectionFactory f)
         UNION ALL
         SELECT 'ANDON_RAISED', 'ANDON', CAST(a.AndonID AS varchar(40)),
                LEFT(CONCAT(N'Andon call ', a.LineID), 200),
-               CONCAT(N'Line: ', a.LineID, N' ', l.LineName, CHAR(10), N'Equipment: ', a.EquipID, CHAR(10),
+               CONCAT(N'Line: ', a.LineID, N' ', COALESCE(NULLIF(l.LineNameEn, N''), l.LineName), CHAR(10), N'Equipment: ', a.EquipID, CHAR(10),
                       N'Severity: ', a.Severity, CHAR(10), N'Raised: ', CONVERT(varchar(16), a.TriggeredAt, 120))
         FROM   dbo.PR_AndonCall a
         LEFT JOIN dbo.MD_Line l ON l.LineID = a.LineID

@@ -28,19 +28,23 @@ public sealed partial class WarehouseRepository
         """, r=>r.GetInt32(0), ("@Employee","SYS_UserProfile.EmployeeNo",employeeNo),
             ("@Permission",null,$"%{permission}%")).Count>0;
 
+    // 라인 이름은 사무실 웹(lineLocationsOnly=false)에서만 화면 언어를 따른다. PDA(true)는 저장된 영문 그대로.
+    // 라인 로케이션의 LocationName 은 영문 라인 이름의 복사본이라, 그 값일 때만 한글 이름으로 바꿔 보인다.
     public List<PickingRequestOption> ListPickingRequestDestinations(bool lineLocationsOnly = false) => Query("""
-        SELECT L.LocationID Code,CONCAT(L.WhCode,' / ',L.AreaCode,' / ',L.LocationID,' - ',L.LocationName) Display
-        FROM dbo.MD_Location L WHERE L.LocationLevel=2 AND COALESCE(L.ActiveFlag,1)=1
+        SELECT L.LocationID Code,CONCAT(L.WhCode,' / ',L.AreaCode,' / ',L.LocationID,' - ',
+            CASE WHEN @Ko=1 AND L.LocationName=K.LineNameEn AND NULLIF(K.LineName,N'') IS NOT NULL THEN K.LineName ELSE L.LocationName END) Display
+        FROM dbo.MD_Location L LEFT JOIN dbo.MD_Line K ON K.LineID=L.LineID WHERE L.LocationLevel=2 AND COALESCE(L.ActiveFlag,1)=1
           AND UPPER(COALESCE(L.LocationType,'')) NOT IN('FG','BLOCKED','HOLD','QUARANTINE','INACTIVE')
           AND COALESCE(L.AreaCode,'') NOT IN('FG','FG_AREA','MNT_AREA','SP_AREA')
           AND (@LineOnly=0 OR EXISTS(SELECT 1 FROM dbo.MD_Line M WHERE M.LineID=L.LineID AND COALESCE(M.Status,'ACTIVE')='ACTIVE'))
         UNION ALL
-        SELECT M.LineID,CONCAT('LINE / ',M.LineID,' - ',COALESCE(M.LineNameEn,M.LineID))
+        SELECT M.LineID,CONCAT('LINE / ',M.LineID,' - ',COALESCE(CASE WHEN @Ko=1 THEN NULLIF(M.LineName,N'') END,M.LineNameEn,M.LineID))
         FROM dbo.MD_Line M WHERE COALESCE(M.Status,'ACTIVE')='ACTIVE'
           AND @LineOnly=0
           AND EXISTS(SELECT 1 FROM dbo.MD_Location L WHERE L.LineID=M.LineID AND L.LocationLevel=2 AND COALESCE(L.ActiveFlag,1)=1)
         ORDER BY Display;
-        """, r => new PickingRequestOption(r.GetString(0),r.GetString(1)), ("@LineOnly",null,lineLocationsOnly));
+        """, r => new PickingRequestOption(r.GetString(0),r.GetString(1)), ("@LineOnly",null,lineLocationsOnly),
+            ("@Ko",null,!lineLocationsOnly && System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="ko"));
 
     public List<PickingRequestOption> ListPickingRequestParts() => Query("""
         SELECT ItemNo,CONCAT(ItemNo,' - ',ItemName),COALESCE(NULLIF(DefaultUOM,''),'EA')

@@ -657,7 +657,7 @@ public sealed class ApsRepository
     static List<LineRow> ReadLines(SqlConnection conn, SqlTransaction? tx)
     {
         using var cmd = new SqlCommand("""
-            SELECT l.LineID, l.LineName, wc.ProcessCode
+            SELECT l.LineID, l.LineName, wc.ProcessCode, l.LineNameEn
             FROM   dbo.MD_Line l
             JOIN   dbo.MD_WorkCenter wc ON wc.WCID = l.WCID
             WHERE  ISNULL(l.Status,'ACTIVE') <> 'INACTIVE'
@@ -666,7 +666,7 @@ public sealed class ApsRepository
         using var rdr = cmd.ExecuteReader();
         var list = new List<LineRow>();
         while (rdr.Read())
-            list.Add(new((string)rdr["LineID"], rdr["LineName"] as string, (string)rdr["ProcessCode"]));
+            list.Add(new((string)rdr["LineID"], MasterDataRepository.LocalName(rdr["LineName"] as string, rdr["LineNameEn"] as string), (string)rdr["ProcessCode"]));
         // 콜레이션 정렬은 '-' 를 건너뛰므로 순서 계약(LineID Ordinal)은 여기서 맞춘다
         return list.OrderBy(l => l.LineId, StringComparer.Ordinal).ToList();
     }
@@ -1197,7 +1197,7 @@ public sealed class ApsRepository
         using var conn = _f.OpenConnection();
         using var cmd  = new SqlCommand("""
             SELECT s.LineID, l.LineName, wc.ProcessCode, s.OffsetDays, s.UseStock, s.Note, s.PatternID, p.PatternName,
-                   s.CreatedBy, s.CreatedTS, s.ModifiedBy, s.ModifiedTS
+                   s.CreatedBy, s.CreatedTS, s.ModifiedBy, s.ModifiedTS, l.LineNameEn
             FROM   dbo.MD_ApsLineStage s
             LEFT   JOIN dbo.MD_Line            l  ON l.LineID    = s.LineID
             LEFT   JOIN dbo.MD_WorkCenter      wc ON wc.WCID     = l.WCID
@@ -1207,7 +1207,7 @@ public sealed class ApsRepository
         using var rdr = cmd.ExecuteReader();
         var list = new List<ApsLineStageRow>();
         while (rdr.Read())
-            list.Add(new((string)rdr["LineID"], rdr["LineName"] as string, TypeOf(rdr["ProcessCode"] as string ?? ""),
+            list.Add(new((string)rdr["LineID"], MasterDataRepository.LocalName(rdr["LineName"] as string, rdr["LineNameEn"] as string), TypeOf(rdr["ProcessCode"] as string ?? ""),
                          (int)rdr["OffsetDays"], (bool)rdr["UseStock"], rdr["Note"] as string,
                          (string)rdr["CreatedBy"], (DateTime)rdr["CreatedTS"], rdr["ModifiedBy"] as string, rdr["ModifiedTS"] as DateTime?,
                          rdr["PatternID"] as string, rdr["PatternName"] as string));

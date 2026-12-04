@@ -23,7 +23,7 @@ public sealed partial class LaborRepository
     {
         using var conn = _factory.OpenConnection();
         using var cmd = new SqlCommand("""
-            SELECT l.LineID, ISNULL(l.LineName, l.LineID), wc.ProcessCode
+            SELECT l.LineID, ISNULL(l.LineName, l.LineID), wc.ProcessCode, l.LineNameEn
             FROM   dbo.MD_Line l
             LEFT JOIN dbo.MD_WorkCenter wc ON wc.WCID = l.WCID
             WHERE  ISNULL(l.Status, 'ACTIVE') <> 'INACTIVE' AND wc.ProcessCode IN ('INJ','IMG','PNT')
@@ -31,7 +31,7 @@ public sealed partial class LaborRepository
             """, conn);
         using var r = cmd.ExecuteReader();
         var list = new List<UphLine>();
-        while (r.Read()) list.Add(new UphLine(r.GetString(0), r.GetString(1), Str(r, 2)));
+        while (r.Read()) list.Add(new UphLine(r.GetString(0), MasterDataRepository.LocalName(r.GetString(1), Str(r, 3)), Str(r, 2)));
         return list;
     }
 

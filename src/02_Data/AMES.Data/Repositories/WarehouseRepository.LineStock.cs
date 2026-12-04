@@ -169,7 +169,7 @@ public sealed partial class WarehouseRepository
         WITH Assignments AS ({Assignments}), Demand AS
         (
             SELECT L.LocationID AS LocationNo,M.LineID,A.PartNo,COALESCE(S.Qty,0) AS Qty,COALESCE(A.MinimumQty,0) AS MinimumQty,
-                COALESCE(NULLIF(M.LineNameEn,''),M.LineID) AS LineName,
+                NULLIF(M.LineName,'') AS LineName,NULLIF(M.LineNameEn,'') AS LineNameEn,
                 CONVERT(bit,CASE WHEN COALESCE(L.ActiveFlag,1)=1 AND COALESCE(M.Status,'ACTIVE')='ACTIVE' THEN 1 ELSE 0 END) AS IsActive
             FROM dbo.MD_Location L JOIN dbo.MD_Line M ON M.LineID=L.LineID
             LEFT JOIN Assignments A ON A.LocationID=L.LocationID
@@ -196,7 +196,8 @@ public sealed partial class WarehouseRepository
                     WHERE L.LocationID=S.LocationNo AND L.LineID IS NOT NULL AND W.Qty>0
                       AND NOT EXISTS(SELECT 1 FROM Assignments Assigned WHERE Assigned.LocationID=L.LocationID AND Assigned.PartNo=W.PartNo)) THEN 1 ELSE 0 END),
                S.LineID,COALESCE(NULLIF(I.DefaultUOM,''),'') AS Unit,S.LineName,
-               CONVERT(bit,CASE WHEN S.IsActive=1 AND COALESCE(I.ActiveFlag,1)=1 THEN 1 ELSE 0 END) AS IsActive
+               CONVERT(bit,CASE WHEN S.IsActive=1 AND COALESCE(I.ActiveFlag,1)=1 THEN 1 ELSE 0 END) AS IsActive,
+               S.LineNameEn
         FROM Demand S
         LEFT JOIN dbo.MD_Item I ON I.ItemNo COLLATE DATABASE_DEFAULT=S.PartNo COLLATE DATABASE_DEFAULT
         WHERE @Overview=1 OR (I.ItemNo IS NOT NULL AND COALESCE(I.ActiveFlag,1)=1)
@@ -221,7 +222,10 @@ public sealed partial class WarehouseRepository
         while (reader.Read())
             rows.Add(new(reader.GetString(0), GetString(reader,"PartNo") ?? "", GetString(reader,"ItemName") ?? GetString(reader,"PartNo") ?? "",
                 reader.GetDecimal(3), reader.GetDecimal(4), reader.GetBoolean(5),reader.GetBoolean(6),reader.GetString(7),
-                GetString(reader,"Unit") ?? "", GetString(reader,"LineName"), GetBool(reader,"IsActive")));
+                GetString(reader,"Unit") ?? "",
+                // 화면 언어에 맞는 라인 이름, 둘 다 비면 라인 코드
+                MasterDataRepository.LocalName(GetString(reader,"LineName"), GetString(reader,"LineNameEn")) is { Length: > 0 } name ? name : GetString(reader,"LineID"),
+                GetBool(reader,"IsActive")));
         return rows;
     }
 

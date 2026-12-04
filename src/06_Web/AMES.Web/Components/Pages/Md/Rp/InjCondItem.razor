@@ -227,11 +227,11 @@
     // 등록 후보 = 사출(INJ) 공정 작업장의 라인 — InjAgent 가 수집하는 라인
     IEnumerable<DropDownItem> LineOptions => _lines
         .Where(l => _injLines.Contains(l.LineID) && l.Status != "INACTIVE")
-        .Select(l => new DropDownItem { Value = l.LineID, Text = $"[{l.LineID}] {l.LineName}" });
+        .Select(l => new DropDownItem { Value = l.LineID, Text = $"[{l.LineID}] {MasterDataRepository.LocalName(l.LineName, l.LineNameEn)}" });
     IEnumerable<DropDownItem> LineFilterOptions => _allRows.Select(r => r.LineID).Distinct()
         .Select(id => new DropDownItem { Value = id, Text = $"[{id}] {LineName(id)}" });
 
-    string LineName(string lineId) => _lines.FirstOrDefault(l => l.LineID == lineId)?.LineName ?? "";
+    string LineName(string lineId) => _lines.FirstOrDefault(l => l.LineID == lineId) is { } l ? MasterDataRepository.LocalName(l.LineName, l.LineNameEn) : "";
 
     protected override async Task OnInitializedAsync()
     {

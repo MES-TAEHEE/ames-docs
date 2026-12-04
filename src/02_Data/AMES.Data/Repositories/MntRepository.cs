@@ -428,7 +428,7 @@ public sealed partial class MntRepository
     public List<MoldChangeRow> ListMoldChanges(int topN = 100, string? moldId = null)
     {
         const string sql = """
-            SELECT  TOP (@N) c.MoldChangeID, c.EquipID, e.EquipName, c.LineID, l.LineName,
+            SELECT  TOP (@N) c.MoldChangeID, c.EquipID, e.EquipName, c.LineID, l.LineName, l.LineNameEn,
                     c.OldMoldID, om.MoldName AS OldMoldName, c.NewMoldID, nm.MoldName AS NewMoldName,
                     c.OldMoldFinalShots, c.NewMoldStartShots, c.Reason, c.MntWoID, w.WoNumber,
                     c.DowntimeMin, c.StartedAt, c.CompletedAt, c.ChangedBy
@@ -442,7 +442,7 @@ public sealed partial class MntRepository
             ORDER BY COALESCE(c.StartedAt, c.CreatedTS) DESC, c.MoldChangeID DESC;
             """;
         return Query(sql, r => new MoldChangeRow(
-            (int)r["MoldChangeID"], r["EquipID"] as string, r["EquipName"] as string, r["LineID"] as string, r["LineName"] as string,
+            (int)r["MoldChangeID"], r["EquipID"] as string, r["EquipName"] as string, r["LineID"] as string, MasterDataRepository.LocalName(r["LineName"] as string, r["LineNameEn"] as string),
             r["OldMoldID"] as string, r["OldMoldName"] as string, r["NewMoldID"] as string, r["NewMoldName"] as string,
             r["OldMoldFinalShots"] as int?, r["NewMoldStartShots"] as int?, r["Reason"] as string, r["MntWoID"] as int?, r["WoNumber"] as string,
             r["DowntimeMin"] as int?, r["StartedAt"] as DateTime?, r["CompletedAt"] as DateTime?, r["ChangedBy"] as string),
