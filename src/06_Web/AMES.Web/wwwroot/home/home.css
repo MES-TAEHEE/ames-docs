@@ -797,7 +797,6 @@ html[data-theme="light"] .my-seg button[aria-pressed="true"] { background: #fff;
     --na-raise: 14px 14px 32px var(--na-lo), -14px -14px 32px var(--na-hi);
     --na-raise-sm: 6px 6px 14px var(--na-lo), -5px -5px 12px var(--na-hi);
     --na-press-sm: 2px 2px 5px var(--na-lo), -2px -2px 4px var(--na-hi);
-    --na-well: inset 5px 5px 10px var(--na-lo), inset -5px -5px 10px var(--na-hi);
     --na-well-sm: inset 3px 3px 7px var(--na-lo), inset -3px -3px 7px var(--na-hi);
     background: radial-gradient(1000px 640px at 50% -10%, rgba(147,197,253,.06), transparent 60%), var(--na-bg);
     color: var(--na-text);
@@ -832,26 +831,34 @@ html[data-theme="light"] .ames-auth--neu .ames-auth-logo { background: linear-gr
     box-shadow: inset 4px 0 0 var(--na-err-bar), var(--na-well-sm);
 }
 .ames-auth--neu .ames-auth-label { color: var(--na-muted); }
-/* 파인 입력칸 — 포커스는 블루 고리, 검증 실패(Blazor .invalid)는 빨간 고리.
-   테두리는 두지 않는다(border:0, 그만큼 padding +1px) — 투명 1px 테두리 자리에는 inset 그림자가 닿지 않아 바탕색이 비친다.
-   브라우저가 자동완성한 비밀번호 칸은 바탕이 밝은 자동완성색이라 그 1px 가 하얀 테두리 선으로 보였다(12-03, 이메일은 서버가 채워 자동완성 아님). */
+/* 입력칸 — 평소엔 솟고, 포커스(입력 중)면 안으로 들어간다. 테두리·outline·고리 같은 선은 어느 상태에도 두지 않는다(12-04).
+   키보드 포커스 위치는 눌림 그림자 + 한 단계 짙은 바탕(--na-fill)으로 구분하고, 검증 실패(Blazor .invalid)는 붉은 바탕 + 아래 안내 글.
+   up·down 은 겹 수·inset 순서를 똑같이(바깥 2 + 안 2, 안 쓰는 겹은 투명) 맞춰야 box-shadow 전환이 끊기지 않는다.
+   테두리 폭도 0 이어야 한다 — 투명 1px 테두리 자리에는 inset 그림자가 닿지 않아 자동완성 바탕색이 하얀 선으로 비쳤다(12-03). */
 .ames-auth--neu .ames-auth-input {
-    background: var(--na-bg); background-clip: padding-box; border: 0; border-radius: 14px; padding: 14px 17px;
-    color: var(--na-text); caret-color: var(--na-acc); box-shadow: var(--na-well); transition: none;
+    --na-fill: var(--na-bg);
+    --na-field-up: 5px 5px 11px var(--na-lo), -4px -4px 10px var(--na-hi), inset 0 0 0 transparent, inset 0 0 0 transparent;
+    --na-field-down: 0 0 0 transparent, 0 0 0 transparent, inset 5px 5px 10px var(--na-lo), inset -5px -5px 10px var(--na-hi);
+    background-color: var(--na-fill); border: 0; outline: 0; border-radius: 14px; padding: 14px 17px;
+    color: var(--na-text); caret-color: var(--na-acc); box-shadow: var(--na-field-up);
+    transition: box-shadow .18s ease, background-color .18s ease;
 }
 .ames-auth--neu .ames-auth-input::placeholder { color: var(--na-faint); }
-.ames-auth--neu .ames-auth-input:focus { box-shadow: var(--na-well), 0 0 0 2px var(--na-ring); }
-.ames-auth--neu .ames-auth-input.invalid { box-shadow: var(--na-well), 0 0 0 2px var(--na-err-bar); }
-/* 브라우저 자동완성 — 기본 노란/흰 바탕을 판 색으로 덮되(맨 아래 겹), 파인 그림자는 그 위에 */
+.ames-auth--neu .ames-auth-input:focus {
+    --na-fill: color-mix(in srgb, var(--na-bg), var(--na-lo) 28%);
+    outline: 0; box-shadow: var(--na-field-down);
+}
+.ames-auth--neu .ames-auth-input.invalid { --na-fill: color-mix(in srgb, var(--na-bg), var(--na-err-bar) 12%); }
+/* 브라우저 자동완성 — 기본 노란/흰 바탕을 칸 바탕색(--na-fill)으로 덮고(맨 아래 겹), 솟음·눌림 그림자는 그대로 */
 .ames-auth--neu .ames-auth-input:-webkit-autofill,
 .ames-auth--neu .ames-auth-input:-webkit-autofill:hover {
     -webkit-text-fill-color: var(--na-text); caret-color: var(--na-text);
-    -webkit-box-shadow: var(--na-well), 0 0 0 1000px var(--na-bg) inset;
-    transition: background-color 9999s ease-out 0s;   /* 자동완성 바탕색 자체도 늦춰 둔다(위 transition:none 이 app.css 의 같은 장치를 덮었다) */
+    -webkit-box-shadow: var(--na-field-up), inset 0 0 0 1000px var(--na-fill);
+    transition: box-shadow .18s ease, background-color 9999s ease-out 0s;   /* 자동완성 바탕색 자체는 늦춰 둔다 */
 }
 .ames-auth--neu .ames-auth-input:-webkit-autofill:focus {
     -webkit-text-fill-color: var(--na-text);
-    -webkit-box-shadow: var(--na-well), 0 0 0 2px var(--na-ring), 0 0 0 1000px var(--na-bg) inset;
+    -webkit-box-shadow: var(--na-field-down), inset 0 0 0 1000px var(--na-fill);
 }
 .ames-auth--neu .ames-auth-vm { color: var(--na-err); }
 .ames-auth--neu .ames-auth-remember { color: var(--na-muted); }
