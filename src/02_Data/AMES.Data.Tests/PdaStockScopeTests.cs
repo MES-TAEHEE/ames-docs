@@ -38,13 +38,25 @@ public sealed class PdaStockScopeTests
     }
 
     [Fact]
-    public void Pda_menu_names_and_shared_filters_are_consistent()
+    public void Pda_menu_opens_separate_stock_scopes_and_keeps_shared_adjustment()
     {
         var fg=Read("src/05_Pda/AMES.Pda/Components/Pages/Fg/FgHome.razor");
         Assert.Contains(">ASSY Ready</div>",fg);
+        Assert.Contains(">FG Inventory</div>",fg);
+        Assert.DoesNotContain(">Empty Pallet Return</div>",fg);
         Assert.DoesNotContain(">Set Location</div>",fg);
-        foreach(var label in new[]{">Inventory</div>",">Adjust</div>",">TRANSACTIONS</div>"}) Assert.DoesNotContain(label,fg);
-        Assert.Contains(">Set Location</div>",Read("src/05_Pda/AMES.Pda/Components/Pages/Wh/WhHome.razor"));
+        foreach(var label in new[]{">Inventory</div>",">Adjust</div>",">Material Transactions</div>"}) Assert.DoesNotContain(label,fg);
+        var wh=Read("src/05_Pda/AMES.Pda/Components/Pages/Wh/WhHome.razor");
+        Assert.Contains(">Set Location</div>",wh);
+        Assert.Contains(">Material Inventory</div>",wh);
+        Assert.Contains(">Material Transactions</div>",wh);
+        Assert.Contains(">FG Transactions</div>",fg);
+        Assert.DoesNotContain(">Picking Request</div>",wh);
+        var partList=Read("src/05_Pda/AMES.Pda/Components/Pages/Wh/PdaPartInventory.razor");
+        Assert.Contains("IsFinishedGoods ? \"FG\" : \"GENERAL\"",partList);
+        Assert.Contains("group.Min(row => row.OldestStockDate ?? row.LastReceivedDate)",partList);
+        Assert.DoesNotContain("<PdaStockFilter",partList);
+        Assert.DoesNotContain("BY LOCATION",partList);
         var inventory=Read("src/05_Pda/AMES.Pda/Components/Pages/Wh/Wh03InventoryStatus.razor");
         var history=Read("src/05_Pda/AMES.Pda/Components/Pages/Wh/Wh08TransactionHistory.razor");
         Assert.Contains("<PdaStockFilter Value=\"@_stockKind\"",inventory);

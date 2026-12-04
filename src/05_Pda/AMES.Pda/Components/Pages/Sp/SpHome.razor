@@ -4,46 +4,46 @@
 
 <div class="pda-shell wh wh-home-shell">
     <div class="pda-tbar">
-        <button class="pda-tbar-back" @onclick='@(() => Nav.NavigateTo("/home"))'>&lt;</button>
+        <button class="pda-tbar-back" @onclick='@(() => Nav.NavigateTo("/home"))' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
         <div class="wh-home-title">
-            <span class="pda-tbar-brand">SPARE PARTS</span>
+            <span class="pda-tbar-brand">Spare Parts</span>
             <span>@Auth.Session?.EmployeeNo</span>
         </div>
     </div>
     <div class="pda-bd">
         <div class="pda-tile-grid wh-home-grid">
             <button class="pda-tile sm wh-home-tile inventory" @onclick='@(() => Nav.NavigateTo("/sp/master"))'>
-                <span class="wh-home-tile-ic"><RadzenIcon Icon="print" /></span>
+                <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="print" /></span>
                 <div class="wh-home-tile-copy"><div class="pda-tile-cap">Label Print</div></div>
-                <span class="wh-home-tile-go">&gt;</span>
+                <span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
             </button>
             <button class="pda-tile sm wh-home-tile inbound" @onclick='@(() => Nav.NavigateTo("/sp/02"))'>
-                <span class="wh-home-tile-ic"><RadzenIcon Icon="qr_code_scanner" /></span>
+                <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="qr_code_scanner" /></span>
                 <div class="wh-home-tile-copy"><div class="pda-tile-cap">Inbound</div></div>
-                <span class="wh-home-tile-go">&gt;</span>
+                <span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
             </button>
             <button class="pda-tile sm wh-home-tile release" @onclick='@(() => Nav.NavigateTo("/sp/07"))'>
-                <span class="wh-home-tile-ic"><RadzenIcon Icon="outbox" /></span>
+                <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="outbox" /></span>
                 <div class="wh-home-tile-copy"><div class="pda-tile-cap">Release</div></div>
-                <span class="wh-home-tile-go">&gt;</span>
+                <span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
             </button>
-            <button class="pda-tile sm wh-home-tile inventory" @onclick='@(() => Nav.NavigateTo("/sp/03"))'>
-                <span class="wh-home-tile-ic"><RadzenIcon Icon="inventory_2" /></span>
+            <button class="pda-tile sm wh-home-tile inventory" @onclick='@(() => Nav.NavigateTo("/sp/inventory"))'>
+                <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="inventory_2" /></span>
                 <div class="wh-home-tile-copy"><div class="pda-tile-cap">Inventory</div></div>
-                <span class="wh-home-tile-go">&gt;</span>
+                <span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
             </button>
             @if (Auth.Session?.IsAdmin == true)
             {
                 <button class="pda-tile sm wh-home-tile adjust" @onclick='@(() => Nav.NavigateTo("/sp/03?tab=adjust"))'>
-                    <span class="wh-home-tile-ic"><RadzenIcon Icon="tune" /></span>
+                    <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="tune" /></span>
                     <div class="wh-home-tile-copy"><div class="pda-tile-cap">Adjust</div></div>
-                    <span class="wh-home-tile-go">&gt;</span>
+                    <span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
                 </button>
             }
             <button class="pda-tile sm wh-home-tile transactions" @onclick='@(() => Nav.NavigateTo("/sp/08"))'>
-                <span class="wh-home-tile-ic"><RadzenIcon Icon="history" /></span>
+                <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="history" /></span>
                 <div class="wh-home-tile-copy"><div class="pda-tile-cap">Transactions</div></div>
-                <span class="wh-home-tile-go">&gt;</span>
+                <span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
             </button>
         </div>
     </div>

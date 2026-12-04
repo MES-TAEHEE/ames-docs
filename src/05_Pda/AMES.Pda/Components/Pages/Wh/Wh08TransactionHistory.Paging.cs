@@ -8,7 +8,7 @@ public partial class Wh08TransactionHistory
 {
     private IJSObjectReference? _pagingModule;
     private PdaTransactionPageDto? _feedPage,_dcrLotsPage;
-    private sealed record FeedQuery(string Search,DateTime? From,DateTime? To,string Worker,string Reason,string Direction);
+    private sealed record FeedQuery(string Search,DateTime? From,DateTime? To,string Worker,string Reason,string Direction,string StockKind);
     private FeedQuery? _feedQuery;
     private bool _hasMore,_loadingMore,_dcrLoading,_dcrLotsMore,_dcrLotsBusy;
     private string _moreError="",_dcrError="",_dcrLotsError="";
@@ -40,7 +40,7 @@ public partial class Wh08TransactionHistory
         _loadingMore=true;_moreError="";await InvokeAsync(StateHasChanged);
         try
         {
-            var next=await Api.TransactionPageAsync(query.Search,query.From,query.To,query.Worker,query.Reason,query.Direction,page.BeforeAt,page.BeforeId);
+            var next=await Api.TransactionPageAsync(query.Search,query.From,query.To,query.Worker,query.Reason,query.Direction,page.BeforeAt,page.BeforeId,stockKind:query.StockKind);
             if(generation!=_pageGeneration)return false;
             var known=_rows.Select(x=>x.RowNo).ToHashSet();
             _rows.AddRange(next.Items.Where(x=>known.Add(x.Id)).Select(ToHistoryRow));

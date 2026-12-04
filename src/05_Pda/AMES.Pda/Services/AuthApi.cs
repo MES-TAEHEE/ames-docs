@@ -6,6 +6,15 @@ namespace AMES.Pda.Services;
 
 public sealed class AuthApi(HttpClient http, AuthState auth, PdaSettings settings) : PdaApi(http, auth)
 {
+    public async Task<PdaBuildVersionDto?> LatestPdaBuildAsync()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var response = await _http.GetAsync("/api/pda/builds/latest", timeout.Token);
+        if (!response.IsSuccessStatusCode || response.StatusCode == System.Net.HttpStatusCode.NoContent)
+            return null;
+        return await response.Content.ReadFromJsonAsync<PdaBuildVersionDto>(cancellationToken: timeout.Token);
+    }
+
     public async Task<List<LoginEmployeeDto>> EmployeesAsync()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
@@ -61,10 +70,9 @@ public sealed class AuthApi(HttpClient http, AuthState auth, PdaSettings setting
         if (login is null || string.IsNullOrEmpty(login.Token))
             return (Token: "", Session: null!, Reason: NormalizeLoginReason(login?.Reason, defaultReason));
 
-        _http.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", login.Token);
-
-        var meResp = await _http.GetAsync("/api/auth/me");
+        using var requestMe = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
+        requestMe.Headers.Authorization = new AuthenticationHeaderValue("Bearer", login.Token);
+        using var meResp = await _http.SendAsync(requestMe);
         if (!meResp.IsSuccessStatusCode)
             return (Token: "", Session: null!, Reason: "Session could not be loaded after sign-in.");
 

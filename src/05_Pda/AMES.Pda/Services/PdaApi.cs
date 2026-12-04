@@ -113,7 +113,7 @@ public abstract class PdaApi
         string? CarCode = null, string? Unit = null, decimal? MinDays = null, decimal? MinQty = null,
         decimal? MaxDays = null, decimal? MaxQty = null, int LotCount = 0, int LocationCount = 0,
         string? Status = null, string? StatusName = null, DateTime? LastReceivedDate = null,
-        string? LotNo = null);
+        string? LotNo = null, DateTime? OldestStockDate = null);
     public sealed record LotStatusRow(int LotId, string LotNo, string? ItemNo, string? ItemName,
         string InventoryStatus, decimal RemainingQty, string? LocationId, DateTime? ProductionDate,
         DateTime? LastChangedAt);

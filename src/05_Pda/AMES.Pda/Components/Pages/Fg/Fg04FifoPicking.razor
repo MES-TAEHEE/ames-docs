@@ -8,8 +8,8 @@
 
 <div class="pda-shell wh wh02-shell fg04-shell loading-shell">
     <div class="pda-tbar">
-        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo("/fg"))' Text="&lt;" />
-        <span class="pda-tbar-brand">OUTBOUND</span>
+        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo("/fg"))' Icon="chevron_left" aria-label="Back" />
+        <span class="pda-tbar-brand">Outbound</span>
         @if (IsPptTestMode)
         {
             <PptScenarioPanel Title="OUTBOUND" Steps="PptSteps" ModeLabel="@ScenarioModeLabel" Busy="_isBusy"
@@ -33,7 +33,8 @@
             <RadzenCard class="wh02-panel shipment-orders-panel">
                 <div class="shipment-orders-head"><strong>DCR LIST · @_deliveries.Count</strong><RadzenButton Icon="refresh" Text="REFRESH" Click="ReloadDeliveries" Disabled="@(_isBusy||_loadingDeliveries)" Size="ButtonSize.Small" class="wh02-clear-btn" /></div>
                 @if(_deliveriesError.Length>0){<div class="shipment-orders-empty error" role="alert">@_deliveriesError</div>}
-                else if(!_loadingDeliveries&&_deliveries.Count==0){<div class="shipment-orders-empty">No open DCRs.</div>}
+                else if (_loadingDeliveries) { <PdaPageLoading Text="Loading DCRs…" /> }
+                else if (_deliveries.Count == 0) { <div class="shipment-orders-empty">No open DCRs.</div> }
                 @foreach(var dcr in _deliveries)
                 {
                     <RadzenButton @key="dcr.DeliveryId" Click="@(()=>SelectDelivery(dcr))" Disabled="_isBusy" class="shipment-order-row"><ChildContent>

@@ -1,0 +1,11 @@
+@inject IJSRuntime JS
+
+<button type="button" class="pda-theme-toggle" data-no-busy @onclick="Toggle"
+        aria-label="Switch light or dark mode" title="Switch light or dark mode">
+    <span class="pda-theme-light-icon" aria-hidden="true"><RadzenIcon Icon="light_mode" /></span>
+    <span class="pda-theme-dark-icon" aria-hidden="true"><RadzenIcon Icon="dark_mode" /></span>
+</button>
+
+@code {
+    private Task Toggle() => JS.InvokeVoidAsync("pdaTheme.toggle").AsTask();
+}

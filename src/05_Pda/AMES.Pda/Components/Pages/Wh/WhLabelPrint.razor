@@ -8,8 +8,8 @@
 
 <div class="pda-shell wh wh-label-print">
     <div class="pda-tbar">
-        <button class="pda-tbar-back" disabled="@_busy" @onclick='() => Nav.NavigateTo(IsFinishedGoods ? "/fg" : "/wh")'>&lt;</button>
-        <span class="pda-tbar-brand">LABEL PRINT</span>
+        <button class="pda-tbar-back" disabled="@_busy" @onclick='() => Nav.NavigateTo(IsFinishedGoods ? "/fg" : "/wh")' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
+        <span class="pda-tbar-brand">Label Print</span>
     </div>
     <div class="pda-bd label-master-body">
         <div class="label-search-row">

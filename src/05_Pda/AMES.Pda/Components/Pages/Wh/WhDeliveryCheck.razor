@@ -10,7 +10,6 @@
                        Placeholder="Scan Barcode" class="pda-input pda-scan-input pda-barcode-input delivery-check-scan"
                        Disabled="_busy" />
     </div>
-    <RadzenButton Text="CHECK" Click="CheckInput" class="wh08-date-apply" Disabled="@(_busy || string.IsNullOrWhiteSpace(_barcode))" />
 </RadzenCard>
 
 @if (_message.Length > 0)
@@ -19,7 +18,7 @@
 }
 @if (_pending is not null || _error.Length > 0)
 {
-    <div class="wh-modal-backdrop" @onclick="Dismiss">
+    <div class="wh-modal-backdrop delivery-check-feedback" @onclick="Dismiss">
         <RadzenCard class="wh-modal-card warn" role="alertdialog" aria-modal="true" aria-labelledby="delivery-check-title" @onclick:stopPropagation="true">
             <div class="wh-modal-mark">!</div>
             <div class="wh-modal-title" id="delivery-check-title">@(_pending is null ? "Delivery Check" : "Record Arrival")</div>
@@ -41,13 +40,20 @@
 }
 
 @code {
-    [Parameter] public EventCallback ArrivalRecorded { get; set; }
-    [Parameter] public bool Suspended { get; set; }
+    [Parameter] public EventCallback<string> ArrivalRecorded { get; set; }
+    [Parameter] public bool SuspendScan { get; set; }
 
     DotNetObjectReference<WhDeliveryCheck>? _scannerRef;
     InboundArrivalDto? _pending;
     string _barcode = "", _message = "", _error = "";
+    bool _scanWasSuspended;
     bool _busy, _disposed, _focusScan = true;
+
+    protected override void OnParametersSet()
+    {
+        if (_scanWasSuspended && !SuspendScan) _focusScan = true;
+        _scanWasSuspended = SuspendScan;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -57,7 +63,7 @@
             await JS.InvokeVoidAsync("pdaScan.register", _scannerRef, new { minLength = 3, developerMode = MauiProgram.IsDeveloperMode });
             PdaBarcodeHub.Scanned += OnNativeScan;
         }
-        if (_focusScan && !_busy && !_disposed)
+        if (_focusScan && !SuspendScan && !_busy && !_disposed)
         {
             _focusScan = false;
             try { await JS.InvokeVoidAsync("pdaScan.focus", ".delivery-check-scan"); }
@@ -65,20 +71,24 @@
         }
     }
 
-    Task OnScanKey(KeyboardEventArgs e) => e.Key == "Enter" ? CheckInput() : Task.CompletedTask;
-    Task CheckInput() => Check(_barcode);
+    Task OnScanKey(KeyboardEventArgs e) => e.Key == "Enter" && !SuspendScan ? CheckArrivalAsync(_barcode) : Task.CompletedTask;
     void OnNativeScan(string barcode) => _ = OnHardwareScanAsync(barcode);
 
     [JSInvokable]
-    public Task OnHardwareScanAsync(string barcode) => InvokeAsync(async () =>
+    public Task OnHardwareScanAsync(string barcode) => SuspendScan ? Task.CompletedTask : CheckArrivalAsync(barcode);
+
+    public Task CheckArrivalAsync(string barcode) => InvokeAsync(async () =>
     {
-        await Check(barcode);
+        var lookup = Check(barcode);
+        if (_disposed) return;
+        StateHasChanged();
+        await lookup;
         if (!_disposed) StateHasChanged();
     });
 
     async Task Check(string barcode)
     {
-        if (_busy || _disposed || Suspended || _pending is not null || _error.Length > 0 || string.IsNullOrWhiteSpace(barcode)) return;
+        if (_busy || _disposed || _pending is not null || _error.Length > 0 || string.IsNullOrWhiteSpace(barcode)) return;
         _busy = true;
         _barcode = barcode.Trim();
         _message = "";
@@ -101,7 +111,7 @@
         {
             var recorded = await Api.RecordInboundArrivalAsync(note.Number);
             _message = recorded ? $"{note.Number} arrival recorded." : $"Arrival was already recorded for {note.Number}.";
-            await ArrivalRecorded.InvokeAsync();
+            await ArrivalRecorded.InvokeAsync(note.Number);
         }
         catch (Exception ex) { _error = ex.Message; }
         finally

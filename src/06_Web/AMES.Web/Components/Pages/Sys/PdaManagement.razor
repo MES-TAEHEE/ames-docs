@@ -1,0 +1,299 @@
+@page "/sys/pda-management"
+@rendermode AmesRender.Server
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inject IStringLocalizer<SharedResources> L
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.Data.SqlClient
+@using Build = AMES.Data.Repositories.PdaBuildRepository.BuildRow
+@inject PdaBuildRepository Builds
+@inject PermissionService Permissions
+@inject AuthenticationStateProvider Authentication
+@inject AuditLogger Audit
+@inject DialogService Dialog
+@inject NavigationManager Nav
+@inject ILogger<PdaManagement> Logger
+
+<PageTitle>SYS-011 @L["SYS.PdaBuild.Title"] · AMES</PageTitle>
+<AmesPageHeader Code="SYS-011" TitleKey="SYS.PdaBuild.Title" />
+
+@if (_message is not null)
+{
+    <RadzenAlert AlertStyle="@(_error ? AlertStyle.Danger : AlertStyle.Success)" Variant="Variant.Flat" AllowClose="false">
+        @_message
+    </RadzenAlert>
+}
+
+<div class="ames-card pda-build-management">
+    <div class="ames-card-h master-list-toolbar">
+        <span>▼ @L["SYS.PdaBuild.List"] · @_builds.Count</span>
+        @if (_canEdit)
+        {
+            <RadzenButton Text="@L["SYS.PdaBuild.Upload"]" Icon="upload" ButtonStyle="ButtonStyle.Base"
+                          Size="ButtonSize.Small" class="ames-rz-btn" Disabled="@_busy" Click="@(() => _uploadOpen = true)" />
+        }
+    </div>
+    <RadzenDataGrid TItem="Build" Data="@_builds" Class="ames-rz-grid pda-build-desktop" EmptyText="@L["SYS.PdaBuild.Empty"]"
+                    AllowPaging="true" PageSize="15" PagerHorizontalAlign="HorizontalAlign.Center">
+        <Columns>
+            <RadzenDataGridColumn TItem="Build" Title="@L["SYS.PdaBuild.Version"]">
+                <Template Context="build">
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap=".5rem">
+                        <strong>@build.VersionName</strong>
+                        @if (build.VersionCode == _builds[0].VersionCode)
+                        {
+                            <span class="pill ok">@L["SYS.PdaBuild.Latest"]</span>
+                        }
+                    </RadzenStack>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Build" Property="VersionCode" Title="@L["SYS.PdaBuild.Code"]" />
+            <RadzenDataGridColumn TItem="Build" Title="@L["SYS.PdaBuild.Size"]">
+                <Template Context="build">@((build.Size / 1_000_000d).ToString("0.0")) MB</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Build" Title="@L["SYS.PdaBuild.Uploaded"]">
+                <Template Context="build">@build.UploadedAtUtc.ToString(DateFmt.DateTime) UTC</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="Build" Property="UploadedBy" Title="@L["SYS.PdaBuild.By"]" />
+            <RadzenDataGridColumn TItem="Build" Title="@L["SYS.PdaBuild.Download"]" TextAlign="TextAlign.Center" Width="190px">
+                <Template Context="build">
+                    <RadzenButton Text="@L["SYS.PdaBuild.Download"]" Icon="download" ButtonStyle="ButtonStyle.Primary"
+                                  Size="ButtonSize.Small" class="ames-rz-btn" Click="@(() => Download(build.VersionCode))" />
+                </Template>
+            </RadzenDataGridColumn>
+            @if (_canEdit)
+            {
+                <RadzenDataGridColumn TItem="Build" Title="@L["Btn.Delete"]" TextAlign="TextAlign.Center" Width="104px">
+                    <Template Context="build">
+                        <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Text"
+                                      Size="ButtonSize.Small" Disabled="@_busy"
+                                      title="@L["Btn.Delete"]" aria-label="@($"{L["Btn.Delete"]} {build.VersionName}")"
+                                      Click="@(() => DeleteAsync(build))" />
+                    </Template>
+                </RadzenDataGridColumn>
+            }
+        </Columns>
+    </RadzenDataGrid>
+    @if (_builds.Count == 0)
+    {
+        <p class="pda-build-mobile dim">@L["SYS.PdaBuild.Empty"]</p>
+    }
+    else
+    {
+        var latest = _builds[0];
+        var selected = _builds.Find(build => build.VersionCode == _mobileBuildCode) ?? latest;
+        <div class="pda-build-mobile">
+            <section class="pda-build-item" tabindex="-1" aria-labelledby="pda-build-version" @ref="_mobileBuildCard">
+                <div class="pda-build-version" aria-live="polite">
+                    <h2 id="pda-build-version">@L["SYS.PdaBuild.Version"] @selected.VersionName</h2>
+                    @if (selected.VersionCode == latest.VersionCode)
+                    {
+                        <span class="pill ok">@L["SYS.PdaBuild.Latest"]</span>
+                    }
+                </div>
+                <div class="pda-build-meta dim">
+                    <span>@((selected.Size / 1_000_000d).ToString("0.0")) MB</span>
+                    <span>@selected.UploadedAtUtc.ToString(DateFmt.DateTime) UTC</span>
+                </div>
+                <RadzenButton Text="@L["SYS.PdaBuild.Download"]" Icon="download" ButtonStyle="ButtonStyle.Primary"
+                              Size="ButtonSize.Small" class="ames-rz-btn pda-build-download"
+                              aria-label="@($"{L["SYS.PdaBuild.Download"]} {selected.VersionName}")"
+                              Click="@(() => Download(selected.VersionCode))" />
+                @if (_canEdit)
+                {
+                    <RadzenButton Text="@L["Btn.Delete"]" Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Text"
+                                  Size="ButtonSize.Small" class="ames-rz-btn pda-build-delete" Disabled="@_busy"
+                                  aria-label="@($"{L["Btn.Delete"]} {selected.VersionName}")"
+                                  Click="@(() => DeleteAsync(selected))" />
+                }
+            </section>
+            @if (_builds.Count > 1)
+            {
+                <ul class="pda-build-list" aria-label="@L["SYS.PdaBuild.List"]">
+                    @foreach (var build in _builds.Where(build => build.VersionCode != selected.VersionCode))
+                    {
+                        <li @key="build.VersionCode">
+                            <RadzenButton ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.Small"
+                                          class="pda-build-row" Click="@(() => SelectMobileBuildAsync(build.VersionCode))">
+                                <span class="pda-build-row-version">
+                                    <strong>@L["SYS.PdaBuild.Version"] @build.VersionName</strong>
+                                    @if (build.VersionCode == latest.VersionCode)
+                                    {
+                                        <span class="pill ok">@L["SYS.PdaBuild.Latest"]</span>
+                                    }
+                                </span>
+                                <span class="pda-build-row-size dim">@((build.Size / 1_000_000d).ToString("0.0")) MB</span>
+                                <RadzenIcon Icon="chevron_right" aria-hidden="true" />
+                            </RadzenButton>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    }
+</div>
+
+@if (_uploadOpen)
+{
+    <div class="ames-modal-bg" @onclick="Close">
+        <section class="ames-modal pda-build-upload" role="dialog" aria-modal="true" aria-labelledby="pda-upload-heading" @onclick:stopPropagation>
+            <div class="ames-modal-h" id="pda-upload-heading">@L["SYS.PdaBuild.Upload"]</div>
+            <RadzenStack Gap=".75rem">
+                <label for="pda-apk-file">@L["SYS.PdaBuild.Select"]</label>
+                <InputFile id="pda-apk-file" OnChange="SelectFile" accept=".apk,application/vnd.android.package-archive" disabled="@_busy" />
+                @if (_busy)
+                {
+                    <RadzenProgressBarCircular Mode="ProgressBarMode.Indeterminate" Size="ProgressBarCircularSize.Small" ShowValue="false" />
+                }
+                @if (_uploadError is not null)
+                {
+                    <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" AllowClose="false">@_uploadError</RadzenAlert>
+                }
+            </RadzenStack>
+            <div class="ames-modal-f">
+                <RadzenButton Text="@L["Btn.Cancel"]" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base"
+                              class="ames-rz-btn" Disabled="@_busy" Click="@Close" />
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    private List<Build> _builds = [];
+    private int? _mobileBuildCode;
+    private ElementReference _mobileBuildCard;
+    private bool _canEdit, _uploadOpen, _busy, _error;
+    private string? _message, _uploadError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Permissions.EnsureAsync(Authentication);
+        if (!Permissions.IsVisible(PdaBuildDownload.ManagementPath)) return;
+        _canEdit = Permissions.CanEdit(PdaBuildDownload.ManagementPath);
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        try { _builds = await Builds.ListAsync(); }
+        catch (SqlException ex)
+        {
+            Logger.LogWarning(ex, "Unable to list PDA builds");
+            _message = L["SYS.PdaBuild.LoadError"];
+            _error = true;
+        }
+    }
+
+    private async Task SelectFile(InputFileChangeEventArgs args)
+    {
+        if (_busy) return;
+        _busy = true;
+        _uploadError = null;
+        try
+        {
+            if (!await Permissions.RecheckEditAsync(Authentication, PdaBuildDownload.ManagementPath))
+            {
+                _canEdit = false;
+                _uploadError = L["SYS.PdaBuild.Denied"];
+                return;
+            }
+
+            var file = args.File;
+            if (!string.Equals(Path.GetExtension(file.Name), ".apk", StringComparison.OrdinalIgnoreCase) ||
+                file.Size is <= 0 or > PdaBuildRepository.MaxApkBytes)
+            {
+                _uploadError = L["SYS.PdaBuild.Invalid"];
+                return;
+            }
+
+            var bytes = new byte[(int)file.Size];
+            await using var stream = file.OpenReadStream(PdaBuildRepository.MaxApkBytes);
+            await stream.ReadExactlyAsync(bytes);
+            var version = PdaApkManifest.Read(bytes);
+            if (!Version.TryParse(version.VersionName, out var release) || release.Major < 1 ||
+                release.Build < 0 || release.Revision >= 0 || version.VersionCode < 1_000_000)
+            {
+                _uploadError = L["SYS.PdaBuild.InvalidVersion"];
+                return;
+            }
+            var user = (await Authentication.GetAuthenticationStateAsync()).User;
+            await Builds.AddAsync(version, bytes, ActorCode.Of(user, "system"));
+            Audit.Created(PdaBuildDownload.ManagementCode, "SYS_PdaBuild", version.VersionCode, version);
+            _uploadOpen = false;
+            _mobileBuildCode = null;
+            _message = L["SYS.PdaBuild.UploadedOk", version.VersionName];
+            _error = false;
+            await ReloadAsync();
+        }
+        catch (SqlException ex) when (ex.Number is 2601 or 2627)
+        {
+            _uploadError = L["SYS.PdaBuild.Duplicate"];
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException)
+        {
+            _uploadError = L["SYS.PdaBuild.Invalid"];
+        }
+        catch (SqlException ex)
+        {
+            Logger.LogWarning(ex, "Unable to save PDA build");
+            _uploadError = L["SYS.PdaBuild.UploadError"];
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Close()
+    {
+        if (_busy) return;
+        _uploadOpen = false;
+        _uploadError = null;
+    }
+
+    private async Task DeleteAsync(Build build)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            if (await Dialog.Confirm(L["SYS.PdaBuild.ConfirmDelete", build.VersionName], L["Btn.Delete"],
+                new ConfirmOptions { OkButtonText = L["Btn.Delete"], CancelButtonText = L["Btn.Cancel"] }) != true)
+                return;
+
+            if (!await Permissions.RecheckEditAsync(Authentication, PdaBuildDownload.ManagementPath))
+            {
+                _canEdit = false;
+                _message = L["SYS.PdaBuild.Denied"];
+                _error = true;
+                Audit.Denied(PdaBuildDownload.ManagementCode, "DELETE", "SYS_PdaBuild", build.VersionCode);
+                return;
+            }
+
+            var deleted = await Builds.DeleteAsync(build);
+            _message = deleted ? L["SYS.PdaBuild.Deleted", build.VersionName] : L["SYS.PdaBuild.BuildChanged"];
+            _error = !deleted;
+            if (deleted)
+                Audit.Deleted(PdaBuildDownload.ManagementCode, "SYS_PdaBuild", build.VersionCode, build);
+            await ReloadAsync();
+        }
+        catch (SqlException ex)
+        {
+            Logger.LogWarning(ex, "Unable to delete PDA build {VersionCode}", build.VersionCode);
+            _message = L["SYS.PdaBuild.DeleteError"];
+            _error = true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SelectMobileBuildAsync(int code)
+    {
+        _mobileBuildCode = code;
+        await _mobileBuildCard.FocusAsync();
+    }
+
+    private void Download(int code) =>
+        Nav.NavigateTo($"{PdaBuildDownload.ManagementPath}/apk/{code}", forceLoad: true);
+}

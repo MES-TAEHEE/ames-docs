@@ -8,39 +8,20 @@
 @inject ApiEndpoint Endpoint
 
 <div class="pda-login">
-    <div class="pda-login-brand">EOS</div>
-    <div class="pda-login-sub">SIGN IN / PDA</div>
-
-    <div class="pda-login-center">
-        @* 서버 선택은 서버가 둘 이상 설정됐을 때만 보인다 — 지금은 Dev Server 하나로 고정(11-24 사용자 요청) *@
-        @if (Endpoint.Servers.Count > 1)
-        {
-        <div class="pda-login-server">
-            <div class="pda-login-server-head">
-                <span>SERVER</span>
-                <button type="button" class="pda-login-server-test" data-no-busy disabled="@(_testing || _submitting)" @onclick="TestServersAsync">
-                    @(_testing ? "TESTING..." : "TEST ALL")
-                </button>
-            </div>
-            @foreach (var server in Endpoint.Servers)
-            {
-                var selected = string.Equals(server.Url, Endpoint.Current, StringComparison.OrdinalIgnoreCase);
-                (bool Ok, long Ms, string Message)? test = _tests.TryGetValue(server.Url, out var t) ? t : null;
-                <button type="button" class="pda-login-server-row @(selected ? "selected" : "")" data-no-busy
-                        disabled="@(_submitting)" aria-pressed="@selected" @onclick="() => SelectServerAsync(server)">
-                    <span class="pda-login-server-radio" aria-hidden="true"></span>
-                    <span class="pda-login-server-text">
-                        <strong>@server.Name</strong>
-                        <small>@server.Url</small>
-                    </span>
-                    <span class="pda-login-server-state @(test is null ? "" : test.Value.Ok ? "ok" : "fail")">
-                        @(test is null ? (_testing ? "..." : "—") : test.Value.Ok ? $"OK {test.Value.Ms}ms" : test.Value.Message)
-                    </span>
-                </button>
-            }
+    <PdaThemeButton />
+    @if (_apiToast is { } toast)
+    {
+        <div class="pda-api-toast @toast.Style" role="@(toast.Style == "fail" ? "alert" : "status")">
+            <span aria-hidden="true"><RadzenIcon Icon="@toast.Icon" /></span>
+            <span>@toast.Message</span>
         </div>
-        }
+    }
+    <div class="pda-login-center">
         <div class="pda-login-panel">
+            <header class="pda-login-header">
+                <img class="pda-login-emblem" src="brand/eos_logo.png" alt="EOS" />
+            </header>
+
             <div class="pda-fld">
                 <RadzenLabel Text="EMPLOYEE ID" Component="employee-id" />
                 <RadzenButton id="employee-id" Click="OpenEmployeeList" Disabled="@_submitting"
@@ -58,43 +39,50 @@
                 }
             </div>
             <div class="pda-fld">
-                <label id="login-pin-label">PIN</label>
-                <div class="pda-pin-dots" role="status" aria-live="polite" aria-label="@($"{_pin.Length} of 4 PIN digits entered")">
-                    @for (var i = 0; i < 4; i++)
-                    {
-                        <span class="pda-pin-dot @(i < _pin.Length ? "on" : "")" aria-hidden="true"></span>
-                    }
-                </div>
-                <div class="pda-keypad pda-login-keypad" role="group" aria-labelledby="login-pin-label">
-                    @foreach (var digit in new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9" })
-                    {
-                        <RadzenButton Text="@digit" class="pda-key" Click="@(() => PressPinDigit(digit))" Disabled="@_submitting" />
-                    }
-                    <RadzenButton Text="CLEAR" class="pda-key del" Click="ClearPin" Disabled="@_submitting" />
-                    <RadzenButton Text="0" class="pda-key" Click='@(() => PressPinDigit("0"))' Disabled="@_submitting" />
-                    <RadzenButton Icon="backspace" class="pda-key del" Click="DeletePinDigit" Disabled="@_submitting" aria-label="Delete last PIN digit" />
+                <label for="login-pin">PIN</label>
+                <div class="pda-login-pin-field">
+                    <input id="login-pin" class="pda-login-pin" type="password" inputmode="numeric" pattern="[0-9]{4}"
+                           maxlength="4" autocomplete="off" aria-label="4-digit PIN" disabled="@_submitting"
+                           @bind:get="_pin" @bind:set="SetPin" @bind:event="oninput" />
+                    <span class="pda-login-pin-slots" aria-hidden="true">
+                        @for (var slot = 0; slot < 4; slot++)
+                        {
+                            <span class="@(slot < _pin.Length ? "filled" : null)"></span>
+                        }
+                    </span>
                 </div>
             </div>
-            <RadzenButton Text="SIGN IN" Click="AuthenticatePinAsync" class="pda-login-submit"
+            @if (!string.IsNullOrWhiteSpace(_status))
+            {
+                <div class="pda-status @_cls" role="@(_cls == "fail" ? "alert" : "status")">@_status</div>
+            }
+            <RadzenButton Text="SIGN IN" Icon="arrow_forward" Click="AuthenticatePinAsync" class="pda-login-submit"
                           Disabled="@(_submitting || string.IsNullOrWhiteSpace(_employeeNo) || _pin.Length != 4)" />
-            @if (PdaCameraScan.IsAvailable)
-            {
-                <button type="button" class="pda-login-scan-state camera" data-no-busy
-                        disabled="@(_submitting || _cameraBusy)" @onclick="ScanBadgeWithCamera">
-                    <RadzenIcon Icon="photo_camera" />
-                    <strong>@(_submitting ? "SIGNING IN..." : "TAP TO SCAN BADGE")</strong>
-                </button>
-            }
-            else
-            {
-                <div class="pda-login-scan-state">
-                    <RadzenIcon Icon="barcode_scanner" />
-                    <strong>@(_submitting ? "SIGNING IN..." : "OR SCAN BADGE TO SIGN IN")</strong>
-                </div>
-            }
         </div>
 
-        <div class="pda-status @_cls">@_status</div>
+        @if (PdaCameraScan.IsAvailable)
+        {
+            <button type="button" class="pda-login-scan-state camera" data-no-busy
+                    disabled="@(_submitting || _cameraBusy)" @onclick="ScanBadgeWithCamera">
+                <RadzenIcon Icon="photo_camera" />
+                <strong>TAP TO SCAN BADGE</strong>
+            </button>
+        }
+        else
+        {
+            <div class="pda-login-scan-state">
+                <RadzenIcon Icon="barcode_scanner" />
+                <strong>OR SCAN BADGE TO SIGN IN</strong>
+            </div>
+        }
+        <div class="pda-login-build">
+            <span>Version @InstalledVersion</span>
+            @if (_latestBuild is { } latest)
+            {
+                <RadzenButton Text="@($"Update to {latest.VersionName}")" Icon="system_update"
+                              ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="@OpenPdaManagementAsync" />
+            }
+        </div>
     </div>
 
     @if (_employeeListOpen)
@@ -135,6 +123,12 @@
     private string _cls = "dim";
     private bool _submitting;
     private bool _cameraBusy;
+    private ApiToast? _apiToast;
+    private static string InstalledVersion => Microsoft.Maui.ApplicationModel.AppInfo.Current.VersionString;
+    private PdaBuildVersionDto? _latestBuild;
+    private int _buildCheckVersion;
+
+    private sealed record ApiToast(string Message, string Icon, string Style);
 
     private async Task ScanBadgeWithCamera()
     {
@@ -150,6 +144,7 @@
     private bool _employeeListOpen, _focusEmployeeList;
     private ElementReference _employeeDialog;
     private bool _loadingEmployees, _disposed;
+    private int _employeeLoadVersion;
     private string? _employeeListError;
     private DotNetObjectReference<Login>? _scannerRef;
 
@@ -171,7 +166,7 @@
             _scannerRef = DotNetObjectReference.Create(this);
             await JS.InvokeVoidAsync("pdaScan.register", _scannerRef,
                 new { minLength = 5, developerMode = MauiProgram.IsDeveloperMode });
-            if (Endpoint.Servers.Count > 1) _ = TestServersAsync();
+            _ = CheckForUpdateAsync();
             await LoadEmployeesAsync();
         }
         if (_focusEmployeeList && _employeeListOpen)
@@ -184,58 +179,120 @@
     private async Task LoadEmployeesAsync()
     {
         if (_loadingEmployees || _disposed) return;
+        var version = ++_employeeLoadVersion;
         _loadingEmployees = true;
         _employeeListError = null;
-        try { _employees = await Api.EmployeesAsync(); }
-        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
-        { _employeeListError = "Server API update required for employee list. Scan badge or retry."; }
-        catch { _employeeListError = "Cannot load employees. Check connection, scan badge or retry."; }
-        finally
-        {
-            _loadingEmployees = false;
-            if (!_disposed) StateHasChanged();
-        }
-    }
-
-    private readonly Dictionary<string, (bool Ok, long Ms, string Message)> _tests = new(StringComparer.OrdinalIgnoreCase);
-    private bool _testing;
-
-    private async Task TestServersAsync()
-    {
-        if (_testing || _disposed) return;
-        _testing = true;
-        _tests.Clear();
-        StateHasChanged();
         try
         {
-            await Task.WhenAll(Endpoint.Servers.Select(async s =>
-            {
-                var result = await ApiEndpoint.TestAsync(s.Url);
-                _tests[s.Url] = result;
-                if (!_disposed) await InvokeAsync(StateHasChanged);
-            }));
+            var employees = await Api.EmployeesAsync();
+            if (version == _employeeLoadVersion) _employees = employees;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            if (version == _employeeLoadVersion)
+                _employeeListError = "Server API update required for employee list. Scan badge or retry.";
+        }
+        catch
+        {
+            if (version == _employeeLoadVersion)
+                _employeeListError = "Cannot load employees. Check connection, scan badge or retry.";
         }
         finally
         {
-            _testing = false;
-            if (!_disposed) StateHasChanged();
+            if (version == _employeeLoadVersion)
+            {
+                _loadingEmployees = false;
+                if (!_disposed) StateHasChanged();
+            }
         }
     }
 
     private async Task SelectServerAsync(PdaApiServer server)
     {
-        if (_submitting) return;
-        if (!string.Equals(server.Url, Endpoint.Current, StringComparison.OrdinalIgnoreCase))
+        if (_submitting || _disposed) return;
+        _submitting = true;
+        try
         {
-            Endpoint.Select(server.Url);
-            EmployeeNo = "";
-            _employees = [];
-            Set($"Server: {server.Name}", "dim");
+            if (!string.Equals(server.Url, Endpoint.Current, StringComparison.OrdinalIgnoreCase))
+            {
+                if (Auth.Token is not null) Auth.SignOut();
+                Endpoint.Select(server.Url);
+                EmployeeNo = "";
+                _pin = "";
+                _employees = [];
+                CloseEmployeeList();
+            }
+
+            _employeeLoadVersion++;
+            _loadingEmployees = false;
+            _apiToast = new($"Connecting to {server.Name} API?", "sync", "");
+            Set(" ", "dim");
+            _ = CheckForUpdateAsync();
+            await LoadEmployeesAsync();
+            if (_disposed) return;
+
+            var toast = _employeeListError is null
+                ? new ApiToast($"Connected to {server.Name} API.", "check_circle", "ok")
+                : new ApiToast($"Could not connect to {server.Name} API.", "error_outline", "fail");
+            _apiToast = toast;
+            _ = DismissApiToastAsync(toast);
         }
-        var result = await ApiEndpoint.TestAsync(server.Url);
-        _tests[server.Url] = result;
-        if (!result.Ok) Set($"Cannot reach {server.Name}: {result.Message}", "fail");
-        await LoadEmployeesAsync();
+        finally
+        {
+            _submitting = false;
+            if (!_disposed) StateHasChanged();
+        }
+    }
+
+    private async Task DismissApiToastAsync(ApiToast toast)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(4));
+        if (_disposed || !ReferenceEquals(_apiToast, toast)) return;
+        _apiToast = null;
+        StateHasChanged();
+    }
+
+    private async Task CheckForUpdateAsync()
+    {
+        var check = ++_buildCheckVersion;
+        _latestBuild = null;
+        try
+        {
+            if (Endpoint.PdaManagementUri is null) return;
+            var latest = await Api.LatestPdaBuildAsync();
+            if (!_disposed && check == _buildCheckVersion && latest is not null
+                && int.TryParse(Microsoft.Maui.ApplicationModel.AppInfo.Current.BuildString, out var installed)
+                && latest.VersionCode > installed)
+                _latestBuild = latest;
+        }
+        catch (HttpRequestException) { }
+        catch (OperationCanceledException) { }
+        catch (System.Text.Json.JsonException) { }
+        finally
+        {
+            if (!_disposed && check == _buildCheckVersion) StateHasChanged();
+        }
+    }
+
+    private async Task OpenPdaManagementAsync()
+    {
+        var uri = Endpoint.PdaManagementUri;
+        if (uri is null) return;
+        try
+        {
+            if (!await Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync(uri))
+                Set("Could not open PDA Management.", "fail");
+        }
+#if ANDROID
+        catch (Android.Content.ActivityNotFoundException)
+        {
+            Set("No browser is available to open PDA Management.", "fail");
+        }
+#endif
+        catch (Microsoft.Maui.ApplicationModel.FeatureNotSupportedException)
+        {
+            Set("Could not open PDA Management.", "fail");
+        }
     }
 
     private void OpenEmployeeList()
@@ -253,19 +310,8 @@
         Set(" ", "dim");
     }
 
-    private void PressPinDigit(string digit)
-    {
-        if (_submitting || _pin.Length >= 4) return;
-        if (string.IsNullOrWhiteSpace(_employeeNo))
-        {
-            Set("Select employee ID first.", "fail");
-            return;
-        }
-        _pin += digit;
-    }
-
-    private void ClearPin() { if (!_submitting) _pin = ""; }
-    private void DeletePinDigit() { if (!_submitting && _pin.Length > 0) _pin = _pin[..^1]; }
+    private void SetPin(string? value) =>
+        _pin = value is null ? "" : new string(value.Where(char.IsAsciiDigit).Take(4).ToArray());
 
     private async Task AuthenticatePinAsync()
     {
@@ -298,6 +344,13 @@
         CloseEmployeeList();
         var barcode = NormalizeScan(scanText);
         if (barcode.Length == 0) return;
+        var server = Endpoint.Servers.FirstOrDefault(item =>
+            string.Equals(item.ScanCode, barcode, StringComparison.OrdinalIgnoreCase));
+        if (server is not null)
+        {
+            await SelectServerAsync(server);
+            return;
+        }
         var badge = BadgeScanParser.Parse(barcode);
         if (badge.WorkerNo.Length == 0 || badge.WorkerNo.Length > 20)
         {

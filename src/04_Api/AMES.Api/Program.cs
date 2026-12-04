@@ -108,6 +108,8 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
+builder.Services.AddScoped<AMES.Data.Repositories.PdaBuildRepository>();
+
 var app = builder.Build();
 
 app.UseCors();
@@ -161,6 +163,7 @@ app.MapMnt(factory);
 app.MapRpt(factory);
 app.MapSys(factory);
 app.MapNotifications(factory);
+app.MapPdaBuilds();
 
 app.Lifetime.ApplicationStarted.Register(() =>
     _ = Task.Run(() => app.Logger.LogInformation("AMES.Api started — DB: {Db}", factory.Describe())));

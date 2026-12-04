@@ -8,8 +8,8 @@
 
 <div class="pda-shell wh wh03-shell wh03-map-only fg03-shell inventory-browser-shell">
     <div class="pda-tbar">
-        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo("/fg"))' Text="&lt;" />
-        <div class="wh03-tbar-title"><span class="pda-tbar-brand">INVENTORY</span></div>
+        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo("/fg"))' Icon="chevron_left" aria-label="Back" />
+        <div class="wh03-tbar-title"><span class="pda-tbar-brand">Inventory</span></div>
         <div class="wh03-tbar-actions"><RadzenButton class="wh03-refresh" Click="LoadInventory" Disabled="@_isLoading" Text="REFRESH" /></div>
         @if (IsPptTestMode)
         {

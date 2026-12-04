@@ -4,7 +4,7 @@
 .picking-request-shell ::deep .request-qty .rz-inputtext {
     width:100% !important; min-height:44px !important; border:1px solid rgba(147,197,253,.28) !important;
     border-radius:0 !important; background:#071225 !important; color:#fff !important;
-    font-family:'JetBrains Mono',monospace; font-size:14px !important; font-weight:800;
+    font-family: var(--pda-font); font-size:14px !important; font-weight:800;
     letter-spacing:normal; text-align:left; box-shadow:none !important;
 }
 .picking-request-shell ::deep .request-qty .rz-inputtext { border:0 !important; }

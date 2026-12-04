@@ -8,9 +8,9 @@
 
 <div class="pda-shell wh wh07-shell wh07-release-shell">
     <div class="pda-tbar">
-        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo(ModuleHome))' Text="&lt;" />
+        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo(ModuleHome))' Icon="chevron_left" aria-label="Back" />
         <div class="wh07-tbar-title">
-            <span class="pda-tbar-brand">RELEASE</span>
+            <span class="pda-tbar-brand">Release</span>
         </div>
         @if (IsTestMode)
         {
@@ -22,7 +22,7 @@
         }
     </div>
 
-    <div class="pda-bd wh07-body">
+    <div class="pda-bd wh07-body @(!HasReleaseWork && string.IsNullOrWhiteSpace(_loadedSlipNo) ? "wh07-picking-browser" : "")">
         <RadzenCard class="wh07-panel wh07-scan-panel">
             <div class="pda-fld">
                 <label>BARCODE SCAN</label>
@@ -57,7 +57,7 @@
                 </div>
                 @if (_loadingPickingOrders)
                 {
-                    <div class="wh07-order-empty" role="status" aria-live="polite">Loading picking orders...</div>
+                    <PdaPageLoading Text="Loading picking orders…" />
                 }
                 else if (!string.IsNullOrWhiteSpace(_pickingListError))
                 {
@@ -103,14 +103,10 @@
                         }
                     </div>
                 }
-                @if (!_loadingPickingOrders && _pickingListUpdated && string.IsNullOrWhiteSpace(_pickingListError))
-                {
-                    <div class="wh07-refresh-result" role="status" aria-live="polite">Picking list updated.</div>
-                }
             </section>
         }
 
-        <div class="wh07-result-scroll">
+        <div class="wh07-result-scroll" hidden="@(!HasReleaseWork && string.IsNullOrWhiteSpace(_loadedSlipNo))">
             @if (_lines.Count > 0)
             {
                 <div class="wh07-line-list">
@@ -447,7 +443,6 @@
     private bool _highlightOutgoingType;
     private bool _isBusy;
     private bool _loadingPickingOrders;
-    private bool _pickingListUpdated;
     private bool _initialized;
     private bool _modalOpen;
     private string _modalKind = "info";
@@ -545,7 +540,6 @@
     {
         if (_loadingPickingOrders) return;
         _loadingPickingOrders = true;
-        _pickingListUpdated = false;
         _pickingListError = "";
         try
         {
@@ -555,7 +549,6 @@
             await Task.WhenAll(orders, parts);
             _openPickingOrders = await orders;
             _pickingParts = await parts;
-            _pickingListUpdated = true;
         }
         catch (Exception ex)
         {

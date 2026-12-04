@@ -253,7 +253,7 @@ public class PdaMaintenanceTests
     private static PdaMntTask Check(int id,string result)=>new(id,1,id,"Step",null,null,null,null,null,result,null,null,null,null);
 
     [Fact]
-    public void Pda_schedule_is_view_only_and_home_tile_has_its_own_color_and_screen_count()
+    public void Pda_schedule_is_view_only_and_maintenance_keeps_its_home_card()
     {
         var page=ReadPda("Components/Pages/Maintenance.razor");
         foreach(var edit in new[]{"NewSchedule","EditSchedule","SaveSchedule","scheduleOpen"})
@@ -262,8 +262,7 @@ public class PdaMaintenanceTests
         Assert.Contains("Save &amp; next",page);
         var home=ReadPda("Components/Pages/Home.razor");
         Assert.Contains("pda-tile maintenance",home);
-        Assert.Contains("<div class=\"pda-tile-sub\">2 screens</div>",home);
-        Assert.Contains(".pda-tile.maintenance { border-top: 4px solid #a78bfa; }",ReadPda("wwwroot/css/pda.css"));
+        Assert.Contains("Nav.NavigateTo(\"/mnt\")",home);
     }
 
     [Fact]

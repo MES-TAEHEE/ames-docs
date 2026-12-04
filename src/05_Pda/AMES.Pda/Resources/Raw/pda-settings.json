@@ -1,6 +1,7 @@
 {
   "apiBaseUrl": "https://desktop-poedibs.tail526f68.ts.net/api",
   "apiServers": [
-    { "name": "Dev Server", "url": "https://desktop-poedibs.tail526f68.ts.net/api" }
+    { "name": "Production", "url": "https://desktop-poedibs.tail526f68.ts.net/api", "scanCode": "AMES-API-PROD", "webBaseUrl": "https://desktop-poedibs.tail526f68.ts.net" },
+    { "name": "Local", "url": "http://127.0.0.1:5211", "scanCode": "AMES-API-LOCAL", "webBaseUrl": "http://127.0.0.1:5044" }
   ]
 }

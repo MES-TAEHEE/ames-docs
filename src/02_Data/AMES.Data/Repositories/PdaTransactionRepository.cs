@@ -9,15 +9,18 @@ public sealed class PdaTransactionRepository(AmesConnectionFactory factory)
 {
     public PdaTransactionPageDto ReadPage(string? search,DateTime from,DateTime to,string? worker=null,
         string? reason=null,string? direction=null,DateTime? beforeAt=null,long? beforeId=null,
-        int pageSize=100,int? deliveryId=null,string? partNo=null)
+        int pageSize=100,int? deliveryId=null,string? partNo=null,string? stockKind=null)
     {
         if(pageSize is <1 or >100 || from.Date>to.Date || to.Date==DateTime.MaxValue.Date || search?.Length>120 || beforeAt.HasValue!=beforeId.HasValue
             || beforeId is <1 || deliveryId is <1)throw new ArgumentException("Invalid transaction page or date range.");
+        if (!PdaStockScope.IsValid(stockKind))
+            throw new ArgumentException("Select ALL, GENERAL or FG stock.");
         using var conn=factory.OpenConnection();
         using var cmd=new SqlCommand(PageSql,conn){CommandTimeout=30};
         cmd.Parameters.Add("@From",SqlDbType.Date).Value=from.Date;
         cmd.Parameters.Add("@To",SqlDbType.Date).Value=to.Date;
         cmd.Parameters.Add("@Take",SqlDbType.Int).Value=pageSize+1;
+        cmd.Parameters.Add("@StockKind",SqlDbType.VarChar,7).Value=stockKind??"ALL";
         cmd.Parameters.Add("@BeforeAt",SqlDbType.DateTime2).Value=(object?)beforeAt??DBNull.Value;
         cmd.Parameters.Add("@BeforeID",SqlDbType.BigInt).Value=(object?)beforeId??DBNull.Value;
         cmd.Parameters.Add("@DeliveryID",SqlDbType.Int).Value=(object?)deliveryId??DBNull.Value;
@@ -74,10 +77,15 @@ public sealed class PdaTransactionRepository(AmesConnectionFactory factory)
             LEFT JOIN (SELECT DISTINCT DeliveryID,ShipmentID FROM dbo.FG_DeliveryLoad WHERE ShipmentID IS NOT NULL) L
                 ON T.SourceType='FG_OUTBOUND' AND T.TransactionType='OUT' AND L.ShipmentID=T.SourceID
             LEFT JOIN dbo.FG_Delivery D ON D.DeliveryID=L.DeliveryID
-            WHERE (@DeliveryID IS NOT NULL AND D.DeliveryID=@DeliveryID AND (@PartNo IS NULL OR T.PartNo=@PartNo))
-               OR (@DeliveryID IS NULL AND
+            WHERE (@StockKind='ALL' OR @StockKind=CASE
+                     WHEN T.SourceType LIKE 'FG[_]%' OR T.SourceType='PALLET_RETURN' OR T.ReasonCode='PALLET_RETURN' THEN 'FG'
+                     WHEN T.SourceType IN('PICK_SLIP','DIRECT_OUTGOING') OR T.ReasonCode='RELEASE_PICK' THEN 'GENERAL'
+                     WHEN M.ItemType='ASSY' THEN 'FG'
+                     ELSE 'GENERAL' END)
+              AND ((@DeliveryID IS NOT NULL AND D.DeliveryID=@DeliveryID AND (@PartNo IS NULL OR T.PartNo=@PartNo))
+                OR (@DeliveryID IS NULL AND
                    ((D.DeliveryID IS NULL AND T.TransactionTime>=@From AND T.TransactionTime<DATEADD(day,1,@To))
-                    OR (D.DeliveryID IS NOT NULL AND D.ShippedAt>=@From AND D.ShippedAt<DATEADD(day,1,@To))))
+                    OR (D.DeliveryID IS NOT NULL AND D.ShippedAt>=@From AND D.ShippedAt<DATEADD(day,1,@To)))))
         ), Entries AS (
             SELECT ID,OccurredAt,Barcode,PartNo,PartName,Qty,Unit,Direction,LocationNo,WorkerID,ReasonCode,Note,
                 QtyBefore,QtyChange,QtyAfter,BeforeLocation,AfterLocation,DeliveryID,1 PartCount
