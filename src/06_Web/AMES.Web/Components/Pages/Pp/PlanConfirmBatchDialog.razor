@@ -44,7 +44,7 @@
     <FgStockPanel ItemNos="@StockItems" />
 
     <div style="max-height:max(360px, 42vh);overflow:auto;border:1px solid var(--ames-bd-white-a12);border-radius:8px;">
-        <table class="ames-table" data-col-resize="pp-batch-lines" style="width:100%;min-width:1040px;table-layout:fixed;">
+        <table class="ames-table" data-col-resize="pp-batch-lines-v3" style="width:100%;min-width:1260px;table-layout:fixed;">
             <thead>
                 <tr>
                     <th>
@@ -52,17 +52,22 @@
                         @{ var startHelp = L["PP.PlanConfirm.Dlg.StartAt.Help"].Value; }
                         <span class="ames-kpi-help" tabindex="0" role="note" aria-label="@startHelp" data-tip="@startHelp" data-tip-wide>ⓘ</span>
                     </th>
-                    <th style="width:150px;text-align:right;">@L["Col.Qty"]</th>
+                    <th style="width:164px;">
+                        @L["PP.Supply.Batch.Col"]
+                        @{ var supplyHelp = string.Join("\n", L["PP.Supply.Plan.Tip"].Value, L["PP.Supply.Wo.Tip"].Value, L["PP.Supply.Stock.Tip"].Value); }
+                        <span class="ames-kpi-help" tabindex="0" role="note" aria-label="@supplyHelp" data-tip="@supplyHelp" data-tip-wide>ⓘ</span>
+                    </th>
+                    <th style="width:136px;text-align:right;">@L["Col.Qty"]</th>
                     <th style="width:28px;">#</th>
-                    <th style="width:70px;">@L["PP.WoRelease.Dlg.Step"]</th>
-                    <th style="width:270px;">@L["Col.Line"]</th>
-                    <th style="width:156px;">
+                    <th style="width:64px;">@L["PP.WoRelease.Dlg.Step"]</th>
+                    <th style="width:370px;">@L["Col.Line"]</th>
+                    <th style="width:150px;">
                         @L["PP.PlanConfirm.Dlg.Span"]
                         @{ var help = string.Format(L["PP.PlanConfirm.Dlg.Time.Help"].Value, _bufferDays); }
                         <span class="ames-kpi-help" tabindex="0" role="note" aria-label="@help" data-tip="@help" data-tip-wide>ⓘ</span>
                     </th>
-                    <th style="width:84px;text-align:right;">@L["PP.PlanConfirm.Dlg.LateQty"]</th>
-                    <th style="width:84px;text-align:right;">@L["PP.PlanConfirm.Dlg.ShortQty"]</th>
+                    <th style="width:72px;text-align:right;">@L["PP.PlanConfirm.Dlg.LateQty"]</th>
+                    <th style="width:72px;text-align:right;">@L["PP.PlanConfirm.Dlg.ShortQty"]</th>
                 </tr>
             </thead>
             <tbody>
@@ -74,6 +79,7 @@
                     {
                         <tr>
                             <td><span class="code">@r.Line.SoNumber</span><div>@r.Line.ItemNo</div>@StartInput(r)</td>
+                            @SupplyCell(r, 1)
                             @QtyCell(r, 1)
                             <td colspan="6"><span class="pill bad">@L[r.NoCore ? "PP.PlanConfirm.Dlg.Err.NoCore" : r.NoLotPrefix ? "PP.PlanConfirm.Dlg.Err.NoLotPrefix" : "PP.PlanConfirm.Dlg.Err.NoMold"]</span></td>
                         </tr>
@@ -83,6 +89,7 @@
                     {
                         <tr>
                             <td><span class="code">@r.Line.SoNumber</span><div>@r.Line.ItemNo</div>@StartInput(r)</td>
+                            @SupplyCell(r, 1)
                             @QtyCell(r, 1)
                             <td colspan="6"><span class="dim">@L["PP.PlanConfirm.Dlg.NoSteps"]</span></td>
                         </tr>
@@ -102,16 +109,19 @@
                                     @if (r.Deadline is DateTime dl) { <div class="dim" style="font-size:.85em;">@L["PP.PlanConfirm.Dlg.Deadline"] @dl.ToString(DateFmt.Date)</div> }
                                     @StartInput(r)
                                 </td>
+                                @SupplyCell(r, n)
                                 @QtyCell(r, n)
                             }
                             <td class="code">@s.Step.StepSeq</td>
                             <td class="code">@s.Step.ProcessCode</td>
-                            <td>
+                            @* 라인 이름은 한 줄 — 그래도 넘치면(열을 좁힌 경우) 말줄임 + title *@
+                            <td title="@s.Step.Candidates.FirstOrDefault(c => c.LineId == s.LineId)?.Display">
                                 <RadzenDropDown TValue="string" Data="s.Step.Candidates"
                                                 TextProperty="Display" ValueProperty="LineId"
                                                 @bind-Value="s.LineId" @bind-Value:after="Recompute"
                                                 AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Disabled="_busy"
-                                                Placeholder="—" Style="width:100%;min-width:240px;" />
+                                                PopupStyle="max-height:200px;overflow-x:hidden;min-width:max-content;padding-right:12px;white-space:nowrap;"
+                                                Placeholder="—" class="wo-line-dd" Style="width:100%;min-width:0;" />
                             </td>
                             <td class="code">
                                 @if (ps.Count == 0)
@@ -268,6 +278,20 @@
 
     void SetManual(int soId, decimal v) { _manual[soId] = Math.Max(0m, Math.Floor(v)); Recompute(); }
 
+    PpRepository.ItemSupply? _supply;   // 납기월 고객 계획·작업지시 — 창을 열 때 한 번 읽는다(보조 정보, 실패하면 -)
+
+    // 수량 앞 참고 셀 — 그 수주의 납기월 고객 계획·작업지시와 현재 재고(순수요 계산과 같은 r.Line.FgOnHand)
+    RenderFragment SupplyCell(RowVm r, int span) => @<td rowspan="@span" style="vertical-align:top;">
+        @if (r.Line.DueDate is DateTime due) { <div class="dim pp-supply-month">@due.ToString(DateFmt.Month)</div> }
+        <dl class="pp-supply-list">
+            <dt>@L["PP.Supply.Plan"]</dt><dd>@Num(_supply?.CustomerPlanQty(r.Line.CustomerId, r.Line.ItemNo, r.Line.DueDate))</dd>
+            <dt>@L["PP.Supply.Wo"]</dt><dd>@Num(_supply?.WoQty(r.Line.ItemNo, r.Line.DueDate))</dd>
+            <dt>@L["PP.Supply.Stock"]</dt><dd>@Num(r.Line.FgOnHand)</dd>
+        </dl>
+    </td>;
+
+    static string Num(decimal? v) => v is null or 0m ? "-" : v.Value.ToString("#,0");   // 0·값 없음은 "-" (화면 표시만)
+
     // 수량 셀 — 직접 입력 모드에서는 숫자 입력란, 잔량 초과면 경고 필, 기발행이 있으면 기발행/수주 표시
     RenderFragment QtyCell(RowVm r, int span) => __b =>
     {
@@ -316,6 +340,7 @@
         try { _dailyCap = MD.ListLines().ToDictionary(l => l.LineID, l => l.DailyCap); } catch { }
         try { _bufferDays = Sys.GetConfigInt(PpRepository.BufferWorkdaysKey, PpRepository.BufferWorkdaysDefault); } catch { }
         try { _dbNow = LSB.GetDbNow(); } catch { }
+        try { _supply = Pp.ReadItemSupply(Lines.Select(l => l.ItemNo), Lines.Select(l => l.DueDate)); } catch { }
 
         // 화면 행 순서는 납기순으로 고정 — 배치 계산 순서는 Recompute 가 서버와 같게 따로 정한다
         foreach (var l in Lines.OrderBy(l => l.DueDate ?? DateTime.MaxValue).ThenBy(l => l.SoNumber).ThenBy(l => l.SoLineNo))

@@ -1,4 +1,5 @@
 @inject AMES.Data.Repositories.WorkOrderRepository Wos
+@inject AMES.Data.Repositories.PpRepository Pp
 @inject AuthenticationStateProvider AuthPrvd
 @inject DialogService Dialog
 @inject IStringLocalizer<SharedResources> L
@@ -6,14 +7,28 @@
 <div style="display:flex;flex-direction:column;gap:6px;min-width:440px;">
     <label>① @L["PP.WorkOrder.Manual.Item"]</label>
     <RadzenDropDown Data="Items" TextProperty="Label" ValueProperty="ItemNo"
-                    @bind-Value="_item" Disabled="_busy" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" AllowClear="true"
+                    @bind-Value="_item" @bind-Value:after="LoadSupply" Disabled="_busy" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" AllowClear="true"
                     Placeholder="—" Style="width:100%" />
+
+    @* 수량을 정하기 전에 보는 참고 값 — 선택한 품번의 납기월(아래 ③) 고객 계획(전 고객)·작업지시와 현재 재고 *@
+    <div class="pp-supply-panel">
+        <div class="dim" style="font-size:.85em;">
+            @if (string.IsNullOrEmpty(_item)) { @L["PP.Supply.Manual.Pick"] }
+            else if (_due is DateTime due) { @string.Format(L["PP.Supply.Manual.Title"].Value, due.ToString(DateFmt.Month)) }
+            else { @L["PP.Supply.Manual.NoDue"] }
+        </div>
+        <div class="pp-supply-tiles">
+            <div title="@L["PP.Supply.Plan.Tip"]"><span class="dim">@L["PP.Supply.Plan.AllCustomers"]</span><b>@Num(_supply?.CustomerPlanQty(null, _item, _due))</b></div>
+            <div title="@L["PP.Supply.Wo.Tip"]"><span class="dim">@L["PP.Supply.Wo"]</span><b>@Num(_supply?.WoQty(_item, _due))</b></div>
+            <div title="@L["PP.Supply.Stock.Tip"]"><span class="dim">@L["PP.Supply.Stock"]</span><b>@Num(_supply?.FgOnHand(_item))</b></div>
+        </div>
+    </div>
 
     <label>② @L["PP.WorkOrder.Manual.Qty"]</label>
     <RadzenNumeric TValue="decimal" @bind-Value="_qty" Min="1" Disabled="_busy" Style="width:100%" />
 
     <label>③ @L["PP.WorkOrder.Manual.Due"]</label>
-    <RadzenDatePicker NavigationMode="DatePickerNavigationMode.DropDown" @bind-Value="_due" DateFormat="@DateFmt.Date" Disabled="_busy" Style="width:100%" />
+    <RadzenDatePicker NavigationMode="DatePickerNavigationMode.DropDown" @bind-Value="_due" @bind-Value:after="LoadSupply" DateFormat="@DateFmt.Date" Disabled="_busy" Style="width:100%" />
 
     <span class="dim" style="font-size:.8em;line-height:1.5;margin-top:2px;">@L["PP.WorkOrder.Manual.Hint"]</span>
 
@@ -45,6 +60,18 @@
     string    _err = "";
 
     public sealed record ItemVm(string ItemNo, string Label, string? RoutingType);
+
+    AMES.Data.Repositories.PpRepository.ItemSupply? _supply;   // 품목 미선택·조회 실패면 null → -
+
+    void LoadSupply()
+    {
+        _supply = null;
+        if (string.IsNullOrEmpty(_item)) return;
+        try { _supply = Pp.ReadItemSupply([_item], [_due]); }
+        catch { /* 보조 정보 — 실패해도 WO 생성은 그대로 */ }
+    }
+
+    static string Num(decimal? v) => v is null or 0m ? "-" : v.Value.ToString("#,0");   // 0·값 없음은 "-" (화면 표시만)
 
     bool SelectedNoRouting =>
         !string.IsNullOrEmpty(_item) && Items.FirstOrDefault(i => i.ItemNo == _item)?.RoutingType is null;

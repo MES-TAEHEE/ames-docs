@@ -8,7 +8,7 @@
 @using AMES.Data.Services.Upload
 @using AMES.Web.Services
 
-<div style="display:flex;flex-direction:column;gap:6px;min-width:440px;">
+<div style="display:flex;flex-direction:column;gap:6px;min-width:min(440px,100%);">
     <label>① @L["Col.Customer"]</label>
     <RadzenDropDown AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Data="Customers" TextProperty="Label" ValueProperty="CustomerID" PopupStyle="max-height:200px;overflow-x:hidden;min-width:max-content;padding-right:12px;white-space:nowrap;"
                     @bind-Value="_upCustomer" Change="@(_ => RefreshVendorCheck())" Disabled="_busy" AllowClear="true"
@@ -78,6 +78,42 @@
             }
         }
     </div>
+    @* 저장 전 비교 — 파일 발주수량(품번 × 납기월) 옆에 그 달 고객 계획·작업지시·현재 재고 *@
+    @if (_compare.Count > 0)
+    {
+        var picked = !string.IsNullOrEmpty(_upCustomer);
+        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:4px;">
+            <label>@L["PP.Supply.Upload.Title"]</label>
+            @if (!picked) { <span style="font-size:.85em;color:var(--ames-tx-amber-400);">@L["PP.Supply.Upload.PickCustomer"]</span> }
+        </div>
+        <div class="pp-supply-scroll">
+            <table class="ames-table pp-supply-table">
+                <thead>
+                    <tr>
+                        <th>@L["Col.PartNo"]</th>
+                        <th>@L["PP.Supply.DueMonth"]</th>
+                        <th class="num">@L["PP.Supply.Upload.FileQty"]</th>
+                        <th class="num" title="@L["PP.Supply.Plan.Tip"]">@L["PP.Supply.Plan"]</th>
+                        <th class="num" title="@L["PP.Supply.Wo.Tip"]">@L["PP.Supply.Wo"]</th>
+                        <th class="num" title="@L["PP.Supply.Stock.Tip"]">@L["PP.Supply.Stock"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in _compare)
+                    {
+                        <tr>
+                            <td class="code"><span data-item="@(_unmatched.Contains(c.ItemNo) ? null : c.ItemNo)">@c.ItemNo</span></td>
+                            <td>@(c.Month?.ToString(DateFmt.Month) ?? "-")</td>
+                            <td class="num">@Num(c.FileQty)</td>
+                            <td class="num">@Num(picked ? _supply?.CustomerPlanQty(_upCustomer, c.ItemNo, c.Month) : null)</td>
+                            <td class="num">@Num(_supply?.WoQty(c.ItemNo, c.Month))</td>
+                            <td class="num">@Num(_supply?.FgOnHand(c.ItemNo))</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
     <UploadDiffView Diff="_diff" />
     @if (!string.IsNullOrEmpty(_modalErr))
     {
@@ -114,6 +150,11 @@
     List<PpRepository.CancelCandidate> _cancelCandidates = new();
     bool _cancelMissing;
     UploadDiff? _diff;
+    // 품번 × 납기월 비교 표 — 계획·WO·재고는 파일을 읽을 때 한 번 가져오고, 고객 계획만 고른 고객 기준으로 꺼낸다
+    sealed record CompareRow(string ItemNo, DateTime? Month, decimal FileQty);
+    List<CompareRow> _compare = new();
+    PpRepository.ItemSupply? _supply;
+    static string Num(decimal? v) => v is null or 0m ? "-" : v.Value.ToString("#,0");   // 0·값 없음은 "-" (화면 표시만)
     // 같은 수주 번호에 이미 WO 가 있는 줄 — 끝난 WO 가 있으면 가져오지 않고(Blocked), 안 끝난 WO 면 새 번호로 올리도록 알린다(Issued)
     List<(string Key, string Text)> _blockedRows = new();
     List<(string Key, string Text)> _issuedRows = new();
@@ -127,6 +168,7 @@
     {
         _modalErr = ""; _preview = null; _unmatched = new(); _vendor = ""; _negSkipped = 0; _fileName = e.File.Name;
         _cancelCandidates = new(); _cancelMissing = false; _fileVendor = null; _vendorMsg = ""; _blockedRows = new(); _issuedRows = new();
+        _compare = new(); _supply = null;
         try
         {
             using var ms = new MemoryStream();
@@ -157,6 +199,7 @@
             _minOrderDate = dates.Count > 0 ? dates.Min() : default;
             _maxOrderDate = dates.Count > 0 ? dates.Max() : default;
             _preview = rows;
+            LoadCompare(rows);
             RefreshVendorCheck();
             RefreshCancelCandidates();
             RefreshWoConflicts();
@@ -164,6 +207,19 @@
         catch (IOException)        { _modalErr = L["PP.SupplyPlanImport.Err.TooLarge"]; }
         catch (FormatException fx) { _modalErr = $"{L["PP.SupplyPlanImport.Err.Parse"]} — {fx.Message}"; }
         catch (Exception ex)       { _modalErr = ex.Message; }
+    }
+
+    /// <summary>파일을 품번 × 납기월로 묶고 비교 값을 읽는다. 보조 정보라 조회가 실패해도 업로드는 계속할 수 있다(값은 -).</summary>
+    void LoadCompare(IReadOnlyList<PoListGrid.PoRow> rows)
+    {
+        _compare = rows
+            .GroupBy(r => (Item: r.ItemNo.ToUpperInvariant(),
+                           Month: r.RequestedDeliveryDate is DateTime d ? new DateTime(d.Year, d.Month, 1) : (DateTime?)null))
+            .Select(g => new CompareRow(g.First().ItemNo, g.Key.Month, g.Sum(x => x.OrderQty)))
+            .OrderBy(c => c.ItemNo, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Month)
+            .ToList();
+        try { _supply = Pp.ReadItemSupply(rows.Select(r => r.ItemNo), rows.Select(r => r.RequestedDeliveryDate)); }
+        catch { _supply = null; }
     }
 
     /// <summary>파일 업체 코드 ↔ 고객 SRM 설정 VENDCD. 설정이 없으면 대조하지 않고 알린다.</summary>

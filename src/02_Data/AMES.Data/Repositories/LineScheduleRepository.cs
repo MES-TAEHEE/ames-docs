@@ -8,7 +8,7 @@ namespace AMES.Data.Repositories;
 /// <summary>
 /// PP-LSB Line Schedule Board — WO/PM 배치 (PP_LineSchedule). 밴드는 MD_LineTimeSegment 파생.
 /// </summary>
-public sealed class LineScheduleRepository
+public sealed partial class LineScheduleRepository
 {
     readonly AmesConnectionFactory _f;
 

@@ -38,13 +38,14 @@
                     <tr>
                         <td class="code">@vm.Step.StepSeq</td>
                         <td class="code">@vm.Step.ProcessCode</td>
-                        <td>
+                        <td title="@vm.Step.Candidates.FirstOrDefault(c => c.LineId == vm.LineId)?.Display">
                             @if (vm.Step.LineRequired)
                             {
                                 <RadzenDropDown TValue="string" Data="vm.Step.Candidates"
                                                 TextProperty="Display" ValueProperty="LineId"
                                                 @bind-Value="vm.LineId" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
-                                                Placeholder="—" Style="width:100%" />
+                                                PopupStyle="max-height:200px;overflow-x:hidden;min-width:max-content;padding-right:12px;white-space:nowrap;"
+                                                Placeholder="—" class="wo-line-dd" Style="width:100%;min-width:370px;" />
                             }
                             else
                             {

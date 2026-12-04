@@ -4,6 +4,7 @@
 @using Microsoft.AspNetCore.Authorization
 @using AMES.Data.Repositories
 @using AMES.Data.Scheduling
+@using AMES.Data.Services
 @using AMES.Web.Services
 @using Radzen
 
@@ -180,13 +181,20 @@
                 }
                 <span class="pp-lgd"><i style="background:rgba(168,85,247,.7);"></i>@L["PP.LineSchedule.Lgd.Wo"]</span>
                 <span class="pp-lgd"><i class="pp-lgd-cont"></i>@L["PP.LineSchedule.Cont.Tag"]</span>
+                @* 생산 진행 — 저장된 칸에만 붙는다. 칸별 수량 계산 방식은 툴팁과 보드 아래 안내 *@
+                <span class="pp-lgd" title="@L["PP.LineSchedule.Prog.Note"]"><i class="pp-lgd-done">✓</i>@L["PP.LineSchedule.Prog.Done"]</span>
+                <span class="pp-lgd" title="@L["PP.LineSchedule.Prog.Note"]"><i class="pp-lgd-partial">◐</i>@L["PP.LineSchedule.Prog.Partial"]</span>
+                <span class="pp-lgd" title="@L["PP.LineSchedule.Prog.Note"]"><i class="pp-lgd-ended">■</i>@L["PP.LineSchedule.Prog.EndedShort"]</span>
                 @* PM(예방보전)은 공통코드 SEGMENT_STATE 에 포함되어 위 루프에서 자동 표시됨 *@
             </div>
         </div>
 
         @GanttView()
 
-        <div class="dim" style="font-size:calc(11px + var(--ames-fs-bump));padding:6px 14px 10px;">@L["PP.LineSchedule.Hint.Board"]</div>
+        <div class="dim" style="font-size:calc(11px + var(--ames-fs-bump));padding:6px 14px 10px;">
+            @L[Editable ? "PP.LineSchedule.Hint.Board" : "PP.LineSchedule.Hint.BoardView"]
+            <div>@L["PP.LineSchedule.Prog.Note"]</div>
+        </div>
 
         @if (TotalConflicts > 0)
         {
@@ -200,7 +208,7 @@
             ▼ @L["PP.LineSchedule.Lbl.SlotList"] · @_slots.Count @L["Lbl.Items"]
         </div>
         <RadzenDataGrid @ref="_rnGrid1" TItem="StagedWo" Data="@_slots.ToList()" AllowPaging="false"
-                        RowClick="@(a => { if (Editable && a.Data is not null) EditSlot(a.Data.Key); })" RowRender="@SlotRowRender" EmptyText="@L["PP.LineSchedule.Empty.NoSlot"]" Class="ames-rz-grid">
+                        RowClick="@(a => { if (a.Data is not null) OpenSlot(a.Data.Key); })" RowRender="@SlotRowRender" EmptyText="@L["PP.LineSchedule.Empty.NoSlot"]" Class="ames-rz-grid">
             <Columns>
 <RadzenDataGridColumn TItem="StagedWo" MinWidth="56px" Width="56px" Sortable="false" Filterable="false" TextAlign="TextAlign.Center" Title="@L["Col.RowNo"].Value"><Template Context="rowNoCtx"><span class="dim">@AMES.Web.GridRowNo.Of(_rnGrid1, rowNoCtx)</span></Template></RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="StagedWo" MinWidth="90px" Title="@L["PP.LineSchedule.Col.Label"]" TextAlign="TextAlign.Center" Width="90px" Sortable="false">
@@ -224,11 +232,16 @@
                 <RadzenDataGridColumn TItem="StagedWo" MinWidth="150px" Title="@L["PP.LineSchedule.Lbl.PlannedQty"]" TextAlign="TextAlign.Right" Width="150px">
                     <Template Context="s">@UomFmt.Qty(s.Qty, null)</Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="StagedWo" MinWidth="180px" Title="@L["Col.Status"]" TextAlign="TextAlign.Center" Width="180px">
+                <RadzenDataGridColumn TItem="StagedWo" MinWidth="300px" Title="@L["Col.Status"]" TextAlign="TextAlign.Center" Width="300px">
                     <Template Context="s">
                         @if (ConflictKeys.Contains(s.Key)) { <span class="pill bad">@L["PP.LineSchedule.Cf.Conflict"]</span> }
                         else { <span class="pill ok">@L["PP.LineSchedule.Cf.Ok"]</span> }
                         @if (IsContinuousBlock(s)) { <span class="pill warn" style="margin-left:4px;">@L["PP.LineSchedule.Cont.Tag"]</span> }
+                        @if (ProgressOf(s) is { } pg)
+                        {
+                            @if (pg.State != SlotProgressRules.State.None) { <span class="pill @StatePill(pg.State)" style="margin-left:4px;" title="@L["PP.LineSchedule.Prog.Note"]">@StateMark(pg.State) @StateName(pg.State)</span> }
+                            <span class="pp-prog-qty" title="@ProgressText(pg)">@ProdQty(pg.DoneQty) / @ProdQty(pg.PlannedQty)</span>
+                        }
                     </Template>
                 </RadzenDataGridColumn>
                 @if (Editable)
@@ -344,6 +357,11 @@
                 }
             </RadzenStack>
 
+            @if (editing && _slots.FirstOrDefault(s => s.Key == _editKey) is { } editedSlot)
+            {
+                @ProductionContent(editedSlot)
+            }
+
             @if (!string.IsNullOrEmpty(_modalErr))
             {
                 <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@_modalErr</RadzenAlert>
@@ -358,6 +376,37 @@
                     <RadzenButton Text="@L["Btn.Delete"]" Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Click="@DeleteEditingSlot" class="ames-rz-btn" />
                 }
                 <RadzenButton Text="@L["Btn.Cancel"]" Icon="close" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click="@ClosePlaceModal" class="ames-rz-btn" />
+            </RadzenStack>
+        </div>
+    </div>
+}
+
+@* ── 일정 상세(보기 전용) — 지난 생산일·수정 권한 없음에서 블록/행을 누르면. 저장·삭제는 없다 ── *@
+@if (_viewKey is int viewKey && _slots.FirstOrDefault(s => s.Key == viewKey) is { } viewSlot)
+{
+    <div class="ames-modal-bg" @onmousedown="OnViewBgDown" @onclick="OnViewBgClick">
+        <div class="ames-modal ames-modal-wide" @onmousedown:stopPropagation @onclick:stopPropagation>
+            <div class="ames-modal-h">@L["PP.LineSchedule.View.Title"]</div>
+            <div class="dim" style="font-size:calc(11px + var(--ames-fs-bump));">@L[_canEdit ? "PP.LineSchedule.View.PastDay" : "PP.LineSchedule.View.NoPerm"]</div>
+
+            <dl class="pp-view-kv">
+                <dt>@L["Col.WoNo"]</dt><dd><WoLink WoNumber="@viewSlot.WoNumber" /></dd>
+                <dt>@L["Col.Item"]</dt><dd>@(viewSlot.ItemName ?? "—")</dd>
+                <dt>@L["PP.LineSchedule.Col.Label"]</dt>
+                <dd>
+                    <span class="pill info">@SlotLabel(viewSlot)</span>
+                    @if (ConflictKeys.Contains(viewSlot.Key)) { <span class="pill bad">@L["PP.LineSchedule.Cf.Conflict"]</span> }
+                    @if (IsContinuousBlock(viewSlot)) { <span class="pill warn">@L["PP.LineSchedule.Cont.Tag"]</span> }
+                </dd>
+                <dt>@L["Col.Duration"]</dt>
+                <dd><span class="code">@MinToTime(viewSlot.StartMin)~@MinToTime(viewSlot.EndMin)</span> (@(viewSlot.EndMin - viewSlot.StartMin)@L["Lbl.Min"])</dd>
+                <dt>@L["PP.LineSchedule.Lbl.PlannedQty"]</dt><dd>@ProdQty(viewSlot.Qty)</dd>
+            </dl>
+
+            @ProductionContent(viewSlot)
+
+            <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.5rem" class="ames-modal-footer">
+                <RadzenButton Text="@L["Btn.Close"]" Icon="close" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click="@CloseViewModal" class="ames-rz-btn" />
             </RadzenStack>
         </div>
     </div>
@@ -544,16 +593,29 @@
             if (rhi <= rlo) continue;
             var capSlot = slot; int wMin = slot.EndMin - slot.StartMin;
             bool cont = IsContinuousBlock(slot);
+            var pg = ProgressOf(slot);
+            bool marked = pg is not null && pg.State != SlotProgressRules.State.None;   // 저장 안 된 칸·실적 없음은 표시 없음
             string cls = "pp-gantt-wo"
+                       + (marked ? " st-" + pg!.State.ToString().ToLowerInvariant() : "")
                        + (cont ? " cont" : "")
                        + (ConflictKeys.Contains(slot.Key) ? " conflict" : "")
                        + (_editKey == slot.Key ? " sel" : "");
             string range = $"{MinToTime(slot.StartMin)}~{MinToTime(slot.EndMin)}";
             __b.OpenElement(70, "div"); __b.AddAttribute(71, "class", cls); __b.AddAttribute(72, "style", $"left:{LeftPct(rlo)};width:{WidthPct(rlo, rhi)};padding:0;top:50%;height:calc(50% - 4px);");
-            __b.AddAttribute(73, "title", $"{SlotLabel(capSlot)} · {slot.WoNumber}  {slot.ItemName ?? ""}\n{range}  ({wMin}{L["Lbl.Min"]})  {UomFmt.Qty(slot.Qty, null)}" + (cont ? $"\n{L["PP.LineSchedule.Cont.Tag"].Value}" : ""));
-            if (Editable) __b.AddAttribute(74, "onclick", EventCallback.Factory.Create(this, () => EditSlot(capSlot.Key)));
+            __b.AddAttribute(73, "title", $"{SlotLabel(capSlot)} · {slot.WoNumber}  {slot.ItemName ?? ""}\n{range}  ({wMin}{L["Lbl.Min"]})  {UomFmt.Qty(slot.Qty, null)}" + (cont ? $"\n{L["PP.LineSchedule.Cont.Tag"].Value}" : "")
+                + (pg is null ? "" : "\n" + (marked ? $"{StateName(pg.State)} · " : "") + ProgressText(pg)));
+            __b.AddAttribute(74, "onclick", EventCallback.Factory.Create(this, () => OpenSlot(capSlot.Key)));
             // 폭 조건 없이 항상 라벨 표시 (좁은 배치는 overflow로 처리)
-            __b.OpenElement(75, "span"); __b.AddAttribute(76, "class", "pp-blk-t"); __b.AddContent(77, cont ? $"{SlotLabel(capSlot)} · {L["PP.LineSchedule.Cont.Tag"].Value}" : SlotLabel(capSlot)); __b.CloseElement();
+            __b.OpenElement(75, "span"); __b.AddAttribute(76, "class", "pp-blk-t"); __b.AddContent(77, (marked ? StateMark(pg!.State) + " " : "") + (cont ? $"{SlotLabel(capSlot)} · {L["PP.LineSchedule.Cont.Tag"].Value}" : SlotLabel(capSlot))); __b.CloseElement();
+            if (marked)
+            {
+                // 상태 문구 + 생산/계획, 블록 아래쪽 진행 막대
+                var fill = pg!.PlannedQty > 0 ? Math.Min(100m, pg.DoneQty * 100m / pg.PlannedQty) : 0m;
+                __b.OpenRegion(93);
+                __b.OpenElement(0, "span"); __b.AddAttribute(1, "class", "pp-blk-st"); __b.AddContent(2, $"{StateName(pg.State)} {ProdQty(pg.DoneQty)}/{ProdQty(pg.PlannedQty)}"); __b.CloseElement();
+                __b.OpenElement(3, "i"); __b.AddAttribute(4, "class", "pp-wo-bar"); __b.AddAttribute(5, "style", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"width:{fill:0.##}%;")); __b.CloseElement();
+                __b.CloseRegion();
+            }
             __b.OpenElement(78, "span"); __b.AddAttribute(79, "class", "pp-blk-s"); __b.AddContent(80, MinToTime(slot.StartMin)); __b.CloseElement();
             __b.OpenElement(81, "span"); __b.AddAttribute(82, "class", "pp-blk-s"); __b.AddContent(83, MinToTime(slot.EndMin)); __b.CloseElement();
             __b.OpenElement(90, "span"); __b.AddAttribute(91, "class", "pp-blk-s"); __b.AddContent(92, $"{wMin}{L["Lbl.Min"]}"); __b.CloseElement();
@@ -706,6 +768,14 @@
     string? _version;          // 마지막으로 읽은 행의 지문(LineScheduleRepository.VersionOf) — 적용·초기화 때 DB 와 비교
     List<LineScheduleRepository.ScheduleRow> _loadedRows = new();   // 마지막으로 읽은 행 — 적용·초기화 감사의 「이전」(지문이 같아야 저장되므로 실제 직전 DB 내용)
     bool    _changedByOthers;  // 적용·초기화가 다른 사람의 변경으로 거부됨 — 경고에 「다시 불러오기」
+
+    // ── 생산 진행·마친 생산 내용 (12-04) — 저장된 칸 기준, 읽기 전용. 조회가 실패해도 보드는 그대로 ──
+    LineScheduleRepository.BoardProgress _progress = LineScheduleRepository.BoardProgress.Empty;
+    bool _progressFailed;
+    int? _viewKey;             // 보기 전용 상세 팝업의 블록(StagedWo.Key)
+    bool _viewBgDown;
+    bool _prodActualOpen;      // 팝업의 「실제 작업 이력」 — 열 때마다 접힌 상태
+    List<WorkOrderRepository.StepRow> _prodSteps = new();
 
     // Continuous = 연속 가동 블록. DB 컬럼 없이 저장 행은 패턴의 가동 밴드 밖이면 연속 가동으로 본다(MarkContinuous)
     record StagedWo(int Key, int WoId, string WoNumber, string? ItemName, int StartMin, int EndMin, decimal Qty, string? MoldId = null, bool Continuous = false);
@@ -887,10 +957,8 @@
         set => _placeStartTime = value.HasValue ? TimeOnly.FromDateTime(value.Value) : _placeStartTime;
     }
 
-    void SlotRowRender(RowRenderEventArgs<StagedWo> args)
-    {
-        if (Editable) args.Attributes["class"] = "ames-row-link";
-    }
+    // 보기 전용이어도 눌러서 상세를 연다
+    void SlotRowRender(RowRenderEventArgs<StagedWo> args) => args.Attributes["class"] = "ames-row-link";
 
     // 바로가기 매개변수(?line=라인&date=yyyy-MM-dd) — PP-003 일괄 생성 창의 비가동 안내 링크. 없으면 첫 라인·오늘
     [SupplyParameterFromQuery(Name = "line")] public string? QueryLine { get; set; }
@@ -923,7 +991,7 @@
         // 30초마다 재렌더 → Now line이 DB 재조회 없이 흐르게 (모달 편집 중에는 건너뜀)
         _nowTimer = new System.Threading.Timer(async _ =>
         {
-            if (_disposed || _showPlaceModal) return;
+            if (_disposed || _showPlaceModal || _viewKey is not null) return;
             try { await InvokeAsync(StateHasChanged); }
             catch { /* 화면 이탈로 teardown된 경우 무시 */ }
         }, null, 30_000, 30_000);
@@ -936,6 +1004,7 @@
         _err = ""; _slots = new(); _segments = new(); _pmBands = new(); _mcBlocks = new(); _version = null; _changedByOthers = false; _loadedRows = new();
         _patternId = ""; _savedStatus = null; _dirty = false;
         _prevDay = null;
+        _progress = LineScheduleRepository.BoardProgress.Empty; _progressFailed = false; _viewKey = null;
         try { _allPatterns = MD.ListLineTimePatterns(); } catch { }   // MD-028 에서 새로 등록한 패턴을 라인·날짜를 바꿀 때 반영
         if (string.IsNullOrEmpty(_lineId)) { _lineWos = new(); _pmCandidates = new(); ResetPlaceForm(); return; }
         try
@@ -960,9 +1029,127 @@
             else _segments = new();
             MarkContinuous();
             ResetPlaceForm();
+            LoadProgress();
         }
         catch (Exception ex) { _err = string.Format(L["PP.LineSchedule.Err.Load"].Value, ex.Message); }
     }
+
+    void LoadProgress()
+    {
+        try { _progress = LSB.GetBoardProgress(_lineId, _date); _progressFailed = false; }
+        catch { _progress = LineScheduleRepository.BoardProgress.Empty; _progressFailed = true; }
+    }
+
+    // 블록·행 클릭 — 고칠 수 있으면 수정 창, 아니면 보기 전용 상세
+    void OpenSlot(int key)
+    {
+        if (Editable) { EditSlot(key); return; }
+        var s = _slots.FirstOrDefault(x => x.Key == key);
+        if (s is null) return;
+        PrepareProduction(s);
+        _viewKey = key;
+    }
+
+    // 팝업을 열 때 — 오늘(진행 중 생산일 포함) 보드는 진행 정보를 다시 읽는다. 화면의 미저장 배치는 건드리지 않는다
+    void PrepareProduction(StagedWo s)
+    {
+        if (_progressFailed || _date.Date == ServerNow.Date || _date.Date == ProdToday) LoadProgress();
+        _prodActualOpen = false;
+        try { _prodSteps = Wos.ListSteps(s.WoId); }
+        catch { _prodSteps = new(); }   // 단계 상태만 빠진다
+    }
+
+    void CloseViewModal() => _viewKey = null;
+    void OnViewBgDown() => _viewBgDown = true;
+    void OnViewBgClick() { if (_viewBgDown) CloseViewModal(); _viewBgDown = false; }
+
+    LineScheduleRepository.SlotProgress? ProgressOf(StagedWo s) => _progress.Slot(s.WoId, s.StartMin, s.EndMin);
+
+    static string StateMark(SlotProgressRules.State state) => state switch
+    {
+        SlotProgressRules.State.Done => "✓",
+        SlotProgressRules.State.Partial => "◐",
+        SlotProgressRules.State.Ended => "■",
+        _ => "",
+    };
+    static string StatePill(SlotProgressRules.State state) => state switch
+    {
+        SlotProgressRules.State.Done => "ok",
+        SlotProgressRules.State.Partial => "info",
+        _ => "mute",
+    };
+    string StateName(SlotProgressRules.State state) => state switch
+    {
+        SlotProgressRules.State.Done => L["PP.LineSchedule.Prog.Done"].Value,
+        SlotProgressRules.State.Partial => L["PP.LineSchedule.Prog.Partial"].Value,
+        SlotProgressRules.State.Ended => L["PP.LineSchedule.Prog.Ended"].Value,
+        _ => "",
+    };
+    string ProgressText(LineScheduleRepository.SlotProgress p)
+        => string.Format(L["PP.LineSchedule.Prog.QtyFmt"].Value, ProdQty(p.DoneQty), ProdQty(p.PlannedQty));
+
+    // 생산 진행·생산 내용의 수량 — 0 은 "-" (화면 표시만)
+    string ProdQty(decimal v) => v == 0m ? "-" : UomFmt.Qty(v, null);
+
+    // 수정 창·상세 창 공통 「생산 내용」
+    RenderFragment ProductionContent(StagedWo s) => @<div class="pp-prod">
+        <div class="pp-prod-h">@L["PP.LineSchedule.Result.Title"]</div>
+        @if (_progressFailed)
+        {
+            <div class="woa-msg woa-bad">@L["PP.LineSchedule.Result.Failed"]</div>
+        }
+        else if (!_progress.Wos.TryGetValue(s.WoId, out var wo))
+        {
+            <div class="woa-msg dim">@L["PP.LineSchedule.Result.NoInfo"]</div>
+        }
+        else
+        {
+            var slot = ProgressOf(s);
+            var days = _progress.Results.Where(r => r.WoId == s.WoId).ToList();
+            <div class="pp-prod-tiles">
+                <div>
+                    <span class="dim">@L["PP.LineSchedule.Result.Slot"]</span>
+                    @if (slot is null) { <b>-</b> }
+                    else
+                    {
+                        <b>@ProdQty(slot.DoneQty) / @ProdQty(slot.PlannedQty)</b>
+                        @if (slot.State != SlotProgressRules.State.None) { <span class="pill @StatePill(slot.State)">@StateMark(slot.State) @StateName(slot.State)</span> }
+                    }
+                </div>
+                <div>
+                    <span class="dim">@L["PP.LineSchedule.Result.Line"]</span>
+                    <b>@ProdQty(wo.CompletedQty) / @ProdQty(wo.OrderQty)</b>
+                    <span class="pill info">@wo.WoStatus</span>
+                </div>
+                <div><span class="dim">@L["PP.LineSchedule.Result.Scrap"]</span><b>@ProdQty(wo.ScrapQty)</b></div>
+                <div><span class="dim">@L["PP.LineSchedule.Result.Start"]</span><b>@(wo.ActualStart?.ToString(DateFmt.DateTime) ?? "-")</b></div>
+                <div><span class="dim">@L["PP.LineSchedule.Result.End"]</span><b>@(wo.ActualEnd?.ToString(DateFmt.DateTime) ?? "-")</b></div>
+            </div>
+            <div class="dim pp-prod-note">@(slot is null ? L["PP.LineSchedule.Result.Unsaved"] : L["PP.LineSchedule.Prog.Note"])</div>
+
+            @if (days.Count == 0)
+            {
+                <div class="woa-msg dim">@L["PP.LineSchedule.Result.None"]</div>
+            }
+            else
+            {
+                <div class="ipk-tree pp-prod-days">
+                    <div class="ipk-row ipk-head">
+                        <span>@L["PP.LineSchedule.Result.Col.Date"]</span><span>@L["PP.LineSchedule.Result.Col.Process"]</span><span class="r">@L["PP.LineSchedule.Result.Col.Good"]</span>
+                        <span>@L["PP.LineSchedule.Result.Col.First"]</span><span>@L["PP.LineSchedule.Result.Col.Last"]</span>
+                    </div>
+                    @foreach (var d in days)
+                    {
+                        <div class="ipk-row">
+                            <span>@d.ProdDate.ToString(DateFmt.Date)</span><span>@d.ProcessCode</span><span class="r"><b>@ProdQty(d.GoodQty)</b></span>
+                            <span>@d.FirstAt.ToString(DateFmt.DateTime)</span><span>@d.LastAt.ToString(DateFmt.DateTime)</span>
+                        </div>
+                    }
+                </div>
+            }
+        }
+        <WoActualSection WoId="@s.WoId" WoStatus="@(_progress.Wos.GetValueOrDefault(s.WoId)?.WoStatus)" Steps="@_prodSteps" @bind-Open="_prodActualOpen" />
+    </div>;
 
     // 바로가기로 연 날에 저장 일정이 없으면 서버 자동 배치가 쓰는 패턴을 골라 타임라인을 보인다.
     // 조회만 한다 — OnPatternChanged 를 거치지 않아 미저장 편집(_dirty)으로 치지 않는다
@@ -1142,6 +1329,7 @@
         _placeStartTime = new TimeOnly(s.StartMin / 60, s.StartMin % 60);
         _placeDurMin    = s.EndMin - s.StartMin;
         _placeQty       = s.Qty;
+        PrepareProduction(s);
         _placeContinuous  = IsContinuousBlock(s);
         _bandNonOperating = false;
         _bandWindow     = null;

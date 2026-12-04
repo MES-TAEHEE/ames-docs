@@ -153,6 +153,22 @@ else
                                   Filterable="false" TextAlign="TextAlign.Right" Width="100px">
                 <Template Context="r">@r.OrderQty.ToString("#,0")</Template>
             </RadzenDataGridColumn>
+            @* 발주수량 옆 비교용 참고 값 — 행 수량이 아니라 품번의 납기월 합계·현재 재고라 같은 품번·달의 행에는 같은 값이 반복된다 *@
+            <RadzenDataGridColumn TItem="PpRepository.SoRow" MinWidth="150px" Property="CustomerPlanQty" Title="@L["PP.Supply.Plan.Month"].Value"
+                                  Filterable="false" TextAlign="TextAlign.Right" Width="150px">
+                <HeaderTemplate><span title="@L["PP.Supply.Plan.Tip"]">@L["PP.Supply.Plan.Month"]</span></HeaderTemplate>
+                <Template Context="r">@Num(r.CustomerPlanQty)</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="PpRepository.SoRow" MinWidth="150px" Property="MonthWoQty" Title="@L["PP.Supply.Wo.Month"].Value"
+                                  Filterable="false" TextAlign="TextAlign.Right" Width="150px">
+                <HeaderTemplate><span title="@L["PP.Supply.Wo.Tip"]">@L["PP.Supply.Wo.Month"]</span></HeaderTemplate>
+                <Template Context="r">@Num(r.MonthWoQty)</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="PpRepository.SoRow" MinWidth="120px" Property="FgOnHand" Title="@L["PP.Supply.Stock"].Value"
+                                  Filterable="false" TextAlign="TextAlign.Right" Width="120px">
+                <HeaderTemplate><span title="@L["PP.Supply.Stock.Tip"]">@L["PP.Supply.Stock"]</span></HeaderTemplate>
+                <Template Context="r">@Num(r.FgOnHand)</Template>
+            </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="PpRepository.SoRow" MinWidth="100px" Property="ShippedQty" Title="@L["Col.Ship"].Value"
                                   Filterable="false" TextAlign="TextAlign.Right" Width="100px">
                 <Template Context="r">@r.ShippedQty.ToString("#,0")</Template>
@@ -324,8 +340,28 @@ else
         catch (Exception ex) { ShowMsg(string.Format(L["Err.LoadFailed"].Value, ex.Message), true); _rows = new(); }
         _selected.RemoveWhere(id => !_rows.Any(r => r.SoId == id && IsPickable(r)));
         FillFilterLabels();
+        FillSupply();
         ApplyFilters();
     }
+
+    // 납기월 고객 계획·작업지시·현재 재고 — 한 번 읽어 행마다 채운다. 보조 정보라 실패해도 목록은 그대로 보인다(값은 -).
+    void FillSupply()
+    {
+        if (_rows.Count == 0) return;
+        try
+        {
+            var supply = Pp.ReadItemSupply(_rows.Select(r => r.ItemNo), _rows.Select(r => r.RequestedDeliveryDate));
+            foreach (var r in _rows)
+            {
+                r.CustomerPlanQty = supply.CustomerPlanQty(r.CustomerId, r.ItemNo, r.RequestedDeliveryDate);
+                r.MonthWoQty      = supply.WoQty(r.ItemNo, r.RequestedDeliveryDate);
+                r.FgOnHand        = supply.FgOnHand(r.ItemNo);
+            }
+        }
+        catch (Exception ex) { ShowMsg(string.Format(L["Err.LoadFailed"].Value, ex.Message), true); }
+    }
+
+    static string Num(decimal? v) => v is null or 0m ? "-" : v.Value.ToString("#,0");   // 0·값 없음은 "-" (화면 표시만)
 
     // WO 연계·작업 열의 필터 목록에 보일 문구 — 칸에 보이는 내용과 같은 기준(WO 상태 · 대기 · 확정 버튼 · 없음)
     void FillFilterLabels()
@@ -472,7 +508,8 @@ else
 
         var result = await Dialog.OpenAsync<SupplyPlanImportUploadDialog>(
             L["PP.SupplyPlanImport.Upload.Title"].Value,
-            new Dictionary<string, object?> { ["Customers"] = _customers });
+            new Dictionary<string, object?> { ["Customers"] = _customers },
+            new DialogOptions { Width = "min(780px, 96vw)" });
 
         if (result is SupplyPlanImportUploadDialog.Result r)
         {
@@ -502,14 +539,17 @@ else
         var sb = new System.Text.StringBuilder();
         sb.AppendLine(string.Join(",", new[] {
             L["Col.SoNo"].Value, L["Col.Line"].Value, L["Col.Customer"].Value, L["Col.CarType"].Value,
-            L["Col.PartNo"].Value, L["Col.PartName"].Value, L["Col.Order"].Value, L["Col.Ship"].Value,
+            L["Col.PartNo"].Value, L["Col.PartName"].Value, L["Col.Order"].Value,
+            L["PP.Supply.Plan.Month"].Value, L["PP.Supply.Wo.Month"].Value, L["PP.Supply.Stock"].Value, L["Col.Ship"].Value,
             L["Col.Requested"].Value, L["Col.Promised"].Value, L["Col.Status"].Value }.Select(Csv)));
 
         foreach (var r in _rows)
         {
             sb.AppendLine(string.Join(",", new[] {
                 r.SoNumber ?? "", r.SoLineNo?.ToString() ?? "", r.CustomerId ?? "", r.CarType ?? "",
-                r.ItemNo, r.ItemName ?? "", r.OrderQty.ToString("0.###"), r.ShippedQty.ToString("0.###"),
+                r.ItemNo, r.ItemName ?? "", r.OrderQty.ToString("0.###"),
+                r.CustomerPlanQty?.ToString("0.###") ?? "", r.MonthWoQty?.ToString("0.###") ?? "", r.FgOnHand?.ToString("0.###") ?? "",
+                r.ShippedQty.ToString("0.###"),
                 r.RequestedDeliveryDate?.ToString("yyyy-MM-dd") ?? "",
                 r.PromisedDate?.ToString("yyyy-MM-dd") ?? "", r.Status ?? "" }.Select(Csv)));
         }

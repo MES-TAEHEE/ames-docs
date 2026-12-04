@@ -16619,4 +16619,130 @@ Tardío = no enviado y con fecha vencida
   <data name="MD.Pallet.Force.Err.Nested" xml:space="preserve">
     <value>Contiene cajas o bultos: gestiónelo en la pantalla de almacén.</value>
   </data>
+  <data name="PP.Supply.Plan" xml:space="preserve">
+    <value>Plan cliente</value>
+  </data>
+  <data name="PP.Supply.Wo" xml:space="preserve">
+    <value>Órdenes</value>
+  </data>
+  <data name="PP.Supply.Stock" xml:space="preserve">
+    <value>Stock actual</value>
+  </data>
+  <data name="PP.Supply.Plan.Month" xml:space="preserve">
+    <value>Plan cliente (mes)</value>
+  </data>
+  <data name="PP.Supply.Wo.Month" xml:space="preserve">
+    <value>Órdenes (mes)</value>
+  </data>
+  <data name="PP.Supply.Plan.AllCustomers" xml:space="preserve">
+    <value>Plan cliente (todos)</value>
+  </data>
+  <data name="PP.Supply.Plan.Tip" xml:space="preserve">
+    <value>Plan cliente: total mensual del plan de compra diario (PP-001) del mes de entrega. - si no se recibió o es cero.</value>
+  </data>
+  <data name="PP.Supply.Wo.Tip" xml:space="preserve">
+    <value>Órdenes: cantidad total de OT con vencimiento en ese mes (sin canceladas).</value>
+  </data>
+  <data name="PP.Supply.Stock.Tip" xml:space="preserve">
+    <value>Stock actual: producto terminado actual (todas las ubicaciones, sin devoluciones pendientes de inspección).</value>
+  </data>
+  <data name="PP.Supply.DueMonth" xml:space="preserve">
+    <value>Mes de entrega</value>
+  </data>
+  <data name="PP.Supply.Upload.Title" xml:space="preserve">
+    <value>Comparación por pieza y mes de entrega</value>
+  </data>
+  <data name="PP.Supply.Upload.FileQty" xml:space="preserve">
+    <value>Cant. en archivo</value>
+  </data>
+  <data name="PP.Supply.Upload.PickCustomer" xml:space="preserve">
+    <value>Seleccione un cliente para ver su plan.</value>
+  </data>
+  <data name="PP.Supply.Batch.Col" xml:space="preserve">
+    <value>Plan del mes / stock</value>
+  </data>
+  <data name="PP.Supply.Manual.Title" xml:space="preserve">
+    <value>Mes de entrega {0} (mes de la fecha ③)</value>
+  </data>
+  <data name="PP.Supply.Manual.Pick" xml:space="preserve">
+    <value>Seleccione una pieza para ver plan y stock del mes de la fecha ③.</value>
+  </data>
+  <data name="PP.Supply.Manual.NoDue" xml:space="preserve">
+    <value>Indique la fecha ③ para ver el plan de ese mes.</value>
+  </data>
+  <data name="PP.LineSchedule.Prog.Done" xml:space="preserve">
+    <value>Completado</value>
+  </data>
+  <data name="PP.LineSchedule.Prog.Partial" xml:space="preserve">
+    <value>En curso</value>
+  </data>
+  <data name="PP.LineSchedule.Prog.Ended" xml:space="preserve">
+    <value>Cerrado</value>
+  </data>
+  <data name="PP.LineSchedule.Prog.EndedShort" xml:space="preserve">
+    <value>Cerrado (incompleto)</value>
+  </data>
+  <data name="PP.LineSchedule.Prog.QtyFmt" xml:space="preserve">
+    <value>Producido {0} / plan {1}</value>
+  </data>
+  <data name="PP.LineSchedule.Prog.Note" xml:space="preserve">
+    <value>Las cantidades por bloque reparten la producción buena de la OT en esta línea empezando por los bloques más tempranos.</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Title" xml:space="preserve">
+    <value>Resultados de producción</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Slot" xml:space="preserve">
+    <value>Este bloque: producido / plan</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Line" xml:space="preserve">
+    <value>Total línea / cant. de OT</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Scrap" xml:space="preserve">
+    <value>Desecho (toda la OT)</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Start" xml:space="preserve">
+    <value>Inicio real</value>
+  </data>
+  <data name="PP.LineSchedule.Result.End" xml:space="preserve">
+    <value>Fin real</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Col.Date" xml:space="preserve">
+    <value>Fecha prod.</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Col.Process" xml:space="preserve">
+    <value>Proceso</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Col.Good" xml:space="preserve">
+    <value>Buenas</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Col.First" xml:space="preserve">
+    <value>Primer registro</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Col.Last" xml:space="preserve">
+    <value>Último registro</value>
+  </data>
+  <data name="PP.LineSchedule.Result.None" xml:space="preserve">
+    <value>Aún no hay producción registrada en esta línea.</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Unsaved" xml:space="preserve">
+    <value>Bloque nuevo o movido; su cantidad se muestra tras aplicar.</value>
+  </data>
+  <data name="PP.LineSchedule.Result.NoInfo" xml:space="preserve">
+    <value>Los resultados de esta OT se muestran tras aplicar el programa.</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Failed" xml:space="preserve">
+    <value>No se pudieron cargar los resultados.</value>
+  </data>
+  <data name="PP.LineSchedule.View.Title" xml:space="preserve">
+    <value>Detalle del programa</value>
+  </data>
+  <data name="PP.LineSchedule.View.PastDay" xml:space="preserve">
+    <value>Día de producción pasado: solo lectura.</value>
+  </data>
+  <data name="PP.LineSchedule.View.NoPerm" xml:space="preserve">
+    <value>Sin permiso de edición: solo lectura.</value>
+  </data>
+  <data name="PP.LineSchedule.Hint.BoardView" xml:space="preserve">
+    <value>Clic en un bloque o fila para ver detalle y producción · línea NOW = hora actual</value>
+  </data>
 </root>

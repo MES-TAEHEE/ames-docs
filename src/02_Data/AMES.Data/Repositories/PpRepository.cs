@@ -60,6 +60,12 @@ public sealed partial class PpRepository
         public string? ActionLabel { get; set; }
         /// <summary>품목 마스터 차종(MD_Item.CarType) — PP-002 표시·검색용. 미등록 품번이면 null.</summary>
         public string? CarType { get; init; }
+        /// <summary>화면이 <see cref="ItemSupply"/> 에서 채우는 참고 값(정렬·CSV 용) — 납기월 고객 계획. 받은 계획이 없거나 조회 실패면 null.</summary>
+        public decimal? CustomerPlanQty { get; set; }
+        /// <summary>납기월 작업지시 수량(취소 제외).</summary>
+        public decimal? MonthWoQty { get; set; }
+        /// <summary>현재 완제품 재고.</summary>
+        public decimal? FgOnHand { get; set; }
     }
 
     public sealed record CustomerOrderImportRow(string SoNumber, int? SoLineNo, string ItemNo,

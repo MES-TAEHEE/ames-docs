@@ -1316,8 +1316,12 @@ html[data-theme="light"] .ames-user-av--none  { --av-bg: rgba(100,116,139,.10); 
    바깥 박스는 Radzen 이 열 때 입력칸 폭(style.width)으로 고정해 글자가 박스 밖으로 넘친다. 목록에 min-width:max-content 를 준
    드롭다운은 바깥 박스도 내용 폭으로(인라인 width 를 이기도록 !important). 입력칸보다 좁아지지는 않는다(Radzen 의 min-width). */
 .rz-dropdown-panel:has(.rz-dropdown-items-wrapper[style*="max-content"]) { width: max-content !important; max-width: 90vw; }
-.ames-batch-dlg .rz-dropdown-item { white-space: normal; line-height: 1.45; padding: 6px 10px; }
-.ames-batch-dlg .rz-dropdown-label { white-space: normal; overflow: visible; text-overflow: clip; }
+.ames-batch-dlg .rz-dropdown-item { white-space: nowrap; line-height: 1.45; padding: 6px 10px; }
+/* WO 라인 선택칸(일괄 생성 · Release) — 선택값·목록 모두 한 줄(12-04). 칸이 모자라면 말줄임(title 로 전체) */
+.wo-line-dd .rz-dropdown-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ames-batch-dlg .wo-line-dd .rz-dropdown-label { font-size: 13px; }
+/* 일괄 생성 표는 라인 칸을 넓힌 만큼 칸 좌우 여백을 줄인다(머리글 오른쪽은 아래 손잡이 여백) */
+.ames-batch-dlg .ames-table td, .ames-batch-dlg .ames-table th { padding-left: 8px; padding-right: 8px; }
 .ames-batch-dlg .ames-table td, .ames-batch-dlg .ames-table th { word-break: keep-all; white-space: normal; font-size: 13px; }
 /* 열 구분선: 머리글·본문 모두 세로 선을 두고, 머리글 경계에 조정 손잡이(드래그 가능) 표시 */
 .ames-batch-dlg .ames-table td + td { border-left: 1px solid var(--ames-bd-white-a12); }
@@ -1325,6 +1329,22 @@ html[data-theme="light"] .ames-user-av--none  { --av-bg: rgba(100,116,139,.10); 
 .ames-batch-dlg .ames-table th { padding-right: 14px; }
 /* 직접 입력 수량 칸: 증감 버튼을 빼고 셀 안에 맞는 작은 입력란만 둔다 */
 .ames-batch-dlg .ames-table td .rz-numeric input { text-align: right; min-width: 0; }
+/* 납기월 계획·재고 참고 값(12-04) — 일괄 생성 창의 셀 · PO 업로드 비교 표 · 수동 WO 창의 칸 */
+.pp-supply-month { font-size: .85em; margin-bottom: 2px; }
+.pp-supply-list { display: grid; grid-template-columns: auto auto; gap: 2px 8px; margin: 0; line-height: 1.45; }
+.pp-supply-list dt { font-weight: 400; color: var(--ames-text-dim, var(--ames-tx-white-a50)); }
+.pp-supply-list dd { margin: 0; text-align: right; font-family: var(--ames-font-mono); font-weight: 600; white-space: nowrap; }
+.pp-supply-scroll { max-height: min(240px, 30vh); overflow: auto; flex: none; border: 1px solid var(--ames-bd-white-a12); border-radius: 8px; }
+.ames-table.pp-supply-table th, .ames-table.pp-supply-table td { padding: 6px 10px; font-size: 13px; letter-spacing: 0; }
+.ames-table.pp-supply-table th.num, .ames-table.pp-supply-table td.num { text-align: right; }
+/* 스크롤해도 머리글이 비치지 않게 불투명 바탕 */
+.ames-table.pp-supply-table thead th { position: sticky; top: 0; z-index: 1; background: var(--ames-sf-172238); }
+html[data-theme="light"] .ames-table.pp-supply-table thead th { background: var(--ames-surface-3); }
+.pp-supply-panel { border: 1px solid var(--ames-bd-white-a12); border-radius: 8px; padding: 8px 12px; margin: 2px 0 4px; }
+.pp-supply-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.pp-supply-tiles > div { display: flex; flex-direction: column; gap: 2px; }
+.pp-supply-tiles span { font-size: .8em; }
+.pp-supply-tiles b { font-family: var(--ames-font-mono); font-size: 1.15em; }
 /* 품목별 시작 지정 입력과 그 아래 실제 첫 작업 시각 */
 .ames-batch-start { margin-top: 4px; max-width: 220px; }
 .ames-batch-start > div { margin-top: 3px; font-size: .85em; line-height: 1.4; }
@@ -1966,6 +1986,39 @@ html[data-theme="light"] .ames-rz-grid th.rz-frozen-cell-left-end {
 .pp-gantt-wo:hover { filter: brightness(1.3); }
 .pp-gantt-wo.sel      { box-shadow: 0 0 0 2px rgba(147,197,253,.75); }
 .pp-gantt-wo.conflict { border-color: #ef4444; box-shadow: 0 0 0 1px rgba(239,68,68,.6) inset; }
+/* PP-LSB 생산 진행(12-04) — 완료 초록 · 진행 중 청록 · 종료(계획 미달) 회색. background-color 만 바꿔 연속 가동 빗금은 남기고,
+   충돌(.conflict)의 빨간 테두리와 연속 가동(.cont, 아래 규칙)의 점선 테두리색은 유지한다. 라이트 테마의 .pp-gantt-wo 를 이기게 선택자를 둘 다 둔다 */
+.pp-gantt-wo.st-done,    html[data-theme="light"] .pp-gantt-wo.st-done    { --pp-st: var(--ames-tx-green-400); }
+.pp-gantt-wo.st-partial, html[data-theme="light"] .pp-gantt-wo.st-partial { --pp-st: var(--ames-tx-cyan-400); }
+.pp-gantt-wo.st-ended,   html[data-theme="light"] .pp-gantt-wo.st-ended   { --pp-st: var(--ames-tx-slate-400); }
+.pp-gantt-wo:is(.st-done, .st-partial, .st-ended),
+html[data-theme="light"] .pp-gantt-wo:is(.st-done, .st-partial, .st-ended) {
+    background-color: color-mix(in srgb, var(--pp-st) 30%, transparent); color: var(--ames-tx-white);
+}
+.pp-gantt-wo:is(.st-done, .st-partial, .st-ended):not(.conflict) { border-color: var(--pp-st); }
+.pp-blk-st { font-size: calc(9px + var(--ames-fs-bump)); font-weight: 700; margin-top: 2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.pp-wo-bar { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--pp-st); pointer-events: none; }
+.pp-lgd i.pp-lgd-done, .pp-lgd i.pp-lgd-partial, .pp-lgd i.pp-lgd-ended {
+    width: 13px; height: 13px; display: inline-flex; align-items: center; justify-content: center;
+    font-style: normal; font-size: 9px; line-height: 1; color: var(--ames-tx-white);
+}
+.pp-lgd i.pp-lgd-done    { border: 1px solid var(--ames-tx-green-400); background: color-mix(in srgb, var(--ames-tx-green-400) 30%, transparent); }
+.pp-lgd i.pp-lgd-partial { border: 1px solid var(--ames-tx-cyan-400);  background: color-mix(in srgb, var(--ames-tx-cyan-400) 30%, transparent); }
+.pp-lgd i.pp-lgd-ended   { border: 1px solid var(--ames-tx-slate-400); background: color-mix(in srgb, var(--ames-tx-slate-400) 30%, transparent); }
+.pp-prog-qty { margin-left: 6px; font-family: var(--ames-font-mono); white-space: nowrap; }
+/* PP-LSB 팝업의 생산 내용 · 보기 전용 상세 */
+.pp-view-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; font-size: 13px; }
+.pp-view-kv dt { font-weight: 400; color: var(--ames-text-dim, var(--ames-tx-slate-400)); }
+.pp-view-kv dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.pp-prod { border-top: 1px solid var(--ames-bd-white-a08); padding-top: 10px; margin-top: 4px; }
+.pp-prod-h { font-weight: 700; color: var(--ames-tx-blue-300); margin-bottom: 6px; }
+.pp-prod-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; font-size: 13px; }
+.pp-prod-tiles > div { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 10px; border: 1px solid var(--ames-bd-white-a08); border-radius: 8px; }
+.pp-prod-tiles > div > .dim { font-size: 11px; }
+.pp-prod-tiles b { font-family: var(--ames-font-mono); font-size: 14px; }
+.pp-prod-note { font-size: 11px; margin: 6px 0; }
+.pp-prod-days { max-height: 180px; margin-bottom: 8px; }
+.pp-prod-days .ipk-row { grid-template-columns: minmax(0, 1fr) 64px 80px minmax(0, 1.4fr) minmax(0, 1.4fr); font-size: 12px; }
 /* PM(예방보전) 밴드 오버레이 — WO와 같은 레인, 주황 계열 */
 .pp-gantt-pm {
     position: absolute; top: 4px; height: calc(100% - 8px);

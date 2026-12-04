@@ -374,7 +374,7 @@ else
                 ["WoId"]             = w.WoId,
                 ["Phase0Incomplete"] = !w.Phase0Complete,
             },
-            new DialogOptions { Width = "640px" });
+            new DialogOptions { Width = "min(800px, 96vw)" });   // 라인 선택칸이 한 줄에 보이는 폭
         if (result is not WoReleaseLineDialog.Result r) return;
 
         try

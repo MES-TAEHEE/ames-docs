@@ -16619,4 +16619,130 @@ Late = not shipped and past the requested date
   <data name="MD.Pallet.Force.Err.Nested" xml:space="preserve">
     <value>It contains cases or boxes — handle it on the warehouse screen.</value>
   </data>
+  <data name="PP.Supply.Plan" xml:space="preserve">
+    <value>Customer plan</value>
+  </data>
+  <data name="PP.Supply.Wo" xml:space="preserve">
+    <value>Work orders</value>
+  </data>
+  <data name="PP.Supply.Stock" xml:space="preserve">
+    <value>On hand</value>
+  </data>
+  <data name="PP.Supply.Plan.Month" xml:space="preserve">
+    <value>Cust. plan (due mo.)</value>
+  </data>
+  <data name="PP.Supply.Wo.Month" xml:space="preserve">
+    <value>WO qty (due mo.)</value>
+  </data>
+  <data name="PP.Supply.Plan.AllCustomers" xml:space="preserve">
+    <value>Customer plan (all)</value>
+  </data>
+  <data name="PP.Supply.Plan.Tip" xml:space="preserve">
+    <value>Customer plan: monthly total of the daily purchase plan (PP-001) for the due month. - if none received or zero.</value>
+  </data>
+  <data name="PP.Supply.Wo.Tip" xml:space="preserve">
+    <value>Work orders: total WO quantity due in that month (cancelled excluded).</value>
+  </data>
+  <data name="PP.Supply.Stock.Tip" xml:space="preserve">
+    <value>On hand: current finished-goods stock (all locations, excluding returns awaiting inspection).</value>
+  </data>
+  <data name="PP.Supply.DueMonth" xml:space="preserve">
+    <value>Due month</value>
+  </data>
+  <data name="PP.Supply.Upload.Title" xml:space="preserve">
+    <value>Comparison by part and due month</value>
+  </data>
+  <data name="PP.Supply.Upload.FileQty" xml:space="preserve">
+    <value>File order qty</value>
+  </data>
+  <data name="PP.Supply.Upload.PickCustomer" xml:space="preserve">
+    <value>Select a customer to see that customer's plan.</value>
+  </data>
+  <data name="PP.Supply.Batch.Col" xml:space="preserve">
+    <value>Due-month plan / stock</value>
+  </data>
+  <data name="PP.Supply.Manual.Title" xml:space="preserve">
+    <value>Due month {0} (month of ③ due date)</value>
+  </data>
+  <data name="PP.Supply.Manual.Pick" xml:space="preserve">
+    <value>Select a part to see plan and stock for the month of the ③ due date.</value>
+  </data>
+  <data name="PP.Supply.Manual.NoDue" xml:space="preserve">
+    <value>Set the ③ due date to see that month's plan.</value>
+  </data>
+  <data name="PP.LineSchedule.Prog.Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="PP.LineSchedule.Prog.Partial" xml:space="preserve">
+    <value>In progress</value>
+  </data>
+  <data name="PP.LineSchedule.Prog.Ended" xml:space="preserve">
+    <value>Ended</value>
+  </data>
+  <data name="PP.LineSchedule.Prog.EndedShort" xml:space="preserve">
+    <value>Ended (short of plan)</value>
+  </data>
+  <data name="PP.LineSchedule.Prog.QtyFmt" xml:space="preserve">
+    <value>Made {0} / planned {1}</value>
+  </data>
+  <data name="PP.LineSchedule.Prog.Note" xml:space="preserve">
+    <value>Per-block quantities fill this line's good WO quantity into the earliest scheduled blocks first.</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Title" xml:space="preserve">
+    <value>Production results</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Slot" xml:space="preserve">
+    <value>This block: made / planned</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Line" xml:space="preserve">
+    <value>Line total good / order qty</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Scrap" xml:space="preserve">
+    <value>Scrap (whole WO)</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Start" xml:space="preserve">
+    <value>Actual start</value>
+  </data>
+  <data name="PP.LineSchedule.Result.End" xml:space="preserve">
+    <value>Actual end</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Col.Date" xml:space="preserve">
+    <value>Prod. date</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Col.Process" xml:space="preserve">
+    <value>Process</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Col.Good" xml:space="preserve">
+    <value>Good</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Col.First" xml:space="preserve">
+    <value>First result</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Col.Last" xml:space="preserve">
+    <value>Last result</value>
+  </data>
+  <data name="PP.LineSchedule.Result.None" xml:space="preserve">
+    <value>No production recorded on this line yet.</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Unsaved" xml:space="preserve">
+    <value>This block is new or moved; its quantity shows after Apply.</value>
+  </data>
+  <data name="PP.LineSchedule.Result.NoInfo" xml:space="preserve">
+    <value>Production results for this work order show after the schedule is applied.</value>
+  </data>
+  <data name="PP.LineSchedule.Result.Failed" xml:space="preserve">
+    <value>Could not load production results.</value>
+  </data>
+  <data name="PP.LineSchedule.View.Title" xml:space="preserve">
+    <value>Schedule detail</value>
+  </data>
+  <data name="PP.LineSchedule.View.PastDay" xml:space="preserve">
+    <value>Past production day — view only.</value>
+  </data>
+  <data name="PP.LineSchedule.View.NoPerm" xml:space="preserve">
+    <value>No edit permission — view only.</value>
+  </data>
+  <data name="PP.LineSchedule.Hint.BoardView" xml:space="preserve">
+    <value>Click a block or row for details and production · NOW line = current time</value>
+  </data>
 </root>
