@@ -217,7 +217,7 @@ public sealed class ScmSupplierDeliveryProgressTests
     {
         var page=Read("src/05_Pda/AMES.Pda/Components/Pages/Wh/Wh01DeliverySchedule.razor");
         var list=page[page.IndexOf("<div class=\"supplier-delivery-list\">",StringComparison.Ordinal)..page.IndexOf("@if (!_busy",StringComparison.Ordinal)];
-        Assert.Contains("Text=\"@document.Number\"",list);
+        Assert.Contains("<strong>@document.Number</strong>",list);
         Assert.Contains("Click=\"() => OpenDetail(document)\"",list);
         Assert.DoesNotContain("Vendor",list);
         Assert.DoesNotContain(".Lines",list);
@@ -225,21 +225,26 @@ public sealed class ScmSupplierDeliveryProgressTests
         Assert.Contains("role=\"dialog\" aria-modal=\"true\"",page);
         Assert.Contains("@foreach (var line in selected.Lines)",page);
         Assert.Contains("@foreach (var item in line.Items)",page);
-        Assert.Contains("void OpenDetail(SupplierDeliveryProgressDto document) => _selected = document",page);
-        Assert.Contains("void CloseDetail() => _selected = null",page);
+        Assert.Contains("void OpenDetail(SupplierDeliveryProgressDto document)",page);
+        Assert.Contains("if (!_busy) _selected = null",page);
         Assert.Contains("@onclick:stopPropagation=\"true\"",page);
         Assert.Contains("wh08-detail-rows",page);
-        Assert.Contains("OpenInbound(selected.Number)",page);
+        Assert.Contains("CheckArrival(selected.Number)",page);
+        Assert.DoesNotContain("delivery-check-detail-scan",page);
         Assert.DoesNotContain("Toggle(",page);
     }
 
     [Fact]
-    public void Schedule_opens_document_viewer_without_recording_arrival_or_receipt()
+    public void Schedule_sends_arrival_checks_through_the_single_scanner_component()
     {
         var schedule=Read("src/05_Pda/AMES.Pda/Components/Pages/Wh/Wh01DeliverySchedule.razor");
-        Assert.Contains("SUPPLIER DELIVERIES",schedule);
-        Assert.Contains(">Supplier Deliveries</div>",Read("src/05_Pda/AMES.Pda/Components/Pages/Wh/WhHome.razor"));
-        Assert.Contains("/wh/02?delivery=",schedule);
+        Assert.Contains(">Supplier Delivery Check</span>",schedule);
+        Assert.Contains(">Supplier Delivery Check</div>",Read("src/05_Pda/AMES.Pda/Components/Pages/Wh/WhHome.razor"));
+        var scan=Read("src/05_Pda/AMES.Pda/Components/Pages/Wh/WhDeliveryCheck.razor");
+        Assert.True(schedule.IndexOf("DELIVERY DATE",StringComparison.Ordinal) < schedule.IndexOf("<WhDeliveryCheck",StringComparison.Ordinal));
+        Assert.Contains("OnHardwareScanAsync",scan);
+        Assert.DoesNotContain("Text=\"CHECK\"",scan);
+        Assert.Contains("Click=\"RecordArrival\"",scan);
         Assert.DoesNotContain("WhReceive",schedule);
         var inbound=Read("src/05_Pda/AMES.Pda/Components/Pages/Wh/Wh02PdaInbound.razor");
         Assert.Contains("SupplyParameterFromQuery(Name = \"delivery\")",inbound);

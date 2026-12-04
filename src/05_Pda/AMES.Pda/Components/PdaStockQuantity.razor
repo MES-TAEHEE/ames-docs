@@ -1,0 +1,17 @@
+@using System.Globalization
+
+<span class="inventory-part-qty" title="@Exact">
+    <strong>@DisplayQuantity</strong>
+    <small>@Unit</small>
+</span>
+
+@code {
+    [Parameter] public decimal Quantity { get; set; }
+    [Parameter] public string Unit { get; set; } = "";
+
+    private string Exact => $"{Quantity:#,##0.###} {Unit}";
+
+    private string DisplayQuantity => Quantity < 1000
+        ? Quantity.ToString("#,##0.###")
+        : (decimal.Truncate(Quantity / 100) / 10).ToString("0.#", CultureInfo.InvariantCulture) + "k";
+}

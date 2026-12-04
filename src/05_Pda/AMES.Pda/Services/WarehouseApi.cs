@@ -31,12 +31,12 @@ public sealed class WarehouseApi(HttpClient http, AuthState auth, SparePartsApi 
             "Existing picking orders could not be checked. Please retry.");
     public Task<AMES.Contracts.Dto.PdaTransactionPageDto> TransactionPageAsync(string? search,DateTime? from,DateTime? to,
         string? worker=null,string? reason=null,string? direction=null,DateTime? beforeAt=null,long? beforeId=null,
-        int? deliveryId=null,string? partNo=null)
+        int? deliveryId=null,string? partNo=null,string? stockKind=null)
     {
         var query=new List<string>{"pageSize=100"};
         void Add(string key,string? value){if(!string.IsNullOrWhiteSpace(value))query.Add(key+"="+Uri.EscapeDataString(value));}
         Add("search",search);Add("from",from?.ToString("yyyy-MM-dd"));Add("to",to?.ToString("yyyy-MM-dd"));
-        Add("worker",worker);Add("reason",reason);Add("direction",direction);
+        Add("worker",worker);Add("reason",reason);Add("direction",direction);Add("stockKind",stockKind);
         Add("beforeAt",beforeAt?.ToString("O",System.Globalization.CultureInfo.InvariantCulture));
         Add("beforeId",beforeId?.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Add("deliveryId",deliveryId?.ToString(System.Globalization.CultureInfo.InvariantCulture));Add("partNo",partNo);

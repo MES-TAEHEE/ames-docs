@@ -3,22 +3,22 @@
 .shipment-orders-head strong {font-size:13px;letter-spacing:1px;}
 .loading-shell ::deep .shipment-order-row.rz-button {
     display:block;width:100%;height:auto;min-height:96px;padding:12px;
-    margin:0;border:1px solid #38516e;border-radius:0;box-shadow:none;
-    background:#111e30;color:#e5edf9;text-align:left;text-transform:none;
+    margin:0;border:1px solid var(--pda-border);border-radius:0;box-shadow:none;
+    background:var(--pda-surface);color:var(--pda-text);text-align:left;text-transform:none;
 }
 .loading-shell ::deep .shipment-order-row.rz-button+.shipment-order-row.rz-button {border-top:0;}
 .loading-shell ::deep .shipment-order-row .rz-button-box {display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;white-space:normal;}
 .shipment-order-main {display:flex;justify-content:space-between;gap:8px;}
-.shipment-order-main strong {color:#83bbff;overflow-wrap:anywhere;}
-.shipment-order-main>span,.shipment-order-meta,.shipment-order-dcr {font-size:12px;color:#a7b9ce;}
+.shipment-order-main strong {color:var(--pda-accent);overflow-wrap:anywhere;}
+.shipment-order-main>span,.shipment-order-meta,.shipment-order-dcr {font-size:12px;color:var(--pda-muted);}
 .shipment-order-parts {font-size:12px;overflow-wrap:anywhere;}
-.shipment-orders-empty {padding:12px 0;color:#a7b9ce;}
-.shipment-orders-empty.error {color:#fca5a5;}
-.load-summary,.load-parts {border:1px solid #38516e;background:#111e30;padding:12px;color:#e5edf9;margin-bottom:12px;}
-.load-summary>strong {color:#83bbff;display:block;}
+.shipment-orders-empty {padding:12px 0;color:var(--pda-muted);}
+.shipment-orders-empty.error {color:var(--pda-danger);}
+.load-summary,.load-parts {border:1px solid var(--pda-border);background:var(--pda-surface);padding:12px;color:var(--pda-text);margin-bottom:12px;}
+.load-summary>strong {color:var(--pda-accent);display:block;}
 .load-order {margin-top:6px;font-size:12px;}
-.load-parts header {font-size:12px;letter-spacing:1px;color:#8dbdff;margin-bottom:8px;}
-.load-parts article {padding:10px 0;border-top:1px solid #38516e;}
+.load-parts header {font-size:12px;letter-spacing:1px;color:var(--pda-accent);margin-bottom:8px;}
+.load-parts article {padding:10px 0;border-top:1px solid var(--pda-border);}
 .load-parts article>div {display:flex;justify-content:space-between;gap:12px;}
 .load-parts article.complete {border-left:3px solid #45d6a4;padding-left:8px;}
-.load-parts small {color:#a7b9ce;}
+.load-parts small {color:var(--pda-muted);}

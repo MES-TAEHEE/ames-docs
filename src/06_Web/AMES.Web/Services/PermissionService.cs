@@ -191,7 +191,9 @@ public sealed class PermissionService
 
     /// 메뉴/화면 표시 여부 — R 포함 시 표시
     public bool IsVisible(string href) => GetLevel(href).Contains('R')
-        || Key(href)=="scm/purchase-orders" && GetLevel("scm/order-progress").Contains('R');
+        || Key(href)=="scm/purchase-orders" && GetLevel("scm/order-progress").Contains('R')
+        || Key(href) == PdaBuildDownload.ManagementPath
+            && (GetLevel("wh/inventory").Contains('R') || GetLevel(PdaBuildDownload.ManagementPath).Contains('R'));
 
     /// 등록·수정·삭제 버튼 활성화 — E 포함 시 활성
     public bool CanEdit(string href) => GetLevel(href).Contains('E');
@@ -225,6 +227,8 @@ public sealed class PermissionService
         var path = Key(relativePath.Split('?', '#')[0]);
         if (_hrefLevel is null || _loadFailed)
             return OpenWhenFailed.Any(p => path == p || (p.Length > 0 && path.StartsWith(p + "/", StringComparison.Ordinal)));
+        if (path == PdaBuildDownload.ManagementPath)
+            return IsVisible(PdaBuildDownload.ManagementPath);
         if (path == "fg/shipping-orders")
             return IsVisible("fg/shipping-orders") || IsVisible("fg/shipment-plan");
         var href = _screenHrefs.FirstOrDefault(h => path == h || path.StartsWith(h + "/", StringComparison.Ordinal));

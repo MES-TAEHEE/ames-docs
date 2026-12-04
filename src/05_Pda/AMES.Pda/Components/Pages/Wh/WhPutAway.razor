@@ -10,8 +10,8 @@
 
 <div class="pda-shell wh wh02-shell wh-putaway-shell">
     <div class="pda-tbar">
-        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo("/wh"))' Text="&lt;" />
-        <span class="pda-tbar-brand">SET LOCATION</span>
+        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo("/wh"))' Icon="chevron_left" aria-label="Back" />
+        <span class="pda-tbar-brand">Set Location</span>
         @if (IsPptTestMode)
         {
             <PptScenarioPanel Title="SET LOCATION" Steps="PptSteps" Busy="IsBusy"

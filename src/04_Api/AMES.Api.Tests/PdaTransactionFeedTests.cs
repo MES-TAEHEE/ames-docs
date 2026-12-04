@@ -45,7 +45,40 @@ public sealed class PdaTransactionFeedTests(ITestOutputHelper output)
         http.DefaultRequestHeaders.Add("Test-Session","1");
         Assert.Equal(HttpStatusCode.BadRequest,(await http.GetAsync("/api/wh/transaction-feed?pageSize=101")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,(await http.GetAsync("/api/wh/transaction-feed?beforeId=1")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.GetAsync("/api/wh/transaction-feed?stockKind=unknown")).StatusCode);
         await app.StopAsync();
+    }
+
+    [ReadOnlyDatabaseFact]
+    public void Transaction_scopes_are_disjoint_across_pages_and_keep_DCRs_in_FG()
+    {
+        var factory = new AmesConnectionFactory(Environment.GetEnvironmentVariable("AMES_SHIPPING_READ_TEST_DB")!);
+        var repo = new PdaTransactionRepository(factory);
+        var current = AMES.Data.Services.DbClock.Today;
+        var all = ReadAll(null);
+        var material = ReadAll("GENERAL");
+        var fg = ReadAll("FG");
+        Assert.NotEmpty(material);
+        Assert.NotEmpty(fg);
+        Assert.Empty(material.Select(row => row.Id).Intersect(fg.Select(row => row.Id)));
+        Assert.Equal(all.Select(row => row.Id).Order(), material.Concat(fg).Select(row => row.Id).Order());
+        Assert.DoesNotContain(material, row => row.DeliveryId.HasValue || row.Direction == "RETURN" || row.ReasonCode == "PALLET_RETURN");
+        Assert.DoesNotContain(fg, row => row.ReasonCode == "RELEASE_PICK");
+
+        List<PdaTransactionRowDto> ReadAll(string? stockKind)
+        {
+            var rows = new List<PdaTransactionRowDto>();
+            PdaTransactionPageDto? page = null;
+            do
+            {
+                page = repo.ReadPage(null, current.AddMonths(-2), current.AddMonths(1),
+                    beforeAt: page?.BeforeAt, beforeId: page?.BeforeId, pageSize: 20, stockKind: stockKind);
+                rows.AddRange(page.Items);
+            }
+            while (page.HasMore);
+            Assert.Equal(rows.Count, rows.Select(row => row.Id).Distinct().Count());
+            return rows;
+        }
     }
 
     [ReadOnlyDatabaseFact]

@@ -4695,6 +4695,85 @@ html[data-theme="light"] .wh-location-directory-card:hover { background: rgba(37
 }
 
 .master-list-toolbar > span { white-space: nowrap; }
+.pda-build-mobile { display: none; }
+
+@media (max-width: 900px) {
+    .ames-shell:has(.pda-build-management) { height: 100dvh; }
+    .ames-shell:has(.pda-build-management) .ames-side,
+    .ames-shell:has(.pda-build-management) .ames-loc-code,
+    .ames-shell:has(.pda-build-management) .ames-user > :not(form),
+    .pda-build-management .pda-build-desktop { display: none; }
+
+    .ames-shell:has(.pda-build-management) .ames-brand-row > div,
+    .ames-shell:has(.pda-build-management) .culture-switcher { display: none !important; }
+
+    .ames-shell:has(.pda-build-management) .ames-brand {
+        flex: 0 0 auto;
+        padding-inline: 12px;
+    }
+    .ames-shell:has(.pda-build-management) .ames-brand-mark { height: 18px; }
+    .ames-shell:has(.pda-build-management) .ames-topbar-loc { padding-inline: 10px; }
+    .ames-shell:has(.pda-build-management) .ames-user { padding: 4px; }
+    .ames-shell:has(.pda-build-management) .ames-user-out { font-size: 0; }
+    .ames-shell:has(.pda-build-management) .ames-user-out::before {
+        content: "logout";
+        font: 18px/1 var(--rz-icon-font-family);
+        font-feature-settings: "liga";
+    }
+    .ames-shell:has(.pda-build-management) .ames-content { padding: 12px; }
+
+    .pda-build-management .master-list-toolbar > span { white-space: normal; }
+    .pda-build-mobile { display: block; }
+    .pda-build-list {
+        list-style: none;
+        margin: 14px 0 0;
+        padding: 0;
+    }
+    .pda-build-list li + li { border-top: 1px solid var(--ames-bd-white-a12); }
+    .pda-build-list .pda-build-row {
+        width: 100%;
+        min-height: 44px;
+        text-align: start;
+    }
+    .pda-build-row > :has(> .pda-build-row-version) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+    }
+    .pda-build-row-version { white-space: normal; overflow-wrap: anywhere; }
+    .pda-build-row-version .pill { margin-inline-start: 6px; }
+    .pda-build-row-size { white-space: nowrap; }
+    .pda-build-item {
+        display: grid;
+        gap: 10px;
+        padding: 16px;
+        border: 1px solid var(--ames-tx-blue-300-a60);
+        border-radius: 8px;
+        overflow-wrap: anywhere;
+    }
+    .pda-build-version,
+    .pda-build-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 10px;
+    }
+    .pda-build-version h2 { margin: 0; font-size: 22px; font-weight: 700; }
+    .pda-build-meta { font-size: 13px; }
+    .pda-build-item .pda-build-download {
+        width: 100%;
+        min-height: 48px;
+        margin-top: 6px;
+    }
+    .pda-build-item .pda-build-delete {
+        justify-self: end;
+        min-height: 44px;
+    }
+    .pda-build-upload { min-width: 0; padding: 16px; }
+    .pda-build-upload input { max-width: 100%; }
+}
 /* Warehouse history and FG lists share the same Radzen typography and controls. */
 .inventory-history-list .ames-rz-grid { --rz-grid-cell-font-size:14px; --rz-grid-header-font-size:12px; }
 .inventory-history-list .ames-rz-grid thead th,

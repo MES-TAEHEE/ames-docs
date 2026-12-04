@@ -7,8 +7,8 @@
 
 <div class="pda-shell wh wh07-shell picking-request-shell">
     <div class="pda-tbar">
-        <RadzenButton class="pda-tbar-back" Text="&lt;" Click='@(() => Nav.NavigateTo("/wh"))' Disabled="@_saving" />
-        <span class="pda-tbar-brand">PICKING REQUEST</span>
+        <RadzenButton class="pda-tbar-back" Icon="chevron_left" aria-label="Back" Click='@(() => Nav.NavigateTo("/wh"))' Disabled="@_saving" />
+        <span class="pda-tbar-brand">Picking Request</span>
     </div>
     <div class="pda-bd picking-request-body">
         @if (_loading)

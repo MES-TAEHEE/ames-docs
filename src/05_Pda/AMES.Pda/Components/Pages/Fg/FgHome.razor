@@ -1,35 +1,62 @@
 @page "/fg"
 @inject AuthState Auth
+@inject FinishedGoodsApi Api
 @inject NavigationManager Nav
 
 <div class="pda-shell wh wh-home-shell fg-home-shell">
     <div class="pda-tbar">
-        <button class="pda-tbar-back" @onclick='@(() => Nav.NavigateTo("/home"))'>&lt;</button>
+        <button class="pda-tbar-back" @onclick='@(() => Nav.NavigateTo("/home"))' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
         <div class="wh-home-title">
-            <span class="pda-tbar-brand">FINISHED GOODS</span>
+            <span class="pda-tbar-brand">Finished Goods</span>
             <span>@Auth.Session?.EmployeeNo</span>
         </div>
     </div>
     <div class="pda-bd">
         <div class="pda-tile-grid wh-home-grid">
+            <button class="pda-tile sm wh-home-tile adjust" @onclick='@(() => Nav.NavigateTo("/fg/inventory"))'>
+                <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="inventory_2" /></span><div class="wh-home-tile-copy"><div class="pda-tile-cap">FG Inventory</div></div><span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
+            </button>
             <button class="pda-tile sm wh-home-tile schedule" @onclick='@(() => Nav.NavigateTo("/fg/01"))'>
-                <span class="wh-home-tile-ic"><RadzenIcon Icon="inventory" /></span><div class="wh-home-tile-copy"><div class="pda-tile-cap">ASSY Ready</div></div><span class="wh-home-tile-go">&gt;</span>
+                <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="inventory" /></span><div class="wh-home-tile-copy"><div class="pda-tile-cap">ASSY Ready</div></div><span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
             </button>
             <button class="pda-tile sm wh-home-tile release" @onclick='@(() => Nav.NavigateTo("/fg/04"))'>
-                <span class="wh-home-tile-ic"><RadzenIcon Icon="outbound" /></span><div class="wh-home-tile-copy"><div class="pda-tile-cap">Outbound</div></div><span class="wh-home-tile-go">&gt;</span>
+                <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="outbound" /></span><div class="wh-home-tile-copy"><div class="pda-tile-cap">Outbound</div></div><span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
             </button>
             <button class="pda-tile sm wh-home-tile inbound" @onclick='@(() => Nav.NavigateTo("/fg/06"))'>
-                <span class="wh-home-tile-ic"><RadzenIcon Icon="assignment_return" /></span><div class="wh-home-tile-copy"><div class="pda-tile-cap">Customer Return</div></div><span class="wh-home-tile-go">&gt;</span>
-            </button>
-            <button class="pda-tile sm wh-home-tile adjust" @onclick='@(() => Nav.NavigateTo("/fg/pallet-return"))'>
-                <span class="wh-home-tile-ic"><RadzenIcon Icon="pallet" /></span><div class="wh-home-tile-copy"><div class="pda-tile-cap">Empty Pallet Return</div></div><span class="wh-home-tile-go">&gt;</span>
+                <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="assignment_return" /></span><div class="wh-home-tile-copy"><div class="pda-tile-cap">Customer Return</div></div><span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
             </button>
             <button class="pda-tile sm wh-home-tile inventory" @onclick='@(() => Nav.NavigateTo("/fg/05"))'>
-                <span class="wh-home-tile-ic"><RadzenIcon Icon="local_shipping" /></span><div class="wh-home-tile-copy"><div class="pda-tile-cap">Trailer Loading</div></div><span class="wh-home-tile-go">&gt;</span>
+                <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="local_shipping" /></span><div class="wh-home-tile-copy"><div class="pda-tile-cap">Trailer Loading</div></div><span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
             </button>
-            <button class="pda-tile sm wh-home-tile defect" @onclick='@(() => Nav.NavigateTo("/fg/defect"))'>
-                <span class="wh-home-tile-ic"><RadzenIcon Icon="report_problem" /></span><div class="wh-home-tile-copy"><div class="pda-tile-cap">Defect Registration</div></div><span class="wh-home-tile-go">&gt;</span>
+            <button class="pda-tile sm wh-home-tile transactions" @onclick='@(() => Nav.NavigateTo("/fg/history"))'>
+                <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="history" /></span>
+                <div class="wh-home-tile-copy"><div class="pda-tile-cap">FG Transactions</div></div>
+                <span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
             </button>
+            @if (_canRegisterDefect)
+            {
+                <button class="pda-tile sm wh-home-tile defect" @onclick='@(() => Nav.NavigateTo("/fg/defect"))'>
+                    <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="report_problem" /></span><div class="wh-home-tile-copy"><div class="pda-tile-cap">Defect Registration</div></div><span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
+                </button>
+            }
         </div>
     </div>
 </div>
+
+@code {
+    private bool _canRegisterDefect;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Auth.Session is null) return;
+        try
+        {
+            await Api.FgDefectAccessAsync();
+            _canRegisterDefect = true;
+        }
+        catch (InvalidOperationException) { /* Keep the action hidden when access cannot be verified. */ }
+        catch (HttpRequestException) { }
+        catch (OperationCanceledException) { }
+        catch (System.Text.Json.JsonException) { }
+    }
+}

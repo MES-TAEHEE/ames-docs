@@ -8,8 +8,8 @@
 
 <div class="pda-shell wh wh02-shell">
     <div class="pda-tbar">
-        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo(ModuleHome))' Text="&lt;" />
-        <span class="pda-tbar-brand">INBOUND</span>
+        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo(ModuleHome))' Icon="chevron_left" aria-label="Back" />
+        <span class="pda-tbar-brand">Inbound</span>
         @if (IsTestMode)
         {
             <button class="wh02-test-nav" @onclick="OpenTestPanel">SCENARIO</button>

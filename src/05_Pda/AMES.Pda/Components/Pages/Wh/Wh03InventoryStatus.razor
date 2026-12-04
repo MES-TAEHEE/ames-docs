@@ -13,7 +13,7 @@
 
 <div class="@($"pda-shell wh wh03-shell inventory-browser-shell {(IsSpareParts ? "sp-screen" : "")} {(IsFinishedGoodsAdjust ? "fg fg-adjust-shell" : "")} {(IsSearchTab ? "wh03-map-only" : IsAdjustTab ? "wh03-adjust-only" : "")}")">
     <div class="pda-tbar">
-        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo(ModuleHome))' Text="&lt;" />
+        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo(ModuleHome))' Icon="chevron_left" aria-label="Back" />
         <div class="wh03-tbar-title">
             <span class="pda-tbar-brand">@PageTitle</span>
         </div>
@@ -280,11 +280,15 @@
                 {
                 <div class="@($"wh03-work-scan {ScanPanelClass}")">
                     <div class="pda-fld">
-                        <label>@(IsSpareParts ? IsAdjustTab ? "LOCATION / EOS SP NO" : "EOS SP NO" : IsAdjustTab ? "LOCATION / LOT SCAN" : "LOT NO SCAN")</label>
+                        @if (!IsAdjustTab || IsSpareParts)
+                        {
+                            <label>@(IsSpareParts ? IsAdjustTab ? "LOCATION / EOS SP NO" : "EOS SP NO" : "LOT NO SCAN")</label>
+                        }
                         <RadzenTextBox class="pda-input wh03-work-input pda-scan-input pda-barcode-input"
                                        Value="@_invBarcode"
                                        @oninput="OnInventoryBarcodeInput"
                                        @onkeydown="OnInventoryLotKey"
+                                       aria-label='@(IsSpareParts ? "EOS SP NO" : "LOT NO")'
                                        Placeholder="Scan Barcode" />
                     </div>
                     @if (ShowDeveloperScanButtons)
@@ -360,13 +364,23 @@
                         <div class="pda-fld">
                             <label>REASON CODE</label>
                             <div class="wh03-reason-select">
-                                <select class="pda-input wh03-work-input" aria-label="Reason code" @bind="_invAdjustReason" disabled="@(!InventoryAlreadyReceived || InventoryBusy)">
-                                    <option value="">Select a reason code</option>
-                                    @foreach (var reason in AdjustReasons)
-                                    {
-                                        <option value="@reason.CodeValue">@reason.Name</option>
-                                    }
-                                </select>
+                                @if (InventoryAlreadyReceived)
+                                {
+                                    <select class="pda-input wh03-work-input" aria-label="Reason code" @bind="_invAdjustReason" disabled="@InventoryBusy">
+                                        <option value="">Select a reason code</option>
+                                        @foreach (var reason in AdjustReasons)
+                                        {
+                                            <option value="@reason.CodeValue">@reason.Name</option>
+                                        }
+                                    </select>
+                                }
+                                else
+                                {
+                                    <button type="button" class="pda-input wh03-work-input wh03-reason-prompt" aria-label="Reason code"
+                                            aria-haspopup="dialog" disabled="@DisableAdjustQtyControls" @onclick="PromptAdjustmentScan">
+                                        Select a reason code
+                                    </button>
+                                }
                                 <RadzenIcon Icon="expand_more" class="wh03-reason-arrow" aria-hidden="true" />
                             </div>
                         </div>
@@ -992,7 +1006,7 @@
     private string? InventoryAdjustBlockedReason =>
         Auth.Session?.IsAdmin != true ? "Administrator access is required for quantity adjustment." :
         InventoryBusy ? "An operation is in progress. Please wait." :
-        _invScan is null ? IsSpareParts ? "Scan a location and select stock, or scan an EOS SP No first." : "Scan a location and select stock, or scan a LOT barcode first." :
+        _invScan is null ? IsSpareParts ? "Scan a location and select stock, or scan an EOS SP No first." : "Scan a LOT barcode first." :
         !InventoryAlreadyReceived ? IsSpareParts ? "This spare part is not available for adjustment." : "This LOT is not available for adjustment." :
         AdjustReasons.Count == 0 ? "Reason codes are unavailable. Reopen this screen to load them." :
         !AdjustReasons.Any(x => string.Equals(x.CodeValue, _invAdjustReason, StringComparison.OrdinalIgnoreCase)) ? "Select a reason code before saving." :
@@ -1000,8 +1014,8 @@
         _invAdjustDelta == 0 ? "Change the quantity before saving." : null;
     private bool DisableInventoryAdjust => InventoryAdjustBlockedReason is not null;
     private bool DisableInventoryMove => !InventoryAlreadyReceived || InventoryBusy || _invTargetLocation is null || InventoryTargetSameAsCurrent;
-    private bool DisableAdjustQtyControls => !InventoryAlreadyReceived || InventoryBusy;
-    private bool DisableAdjustQtyMinus => DisableAdjustQtyControls || _invAdjustDelta <= -InventoryBeforeQty;
+    private bool DisableAdjustQtyControls => InventoryBusy || (_invScan is not null && !InventoryAlreadyReceived);
+    private bool DisableAdjustQtyMinus => DisableAdjustQtyControls || (_invScan is not null && InventoryAfterQty <= 0);
     private bool DisableAdjustQtyPlus => DisableAdjustQtyControls || InventoryAfterQty >= 999999999m;
     private decimal InventoryBeforeQty => _invScan?.Qty ?? 0;
     private decimal InventoryAfterQty => InventoryBeforeQty + _invAdjustDelta;
@@ -1370,6 +1384,11 @@
     protected override async Task OnInitializedAsync()
     {
         ApplyInitialTab();
+        if (IsSearchTab && !IsTestMode && !IsPptTestMode)
+        {
+            Nav.NavigateTo(IsSpareParts ? "/sp/inventory" : _stockKind == "FG" ? "/fg/inventory" : "/wh/inventory", replace: true);
+            return;
+        }
         if (IsAdjustTab && Auth.Session?.IsAdmin != true)
         {
             _workTab = "Search";
@@ -1544,9 +1563,25 @@
             await ScanInventoryLot();
     }
 
+    private void PromptAdjustmentScan()
+        => ShowAlert("Scan First", IsSpareParts
+            ? "Scan an EOS SP No, or scan a location and select stock."
+            : "Scan a LOT barcode before adjusting the quantity.", "warn");
+
+    private bool CanEditAdjustmentQuantity()
+    {
+        if (InventoryBusy) return false;
+        if (_invScan is null)
+        {
+            PromptAdjustmentScan();
+            return false;
+        }
+        return InventoryAlreadyReceived;
+    }
+
     private void StepInventoryAdjust(decimal delta)
     {
-        if (DisableAdjustQtyControls)
+        if (!CanEditAdjustmentQuantity())
             return;
 
         var next = InventoryAfterQty + delta - InventoryBeforeQty;
@@ -1562,7 +1597,7 @@
 
     private void OnAdjustmentQuantityInput(ChangeEventArgs e)
     {
-        if (DisableAdjustQtyControls) return;
+        if (!CanEditAdjustmentQuantity()) return;
         _adjustQuantityInput = Convert.ToString(e.Value) ?? "";
         _adjustQuantityInvalid = !StockCountQuantity.TryParse(_adjustQuantityInput, AdjustCountUnit, out var quantity);
         if (!_adjustQuantityInvalid) _invAdjustDelta = quantity - InventoryBeforeQty;
@@ -1571,7 +1606,7 @@
 
     private void OpenQuantityPad()
     {
-        if (DisableAdjustQtyControls) return;
+        if (!CanEditAdjustmentQuantity()) return;
         _quantityPadDraft = Math.Max(0,InventoryAfterQty).ToString("0.###",System.Globalization.CultureInfo.InvariantCulture);
         _quantityPadOpen = true;
     }
@@ -1980,7 +2015,7 @@
 
         try
         {
-            if (IsAdjustTab)
+            if (IsAdjustTab && (IsSpareParts || IsLineAdjust))
             {
                 _adjustLocation = await Api.ScanAdjustmentLocationAsync(_invBarcode, false, AreaScope, includeFinishedGoods:!IsSpareParts);
                 if (_adjustLocation is not null)

@@ -221,7 +221,8 @@ FILES=(
   migrate_drop_md_mold_color.sql     # MD_MoldColor 삭제 — 금형 제품 색상은 MD_MoldItem.Color 직접 입력(10-16)
   migrate_rfid_reader_status_maint.sql # RFID_READER_STATUS 에 MAINT(점검중) — MD-022 점검중 KPI(10-28), 순서 무관
   migrate_pp_downtime_reason_code.sql # 공통코드 DOWNTIME_REASON — PP-DTL 비가동 사유 콤보(10-29), 순서 무관
-  migrate_sys_label_printer.sql      # SYS_LabelPrinter + SYS-011 라벨 프린터 관리 — MD-034 서버 출력 프린터(11-09), 순서 무관
+  migrate_sys_label_printer.sql      # SYS_LabelPrinter master
+  migrate_sys_pda_build.sql          # PDA app releases and SYS-011 menu
   migrate_pp_lineschedule_item.sql   # PP_LineSchedule.ItemNo — 슬롯이 만드는 품번(10-27), 감사 컬럼 정렬 앞
   migrate_mnt_failure_type_widen.sql # MNT_FailureRegister.FailureType varchar(20) — 안돈 원인 코드(10-28)
   migrate_md_reason_type_code.sql    # 공통코드 REASON_TYPE — MD-025 사유 유형 콤보(11-13), 순서 무관

@@ -161,7 +161,8 @@ public sealed class MenuCatalog
         new("sys", "sys/notifications", "SYS-008", "알림 관리",           "Notification Management"),
         new("sys", "sys/config",        "SYS-009", "시스템 설정",         "System Configuration"),
         new("sys", "sys/health",        "SYS-010", "시스템 상태",         "System Health"),
-        new("sys", "sys/label-printers", "SYS-011", "라벨 프린터 관리",    "Label Printer Management"),
+        new("sys", "sys/pda-management", "SYS-011", "PDA 관리", "PDA Management"),
+        new("sys", "sys/label-printers", "SYS-012", "라벨 프린터 관리", "Label Printer Management"),
     };
 
     static readonly HashSet<string> HiddenItems = new(StringComparer.OrdinalIgnoreCase)
@@ -188,6 +189,8 @@ public sealed class MenuCatalog
         "wh/picking-orders" => "WH-03",
         "wh/inbound-tracking" => "WH-04",
         "wh/log-history" => "WH-05",
+        PdaBuildDownload.ManagementPath => "SYS-011",
+        "sys/label-printers" => "SYS-012",
         "wh/lot-tracking" => "WH-02",
         "fg/inventory" => "FG-01",
         "fg/shipping-orders" or "fg/shipment-plan" => "FG-03",
@@ -462,6 +465,7 @@ public sealed class MenuCatalog
         ["sys/notifications"] = "Gestión de Notificaciones",
         ["sys/config"] = "Configuración del Sistema",
         ["sys/health"] = "Estado del Sistema",
+        [PdaBuildDownload.ManagementPath] = "Gestión de PDA",
         ["sys/label-printers"] = "Gestión de Impresoras de Etiquetas",
     };
 

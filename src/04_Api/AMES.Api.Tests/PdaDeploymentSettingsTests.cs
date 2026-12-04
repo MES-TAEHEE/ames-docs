@@ -21,11 +21,17 @@ public class PdaDeploymentSettingsTests
     }
 
     [Fact]
-    public void Packaged_defaults_target_the_shared_server_not_the_developer_pc()
+    public void Packaged_settings_default_to_production_and_define_both_switch_barcodes()
     {
         using var json = JsonDocument.Parse(File.ReadAllText(SettingsPath()));
-        Assert.Equal("http://desktop-poedibs.tail526f68.ts.net:5210",
-            json.RootElement.GetProperty("apiBaseUrl").GetString());
+        var root = json.RootElement;
+        var production = root.GetProperty("apiBaseUrl").GetString();
+        Assert.Equal("https://desktop-poedibs.tail526f68.ts.net/api", production);
+        var servers = root.GetProperty("apiServers").EnumerateArray().ToDictionary(
+            server => server.GetProperty("scanCode").GetString()!,
+            server => server.GetProperty("url").GetString());
+        Assert.Equal(production, servers["AMES-API-PROD"]);
+        Assert.Equal("http://127.0.0.1:5211", servers["AMES-API-LOCAL"]);
     }
 
     [Fact]

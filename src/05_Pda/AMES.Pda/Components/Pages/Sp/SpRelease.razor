@@ -8,8 +8,8 @@
 
 <div class="pda-shell wh wh07-shell sp-screen">
     <div class="pda-tbar">
-        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo("/sp"))' Text="&lt;" />
-        <span class="pda-tbar-brand">RELEASE</span>
+        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo("/sp"))' Icon="chevron_left" aria-label="Back" />
+        <span class="pda-tbar-brand">Release</span>
         @if (IsSimpleTestMode)
         {
             <PptScenarioPanel Title="SP RELEASE" Steps="ScenarioSteps" Busy="_busy"

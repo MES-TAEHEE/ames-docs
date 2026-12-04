@@ -6,8 +6,8 @@
 
 <div class="pda-shell wh wh08-shell mnt">
     <div class="pda-tbar" inert="@alertOpen">
-        <RadzenButton class="pda-tbar-back" Click="Back" Disabled="@busy" Text="&lt;" aria-label="Back" />
-        <span class="pda-tbar-brand">@(detail is not null ? "PM WORK ORDER" : IsSchedule ? "PM SCHEDULE" : "WORK ORDERS")</span>
+        <RadzenButton class="pda-tbar-back" Click="Back" Disabled="@busy" Icon="chevron_left" aria-label="Back" />
+        <span class="pda-tbar-brand">@(detail is not null ? "PM Work Order" : IsSchedule ? "PM Schedule" : "Work Orders")</span>
         <div class="wh08-tbar-actions"><RadzenButton class="wh08-refresh" Click="Refresh" Disabled="@busy" Text="REFRESH" /></div>
     </div>
     <div class="pda-bd mnt-body" inert="@alertOpen">
@@ -15,7 +15,8 @@
     @if (!string.IsNullOrEmpty(message)) { <div class="notice success" role="status">@message</div> }
     @if (board is null)
     {
-        <p class="empty">@(busy ? "Loading maintenance…" : "No maintenance data.")</p>
+        @if (busy) { <PdaPageLoading Text="Loading maintenance…" /> }
+        else { <p class="empty">No maintenance data.</p> }
     }
     else if (detail is null)
     {

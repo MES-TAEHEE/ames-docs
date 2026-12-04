@@ -3,7 +3,6 @@
 @inject AuthState Auth
 @inject AuthApi Api
 @inject NavigationManager Nav
-@inject ApiEndpoint Endpoint
 
 @*  Module tile launcher — first screen after login. *@
 
@@ -13,14 +12,11 @@
 }
 else
 {
-    <div class="pda-shell">
+    <div class="pda-shell pda-module-home">
         <div class="pda-tbar">
             <span class="pda-tbar-brand">EOS PDA</span>
-            @if (Endpoint.Servers.Count > 1)
-            {
-                <span class="pda-tbar-server @ServerCss" title="@Endpoint.Current">@(Endpoint.CurrentServer?.Name ?? Endpoint.Current)</span>
-            }
             <span class="pda-tbar-emp">@Auth.Session.EmployeeNo</span>
+            <PdaThemeButton />
             <button type="button" class="pda-tbar-out" @onclick="Logout" aria-label="Sign out" title="Sign out">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
                     <path d="M18.36 6.64a9 9 0 1 1-12.72 0" />
@@ -35,24 +31,20 @@ else
 
             <div class="pda-tiles">
                 <button class="pda-tile maintenance" @onclick='@(() => Nav.NavigateTo("/mnt"))'>
-                    <div class="pda-tile-ic">🛠</div>
-                    <div class="pda-tile-cap">MAINTENANCE</div>
-                    <div class="pda-tile-sub">2 screens</div>
+                    <span class="pda-tile-ic" aria-hidden="true"><RadzenIcon Icon="build" /></span>
+                    <span class="pda-tile-cap">Maintenance</span>
                 </button>
                 <button class="pda-tile wh" @onclick='@(() => Nav.NavigateTo("/wh"))'>
-                    <div class="pda-tile-ic">📦</div>
-                    <div class="pda-tile-cap">WAREHOUSE</div>
-                    <div class="pda-tile-sub">6 screens</div>
+                    <span class="pda-tile-ic" aria-hidden="true"><RadzenIcon Icon="warehouse" /></span>
+                    <span class="pda-tile-cap">Warehouse</span>
                 </button>
                 <button class="pda-tile sp" @onclick='@(() => Nav.NavigateTo("/sp"))'>
-                    <div class="pda-tile-ic">🔧</div>
-                    <div class="pda-tile-cap">SPARE PARTS</div>
-                    <div class="pda-tile-sub">5 screens</div>
+                    <span class="pda-tile-ic" aria-hidden="true"><RadzenIcon Icon="settings" /></span>
+                    <span class="pda-tile-cap">Spare Parts</span>
                 </button>
                 <button class="pda-tile fg" @onclick='@(() => Nav.NavigateTo("/fg"))'>
-                    <div class="pda-tile-ic">🚚</div>
-                    <div class="pda-tile-cap">FINISHED GOODS</div>
-                    <div class="pda-tile-sub">10 screens (soon)</div>
+                    <span class="pda-tile-ic" aria-hidden="true"><RadzenIcon Icon="local_shipping" /></span>
+                    <span class="pda-tile-cap">Finished Goods</span>
                 </button>
             </div>
         </div>
@@ -60,9 +52,6 @@ else
 }
 
 @code {
-    private string ServerCss =>
-        (Endpoint.CurrentServer?.Name ?? "").Contains("Local", StringComparison.OrdinalIgnoreCase) ? "local" : "dev";
-
     protected override void OnInitialized()
     {
         if (Auth.Session is null) Nav.NavigateTo("/login", replace: true);

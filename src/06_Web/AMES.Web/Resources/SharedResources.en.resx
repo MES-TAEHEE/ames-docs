@@ -16745,4 +16745,73 @@ Late = not shipped and past the requested date
   <data name="PP.LineSchedule.Hint.BoardView" xml:space="preserve">
     <value>Click a block or row for details and production · NOW line = current time</value>
   </data>
+  <data name="SYS.PdaBuild.Download" xml:space="preserve">
+    <value>Download APK</value>
+  </data>
+  <data name="SYS.PdaBuild.Empty" xml:space="preserve">
+    <value>No PDA build is available for download.</value>
+  </data>
+  <data name="SYS.PdaBuild.Title" xml:space="preserve">
+    <value>PDA Management</value>
+  </data>
+  <data name="SYS.PdaBuild.List" xml:space="preserve">
+    <value>PDA Builds</value>
+  </data>
+  <data name="SYS.PdaBuild.Upload" xml:space="preserve">
+    <value>Upload APK</value>
+  </data>
+  <data name="SYS.PdaBuild.Select" xml:space="preserve">
+    <value>Select an EOS PDA APK (up to 128 MB)</value>
+  </data>
+  <data name="SYS.PdaBuild.Version" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="SYS.PdaBuild.Latest" xml:space="preserve">
+    <value>Latest</value>
+  </data>
+  <data name="SYS.PdaBuild.Code" xml:space="preserve">
+    <value>Build number</value>
+  </data>
+  <data name="SYS.PdaBuild.Size" xml:space="preserve">
+    <value>File size</value>
+  </data>
+  <data name="SYS.PdaBuild.Uploaded" xml:space="preserve">
+    <value>Uploaded</value>
+  </data>
+  <data name="SYS.PdaBuild.By" xml:space="preserve">
+    <value>Uploaded by</value>
+  </data>
+  <data name="SYS.PdaBuild.Denied" xml:space="preserve">
+    <value>You do not have permission to manage builds.</value>
+  </data>
+  <data name="SYS.PdaBuild.Invalid" xml:space="preserve">
+    <value>Select a valid EOS PDA APK up to 128 MB.</value>
+  </data>
+  <data name="SYS.PdaBuild.Duplicate" xml:space="preserve">
+    <value>This build number is already registered.</value>
+  </data>
+  <data name="SYS.PdaBuild.UploadError" xml:space="preserve">
+    <value>Could not save the build. Try again.</value>
+  </data>
+  <data name="SYS.PdaBuild.LoadError" xml:space="preserve">
+    <value>Could not load the PDA builds.</value>
+  </data>
+  <data name="SYS.PdaBuild.UploadedOk" xml:space="preserve">
+    <value>Uploaded version {0}.</value>
+  </data>
+  <data name="SYS.PdaBuild.ConfirmDelete" xml:space="preserve">
+    <value>Delete version {0}?</value>
+  </data>
+  <data name="SYS.PdaBuild.Deleted" xml:space="preserve">
+    <value>Deleted version {0}.</value>
+  </data>
+  <data name="SYS.PdaBuild.DeleteError" xml:space="preserve">
+    <value>Could not delete the build. Try again.</value>
+  </data>
+  <data name="SYS.PdaBuild.BuildChanged" xml:space="preserve">
+    <value>The build changed or has already been deleted.</value>
+  </data>
+  <data name="SYS.PdaBuild.InvalidVersion" xml:space="preserve">
+    <value>Select an EOS PDA release APK with version 1.0.0 or later.</value>
+  </data>
 </root>
