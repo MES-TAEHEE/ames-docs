@@ -1,9 +1,10 @@
 // AMES.Web 의 작업지시 팝업 「흐름」 보기 — React Flow(https://reactflow.dev, MIT)로 세 묶음을 그린다(12-01 정리):
 //   계획(수주 ↓ 계획 ↓ WO) → 생산(공정 단계, 단계마다 슬롯·실적·LOT 칩) → 물류(팔레트 → 창고 → 출고 → 고객).
-//   묶음 상자는 노드가 아니라 Lanes(ViewportPortal)가 같은 group 노드들의 묶음 기준 자리(data.lx·ly)와 실제 크기(measured)를 감싸 그린다.
+//   묶음 상자는 노드가 아니라 Lanes(ViewportPortal)가 같은 group 노드들의 묶음 기준 자리(data.lx·ly)와 보이는 크기(measured + 진행 중 확대)를 감싸 그린다.
 //   · 노드 하나를 끌면 그 노드만 움직이고 상자는 그대로(12-01 2차).
 //   · 상자 위쪽 이름 띠를 끌면 그 묶음의 노드가 상자와 함께 움직인다(12-01 4차 「그룹별로 따로 움직이게」).
 //   · 서버가 주는 y 는 노드 「가운데」 — 처음 크기가 잡히면 높이 절반만큼 올려 묶음끼리 가운데 줄을 맞춘다(4차).
+//   · 자리 계산은 layout.mjs — 내용이 늘거나 진행 중이 되어 같은 열의 노드가 닿으면 가운데 줄에서 바깥쪽으로 밀어낸다(12-04).
 // Blazor 가 JS interop 으로 render(elementId, graph) → update(elementId, graph)(실시간 갱신) → dispose(elementId) 를 부른다.
 //  · 사용자가 옮긴 노드 위치와 화면 위치·배율은 update 가 건드리지 않는다(데이터만 바꾼다).
 //  · 진행 중(status 'cur') 노드는 펄스 테두리·「● 진행 중」 배지로 부각하고, 「진행 중 보기」 버튼이 그 노드로 화면을 맞춘다.
@@ -11,9 +12,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ReactFlow, ReactFlowProvider, Background, Controls, MiniMap, Handle, Panel, Position, MarkerType, NodeResizer,
-  useNodesState, useEdgesState, useReactFlow, useNodes, useNodesInitialized, ViewportPortal,
+  useNodesState, useEdgesState, useReactFlow, useNodes, useUpdateNodeInternals, ViewportPortal,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { applyLayout, slotRect } from './layout.mjs';
 
 // ───── 쉽게 바꾸는 값 ─────────────────────────────────────────────────────────────
 // 바꾼 뒤: cd tools/flow-bundle && npm run build  → Web 재시작 · Ctrl+F5
@@ -41,6 +43,8 @@ const EDGE = {                                                               // 
 const MINIMAP = { show: true, position: 'bottom-right', width: 100, height: 50, maskColor: 'rgba(0,0,0,0.5)' };
 const INITIAL_FIT_DELAYS_MS = [200, 700];                                    // 팝업이 열리며 크기가 잡힌 뒤 처음 맞추는 시각(두 번)
 const LANE = { pad: 22, head: 26 };                                          // 묶음 상자 — 노드와의 여백, 위쪽 이름 칸 높이
+const CUR_SCALE = 1.12;                                                      // 진행 중 노드 확대 배율 — 상자·간격 계산에도 쓴다
+const NODE_GAP = 28;                                                         // 위아래로 쌓인 노드의 최소 간격(보이는 크기 기준)
 const GROUP_COLOR = { plan: '#a78bfa', prod: '#fbbf24', logi: '#2dd4bf' };   // 묶음 상자 색(테두리·이름)
 // ───────────────────────────────────────────────────────────────────────────────
 
@@ -65,9 +69,12 @@ function WoNode({ id, data, selected }) {
   });
   const accent = data.status ? (STATUS_COLOR[data.status] ?? KIND_COLOR[data.kind]) : KIND_COLOR[data.kind];
   const cur = data.status === 'cur';
+  // 확대(transform)가 켜지고 꺼질 때는 크기가 그대로라 선 끝(핸들) 위치를 다시 재라고 알려야 한다
+  const updateNodeInternals = useUpdateNodeInternals();
+  useEffect(() => { updateNodeInternals(id); }, [id, cur, updateNodeInternals]);
   return (
     <div className={'ames-flow-node' + (cur ? ' ames-flow-cur' : '') + (data.status === 'done' ? ' ames-flow-done' : '')}
-         style={{ borderColor: accent, '--flow-accent': accent }}>
+         style={{ borderColor: accent, '--flow-accent': accent, '--flow-cur-scale': CUR_SCALE }}>
       {/* 폭·높이 조절 — 선택한 노드의 변·모서리를 끈다. 높이를 줄여 내용이 넘치면 노드 안에서 스크롤된다 */}
       <NodeResizer isVisible={selected} minWidth={NODE_MIN_W} maxWidth={NODE_MAX_W} minHeight={NODE_MIN_H}
                    lineClassName="ames-flow-rline" handleClassName="ames-flow-rhandle"
@@ -119,7 +126,7 @@ function WoNode({ id, data, selected }) {
 }
 const nodeTypes = { wo: WoNode };
 
-// 묶음 상자 — 같은 group 노드들의 묶음 기준 자리(lx·ly)와 실제 크기를 감싼다. 노드보다 뒤(z-index -1), 상자 안은 마우스가 통과하고
+// 묶음 상자 — 같은 group 노드들의 묶음 기준 자리(lx·ly)와 보이는 크기(slotRect)를 감싼다. 노드보다 뒤(z-index -1), 상자 안은 마우스가 통과하고
 // 위쪽 이름 띠만 잡을 수 있다(nopan nodrag) — 끌면 그 묶음 노드의 위치와 기준 자리를 같이 옮긴다.
 function Lanes({ groups, setNodes }) {
   const nodes = useNodes();
@@ -135,7 +142,8 @@ function Lanes({ groups, setNodes }) {
       setNodes(ns => ns.map(n => n.data.group !== gid ? n : {
         ...n,
         position: { x: n.position.x + dx, y: n.position.y + dy },
-        data: { ...n.data, lx: (n.data.lx ?? n.position.x) + dx, ly: (n.data.ly ?? n.position.y) + dy },
+        data: { ...n.data, lx: (n.data.lx ?? n.position.x) + dx, ly: (n.data.ly ?? n.position.y) + dy,
+                gdx: (n.data.gdx ?? 0) + dx, gdy: (n.data.gdy ?? 0) + dy },
       }));
     };
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
@@ -148,10 +156,11 @@ function Lanes({ groups, setNodes }) {
       {groups.map(g => {
         const ns = nodes.filter(n => n.data?.group === g.id && n.measured?.width && n.data.ly !== undefined);
         if (!ns.length) return null;
-        const x0 = Math.min(...ns.map(n => n.data.lx)) - LANE.pad;
-        const y0 = Math.min(...ns.map(n => n.data.ly)) - LANE.pad - LANE.head;
-        const x1 = Math.max(...ns.map(n => n.data.lx + n.measured.width)) + LANE.pad;
-        const y1 = Math.max(...ns.map(n => n.data.ly + n.measured.height)) + LANE.pad;
+        const rs = ns.map(n => slotRect(n, CUR_SCALE));
+        const x0 = Math.min(...rs.map(r => r.x0)) - LANE.pad;
+        const y0 = Math.min(...rs.map(r => r.y0)) - LANE.pad - LANE.head;
+        const x1 = Math.max(...rs.map(r => r.x1)) + LANE.pad;
+        const y1 = Math.max(...rs.map(r => r.y1)) + LANE.pad;
         return (
           <div key={g.id} className="ames-flow-lane"
                style={{ transform: `translate(${x0}px, ${y0}px)`, width: x1 - x0, height: y1 - y0, '--lane': GROUP_COLOR[g.id] ?? '#64748b' }}>
@@ -170,7 +179,8 @@ function theme() { return document.documentElement.getAttribute('data-theme') ==
 const toNode = (n, prev, hostId) => ({
   id: n.id, type: 'wo', position: prev ? prev.position : { x: n.x, y: n.y },   // 사용자가 옮긴 자리를 유지
   data: { kind: n.kind, kindLabel: n.kindLabel, title: n.title, lines: n.lines, status: n.status, statusLabel: n.statusLabel,
-          progress: n.progress, operatorRows: n.operatorRows, chips: n.chips, titleKey: n.titleKey, lineKeys: n.lineKeys, group: n.group, cy: n.y, lx: prev?.data?.lx, ly: prev?.data?.ly, hostId, userW: prev?.data?.userW, userH: prev?.data?.userH, href: n.href, linkText: n.linkText },
+          progress: n.progress, operatorRows: n.operatorRows, chips: n.chips, titleKey: n.titleKey, lineKeys: n.lineKeys, group: n.group, sx: n.x, cy: n.y,
+          lx: prev?.data?.lx, ly: prev?.data?.ly, by: prev?.data?.by, gdx: prev?.data?.gdx, gdy: prev?.data?.gdy, hostId, userW: prev?.data?.userW, userH: prev?.data?.userH, href: n.href, linkText: n.linkText },
   zIndex: n.status === 'cur' ? 10 : 0,
   // 사용자가 조절한 폭·높이(userW·userH)만 실시간 갱신에도 유지한다 — 측정된 값을 붙들면 내용이 늘어나도 노드가 커지지 않는다
   style: { width: prev?.data?.userW ?? (n.kind === 'step' ? NODE_W.step : NODE_W.default), ...(prev?.data?.userH ? { height: prev.data.userH } : {}) },
@@ -192,19 +202,15 @@ function Flow({ elementId, graph, labels }) {
   const [edges, setEdges, onEdgesChange] = useEdgesState(graph.edges.map(toEdge));
   const [groups, setGroups] = useState(graph.groups || []);
   const { fitView } = useReactFlow();
-  // 가운데 맞춤 — 처음 크기가 잡히면(그리고 실시간 갱신으로 새 노드가 생기면) 그 노드만 y = 가운데 − 높이/2, 묶음 기준 자리(lx·ly)도 정한다
-  const initialized = useNodesInitialized();
+  // 자리 맞춤 — 크기가 잡히거나 바뀔 때(내용 증가·진행 중 전환·새 노드)마다 다시 계산한다. 끌거나 크기를 조절하는 동안은 건드리지 않는다
   const firstCenter = useRef(true);
   useEffect(() => {
-    if (!initialized) return;
-    if (!nodes.some(n => n.data.ly === undefined && n.measured?.height)) return;
-    setNodes(ns => ns.map(n => {
-      if (n.data.ly !== undefined || !n.measured?.height) return n;
-      const y = n.data.cy - n.measured.height / 2;
-      return { ...n, position: { x: n.position.x, y }, data: { ...n.data, lx: n.position.x, ly: y } };
-    }));
+    if (nodes.some(n => n.dragging || n.resizing)) return;
+    const opts = { curScale: CUR_SCALE, gap: NODE_GAP };
+    if (applyLayout(nodes, opts) === nodes) return;
+    setNodes(ns => applyLayout(ns, opts));
     if (firstCenter.current) { firstCenter.current = false; setTimeout(() => fitView(fitOpts({ duration: 0 })), 30); }
-  }, [initialized, nodes, setNodes, fitView]);
+  }, [nodes, setNodes, fitView]);
   const [fs, setFs] = useState(false);
   const curIds = useRef([]);
   curIds.current = nodes.filter(n => n.data.status === 'cur').map(n => ({ id: n.id }));

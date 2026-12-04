@@ -41,7 +41,7 @@ else
 
     @if (_mode == "flow")
     {
-        <link rel="stylesheet" href="@(Nav.BaseUri)js/wo-flow/wo-flow.css?v=20261204" />
+        <link rel="stylesheet" href="@(Nav.BaseUri)js/wo-flow/wo-flow.css?v=20261204b" />
         <div id="@_flowId" class="ames-flow-host" style="flex:1 1 0;min-height:440px;width:100%;"></div>
         <div class="dim" style="font-size:.8em;margin-top:4px;">@(_live ? "● " : "")@string.Format(L["PP.WoDetail.Flow.Live"].Value, RefreshSec, _updatedAt.ToString("HH:mm:ss"))</div>
         @if (!string.IsNullOrEmpty(_flowError)) { <div style="color:var(--ames-tx-red-400);">@_flowError</div> }
@@ -228,7 +228,7 @@ else
         _flowPending = false;
         try
         {
-            _mod ??= await JS.InvokeAsync<IJSObjectReference>("import", $"{Nav.BaseUri}js/wo-flow/wo-flow.js?v=20261204");
+            _mod ??= await JS.InvokeAsync<IJSObjectReference>("import", $"{Nav.BaseUri}js/wo-flow/wo-flow.js?v=20261204b");
             var graph = BuildGraph();
             await _mod.InvokeVoidAsync("render", _flowId, graph, new { fit = L["PP.WoDetail.Flow.Fit"].Value, running = L["PP.WoDetail.Flow.ShowRunning"].Value, hint = L["PP.WoDetail.Flow.Hint"].Value, fullscreen = L["PP.WoDetail.Flow.Fullscreen"].Value, exitFullscreen = L["PP.WoDetail.Flow.ExitFullscreen"].Value }, _self ??= DotNetObjectReference.Create(this));
             StartLive();

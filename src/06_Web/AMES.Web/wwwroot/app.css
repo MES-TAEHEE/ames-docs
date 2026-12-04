@@ -6214,7 +6214,7 @@ html[data-theme="light"] { --woh-c1: 37, 99, 235; --woh-c2: 5, 150, 105; --woh-c
 .ames-flow-op { padding: 3px 6px; border-radius: 5px; font-size: 13px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(148,163,184,.18); }   /* 한 줄 — 넘치면 … 으로 줄이고 노드를 넓히면 전부 보인다(툴팁에 전체) */
 .ames-flow-op-live { font-weight: 700; background: rgba(34,197,94,.22); color: #16a34a; }
 /* 지금 진행 중인 공정 — 크게·펄스 테두리·글로우로 한눈에 */
-.ames-flow-cur { transform: scale(1.12); box-shadow: 0 0 0 3px color-mix(in srgb, var(--flow-accent) 35%, transparent), 0 0 22px color-mix(in srgb, var(--flow-accent) 70%, transparent); animation: ames-flow-pulse 1.6s ease-in-out infinite; }
+.ames-flow-cur { transform: scale(var(--flow-cur-scale, 1.12)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--flow-accent) 35%, transparent), 0 0 22px color-mix(in srgb, var(--flow-accent) 70%, transparent); animation: ames-flow-pulse 1.6s ease-in-out infinite; }
 .ames-flow-cur .ames-flow-title { font-size: 19px; }
 @keyframes ames-flow-pulse {
     0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--flow-accent) 35%, transparent), 0 0 14px color-mix(in srgb, var(--flow-accent) 55%, transparent); }
