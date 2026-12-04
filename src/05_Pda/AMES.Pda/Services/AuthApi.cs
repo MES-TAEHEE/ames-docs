@@ -6,6 +6,15 @@ namespace AMES.Pda.Services;
 
 public sealed class AuthApi(HttpClient http, AuthState auth, PdaSettings settings) : PdaApi(http, auth)
 {
+    public async Task<PdaBuildVersionDto?> LatestPdaBuildAsync()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var response = await _http.GetAsync("/api/pda/builds/latest", timeout.Token);
+        if (!response.IsSuccessStatusCode || response.StatusCode == System.Net.HttpStatusCode.NoContent)
+            return null;
+        return await response.Content.ReadFromJsonAsync<PdaBuildVersionDto>(cancellationToken: timeout.Token);
+    }
+
     public async Task<List<LoginEmployeeDto>> EmployeesAsync()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));

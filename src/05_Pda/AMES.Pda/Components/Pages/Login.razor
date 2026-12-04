@@ -75,6 +75,14 @@
                 <strong>OR SCAN BADGE TO SIGN IN</strong>
             </div>
         }
+        <div class="pda-login-build">
+            <span>Version @InstalledVersion</span>
+            @if (_latestBuild is { } latest)
+            {
+                <RadzenButton Text="@($"Update to {latest.VersionName}")" Icon="system_update"
+                              ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="@OpenPdaManagementAsync" />
+            }
+        </div>
     </div>
 
     @if (_employeeListOpen)
@@ -116,6 +124,9 @@
     private bool _submitting;
     private bool _cameraBusy;
     private ApiToast? _apiToast;
+    private static string InstalledVersion => Microsoft.Maui.ApplicationModel.AppInfo.Current.VersionString;
+    private PdaBuildVersionDto? _latestBuild;
+    private int _buildCheckVersion;
 
     private sealed record ApiToast(string Message, string Icon, string Style);
 
@@ -155,6 +166,7 @@
             _scannerRef = DotNetObjectReference.Create(this);
             await JS.InvokeVoidAsync("pdaScan.register", _scannerRef,
                 new { minLength = 5, developerMode = MauiProgram.IsDeveloperMode });
+            _ = CheckForUpdateAsync();
             await LoadEmployeesAsync();
         }
         if (_focusEmployeeList && _employeeListOpen)
@@ -215,6 +227,7 @@
             _loadingEmployees = false;
             _apiToast = new($"Connecting to {server.Name} API?", "sync", "");
             Set(" ", "dim");
+            _ = CheckForUpdateAsync();
             await LoadEmployeesAsync();
             if (_disposed) return;
 
@@ -237,6 +250,49 @@
         if (_disposed || !ReferenceEquals(_apiToast, toast)) return;
         _apiToast = null;
         StateHasChanged();
+    }
+
+    private async Task CheckForUpdateAsync()
+    {
+        var check = ++_buildCheckVersion;
+        _latestBuild = null;
+        try
+        {
+            if (Endpoint.PdaManagementUri is null) return;
+            var latest = await Api.LatestPdaBuildAsync();
+            if (!_disposed && check == _buildCheckVersion && latest is not null
+                && int.TryParse(Microsoft.Maui.ApplicationModel.AppInfo.Current.BuildString, out var installed)
+                && latest.VersionCode > installed)
+                _latestBuild = latest;
+        }
+        catch (HttpRequestException) { }
+        catch (OperationCanceledException) { }
+        catch (System.Text.Json.JsonException) { }
+        finally
+        {
+            if (!_disposed && check == _buildCheckVersion) StateHasChanged();
+        }
+    }
+
+    private async Task OpenPdaManagementAsync()
+    {
+        var uri = Endpoint.PdaManagementUri;
+        if (uri is null) return;
+        try
+        {
+            if (!await Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync(uri))
+                Set("Could not open PDA Management.", "fail");
+        }
+#if ANDROID
+        catch (Android.Content.ActivityNotFoundException)
+        {
+            Set("No browser is available to open PDA Management.", "fail");
+        }
+#endif
+        catch (Microsoft.Maui.ApplicationModel.FeatureNotSupportedException)
+        {
+            Set("Could not open PDA Management.", "fail");
+        }
     }
 
     private void OpenEmployeeList()

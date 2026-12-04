@@ -1,6 +1,6 @@
 namespace AMES.Pda.Services;
 
-public sealed record PdaApiServer(string Name, string Url, string? ScanCode = null);
+public sealed record PdaApiServer(string Name, string Url, string? ScanCode = null, string? WebBaseUrl = null);
 
 /// <summary>
 /// The API server the PDA talks to. Selected by a login barcode and remembered on the device;
@@ -13,6 +13,17 @@ public sealed class ApiEndpoint
     public IReadOnlyList<PdaApiServer> Servers { get; }
     public string Current { get; private set; }
     public event Action? Changed;
+
+    public Uri? PdaManagementUri
+    {
+        get
+        {
+            var web = Servers.FirstOrDefault(s => SameUrl(s.Url, Current))?.WebBaseUrl;
+            return Uri.TryCreate(web, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http"
+                ? Combine(web!, "sys/pda-management")
+                : null;
+        }
+    }
 
     public ApiEndpoint(PdaSettings settings)
     {

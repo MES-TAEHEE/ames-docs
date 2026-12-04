@@ -196,6 +196,16 @@ html[data-pda-theme="light"] .wh-home-tile:is(.release, .defect, .delivery-check
 html[data-pda-theme="light"] .wh-home-tile.adjust { --pda-icon: #146762; }
 
 /* Sign-in uses one raised card and recessed fields in both themes. */
+.pda-login-build {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+    color: var(--pda-muted);
+    font-size: 13px;
+}
+
 .pda-api-toast {
     position: fixed;
     inset-inline: 16px;
@@ -250,7 +260,13 @@ html[data-pda-theme="light"] .wh-home-tile.adjust { --pda-icon: #146762; }
     margin-bottom: 8px;
 }
 .pda-login > .pda-theme-toggle { align-self: flex-end; margin: 0; }
-.pda-login-emblem { display: block; width: min(100%, 224px); height: auto; }
+.pda-login-emblem {
+    display: block;
+    box-sizing: border-box;
+    width: min(100%, 224px);
+    height: auto;
+    padding: 8px 14px;
+}
 html[data-pda-theme="dark"] .pda-login-emblem { filter: brightness(1.9); }
 .pda-boot-logo { display: block; width: min(200px, 60vw); height: auto; margin-bottom: 8px; }
 
