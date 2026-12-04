@@ -195,6 +195,23 @@ public class QueuingInjAgentStoreTests : IDisposable
 
     sealed record FakeLot(int Id, string Code, long Shot, DateTime At);
 
+    [Fact]
+    public void Unverified_block_queued_while_db_down_replays_once()
+    {
+        var db = new FakeDb();
+        var store = Build(db);
+        store.Sync(new[] { Line });
+        var (lotId, _) = store.CreateRawLot(Line, "EQ", Map("RH", 2, "ITEM-RH"), 55);
+        db.Down = true;
+        store.BlockUnverified(lotId);
+        Assert.Empty(db.Unverified);
+        db.Down = false;
+        store.Sync(new[] { Line });
+
+        Assert.Equal(new[] { lotId }, db.Unverified);
+        Assert.Equal(0, store.PendingCount);
+    }
+
     sealed class FakeDb : IInjAgentReplayStore
     {
         public bool Down;
@@ -255,6 +272,9 @@ public class QueuingInjAgentStoreTests : IDisposable
         }
 
         public void MarkNgBlocked(int lotId) { Check(); }
+
+        public readonly List<int> Unverified = new();
+        public void BlockUnverified(int lotId) { Check(); Unverified.Add(lotId); }
 
         public List<InjCondItemDto> GetCondItems(string lineId) { Check(); return new(); }
 

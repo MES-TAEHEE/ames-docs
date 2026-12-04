@@ -137,6 +137,9 @@ public sealed class QueuingInjAgentStore : IInjAgentStore
     public void MarkNgBlocked(int lotId)
         => Write(new QueuedOp { Kind = "NG", LotId = lotId }, id => _db.MarkNgBlocked(id));
 
+    public void BlockUnverified(int lotId)
+        => Write(new QueuedOp { Kind = "UNVERIFIED", LotId = lotId }, id => _db.BlockUnverified(id));
+
     public void InsertCondLog(string lineId, string itemCode, long shotSeq, decimal? setValue, decimal? actualValue)
         => Write(
             new QueuedOp { Kind = "COND", LineId = lineId, ItemCode = itemCode, Shot = shotSeq, SetValue = setValue, ActualValue = actualValue },
@@ -228,6 +231,9 @@ public sealed class QueuingInjAgentStore : IInjAgentStore
             }
             case "NG":
                 _db.MarkNgBlocked(Real(op.LotId));
+                break;
+            case "UNVERIFIED":
+                _db.BlockUnverified(Real(op.LotId));
                 break;
             case "COND":
                 _db.InsertCondLog(op.LineId, op.ItemCode, op.Shot, op.SetValue, op.ActualValue);

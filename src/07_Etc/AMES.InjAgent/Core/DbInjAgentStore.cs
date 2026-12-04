@@ -55,6 +55,20 @@ public sealed class DbInjAgentStore : IInjAgentReplayStore
         }
     }
 
+    public void BlockUnverified(int lotId)
+    {
+        // 불량 코드 없이 부른다 — 확정된 LOT 을 "로봇 NG" 로 불량 등록·역분개하지 않는다(판정 자체를 모르므로).
+        var r = _lots.MarkNgBlocked(lotId, null);
+        _log(r.Outcome switch
+        {
+            InjLotRepository.NgMarkOutcome.Blocked =>
+                $"{r.LotCode} 검사 판정 미수신(로봇 통신 끊김) — 스캔 차단, 제품 확인 후 POP 에서 불량 등록·수리로 처리",
+            InjLotRepository.NgMarkOutcome.LateAfterConfirm =>
+                $"WARNING {r.LotCode} 검사 판정 미수신(로봇 통신 끊김) — 이미 스캔 확정됨, 제품을 확인하세요",
+            _ => $"{r.LotCode ?? lotId.ToString()} 검사 판정 미수신 — 상태가 RAW·확정이 아니라 바꾸지 않음",
+        });
+    }
+
     public List<InjCondItemDto> GetCondItems(string lineId) => _cond.GetItems(lineId);
 
     public int CountInspections(int lotId, string cavityPos) => _lots.CountInspections(lotId, cavityPos);

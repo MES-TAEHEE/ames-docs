@@ -38,6 +38,13 @@ public interface IInjAgentStore
     void SaveInspection(int lotId, string equipId, string cavityPos,
                         string shortMold, string weldLine, string gas, string weight, bool overallNg);
     void MarkNgBlocked(int lotId);
+
+    /// <summary>
+    /// 검사 판정을 믿고 받을 수 없었던 LOT(로봇 통신이 끊긴 사이 판정이 지나감 — 12-03).
+    /// 아직 RAW 면 로봇 NG 와 같이 스캔을 막아 사람이 확인하게 하고, 이미 스캔 확정됐으면 불량 등록 없이 경고만 남긴다.
+    /// </summary>
+    void BlockUnverified(int lotId);
+
     List<InjCondItemDto> GetCondItems(string lineId);
     void InsertCondLog(string lineId, string itemCode, long shotSeq, decimal? setValue, decimal? actualValue);
 

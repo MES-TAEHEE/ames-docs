@@ -59,6 +59,7 @@ public class PollerRunnerTests
         public (int, string) CreateRawLot(string l, string e, MoldItemDto m, long s) => (1, "L");
         public void SaveInspection(int a, string b, string c, string d, string e, string f, string g, bool h) { }
         public void MarkNgBlocked(int lotId) { }
+        public void BlockUnverified(int lotId) { }
         public List<InjCondItemDto> GetCondItems(string lineId) => new();
         public int CountInspections(int lotId, string cavityPos) => 0;
         public void InsertCondLog(string l, string i, long s, decimal? a, decimal? b) { }

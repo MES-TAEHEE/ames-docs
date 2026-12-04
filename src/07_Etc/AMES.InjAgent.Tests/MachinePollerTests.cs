@@ -27,9 +27,10 @@ public class MachinePollerTests
         public Dictionary<(int Word, int Bit), int> Bits = new();
         public List<(int Point, bool On)>           BitWrites    = new();
         public List<(int Addr, string Value)>       StringWrites = new();
-        public bool Connected => true;
-        public bool EnsureConnected() => true;
-        public bool RefreshBlock() => true;
+        public bool Up = true;                // false = 로봇 통신 끊김
+        public bool Connected => Up;
+        public bool EnsureConnected() => Up;
+        public bool RefreshBlock() => Up;
         public int  ReadBit(int word, int bit) => Bits.TryGetValue((word, bit), out var v) ? v : 0;
         public Func<int, bool>? FailBit;      // true 를 돌려주면 그 비트 쓰기는 실패한다
         public Func<int, bool>? FailString;   // true 를 돌려주면 그 주소의 문자열 쓰기는 실패한다
@@ -66,6 +67,7 @@ public class MachinePollerTests
         public List<(string LineId, string EquipId, MoldItemDto Map, long Shot)> Created = new();
         public List<(int LotId, bool Ng)>     Inspections = new();
         public List<int>                      NgBlocked   = new();
+        public List<int>                      Unverified  = new();
         public List<(string Item, long Seq, decimal? Set, decimal? Act)> CondLogs = new();
         public Func<MoldItemDto, bool>? FailCreateFor;
         public bool FailSaveInspection;
@@ -94,6 +96,7 @@ public class MachinePollerTests
             if (FailMarkNg) throw new InvalidOperationException("ng mark db error");
             NgBlocked.Add(lotId);
         }
+        public void BlockUnverified(int lotId) => Unverified.Add(lotId);
         public int CountInspections(int lotId, string cavityPos) => Inspections.Count(i => i.LotId == lotId);
         public List<InjCondItemDto> GetCondItems(string lineId) => CondItems;
         public void InsertCondLog(string lineId, string itemCode, long shotSeq, decimal? s, decimal? a)
@@ -490,5 +493,108 @@ public class MachinePollerTests
         m.ShotCount = 56;
         poller.PollOnce();                         // 이후 샷은 정상 수집
         Assert.Equal(4, s.Created.Count);
+    }
+
+    // ── 로봇 통신이 끊긴 사이 지나간 검사 판정 (12-03, B안: 판정 대신 스캔 차단) ──
+
+    static (MachinePoller Poller, FakeMachine M, FakeRobot R, FakeStore S, List<string> Log) BuildWithLog()
+    {
+        var m = new FakeMachine();
+        var r = new FakeRobot();
+        var s = new FakeStore();
+        var log = new List<string>();
+        var cfg = new MachineConfig { EquipId = "INJ-01-01-1800", LineId = "LINE-INJ-01", ModbusIp = "x", FenetIp = "y" };
+        return (new MachinePoller(cfg, m, r, s, log.Add), m, r, s, log);
+    }
+
+    [Fact]
+    public void Judgement_already_present_after_robot_reconnect_blocks_lots_instead_of_saving()
+    {
+        var (poller, m, r, s, _) = BuildWithLog();
+        m.ShotCount = 55;
+        poller.PollOnce();                               // 기준선
+
+        r.Up = false;                                    // 로봇 끊김
+        m.ShotCount = 56;
+        poller.PollOnce();                               // LOT 은 만든다
+        Assert.Equal(2, s.Created.Count);
+
+        for (int i = 0; i < 4; i++) r.SetJudgement(5007, i, "OK");      // 끊긴 사이 클리어·판정이 모두 지나감
+        for (int i = 0; i < 4; i++) r.SetJudgement(5008, i, i == 3 ? "NG" : "OK");
+        r.Up = true;
+        poller.PollOnce();
+
+        Assert.Equal(new[] { 100, 101 }, s.Unverified);  // LH·RH 모두 판정 대신 차단
+        Assert.Empty(s.Inspections);                     // 출처를 모르는 판정은 저장하지 않는다
+        Assert.Empty(s.NgBlocked);
+        Assert.Equal(2, r.BitWrites.Count(b => b.Point == 33));         // 로봇이 멈추지 않게 응답은 보낸다
+        Assert.Contains(r.BitWrites, b => b.Point == 32);                // LOT 송신은 다시 붙은 뒤 된다
+
+        r.Bits.Clear();                                  // 로봇이 판정을 바꿔도 이 LOT 은 다시 받지 않는다
+        for (int i = 0; i < 4; i++) r.SetJudgement(5008, i, "PASS");
+        poller.PollOnce();
+        poller.PollOnce();
+        Assert.Equal(2, s.Unverified.Count);
+        Assert.Empty(s.Inspections);
+        Assert.Contains("판정 미수신", poller.Status.LastInspection);
+    }
+
+    [Fact]
+    public void Clear_seen_after_robot_reconnect_accepts_judgement_normally()
+    {
+        var (poller, m, r, s, _) = BuildWithLog();
+        m.ShotCount = 55;
+        poller.PollOnce();
+
+        r.Up = false;
+        m.ShotCount = 56;
+        poller.PollOnce();
+        r.Up = true;
+        poller.PollOnce();                               // 판정이 비어 있다 = 클리어를 봤다
+
+        for (int i = 0; i < 4; i++) r.SetJudgement(5007, i, "OK");
+        for (int i = 0; i < 4; i++) r.SetJudgement(5008, i, "OK");
+        poller.PollOnce();
+
+        Assert.Empty(s.Unverified);
+        Assert.Equal(2, s.Inspections.Count);
+    }
+
+    [Fact]
+    public void Robot_down_until_next_shot_only_warns_so_production_continues()
+    {
+        var (poller, m, r, s, log) = BuildWithLog();
+        m.ShotCount = 55;
+        poller.PollOnce();
+
+        r.Up = false;                                    // 로봇 PLC 가 계속 꺼져 있다
+        m.ShotCount = 56;
+        poller.PollOnce();
+        m.ShotCount = 57;
+        poller.PollOnce();
+
+        Assert.Empty(s.Unverified);                      // 막으면 로봇 정지 동안 사출 생산이 멈춘다
+        Assert.Equal(4, s.Created.Count);
+        Assert.Equal(2, log.Count(l => l.Contains("WARNING") && l.Contains("판정 미수신")));
+    }
+
+    [Fact]
+    public void Robot_blip_after_clear_does_not_block()
+    {
+        var (poller, m, r, s, _) = BuildWithLog();
+        m.ShotCount = 55;
+        poller.PollOnce();
+        m.ShotCount = 56;
+        poller.PollOnce();                               // 로봇 연결 중 샷 — 클리어 관측(armed)
+
+        r.Up = false;                                    // 클리어를 본 뒤 끊김
+        poller.PollOnce();
+        for (int i = 0; i < 4; i++) r.SetJudgement(5007, i, "OK");
+        for (int i = 0; i < 4; i++) r.SetJudgement(5008, i, "OK");
+        r.Up = true;
+        poller.PollOnce();
+
+        Assert.Empty(s.Unverified);                      // 클리어 뒤 판정은 이 LOT 것 — 그대로 저장
+        Assert.Equal(2, s.Inspections.Count);
     }
 }

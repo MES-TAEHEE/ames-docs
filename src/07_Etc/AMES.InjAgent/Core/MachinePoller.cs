@@ -31,6 +31,11 @@ public sealed class MachinePoller : IDisposable
     private int _missingLots;                                      // 재시도까지 실패해 LOT 이 없는 샷 캐비티 수
     private int _robotWriteFailures;                               // 로봇 쓰기 연속 실패 횟수(성공하면 0)
     private readonly PendingInspection?[] _pending = new PendingInspection?[2];   // 저장·차단·응답 중 아직 끝나지 않은 판정
+    // 판정 클리어(all-null)를 보기 전에 로봇 통신이 끊긴 적이 있는 LOT — 다시 붙었을 때 이미 차 있는 판정은
+    // 이번 사이클 것인지 지난 사이클 것인지 알 수 없다(12-03). 그 LOT 은 판정 대신 스캔 차단으로 사람이 확인하게 한다.
+    private readonly bool[] _linkLostBeforeArm = new bool[2];
+    private readonly UnverifiedStage[] _unverified = new UnverifiedStage[2];
+    private enum UnverifiedStage { None, Blocked, Done }    // Blocked = 차단은 했고 로봇 응답(33)만 남음
     private const int LotCreateAttempts = 3;
     private const int LotRetryDelayMs = 200;
 
@@ -55,6 +60,7 @@ public sealed class MachinePoller : IDisposable
         {
             bool machineOk = _machine.EnsureConnected();
             bool robotOk   = _robot.EnsureConnected() && _robot.RefreshBlock();
+            if (!robotOk) NoteRobotLinkLost();
             if (!machineOk) return;
 
             long shot; string moldRaw;
@@ -120,6 +126,44 @@ public sealed class MachinePoller : IDisposable
         _lastInspectionKey[0] = _lastInspectionKey[1] = null;
         _inspectionArmed[0] = _inspectionArmed[1] = false;
         _pending[0] = _pending[1] = null;
+        ClearUnverifiedState();
+    }
+
+    void ClearUnverifiedState()
+    {
+        _linkLostBeforeArm[0] = _linkLostBeforeArm[1] = false;
+        _unverified[0] = _unverified[1] = UnverifiedStage.None;
+    }
+
+    /// <summary>로봇 통신이 안 된다 — 아직 판정 클리어를 못 본 LOT 은 판정을 믿을 수 없게 된다.</summary>
+    void NoteRobotLinkLost()
+    {
+        for (int slot = 0; slot < 2; slot++)
+            if (_slots[slot] is not null && !_inspectionArmed[slot]) _linkLostBeforeArm[slot] = true;
+    }
+
+    /// <summary>판정을 받지 못했고 그사이 로봇 통신이 끊겼던 LOT 인가 (판정 저장·차단이 이미 끝났거나 진행 중이면 아니다).</summary>
+    bool MissedInspection(int slot)
+        => _slots[slot] is not null && _linkLostBeforeArm[slot] && _unverified[slot] == UnverifiedStage.None
+        && _pending[slot] is null && _lastInspectionKey[slot] is null;
+
+    /// <summary>판정 대신 스캔 차단. 실패하면 false — 다음 주기에 다시 한다.</summary>
+    bool BlockUnverified(int slot, string why)
+    {
+        var lot = _slots[slot]!;
+        try
+        {
+            _store.BlockUnverified(lot.LotId);
+        }
+        catch (Exception ex)
+        {
+            _log($"{lot.LotCode} 판정 미수신 차단 실패: {ex.Message} — will retry");
+            return false;
+        }
+        _unverified[slot] = UnverifiedStage.Blocked;
+        _inspectionText[slot] = $"{lot.CavityPos}: 판정 미수신 — 차단";
+        _log($"{lot.LotCode} {why} — 판정을 믿을 수 없어 스캔 차단");
+        return true;
     }
 
     /// <summary>STOP→START 대비 상태 초기화. 다음 PollOnce 는 baseline 만 잡는다 (LOT 미생성).</summary>
@@ -132,6 +176,7 @@ public sealed class MachinePoller : IDisposable
         _pending[0] = _pending[1] = null;
         _inspectionArmed[0] = _inspectionArmed[1] = false;
         _inspectionText[0] = _inspectionText[1] = "—";
+        ClearUnverifiedState();
         PublishSnapshot();
     }
 
@@ -157,10 +202,17 @@ public sealed class MachinePoller : IDisposable
         if (moldRaw.Length > 0) _moldRaw = moldRaw;
         _log($"Shot detected — count {shot}, mold '{_moldRaw}'");
 
+        // 직전 LOT 이 로봇 통신이 끊긴 채 판정 없이 사이클을 넘겼다. 막지는 않고 경고만 남긴다 —
+        // 로봇 PLC 가 오래 꺼져 있으면 모든 LOT 이 막혀 사출 생산이 멈추기 때문이다(생산 불가 금지 규칙).
+        for (int slot = 0; slot < 2; slot++)
+            if (MissedInspection(slot))
+                _log($"WARNING {_slots[slot]!.LotCode} 다음 샷까지 검사 판정 미수신(로봇 통신 끊김) — 판정 없이 진행, 제품 확인 권장");
+
         Array.Clear(_slots);
         _lastInspectionKey[0] = _lastInspectionKey[1] = null;
         _inspectionArmed[0] = _inspectionArmed[1] = false;
         _pending[0] = _pending[1] = null;
+        ClearUnverifiedState();
 
         // 조건수집은 LOT 생성과 독립 — 기준정보 미등록 호기도 조건 이력은 남긴다.
         CollectConditions(shot);
@@ -183,6 +235,7 @@ public sealed class MachinePoller : IDisposable
         }
 
         if (robotOk) ResendToRobot();
+        else NoteRobotLinkLost();                           // 로봇이 끊긴 채 샷 — 이 LOT 들은 판정 클리어를 못 볼 수 있다
     }
 
     /// <summary>한 샷분 캐비티 LOT 을 만든다. 마지막 샷의 결과만 슬롯에 남아 로봇 송신에 쓰인다.</summary>
@@ -260,6 +313,14 @@ public sealed class MachinePoller : IDisposable
             var lot = _slots[slot];
             if (lot is null) continue;
 
+            // 판정 미수신으로 이미 차단한 LOT — 로봇 응답(33)만 마저 쓰고, 그 뒤 판정은 받지 않는다.
+            if (_unverified[slot] == UnverifiedStage.Done) continue;
+            if (_unverified[slot] == UnverifiedStage.Blocked)
+            {
+                if (AcknowledgeInspection(lot)) _unverified[slot] = UnverifiedStage.Done;
+                continue;
+            }
+
             if (_pending[slot] is null)
             {
                 int word = slot == 0 ? 5007 : 5008;
@@ -270,7 +331,18 @@ public sealed class MachinePoller : IDisposable
                 // 관측한 뒤에 도착하는 판정만 이 LOT의 것으로 수용한다.
                 if (!_inspectionArmed[slot])
                 {
-                    if (allNull) _inspectionArmed[slot] = true;
+                    if (allNull)
+                    {
+                        _inspectionArmed[slot] = true;
+                        _linkLostBeforeArm[slot] = false;   // 클리어를 봤다 — 이제부터 오는 판정은 이 LOT 것이다
+                    }
+                    else if (_linkLostBeforeArm[slot] && results.All(r => r is not null))
+                    {
+                        // 통신이 끊긴 사이 클리어와 판정이 모두 지나갔을 수 있다 — 지난 사이클 판정과 구별할 수 없으므로
+                        // 판정을 저장하지 않고 스캔 차단(사람 확인). 로봇이 응답을 기다리며 멈추지 않게 응답은 보낸다.
+                        if (BlockUnverified(slot, "로봇 통신이 끊긴 사이 검사 판정이 도착") && AcknowledgeInspection(lot))
+                            _unverified[slot] = UnverifiedStage.Done;
+                    }
                     continue;
                 }
                 if (results.Any(r => r is null)) continue;
