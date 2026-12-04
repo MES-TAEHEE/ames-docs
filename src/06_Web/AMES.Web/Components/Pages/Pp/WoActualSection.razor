@@ -1,0 +1,257 @@
+@using AMES.Data.Services
+@using AMES.Data.Repositories
+@using System.Globalization
+@inject WoActualRepository Actuals
+@inject MasterDataRepository MD
+@inject IStringLocalizer<SharedResources> L
+@inject ILogger<WoActualSection> Log
+
+@* WO 팝업 「실제 작업 이력」(12-04) — 라인·공정마다 실제 시작·종료, 가동·정지 구간, 휴게·비가동 중 가동, 계획 종료 대비, 투입 작업자.
+   실적 시각으로 추정한 값(WoActualRepository). 처음에는 접혀 있고 펼칠 때 읽는다. 접었다 펼치면 다시 읽는다. *@
+<div class="woa-bar">
+    <span class="ipk-sub wod-sec @(Open ? "open" : null)" style="margin:0;" @onclick="ToggleOpen">@L["PP.WoDetail.Actual.Title"]</span>
+    <span class="pill warn woa-est" title="@Note()">@L["PP.WoDetail.Actual.Estimate"]</span>
+</div>
+@if (Open)
+{
+    @if (_failed)
+    {
+        <div class="woa-msg woa-bad">@L["PP.WoDetail.Actual.Error"]</div>
+    }
+    else if (_rows is null)
+    {
+        <div class="woa-msg dim">@L["PP.WoDetail.Actual.Loading"]</div>
+    }
+    else if (_rows.Count == 0)
+    {
+        <div class="woa-msg dim">@L["PP.WoDetail.Actual.None"]</div>
+    }
+    else
+    {
+        <div class="dim woa-note">@Note()</div>
+        @foreach (var a in _rows)
+        {
+            var key = a.LineId + "|" + a.ProcessCode;
+            var finished = IsFinished(a);
+            var total = a.End - a.Start;
+            var stopSum = TimeSpan.FromTicks(a.Stops.Sum(s => (s.End - s.Start).Ticks));
+            var reasons = a.Stops.SelectMany(s => s.Reasons).Distinct().ToList();
+            var listOpen = ListOpen(key, a);
+            var workersOpen = _workersOpen.Contains(key);
+
+            <div class="woa-card">
+                <div class="woa-line">
+                    <b>@a.ProcessCode</b> <span class="dim">@ShortLine(a.LineId)</span>
+                    <span class="woa-span"><b>@a.Start.ToString(DateFmt.DateTime)</b> → <b>@EndText(a.Start, a.End)</b></span>
+                    @if (!finished) { <span class="pill info" title="@L["PP.WoDetail.Actual.LastTip"]">@L["PP.WoDetail.Actual.Last"]</span> }
+                    <span><i>@L["PP.WoDetail.Actual.Total"]</i> <b>@Dur(total)</b></span>
+                    <span class="dim woa-basis">@L[a.FromShots ? "PP.WoDetail.Actual.FromShots" : "PP.WoDetail.Actual.FromConfirm"]</span>
+                </div>
+                <div class="woa-kv">
+                    <span title="@L["PP.WoDetail.Actual.RunTip"]"><i>@L["PP.WoDetail.Actual.Run"]</i> @(a.RunMin > 0 ? About(TimeSpan.FromMinutes(a.RunMin)) : "—") <span class="dim">· @Results(a.Runs.Sum(r => r.Count))</span></span>
+                    <span><i>@L["PP.WoDetail.Actual.Stop"]</i> @if (a.Stops.Count == 0) { @L["PP.WoDetail.Actual.NoneShort"] } else { <span class="woa-warn">@string.Format(L["PP.WoDetail.Actual.TimesFmt"].Value, a.Stops.Count) · @About(stopSum)</span> }</span>
+                    <span title="@L["PP.WoDetail.Actual.OutsideTip"]"><i>@L["PP.WoDetail.Actual.Outside"]</i> @if (a.OutsideOperatingMin > 0) { <span class="woa-warn">@About(TimeSpan.FromMinutes(a.OutsideOperatingMin))</span> } else { @L["PP.WoDetail.Actual.NoneShort"] }</span>
+                    <span>
+                        <i>@L["PP.WoDetail.Actual.PlannedEnd"]</i>
+                        @if (a.PlannedEnd is not DateTime plan) { <span class="dim">@L["PP.WoDetail.Actual.NoPlan"]</span> }
+                        else
+                        {
+                            var diff = a.End - plan;
+                            @plan.ToString(DateFmt.DateTime)
+                            @if (Math.Abs(diff.TotalMinutes) < 1) { if (finished) { <span class="woa-ok">· @L["PP.WoDetail.Actual.OnTime"]</span> } }
+                            else if (diff > TimeSpan.Zero) { <span class="woa-warn">· @string.Format(L[finished ? "PP.WoDetail.Actual.LateFmt" : "PP.WoDetail.Actual.OverFmt"].Value, Dur(diff))</span> }
+                            else if (finished) { <span class="woa-ok">· @string.Format(L["PP.WoDetail.Actual.EarlyFmt"].Value, Dur(-diff))</span> }
+                        }
+                    </span>
+                </div>
+
+                @* 시간 막대 — 시작~끝을 100% 로, 가동(초록)·정지(주황) *@
+                @if (total > TimeSpan.Zero)
+                {
+                    <div class="woa-track">
+                        @foreach (var s in a.Stops)
+                        {
+                            <i class="stop" style="@Segment(a, s.Start, s.End)" title="@($"{L["PP.WoDetail.Actual.Stop"].Value} {Range(s.Start, s.End)} · {Dur(s.End - s.Start)}{(s.Reasons.Count > 0 ? " · " + ReasonText(s.Reasons) : "")}")"></i>
+                        }
+                        @foreach (var r in a.Runs)
+                        {
+                            <i class="run" style="@Segment(a, r.Start, r.End)" title="@($"{L["PP.WoDetail.Actual.Run"].Value} {Range(r.Start, r.End)} · {Results(r.Count)}")"></i>
+                        }
+                    </div>
+                }
+
+                <div class="woa-toggles">
+                    <button type="button" class="woa-toggle @(listOpen ? "open" : null)" @onclick="() => _listOpen[key] = !listOpen">
+                        <i class="rzi">chevron_right</i>@string.Format(L["PP.WoDetail.Actual.IntervalsFmt"].Value, a.Runs.Count, a.Stops.Count)
+                        @if (reasons.Count > 0) { <span class="dim">· @ReasonText(reasons)</span> }
+                    </button>
+                    @if (a.Workers.Count == 0)
+                    {
+                        <span class="woa-nobody dim">@L["PP.WoDetail.Actual.NoWorkers"]</span>
+                    }
+                    else
+                    {
+                        var names = a.Workers.Select(w => (w.EmployeeNo, w.Name)).DistinctBy(w => w.EmployeeNo).ToList();
+                        <button type="button" class="woa-toggle @(workersOpen ? "open" : null)" @onclick="() => ToggleWorkers(key)">
+                            <i class="rzi">chevron_right</i>@string.Format(L["PP.WoDetail.Actual.WorkersFmt"].Value, names.Count)
+                            <span class="dim">· @string.Join(", ", names.Take(3).Select(w => w.Name.Length > 0 ? w.Name : w.EmployeeNo))@(names.Count > 3 ? $" +{names.Count - 3}" : "")</span>
+                        </button>
+                    }
+                </div>
+
+                @if (listOpen)
+                {
+                    <div class="ipk-tree woa-list">
+                        @for (var i = 0; i < a.Runs.Count; i++)
+                        {
+                            var r = a.Runs[i];
+                            <div class="ipk-row woa-irow">
+                                <span>@Range(r.Start, r.End)</span>
+                                <span><span class="pill ok">@L["PP.WoDetail.Actual.Run"]</span></span>
+                                <span class="r">@(r.End > r.Start ? About(r.End - r.Start) : "—")</span>
+                                <span class="dim">@Results(r.Count)</span>
+                            </div>
+                            @if (i < a.Stops.Count)
+                            {
+                                var s = a.Stops[i];
+                                <div class="ipk-row woa-irow">
+                                    <span>@Range(s.Start, s.End)</span>
+                                    <span><span class="pill warn">@L["PP.WoDetail.Actual.Stop"]</span></span>
+                                    <span class="r">@About(s.End - s.Start)</span>
+                                    <span class="@(s.Reasons.Count == 0 ? "dim" : null)">@(s.Reasons.Count == 0 ? L["PP.WoDetail.Actual.NoReason"].Value : ReasonText(s.Reasons))</span>
+                                </div>
+                            }
+                        }
+                    </div>
+                }
+
+                @if (workersOpen && a.Workers.Count > 0)
+                {
+                    <div class="ipk-tree woa-list">
+                        @foreach (var w in a.Workers)
+                        {
+                            <div class="ipk-row woa-wrow">
+                                <span><b>@w.Name</b> <span class="dim">@w.EmployeeNo</span></span>
+                                <span title="@w.PositionName">@w.PositionName</span>
+                                <span>@w.InTs.ToString(DateFmt.DateTime) ~ @(w.OutTs is DateTime o ? EndText(w.InTs, o) : L["PP.WoDetail.Actual.NotOut"].Value)</span>
+                                <span class="dim">@SourceText(w.Source)</span>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public int WoId { get; set; }
+    [Parameter] public string? WoStatus { get; set; }
+    [Parameter] public IReadOnlyList<WorkOrderRepository.StepRow> Steps { get; set; } = [];
+
+    /// <summary>펼침 — 부르는 쪽(WO 팝업)의 「모두 펼치기/접기」와 @bind-Open 으로 잇는다.</summary>
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    const int AutoListMax = 7;   // 구간 줄이 이보다 적거나 같으면 처음부터 펼쳐 보인다
+
+    List<WoActualRepository.LineActual>? _rows;
+    List<MasterDataRepository.CodeItemRow> _reasonItems = [];   // 공통코드 DOWNTIME_REASON
+    bool _loading, _failed;
+    readonly Dictionary<string, bool> _listOpen = new();
+    readonly HashSet<string> _workersOpen = new();
+
+    async Task ToggleOpen()
+    {
+        Open = !Open;
+        await OpenChanged.InvokeAsync(Open);
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Open)
+        {
+            if (!_loading) { _rows = null; _failed = false; }
+            return;
+        }
+        if (_rows is not null || _loading || _failed) return;
+
+        _loading = true;
+        try
+        {
+            var woId = WoId;
+            _rows = await Task.Run(() =>
+            {
+                try { _reasonItems = MD.ListCodeItems(PpRepository.DowntimeReasonGroup); } catch { }   // 사유 이름만 빠지고 코드가 보인다
+                return Actuals.Get(woId);
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.LogWarning(ex, "WO actual history load failed (WoID {WoId})", WoId);
+            _failed = true;
+        }
+        finally { _loading = false; }
+    }
+
+    string Note() => string.Format(L["PP.WoDetail.Actual.NoteFmt"].Value, (int)ActualRunRules.DefaultGap.TotalMinutes);
+
+    bool IsFinished(WoActualRepository.LineActual a)
+    {
+        if (WoStatusRules.IsFinished(WoStatus)) return true;
+        var steps = Steps.Where(s => string.Equals(s.LineId, a.LineId, StringComparison.OrdinalIgnoreCase)
+                                  && string.Equals(s.ProcessCode, a.ProcessCode, StringComparison.OrdinalIgnoreCase)).ToList();
+        return steps.Count > 0 && steps.All(s => WoStatusRules.IsFinished(s.Status));
+    }
+
+    bool ListOpen(string key, WoActualRepository.LineActual a)
+        => _listOpen.TryGetValue(key, out var open) ? open : a.Stops.Count > 0 && a.Runs.Count + a.Stops.Count <= AutoListMax;
+
+    void ToggleWorkers(string key)
+    {
+        if (!_workersOpen.Remove(key)) _workersOpen.Add(key);
+    }
+
+    // 끝 시각 — 시작과 같은 날이면 시·분만
+    static string EndText(DateTime start, DateTime end) => end.ToString(end.Date == start.Date ? "HH:mm" : DateFmt.DateTime);
+
+    // 구간 — 실적 1건짜리처럼 시작과 끝이 같은 분이면 시각 하나만
+    static string Range(DateTime start, DateTime end)
+        => start.Date == end.Date && start.Hour == end.Hour && start.Minute == end.Minute
+            ? start.ToString(DateFmt.DateTime)
+            : $"{start.ToString(DateFmt.DateTime)} ~ {EndText(start, end)}";
+
+    static string Segment(WoActualRepository.LineActual a, DateTime from, DateTime to)
+    {
+        var total = (a.End - a.Start).TotalSeconds;
+        var left = (from - a.Start).TotalSeconds * 100 / total;
+        var width = (to - from).TotalSeconds * 100 / total;
+        return string.Create(CultureInfo.InvariantCulture, $"left:{Math.Min(left, 99.5):0.##}%;width:{width:0.##}%;");
+    }
+
+    string Dur(TimeSpan d)
+    {
+        var min = (int)Math.Round(Math.Max(0, d.TotalMinutes));
+        if (min < 1) return "< 1" + L["PP.WoDetail.Unit.Min"].Value;
+        var h = min / 60;
+        return h == 0 ? $"{min}{L["PP.WoDetail.Unit.Min"].Value}" : $"{h}{L["PP.WoDetail.Unit.Hour"].Value} {min % 60}{L["PP.WoDetail.Unit.Min"].Value}";
+    }
+
+    string About(TimeSpan d) => string.Format(L["PP.WoDetail.Actual.AboutFmt"].Value, Dur(d));
+
+    string Results(int count) => string.Format(L["PP.WoDetail.Actual.ResultsFmt"].Value, count.ToString("#,0"));
+
+    string ReasonText(IEnumerable<string> codes) => string.Join(", ", codes.Select(code =>
+        _reasonItems.FirstOrDefault(i => i.CodeValue == code) is { } ci && MasterDataRepository.LocalName(ci) is { Length: > 0 } nm ? nm : code));
+
+    string SourceText(string source) => source switch
+    {
+        "BADGE" => L["PP.WoDetail.Actual.Src.Badge"].Value,
+        "LOGIN" => L["PP.WoDetail.Actual.Src.Login"].Value,
+        "WEB"   => L["PP.WoDetail.Actual.Src.Web"].Value,
+        _       => source,
+    };
+
+    // 「LINE-INJ-06」 → 「INJ-06」
+    static string ShortLine(string line) => line.StartsWith("LINE-", StringComparison.OrdinalIgnoreCase) ? line[5..] : line;
+}

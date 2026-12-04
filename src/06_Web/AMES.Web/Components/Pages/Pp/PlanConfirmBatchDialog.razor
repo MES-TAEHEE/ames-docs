@@ -6,6 +6,7 @@
 @inject AuthenticationStateProvider AuthPrvd
 @inject DialogService Dialog
 @inject IStringLocalizer<SharedResources> L
+@inject AMES.Web.Services.PermissionService PermSvc
 @using AMES.Data.Repositories
 @using AMES.Data.Scheduling
 @using AMES.Data.Services
@@ -42,16 +43,24 @@
 
     <FgStockPanel ItemNos="@StockItems" />
 
-    <div style="max-height:360px;overflow:auto;border:1px solid var(--ames-bd-white-a12);border-radius:8px;">
-        <table class="ames-table" data-col-resize="pp-batch-lines" style="width:100%;table-layout:fixed;">
+    <div style="max-height:max(360px, 42vh);overflow:auto;border:1px solid var(--ames-bd-white-a12);border-radius:8px;">
+        <table class="ames-table" data-col-resize="pp-batch-lines" style="width:100%;min-width:1040px;table-layout:fixed;">
             <thead>
                 <tr>
-                    <th>@L["Col.SoNo"] · @L["Col.PartNo"]</th>
+                    <th>
+                        @L["Col.SoNo"] · @L["Col.PartNo"] · @L["PP.PlanConfirm.Dlg.StartAt"]
+                        @{ var startHelp = L["PP.PlanConfirm.Dlg.StartAt.Help"].Value; }
+                        <span class="ames-kpi-help" tabindex="0" role="note" aria-label="@startHelp" data-tip="@startHelp" data-tip-wide>ⓘ</span>
+                    </th>
                     <th style="width:150px;text-align:right;">@L["Col.Qty"]</th>
                     <th style="width:28px;">#</th>
                     <th style="width:70px;">@L["PP.WoRelease.Dlg.Step"]</th>
                     <th style="width:270px;">@L["Col.Line"]</th>
-                    <th style="width:120px;">@L["PP.PlanConfirm.Dlg.Span"]</th>
+                    <th style="width:156px;">
+                        @L["PP.PlanConfirm.Dlg.Span"]
+                        @{ var help = string.Format(L["PP.PlanConfirm.Dlg.Time.Help"].Value, _bufferDays); }
+                        <span class="ames-kpi-help" tabindex="0" role="note" aria-label="@help" data-tip="@help" data-tip-wide>ⓘ</span>
+                    </th>
                     <th style="width:84px;text-align:right;">@L["PP.PlanConfirm.Dlg.LateQty"]</th>
                     <th style="width:84px;text-align:right;">@L["PP.PlanConfirm.Dlg.ShortQty"]</th>
                 </tr>
@@ -64,7 +73,7 @@
                     @if (r.Excluded)
                     {
                         <tr>
-                            <td><span class="code">@r.Line.SoNumber</span><div>@r.Line.ItemNo</div></td>
+                            <td><span class="code">@r.Line.SoNumber</span><div>@r.Line.ItemNo</div>@StartInput(r)</td>
                             @QtyCell(r, 1)
                             <td colspan="6"><span class="pill bad">@L[r.NoCore ? "PP.PlanConfirm.Dlg.Err.NoCore" : r.NoLotPrefix ? "PP.PlanConfirm.Dlg.Err.NoLotPrefix" : "PP.PlanConfirm.Dlg.Err.NoMold"]</span></td>
                         </tr>
@@ -73,7 +82,7 @@
                     @if (r.Steps.Count == 0)
                     {
                         <tr>
-                            <td><span class="code">@r.Line.SoNumber</span><div>@r.Line.ItemNo</div></td>
+                            <td><span class="code">@r.Line.SoNumber</span><div>@r.Line.ItemNo</div>@StartInput(r)</td>
                             @QtyCell(r, 1)
                             <td colspan="6"><span class="dim">@L["PP.PlanConfirm.Dlg.NoSteps"]</span></td>
                         </tr>
@@ -91,6 +100,7 @@
                                     <span class="code">@r.Line.SoNumber</span><div>@r.Line.ItemNo</div>
                                     @if (r.Line.DueDate is DateTime d) { <div class="dim" style="font-size:.85em;">@L["Col.Due"] @d.ToString(DateFmt.Date)</div> }
                                     @if (r.Deadline is DateTime dl) { <div class="dim" style="font-size:.85em;">@L["PP.PlanConfirm.Dlg.Deadline"] @dl.ToString(DateFmt.Date)</div> }
+                                    @StartInput(r)
                                 </td>
                                 @QtyCell(r, n)
                             }
@@ -104,8 +114,38 @@
                                                 Placeholder="—" Style="width:100%;min-width:240px;" />
                             </td>
                             <td class="code">
-                                @Span(ps)
-                                @if (ChangeMin(r, s) is > 0 and var cm) { <div class="dim" style="font-size:.85em;">@string.Format(L["PP.PlanConfirm.Dlg.MoldChange"].Value, cm)</div> }
+                                @if (ps.Count == 0)
+                                {
+                                    <span>—</span>
+                                }
+                                else
+                                {
+                                    var wt = BuildWorkTime(r, s);
+                                    <div class="ames-sched ames-tip-host" tabindex="0" role="note" aria-label="@wt.Tip" data-tip="@wt.Tip" data-tip-wide>
+                                        @foreach (var day in wt.Days.Take(MaxShownDays))
+                                        {
+                                            <div class="ames-sched-day">
+                                                <div class="ames-sched-date">@day.Date.ToString(DateFmt.Date)</div>
+                                                @foreach (var iv in day.Slots.Take(MaxShownSlots))
+                                                {
+                                                    <div class="@(iv.IsChange ? "ames-sched-slot dim" : "ames-sched-slot")">@(iv.IsChange ? string.Format(L["PP.PlanConfirm.Dlg.Time.Mc"].Value, Range(iv)) : Range(iv))</div>
+                                                }
+                                                @if (day.Slots.Count > MaxShownSlots)
+                                                {
+                                                    <div class="dim">@string.Format(L["PP.PlanConfirm.Dlg.Time.MoreSlots"].Value, day.Slots.Count - MaxShownSlots)</div>
+                                                }
+                                            </div>
+                                        }
+                                        @if (wt.Days.Count > MaxShownDays)
+                                        {
+                                            <div class="dim">@string.Format(L["PP.PlanConfirm.Dlg.Time.MoreDays"].Value, wt.Days.Count - MaxShownDays, wt.Days[^1].Date.ToString(DateFmt.Date))</div>
+                                        }
+                                        <div class="ames-sched-total">
+                                            <span>@string.Format(L["PP.PlanConfirm.Dlg.Time.Prod"].Value, Duration(wt.ProdMin))</span>
+                                            @if (wt.ChangeMin > 0) { <span class="dim">@string.Format(L["PP.PlanConfirm.Dlg.Time.Mc"].Value, Duration(wt.ChangeMin))</span> }
+                                        </div>
+                                    </div>
+                                }
                             </td>
                             <td style="text-align:right;">
                                 @if (late > 0) { <span class="pill warn">@late.ToString("#,0")</span> } else { <span class="dim">—</span> }
@@ -178,8 +218,11 @@
         public required PpRepository.PlanLineRow Line  { get; init; }
         public required List<StepVm>             Steps { get; init; }
         public DateTime?              Deadline { get; set; }
+        public DateTime?              StartAt  { get; set; }   // 품목별 시작 지정 — null 이면 자동
+        public List<(string Text, bool Warn, string? Href)> StartNotes { get; } = new();   // 지정한 행의 입력 아래 안내(비가동·휴무·늦음·첫 작업·링크)
         public DeadlinePacker.Result? Preview  { get; set; }
-        public bool                   NoMold   { get; set; }   // INJ 단계 코어 품번에 금형 매핑 없음 — 생성 대상에서 제외
+        public Dictionary<(string Line, DateTime Date), int> DayStarts { get; } = new();   // 미리보기 슬롯이 놓인 하루 창의 시작 분 — 익일 판정
+        public bool                   NoMold  { get; set; }   // INJ 단계 코어 품번에 금형 매핑 없음 — 생성 대상에서 제외
         public bool                   NoCore   { get; set; }   // BOM 에서 코어를 못 정함(서버 RejectNoCore 와 같은 판정) — 제외
         public bool                   NoLotPrefix { get; set; }   // LOT 공정 단계의 라인이 전부 LOT PREFIX 없음(서버 RejectNoLotPrefix 와 같은 판정) — 제외
         public bool Excluded => NoMold || NoCore || NoLotPrefix;
@@ -264,22 +307,17 @@
     int OverdueCount => _rows.Count(r => r.Line.DueDate is DateTime d && d.Date < _dbNow.Date && r.Preview?.Placements.Count > 0);
     int ShortCount => _rows.Count(r => r.Preview?.Shortfalls.Count > 0);
 
-    protected override void OnInitialized()
+    bool _canViewSchedule;   // PP-LSB 읽기 권한 — 없으면 비가동 안내에 링크를 달지 않는다
+
+    protected override async Task OnInitializedAsync()
     {
+        await PermSvc.EnsureAsync(AuthPrvd);
+        _canViewSchedule = PermSvc.CanOpen("pp/line-schedule");
         try { _dailyCap = MD.ListLines().ToDictionary(l => l.LineID, l => l.DailyCap); } catch { }
         try { _bufferDays = Sys.GetConfigInt(PpRepository.BufferWorkdaysKey, PpRepository.BufferWorkdaysDefault); } catch { }
         try { _dbNow = LSB.GetDbNow(); } catch { }
-        try
-        {
-            var lastDue = Lines.Select(l => l.DueDate).Where(d => d is not null).DefaultIfEmpty(_dbNow.Date).Max() ?? _dbNow.Date;
-            var calEnd  = lastDue > _dbNow.Date.AddDays(61) ? lastDue.AddDays(1) : _dbNow.Date.AddDays(61);
-            _cal = new WorkdayCalendar(Sys.ListCalendarRange(_dbNow.Date.AddDays(-1), calEnd)
-                                          .Where(c => c.CalendarDate is not null)
-                                          .Select(c => (c.CalendarDate!.Value, c.DayType)));
-        }
-        catch { _cal = WorkdayCalendar.Empty; }
 
-        // 서버와 같은 순서(EDD)로 미리보기를 그려야 결과가 맞는다
+        // 화면 행 순서는 납기순으로 고정 — 배치 계산 순서는 Recompute 가 서버와 같게 따로 정한다
         foreach (var l in Lines.OrderBy(l => l.DueDate ?? DateTime.MaxValue).ThenBy(l => l.SoNumber).ThenBy(l => l.SoLineNo))
         {
             List<WorkOrderRepository.RoutingStepPreview> template = new();
@@ -295,12 +333,54 @@
         Recompute();
     }
 
+    DateTime _calEnd;   // 읽어 둔 작업 달력의 끝 — 더 뒤가 필요할 때만 다시 읽는다
+
+    // 서버(CreateScheduledWorkOrders)와 같은 범위: 가장 늦은 시작(일괄·품목 지정) + 61일, 납기가 더 뒤면 납기 다음 날
+    void EnsureCalendar(DateTime batchDay)
+    {
+        var lastStart = _rows.Select(r => r.StartAt?.Date).Max() is { } ls && ls > batchDay ? ls : batchDay;
+        var lastDue   = Lines.Select(l => l.DueDate).Where(d => d is not null).DefaultIfEmpty(batchDay).Max() ?? batchDay;
+        var calEnd    = lastDue > lastStart.AddDays(61) ? lastDue.AddDays(1) : lastStart.AddDays(61);
+        if (calEnd <= _calEnd) return;
+        try
+        {
+            _cal = new WorkdayCalendar(Sys.ListCalendarRange(_dbNow.Date.AddDays(-1), calEnd)
+                                          .Where(c => c.CalendarDate is not null)
+                                          .Select(c => (c.CalendarDate!.Value, c.DayType)));
+            _calEnd = calEnd;
+        }
+        catch { _cal = WorkdayCalendar.Empty; }
+    }
+
+    // 품목별 시작 지정 입력 — 비우면 자동. 제외됐거나 배치할 공정이 없는 행은 비활성
+    RenderFragment StartInput(RowVm r) => @<div class="ames-batch-start">
+        <RadzenDatePicker TValue="DateTime?" Value="r.StartAt" ValueChanged="@(v => SetStartAt(r, v))"
+                          NavigationMode="DatePickerNavigationMode.DropDown" ShowTime="true" ShowTimeOkButton="false" HourFormat="24" MinutesStep="5"
+                          DateFormat="@DateFmt.DateTime" Min="@_dbNow.Date" AllowClear="true" Placeholder="@L["PP.PlanConfirm.Dlg.StartAt.Ph"].Value"
+                          Disabled="@(_busy || r.Excluded || r.Steps.Count == 0)" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+        @foreach (var note in r.StartNotes)
+        {
+            @if (note.Href is not null)
+            {
+                @* 새 탭 — 작성 중인 이 창과 입력값은 그대로 둔다 *@
+                <div><a class="ames-batch-start-link" href="@note.Href" target="_blank" rel="noopener">@note.Text ↗</a></div>
+            }
+            else
+            {
+                <div class="@(note.Warn ? "ames-batch-start-warn" : "dim")">@note.Text</div>
+            }
+        }
+    </div>;
+
+    void SetStartAt(RowVm r, DateTime? value) { r.StartAt = value; Recompute(); }
+
     // 미리보기 — 서버와 같은 패커·같은 입력·같은 금형 규칙. 확정 사이에 남이 자리를 채우면 달라질 수 있으므로 확정 후 서버 결과가 정본이다.
     void Recompute()
     {
         var today  = _dbNow.Date;
         int nowMin = _dbNow.Hour * 60 + _dbNow.Minute;
         if (_startDate.Date > today) { today = _startDate.Date; nowMin = 0; }
+        EnsureCalendar(today);
 
         var days = new DeadlinePacker.DayStateCache((line, date) =>
         {
@@ -314,8 +394,13 @@
         },
         (line, date) => { try { return LSB.GetLineLastMoldBefore(line, date); } catch { return null; } });
 
-        foreach (var r in _rows)
+        // 서버와 같은 배치 순서 — 시작 지정 없는 수주 먼저(납기순), 지정한 수주는 그 뒤에 지정 시각순
+        var ordered = _rows.OrderBy(r => r.StartAt ?? DateTime.MinValue)
+            .ThenBy(r => r.Line.DueDate ?? DateTime.MaxValue).ThenBy(r => r.Line.SoNumber).ThenBy(r => r.Line.SoLineNo)
+            .ToList();
+        foreach (var r in ordered)
         {
+            r.StartNotes.Clear();
             r.Deadline = r.Line.DueDate is DateTime d ? _cal.SubtractWorkdays(d, _bufferDays) : null;
             r.NoMold   = false;
             if (r.NoCore || r.NoLotPrefix) { r.Preview = null; continue; }
@@ -339,21 +424,141 @@
                                                           _dailyCap.GetValueOrDefault(s.LineId!), mold?.MoldId, mold?.ChangeMin ?? 0));
             }
             if (r.NoMold) { r.Preview = null; continue; }
-            r.Preview = DeadlinePacker.Pack(demands, today, nowMin, r.Deadline, r.Line.DueDate, _cal, days);
+            var (floorDay, floorMin) = PpRepository.StartFloor(r.StartAt, _dbNow, today, nowMin);
+            r.Preview = DeadlinePacker.Pack(demands, floorDay, floorMin, r.Deadline, r.Line.DueDate, _cal, days);
+            r.DayStarts.Clear();
+            foreach (var p in r.Preview.Placements)  r.DayStarts[(p.LineId, p.Date)] = days.Get(p.LineId, p.Date).DayStart;
+            foreach (var m in r.Preview.MoldChanges) r.DayStarts[(m.LineId, m.Date)] = days.Get(m.LineId, m.Date).DayStart;
+            if (r.StartAt is DateTime at) BuildStartNotes(r, at, demands[0].LineId, floorDay, floorMin, days);
         }
     }
 
-    static int ChangeMin(RowVm r, StepVm s) =>
-        r.Preview?.MoldChanges.Where(m => m.StepSeq == s.Step.StepSeq).Sum(m => m.EndMin - m.StartMin) ?? 0;
+    // 지정 시각과 첫 작업이 왜 다른지 — 지정 당일, 첫 배치 공정 라인의 시간 패턴으로 판정한다
+    void BuildStartNotes(RowVm r, DateTime at, string line, DateTime floorDay, int floorMin, DeadlinePacker.DayStateCache days)
+    {
+        var cap   = days.Get(line, at.Date);
+        int atMin = at.Hour * 60 + at.Minute;
+        bool past = at < _dbNow;
+        DateTime? first = r.Preview!.Placements.Select(p => CalendarTime(r, p.LineId, p.Date, p.StartMin))
+            .Concat(r.Preview.MoldChanges.Select(m => CalendarTime(r, m.LineId, m.Date, m.StartMin)))
+            .Select(t => (DateTime?)t).Min();
+
+        static bool Operating(LineScheduleRepository.DayCapacity c, int min) => c.OperatingBands.Any(b => b.StartMin <= min && min < b.EndMin);
+        void Note(bool warn, string key, params object[] args) => r.StartNotes.Add((string.Format(L[key].Value, args), warn, null));
+
+        bool explained = true;
+        if (!_cal.IsWorkday(at.Date)) Note(true, "PP.PlanConfirm.Dlg.StartAt.Holiday");
+        else if (cap.OperatingBands.Count == 0) Note(true, "PP.PlanConfirm.Dlg.StartAt.NoOp", line);
+        else if (!Operating(cap, atMin))
+        {
+            Note(true, "PP.PlanConfirm.Dlg.StartAt.NonOp");
+            Note(false, "PP.PlanConfirm.Dlg.StartAt.NonOpList", at.ToString(DateFmt.Date), line, NonOperating(cap.OperatingBands));
+        }
+        // 시계상 가동 시간이지만 하루 창(DayStart 부터 24시간)의 시작 전 — 비가동이 아니다
+        else if (atMin < cap.DayStart) Note(true, "PP.PlanConfirm.Dlg.StartAt.BeforeDayStart", $"{cap.DayStart / 60:00}:{cap.DayStart % 60:00}");
+        else explained = false;
+        if (explained && _canViewSchedule)
+            r.StartNotes.Add((L["PP.PlanConfirm.Dlg.StartAt.ViewSchedule"].Value, false,
+                              $"pp/line-schedule?line={Uri.EscapeDataString(line)}&date={at.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}"));
+        if (past) Note(false, "PP.PlanConfirm.Dlg.StartAt.Past");
+
+        if (first is not DateTime f) return;
+        // 가동 시간을 지정했는데 밀린 경우만 이유를 붙인다
+        var floorCap = days.Get(line, floorDay);
+        bool delayed = !explained && Operating(floorCap, floorMin) && floorMin >= floorCap.DayStart && f > floorDay.AddMinutes(floorMin);
+        Note(delayed, delayed ? "PP.PlanConfirm.Dlg.StartAt.Later" : "PP.PlanConfirm.Dlg.StartAt.Actual", f.ToString(DateFmt.DateTime));
+        if (delayed) Note(false, "PP.PlanConfirm.Dlg.StartAt.Reason");
+    }
+
+    // 가동 밴드의 여집합(시계 00:00~24:00). 맞닿은 구간은 한 덩어리가 되고, 자정을 걸치면 "22:00~06:00" 으로 잇는다
+    static string NonOperating(IReadOnlyList<SlotPacker.Interval> operating)
+    {
+        var gaps = new List<(int From, int To)>();
+        int cur = 0;
+        foreach (var b in operating.OrderBy(b => b.StartMin))
+        {
+            if (b.StartMin > cur) gaps.Add((cur, b.StartMin));
+            cur = Math.Max(cur, b.EndMin);
+        }
+        if (cur < 1440) gaps.Add((cur, 1440));
+        if (gaps.Count > 1 && gaps[0].From == 0 && gaps[^1].To == 1440)
+        {
+            gaps[^1] = (gaps[^1].From, gaps[0].To);
+            gaps.RemoveAt(0);
+        }
+        static string Hm(int m) => $"{m / 60:00}:{m % 60:00}";
+        return string.Join(", ", gaps.Select(g => $"{Hm(g.From)}~{Hm(g.To)}"));
+    }
 
     static List<DeadlinePacker.Placement> Placements(RowVm r, StepVm s) =>
         r.Preview?.Placements.Where(p => p.StepSeq == s.Step.StepSeq).ToList() ?? new();
 
-    static string Span(List<DeadlinePacker.Placement> ps)
+    // ── 작업 시간 표시 ──
+    // 슬롯 분은 하루 절대분이고 ScheduleDate 의 창은 DayStart 부터 24시간이다(SlotPacker·PP-LSB 보드와 같은 축).
+    // 그래서 DayStart 보다 이른 시작은 다음 날 새벽 — From·To 는 ScheduleDate 0시 기준 분(1440 이상 = 익일)으로 바꿔 둔다.
+    const int MaxShownDays = 3, MaxShownSlots = 4;
+    sealed record TimeSlot(int From, int To, bool IsChange);
+    sealed record DaySlots(DateTime Date, List<TimeSlot> Slots);
+    sealed record WorkTime(List<DaySlots> Days, int ProdMin, int ChangeMin, string Tip);
+
+    static int DayMin(RowVm r, string line, DateTime date, int start) =>
+        start < r.DayStarts.GetValueOrDefault((line, date)) ? start + 1440 : start;
+    static DateTime CalendarTime(RowVm r, string line, DateTime date, int start) => date.AddMinutes(DayMin(r, line, date, start));
+
+    WorkTime BuildWorkTime(RowVm r, StepVm s)
     {
-        if (ps.Count == 0) return "—";
-        var a = ps.Min(p => p.Date); var b = ps.Max(p => p.Date);
-        return a == b ? a.ToString(DateFmt.Date) : $"{a.ToString(DateFmt.Date)} ~ {b.ToString(DateFmt.Date)}";
+        var ps  = Placements(r, s);
+        var mcs = r.Preview?.MoldChanges.Where(m => m.StepSeq == s.Step.StepSeq).ToList() ?? new();
+
+        TimeSlot Slot(string line, DateTime date, int start, int end, bool change)
+        {
+            int from = DayMin(r, line, date, start);
+            return new TimeSlot(from, from + (end - start), change);
+        }
+
+        var raw = ps.Select(p => (p.Date, Slot: Slot(p.LineId, p.Date, p.StartMin, p.EndMin, false), Qty: (decimal?)p.Qty, p.Late))
+            .Concat(mcs.Select(m => (m.Date, Slot: Slot(m.LineId, m.Date, m.StartMin, m.EndMin, true), Qty: (decimal?)null, m.Late)))
+            .OrderBy(x => x.Date).ThenBy(x => x.Slot.From)
+            .ToList();
+
+        var days = new List<DaySlots>();
+        foreach (var x in raw)
+        {
+            if (days.Count == 0 || days[^1].Date != x.Date) days.Add(new DaySlots(x.Date, new()));
+            var list = days[^1].Slots;
+            // 끝과 시작이 맞닿은 생산 구간만 한 줄로 — 휴게 등으로 틈이 있으면 따로 보인다
+            if (!x.Slot.IsChange && list.Count > 0 && !list[^1].IsChange && list[^1].To == x.Slot.From)
+                list[^1] = list[^1] with { To = x.Slot.To };
+            else list.Add(x.Slot);
+        }
+
+        // 툴팁은 합치기 전 구간 전부 + 구간별 수량·마감 초과
+        var tip = string.Join("\n", raw.Select(x =>
+        {
+            var text = $"{x.Date.ToString(DateFmt.Date)}  {(x.Slot.IsChange ? string.Format(L["PP.PlanConfirm.Dlg.Time.Mc"].Value, Range(x.Slot)) : Range(x.Slot))}";
+            if (x.Qty is decimal q) text += $"  ·  {q:#,0} EA";
+            if (x.Late) text += $"  ·  {L["PP.PlanConfirm.Dlg.LateQty"].Value}";
+            return text;
+        }));
+
+        return new WorkTime(days, ps.Sum(p => p.EndMin - p.StartMin), mcs.Sum(m => m.EndMin - m.StartMin), tip);
+    }
+
+    // "08:00~10:30" / "22:00~익일 06:00" / "익일 00:00~02:30". 자정에 끝나면 PP-LSB 처럼 24:00
+    string Range(TimeSlot t)
+    {
+        static string Hm(int m) => $"{m / 60:00}:{m % 60:00}";
+        var next = L["PP.PlanConfirm.Dlg.Time.NextDay"].Value;
+        if (t.From >= 1440) return $"{next} {Hm(t.From - 1440)}~{Hm(t.To - 1440)}";
+        return t.To > 1440 ? $"{Hm(t.From)}~{next} {Hm(t.To - 1440)}" : $"{Hm(t.From)}~{Hm(t.To)}";
+    }
+
+    string Duration(int min)
+    {
+        int h = min / 60, m = min % 60;
+        if (h == 0) return string.Format(L["PP.PlanConfirm.Dlg.Time.M"].Value, m);
+        if (m == 0) return string.Format(L["PP.PlanConfirm.Dlg.Time.H"].Value, h);
+        return string.Format(L["PP.PlanConfirm.Dlg.Time.HM"].Value, h, m);
     }
 
     string? Validate()
@@ -375,7 +580,8 @@
             var actor = AMES.Web.Services.ActorCode.Of(auth.User, "system");
             var plans = _rows.Where(r => !r.Excluded).Select(r => new PpRepository.OrderPlan(r.Line.SoId,
                             r.Steps.Select(s => new PpRepository.StepChoice(s.Step.StepSeq, s.LineId!)).ToList(),
-                            _qtyMode == QtyManual ? Qty(r.Line) : null))
+                            _qtyMode == QtyManual ? Qty(r.Line) : null,
+                            r.Steps.Count > 0 ? r.StartAt : null))
                         .ToList();
             var res = Pp.CreateScheduledWorkOrders(plans, actor, _qtyMode == QtyNet, _startDate.Date);
             // 창에서 뺀 수주는 서버로 가지 않으므로 서버 거부와 합쳐 사유별로 센다

@@ -317,6 +317,147 @@ public sealed class PalletStockRepository
         return new PalletUnloadResult(true, palletNo, locationNo);
     }
 
+    /// <summary>강제 비움 방식.</summary>
+    public enum ForceEmptyMode
+    {
+        /// <summary>실린 재고 행을 지우고 수량만큼 조정(ADJ −) 거래를 남긴다 — 실물이 없는데 전산에만 남은 경우.</summary>
+        Delete,
+        /// <summary>재고는 남기고 팔레트 연결만 끊는다(ADJ 0 거래) — 제품은 있고 팔레트만 다시 쓰는 경우.</summary>
+        Detach,
+    }
+
+    public enum ForceEmptyOutcome
+    {
+        Ok,
+        NotFound,
+        /// <summary>출고된 팔레트 — 회수 처리를 쓴다.</summary>
+        Shipped,
+        /// <summary>DCR 에 실려(출하 전) 있다 — PDA 에서 먼저 내려야 한다.</summary>
+        OnDelivery,
+        /// <summary>실린 것이 없다.</summary>
+        Empty,
+        /// <summary>화면을 연 뒤 실린 수량이 바뀌었다 — 다시 확인해야 한다.</summary>
+        Changed,
+        /// <summary>팔레트 안에 케이스·박스처럼 하위 묶음이 있다 — 창고 화면에서 처리한다.</summary>
+        Nested,
+    }
+
+    /// <summary>비운(분리한) 재고 한 줄 — 감사 로그용.</summary>
+    public sealed record ForceEmptiedLot(string LotNo, string ItemNo, decimal Qty, string? LocationNo);
+
+    public sealed record ForceEmptyResult(ForceEmptyOutcome Outcome, IReadOnlyList<ForceEmptiedLot> Lots)
+    {
+        public decimal TotalQty => Lots.Sum(l => l.Qty);
+        internal static ForceEmptyResult Fail(ForceEmptyOutcome outcome) => new(outcome, []);
+    }
+
+    public const string ForceEmptySourceType = "PALLET_EMPTY";
+
+    /// <summary>
+    /// MD-034 「강제 비움」(12-04) — 팔레트에 실린(Qty &gt; 0) 재고를 지우거나 분리한다. LOT(tbl_Lot)·생산 실적은 건드리지 않는다.
+    /// POP 적재와 같은 순서로 MD_Pallet 행을 먼저 잠근다. Ok 가 아니면 아무것도 쓰지 않는다.
+    /// </summary>
+    /// <param name="expectedQty">화면이 보여 준 실린 수량 합 — 다르면 <see cref="ForceEmptyOutcome.Changed"/>.</param>
+    /// <param name="actor">처리한 사람의 사번.</param>
+    public ForceEmptyResult ForceEmpty(string palletNo, ForceEmptyMode mode, decimal expectedQty, string reason, string actor)
+    {
+        using var conn = _factory.OpenConnection();
+        using var tx = conn.BeginTransaction(System.Data.IsolationLevel.Serializable);
+        var result = ForceEmpty(conn, tx, palletNo, mode, expectedQty, reason, actor);
+        if (result.Outcome == ForceEmptyOutcome.Ok) tx.Commit();
+        return result;
+    }
+
+    internal static ForceEmptyResult ForceEmpty(SqlConnection conn, SqlTransaction tx, string palletNo, ForceEmptyMode mode,
+                                                decimal expectedQty, string reason, string actor)
+    {
+        if (string.IsNullOrWhiteSpace(reason)) throw new ArgumentException("A reason is required.", nameof(reason));
+        if (string.IsNullOrWhiteSpace(actor)) throw new ArgumentException("An actor is required.", nameof(actor));
+        var no = PalletLoadRules.NormalizePalletNo(palletNo) ?? string.Empty;
+        var by = actor.Length > 20 ? actor[..20] : actor;
+
+        var state = ReadState(conn, tx, no);
+        if (!state.Exists) return ForceEmptyResult.Fail(ForceEmptyOutcome.NotFound);
+        if (state.Shipped) return ForceEmptyResult.Fail(ForceEmptyOutcome.Shipped);
+
+        var lots = new List<ForceEmptiedLot>();
+        var nested = false;
+        using (var cmd = new SqlCommand("""
+            SELECT c.LotNo, ISNULL(c.PartNo, '') AS PartNo, c.Qty, c.LocationNo,
+                   CASE WHEN EXISTS (SELECT 1 FROM dbo.WH_Inventory g WHERE g.ParentLotNo = c.LotNo) THEN 1 ELSE 0 END AS HasChild
+            FROM   dbo.WH_Inventory c WITH (UPDLOCK, HOLDLOCK)
+            WHERE  c.ParentLotNo = @P
+            ORDER  BY c.LotNo;
+            """, conn, tx))
+        {
+            ColumnParams.AddFilter(cmd, "@P", "WH_Inventory.ParentLotNo", no);
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                if (Convert.ToInt32(r["HasChild"]) == 1) nested = true;
+                if (r["Qty"] is decimal q && q > 0m)
+                    lots.Add(new ForceEmptiedLot((string)r["LotNo"], (string)r["PartNo"], q, r["LocationNo"] as string));
+            }
+        }
+        if (nested) return ForceEmptyResult.Fail(ForceEmptyOutcome.Nested);
+        if (lots.Count == 0) return ForceEmptyResult.Fail(ForceEmptyOutcome.Empty);
+
+        using (var cmd = new SqlCommand("""
+            SELECT COUNT(*) FROM dbo.FG_DeliveryLoad d WITH (UPDLOCK, HOLDLOCK)
+            WHERE  d.ShipmentID IS NULL
+              AND (d.RootLotNo = @P OR d.LotNo IN (SELECT LotNo FROM dbo.WH_Inventory WHERE ParentLotNo = @P AND Qty > 0));
+            """, conn, tx))
+        {
+            ColumnParams.AddFilter(cmd, "@P", "WH_Inventory.ParentLotNo", no);
+            if (Convert.ToInt32(cmd.ExecuteScalar()) > 0) return ForceEmptyResult.Fail(ForceEmptyOutcome.OnDelivery);
+        }
+        if (lots.Sum(l => l.Qty) != expectedQty) return ForceEmptyResult.Fail(ForceEmptyOutcome.Changed);
+
+        var delete = mode == ForceEmptyMode.Delete;
+        var note = $"{(delete ? "DELETE" : "DETACH")} ← {no}: {reason.Trim()}";
+        if (note.Length > 500) note = note[..500];
+        foreach (var lot in lots)
+        {
+            using var cmd = new SqlCommand($"""
+                {(delete
+                    ? "DELETE dbo.WH_Inventory WHERE LotNo = @L AND ParentLotNo = @P;"
+                    : "UPDATE dbo.WH_Inventory SET ParentLotNo = NULL, PalletNo = NULL, UpdatedAt = SYSDATETIME() WHERE LotNo = @L AND ParentLotNo = @P;")}
+                IF OBJECT_ID(N'dbo.PR_LotPallet', N'U') IS NOT NULL
+                    UPDATE dbo.PR_LotPallet SET ReleasedTS = SYSDATETIME(), ModifiedBy = @By, ModifiedTS = SYSDATETIME()
+                    WHERE  LotCode = @L AND PalletNo = @P AND ReleasedTS IS NULL;
+                INSERT dbo.WH_InventoryTransaction
+                    (TransactionTime, TransactionType, PartNo, LocationNo, LotNo, QtyBefore, QtyChange, QtyAfter,
+                     ReasonCode, SourceType, OperatorID, Note, CreatedBy, CreatedTS)
+                VALUES
+                    (SYSDATETIME(), 'ADJ', @I, @Loc, @L, @B, @C, @A, @S, @S, @By, @N, @By, SYSDATETIME());
+                """, conn, tx);
+            ColumnParams.Add(cmd, "@L",   "WH_Inventory.LotNo",                  lot.LotNo);
+            ColumnParams.Add(cmd, "@P",   "WH_Inventory.ParentLotNo",            no);
+            ColumnParams.Add(cmd, "@I",   "WH_InventoryTransaction.PartNo",      lot.ItemNo);
+            ColumnParams.Add(cmd, "@Loc", "WH_InventoryTransaction.LocationNo",  (object?)lot.LocationNo ?? DBNull.Value);
+            ColumnParams.Add(cmd, "@B",   "WH_InventoryTransaction.QtyBefore",   lot.Qty);
+            ColumnParams.Add(cmd, "@C",   "WH_InventoryTransaction.QtyChange",   delete ? -lot.Qty : 0m);
+            ColumnParams.Add(cmd, "@A",   "WH_InventoryTransaction.QtyAfter",    delete ? 0m : lot.Qty);
+            ColumnParams.Add(cmd, "@S",   "WH_InventoryTransaction.SourceType",  ForceEmptySourceType);
+            ColumnParams.Add(cmd, "@N",   "WH_InventoryTransaction.Note",        note);
+            ColumnParams.Add(cmd, "@By",  "WH_InventoryTransaction.CreatedBy",   by);
+            cmd.ExecuteNonQuery();
+        }
+
+        // 팔레트 머리 행 — 달린 행이 하나도 없으면 지우고(다음 적재 때 다시 만든다), 수량 0 이력 행이 남았으면 위치만 비운다
+        using (var head = new SqlCommand("""
+            IF EXISTS (SELECT 1 FROM dbo.WH_Inventory WHERE ParentLotNo = @P)
+                UPDATE dbo.WH_Inventory SET LocationNo = NULL, UpdatedAt = SYSDATETIME() WHERE LotNo = @P AND UnitType = 'PALLET';
+            ELSE
+                DELETE dbo.WH_Inventory WHERE LotNo = @P AND UnitType = 'PALLET' AND ISNULL(Qty, 0) = 0;
+            """, conn, tx))
+        {
+            ColumnParams.AddFilter(head, "@P", "WH_Inventory.LotNo", no);
+            head.ExecuteNonQuery();
+        }
+        return new ForceEmptyResult(ForceEmptyOutcome.Ok, lots);
+    }
+
     static readonly IReadOnlySet<string> EmptySet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>팔레트 상태 — tx 가 있으면 MD_Pallet 행을 UPDLOCK·HOLDLOCK 으로 잡아 동시 적재를 줄 세운다. 실린 수는 품번별.</summary>

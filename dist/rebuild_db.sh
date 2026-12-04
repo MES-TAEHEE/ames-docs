@@ -130,6 +130,7 @@ FILES=(
   migrate_pp_aps_no_foreign_keys.sql  # APS·일별 구매계획 FK 6개 삭제·SW_ 그룹 이름 옛 접두어 정리(10-28, 위 두 줄 이후)
   seed_aps_dev.sql                    #   → 개발용 APS 시드: PalletQty·LINE-INJ-01 2교대 패턴·MD_ApsLineStage·확정 수주·BOP 보강 (migrate_aps 이후)
   seed_demand_plan_dev.sql            #   → 개발용 일별계획 수집 소스 SEMS(URL 자리표시자)
+  seed_upload_vendcd.sql              #   → 업로드 대조 업체 코드 UPLOAD_VENDCD(SEMS 310471·GEO 309224), 소스 시드 뒤
   migrate_portal.sql                  # 외부 포탈: PROCESS/PORTAL 코드 · 구 출하 계획 화면 정리
   migrate_scm_item_vendor.sql         # SCM-003 발주품목-협력업체 매핑 SCM_ItemVendor
   migrate_scm_purchase_order_sequence.sql # SCM-001 발주번호 일별 채번
@@ -228,6 +229,7 @@ FILES=(
   migrate_pp_wo_source.sql           # PP_WorkOrder.SourceType/SourceRef — WO 생성 경로(PP-003·APS·수동) 기록(11-16), 감사 컬럼 정렬 앞
   migrate_pp_so_plan_hold.sql        # PP_CustomerOrder.PlanHold/Reason/By/At — PP-003 계획 확정 보류(검토 대기, 11-17), 감사 컬럼 정렬 앞
   migrate_pp_mrp_onorder_breakdown.sql # PP_MRPResult.PoOrder/PoReceived/PoOpen/PrOpenQty — MRP 발주중 내역(11-27), 감사 컬럼 정렬 앞
+  migrate_md_pallet_force_empty.sql  # MD-034 팔레트 강제 비움 — 승인(A) 기능·관리자 REA(12-04), migrate_md_pallet 뒤
   migrate_audit_columns_last.sql     # 감사 컬럼을 맨 뒤 CreatedBy→CreatedTS→ModifiedBy→ModifiedTS 순으로 — 앞 마이그레이션이 뒤에 붙인 컬럼까지 정리하려고 항상 맨 끝(10-08)
   migrate_pop_stored_procedures.sql  # AMES.Pop 인라인 SQL -> dbo.SP_POP_* 저장 프로시저 145개(10-21) — 신 Pop/Web/Api 보다 먼저
   migrate_pop_confirm_perf_index.sql # POP 확정 경로 인덱스 — 실적 LotID·사출 LOT 설비×캐비티×LotID(10-27), 순서 무관

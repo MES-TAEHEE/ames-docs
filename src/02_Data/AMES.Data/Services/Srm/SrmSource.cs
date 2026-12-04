@@ -19,19 +19,26 @@ public static class PlantCustomers
 
 /// <summary>
 /// SRM 연동 설정(공통코드 SW_POSYNC_SOURCE · SW_DPSYNC_SOURCE)의 설명란 "CORCD=…;BIZCD=…;VENDCD=…;PURC_ORG=…" 에서
-/// 협력사 코드(VENDCD)를 읽어 업로드 파일의 업체 코드와 대조한다. 설정이 없으면 대조할 수 없으므로 건너뛴다(경고만).
+/// 협력사 코드를 읽어 업로드 파일의 업체 코드와 대조한다. 설정이 없으면 대조할 수 없으므로 건너뛴다(경고만).
+/// 업로드 대조는 UPLOAD_VENDCD 를 먼저 쓰고, 없으면 VENDCD 를 쓴다(12-04 — EOS 수집의 VENDCD(312598)와 고객사 파일의 업체 코드가 다르다).
+/// API 수집은 UPLOAD_VENDCD 를 보지 않는다.
 /// </summary>
 public static class SrmVendorCheck
 {
     /// <summary>설명란 한 줄에서 VENDCD 값. 없으면 null.</summary>
-    public static string? VendCdOf(string? description)
+    public static string? VendCdOf(string? description) => ValueOf(description, "VENDCD");
+
+    /// <summary>설명란 한 줄에서 업로드 대조 전용 UPLOAD_VENDCD 값. 없으면 null.</summary>
+    public static string? UploadVendCdOf(string? description) => ValueOf(description, "UPLOAD_VENDCD");
+
+    static string? ValueOf(string? description, string key)
     {
         if (string.IsNullOrWhiteSpace(description)) return null;
         foreach (var part in description.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var eq = part.IndexOf('=');
             if (eq <= 0) continue;
-            if (!part[..eq].Trim().Equals("VENDCD", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!part[..eq].Trim().Equals(key, StringComparison.OrdinalIgnoreCase)) continue;
             var v = part[(eq + 1)..].Trim();
             return v.Length == 0 ? null : v;
         }
@@ -44,9 +51,17 @@ public static class SrmVendorCheck
         : vendCd.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-    /// <summary>고객에 설정된 활성 SRM 소스들의 VENDCD 목록(쉼표로 나눈 뒤 중복 제거). 빈 목록이면 대조 불가.</summary>
-    public static IReadOnlyList<string> ConfiguredVendors(IEnumerable<string?> descriptions) =>
-        descriptions.SelectMany(d => Split(VendCdOf(d))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    /// <summary>
+    /// 고객의 업로드 대조용 협력사 코드 목록(쉼표로 나눈 뒤 중복 제거). 활성 소스 어느 한 곳에라도 UPLOAD_VENDCD 가 있으면
+    /// 그 값들만 쓰고, 하나도 없으면 VENDCD 를 쓴다. 빈 목록이면 대조 불가.
+    /// </summary>
+    public static IReadOnlyList<string> ConfiguredVendors(IEnumerable<string?> descriptions)
+    {
+        var all    = descriptions.ToList();
+        var upload = all.SelectMany(d => Split(UploadVendCdOf(d))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return upload.Count > 0 ? upload
+             : all.SelectMany(d => Split(VendCdOf(d))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
 
     /// <summary>샘플 파일에 넣을 업체 코드: 고객 설정의 첫 VENDCD, 없으면 자리표시자(대조 대상 아님).</summary>
     public static string PickVendor(IReadOnlyList<string> configured, string placeholder) =>

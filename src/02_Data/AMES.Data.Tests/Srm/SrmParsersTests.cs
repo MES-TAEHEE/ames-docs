@@ -124,6 +124,17 @@ public class SrmParsersTests
     }
 
     [Fact]
+    public void Upload_vendor_code_overrides_api_vendor_code()
+    {
+        var configured = SrmVendorCheck.ConfiguredVendors(new[] {
+            "TYPE=EOS;VENDCD=312598;WINDOW=-7,60;UPLOAD_VENDCD=310471", "TYPE=EOS;VENDCD=312598", null });
+        Assert.Equal(new[] { "310471" }, configured);
+        Assert.Equal(SrmVendorCheck.Verdict.Match,    SrmVendorCheck.Judge("310471", configured));
+        Assert.Equal(SrmVendorCheck.Verdict.Mismatch, SrmVendorCheck.Judge("312598", configured));
+        Assert.Equal("312598", SrmVendorCheck.VendCdOf("TYPE=EOS;UPLOAD_VENDCD=310471;VENDCD=312598"));   // API 값은 그대로
+    }
+
+    [Fact]
     public void Vendor_is_read_from_the_source_description_and_judged_against_the_customer()
     {
         Assert.Equal("310471", SrmVendorCheck.VendCdOf("CORCD=7700;BIZCD=7710;VENDCD=310471;PURC_ORG=1A7700"));

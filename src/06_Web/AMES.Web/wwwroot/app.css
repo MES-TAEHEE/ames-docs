@@ -1325,6 +1325,17 @@ html[data-theme="light"] .ames-user-av--none  { --av-bg: rgba(100,116,139,.10); 
 .ames-batch-dlg .ames-table th { padding-right: 14px; }
 /* 직접 입력 수량 칸: 증감 버튼을 빼고 셀 안에 맞는 작은 입력란만 둔다 */
 .ames-batch-dlg .ames-table td .rz-numeric input { text-align: right; min-width: 0; }
+/* 품목별 시작 지정 입력과 그 아래 실제 첫 작업 시각 */
+.ames-batch-start { margin-top: 4px; max-width: 220px; }
+.ames-batch-start > div { margin-top: 3px; font-size: .85em; line-height: 1.4; }
+.ames-batch-start-warn { color: var(--ames-tx-amber-400); font-weight: 600; }
+.ames-batch-start-link { color: var(--ames-accent, #60a5fa); text-decoration: underline; text-underline-offset: 3px; }
+/* 작업 시간 칸: 날짜 → 시각 구간 → 합계. 구간 글자는 중간에 끊지 않고 「~익일」처럼 길면 공백에서만 줄바꿈 */
+.ames-sched { cursor: help; line-height: 1.45; border-radius: 4px; }
+.ames-sched:focus-visible { outline: 1px solid var(--ames-accent, #60a5fa); outline-offset: 2px; }
+.ames-sched-day + .ames-sched-day { margin-top: 4px; }
+.ames-sched-date { font-size: .85em; opacity: .75; }
+.ames-sched-total { display: flex; flex-wrap: wrap; column-gap: 8px; margin-top: 4px; padding-top: 3px; border-top: 1px dashed var(--ames-bd-white-a12); font-size: .85em; }
 .ames-col-grip { position: absolute; top: 0; right: -5px; width: 9px; height: 100%; cursor: col-resize; user-select: none; z-index: 2; }
 .ames-col-grip::after { content: ""; position: absolute; top: 18%; bottom: 18%; left: 4px; width: 1px; background: var(--ames-bd-white-a12); }
 .ames-col-grip:hover::after, .ames-col-grip.active::after { background: var(--ames-accent, #60a5fa); width: 2px; left: 3px; }
@@ -1992,6 +2003,28 @@ html[data-theme="light"] .ames-rz-grid th.rz-frozen-cell-left-end {
     font-family: var(--ames-font-mono); font-size: calc(8px + var(--ames-fs-bump));
     letter-spacing: .5px; color: var(--ames-tx-red-300);
 }
+/* PP-LSB 연속 가동 블록 — 빗금 + 점선. 라이트 테마의 .pp-gantt-wo background 단축 속성이 빗금을 지우지 않게 선택자를 둘 다 둔다.
+   충돌(.conflict)은 빨간 테두리를 유지한다 */
+.pp-gantt-wo.cont,
+html[data-theme="light"] .pp-gantt-wo.cont {
+    border-style: dashed; border-width: 2px;
+    background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ames-tx-amber-200) 28%, transparent) 0 6px, transparent 6px 12px);
+}
+.pp-gantt-wo.cont:not(.conflict) { border-color: var(--ames-tx-amber-200); }
+.pp-lgd i.pp-lgd-cont {
+    border: 1px dashed var(--ames-tx-amber-200);
+    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ames-tx-amber-200) 55%, transparent) 0 3px, transparent 3px 6px);
+}
+/* PP-LSB 안내(기본 시간표는 MD-028) */
+.pp-guide {
+    padding: 8px 14px; border-bottom: 1px solid var(--ames-bd-white-a08);
+    font-size: calc(12px + var(--ames-fs-bump)); color: var(--ames-tx-slate-300); line-height: 1.6;
+}
+.pp-guide-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.pp-guide a, .pp-guide summary { color: var(--ames-tx-blue-300); }
+.pp-guide a { text-decoration: underline; }
+.pp-guide summary { cursor: pointer; width: fit-content; }
+.pp-guide ul { margin: 6px 0 0; padding-left: 20px; }
 /* timeline header + legend */
 .pp-tl-h {
     display: flex; justify-content: space-between; align-items: center;
@@ -6129,6 +6162,31 @@ html[data-theme="light"] { --woh-c1: 37, 99, 235; --woh-c2: 5, 150, 105; --woh-c
 .woh-note { font-size: .8em; margin: -6px 0 10px; }
 .woh-rrow { grid-template-columns: 112px minmax(0, 1.2fr) 64px minmax(0, 1fr) minmax(0, .9fr) 60px minmax(0, .8fr) 52px; }
 .woh-drow { grid-template-columns: 112px minmax(0, 1.2fr) minmax(0, .8fr) 60px minmax(0, .8fr) minmax(0, 1.6fr); }
+/* WO 팝업 「실제 작업 이력」(WoActualSection, 12-04) — 라인마다 카드 하나: 시작→종료 · 요약 한 줄 · 시간 막대 · 접는 구간/작업자 목록 */
+.woa-bar { display: flex; align-items: center; gap: 8px; margin: 6px 0 4px; }
+.woa-est { font-size: 10px; cursor: help; }
+.woa-note, .woa-msg { font-size: 11px; margin: 0 0 6px; }
+.woa-msg { font-size: 12px; margin-bottom: 10px; }
+.woa-bad, .woa-warn { color: var(--ames-tx-amber-400, #fbbf24); }
+.woa-bad { color: var(--ames-tx-red-400, #f87171); }
+.woa-ok { color: var(--ames-tx-green-400, #4ade80); }
+.woa-card { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; margin-bottom: 8px; border: 1px solid var(--ames-bd-white-a08); border-radius: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.woa-line, .woa-kv, .woa-toggles { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.woa-line i, .woa-kv i { font-style: normal; color: var(--ames-text-dim); font-size: 11px; margin-right: 4px; }
+.woa-basis { margin-left: auto; font-size: 11px; }
+.woa-track { position: relative; height: 8px; border-radius: 4px; background: var(--ames-bd-white-a08); overflow: hidden; }
+.woa-track i { position: absolute; top: 0; bottom: 0; min-width: 2px; }
+.woa-track i.run { background: var(--ames-tx-green-400, #4ade80); }
+.woa-track i.stop { background: var(--ames-tx-amber-400, #fbbf24); opacity: .45; }
+.woa-toggle { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.woa-toggle .rzi { font-size: 16px; transition: transform .18s ease; }
+.woa-toggle.open .rzi { transform: rotate(90deg); }
+.woa-toggle:hover { color: var(--ames-tx-blue-300, #93c5fd); }
+.woa-list { max-height: 200px; }
+.woa-list .ipk-row { font-size: 12px; }
+.woa-irow { grid-template-columns: minmax(0, 1.8fr) 64px 100px minmax(0, 1.2fr); }
+.woa-wrow { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.8fr) 56px; }
+
 /* 팔레트 이력 상세 팝업의 LOT 줄 — LOT·품번·시각·수량·위치·담당 */
 .wod-lrow { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) 110px 70px minmax(0, 1.2fr) minmax(0, 1fr); }
 .wod-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -6226,6 +6284,7 @@ html[data-theme="light"] {
     pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .12s;
 }
 .ames-kpi-tip.on { opacity: 1; visibility: visible; }
+.ames-kpi-tip.wide { max-width: min(480px, calc(100vw - 16px)); }   /* data-tip-wide — 여러 줄 설명(PP-003 작업 시간) */
 
 /* ── 화면 연결 전 로딩 표시 (11-19) ─────────────────────────────────────────
    화면은 미리 그리기 없이(AmesRender.Server) 실시간 연결 뒤 한 번만 그린다 — 그 사이 본문(.ames-content)에 요소가 없으면
@@ -6352,3 +6411,23 @@ html[data-theme="light"] .ames-expander,
 html[data-theme="light"] .ames-rz-grid td.rz-col-icon > .rz-button { color: #1d4ed8; }
 html[data-theme="light"] .ames-expander:hover,
 html[data-theme="light"] .ames-rz-grid td.rz-col-icon > .rz-button:hover { color: #0f172a; }
+
+/* ── MD-034 현재 적재 — 고정 행 높이(.ames-grid-fixed)라 한 줄: [N품번] 품번 수량/적입 … [위치] ───────────── */
+.plt-load { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.plt-load-items { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.plt-load-item + .plt-load-item::before { content: "·"; margin: 0 7px; color: var(--ames-tx-slate-400); }
+.plt-load-item.full b { color: var(--ames-tx-green-300); }
+.plt-load .pill, .plt-load-table .pill { padding: 0 6px; font-size: 11px; line-height: 16px; }
+.plt-load-loc { flex: 0 1 auto; max-width: 40%; overflow: hidden; text-overflow: ellipsis; font-family: var(--ames-font-mono); font-size: 12px; color: var(--ames-tx-slate-400); }
+.plt-load-loc .rzi { font-size: 14px; vertical-align: -2px; margin-right: 2px; }
+.plt-load-empty { color: var(--ames-tx-slate-400); opacity: .75; }
+.plt-state b { margin-left: 4px; font-family: var(--ames-font-mono); }
+/* 수정 팝업의 읽기 전용 적재 목록 */
+.plt-load-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; font-family: var(--ames-font-mono); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--ames-tx-slate-500); }
+.plt-load-box { flex: 0 0 auto; max-height: 180px; overflow: auto; border: 1px solid var(--ames-bd-white-a08); border-radius: 8px; }
+.ames-table.plt-load-table th, .ames-table.plt-load-table td { padding: 6px 10px; font-size: 13px; }
+.ames-table.plt-load-table td.name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+/* 강제 비움 방식 설명 — 고른 쪽만 또렷하게 */
+.plt-force-desc { display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.45; }
+.plt-force-desc > div { color: var(--ames-tx-slate-400); opacity: .7; }
+.plt-force-desc > div.on { opacity: 1; color: var(--ames-tx-e5edf7); }

@@ -339,4 +339,12 @@
   <data name="LoginStyle" xml:space="preserve"><value>로그인 화면 모양</value></data>
   <data name="LoginStylePlain" xml:space="preserve"><value>일반</value></data>
   <data name="LoginStyleNeu" xml:space="preserve"><value>뉴모피즘</value></data>
+  <data name="OffTimeNow" xml:space="preserve"><value>비가동 시간입니다 ({0})</value></data>
+  <data name="OffTimeNextBand" xml:space="preserve"><value>다음 비가동 {0}</value></data>
+  <data name="OffTimeView" xml:space="preserve"><value>비가동 시간표</value></data>
+  <data name="OffTimeListTitle" xml:space="preserve"><value>{0} 하루 비가동 시간</value></data>
+  <data name="OffTimeListHint" xml:space="preserve"><value>생산일 {0} 시작 순서 · 안내용이며 비가동 시간에도 작업할 수 있습니다</value></data>
+  <data name="OffTimeIsNow" xml:space="preserve"><value>지금</value></data>
+  <data name="OffTimeIsNext" xml:space="preserve"><value>다음</value></data>
+  <data name="OffTimeMinutes" xml:space="preserve"><value>{0}분</value></data>
 </root>

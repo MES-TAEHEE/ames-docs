@@ -1899,3 +1899,39 @@ body {
 .pop-neu .login-style-sw { background: var(--pn-bg); border: 0; padding: 6px; box-shadow: var(--pn-well-sm); }
 .pop-neu .login-style-sw button    { color: var(--pn-muted); }
 .pop-neu .login-style-sw button.on { background: var(--pn-bg); color: var(--pn-acc); box-shadow: var(--pn-raise-sm); }
+
+/* ============================================================
+   비가동 시간 안내(Common/ShiftNoticeBar.razor) — 상단바·본문 경계에 겹쳐 놓는다.
+   앵커 높이 0: 상단바 아래 여백(18px)과 본문 위 여백(24px)만 써서 표 높이가 그대로다.
+   ============================================================ */
+.shift-anchor { position: relative; height: 0; flex-shrink: 0; z-index: 5; }
+.shift-bar {
+    position: absolute; top: -8px; height: 32px;
+    display: flex; align-items: center; justify-content: center; gap: 18px;
+    padding: 0 18px; border-radius: 8px; white-space: nowrap; cursor: pointer;
+    font-family: 'Noto Sans KR', sans-serif; font-weight: 700;
+}
+.shift-bar::before { content: ""; position: absolute; inset: -8px 0 0 0; }   /* 터치 영역만 위로 넓힌다 */
+.shift-bar.next {
+    left: 50%; transform: translateX(-50%); font-size: 16px;
+    background: var(--ink2); color: var(--mod-tint);
+    border: 1px solid color-mix(in srgb, var(--mod) 55%, var(--ink));
+}
+.shift-bar.off {
+    left: 28px; right: 28px; font-size: 19px;
+    background: color-mix(in srgb, var(--warn) 22%, var(--ink)); color: var(--warn);
+    border: 1px solid var(--warn);
+}
+.shift-more { font-size: 14px; font-weight: 400; opacity: .75; }
+.picker-modal.shift-modal { width: 520px; }
+.shift-row {
+    display: grid; grid-template-columns: 1fr 90px 60px; gap: 12px; align-items: center;
+    flex-shrink: 0; padding: 12px 18px; border-radius: 10px;
+    background: var(--ink2); border: 1px solid var(--ink3);
+}
+.shift-row.now  { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 18%, var(--ink)); }
+.shift-time { font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 700; }
+.shift-len  { font-size: 15px; opacity: .7; text-align: right; }
+.shift-tag  { font-size: 15px; font-weight: 700; color: var(--mod-tint); text-align: right; }
+.shift-row.now .shift-tag { color: var(--warn); }
+.shift-hint { font-size: 13px; text-align: center; opacity: .65; }

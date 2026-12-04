@@ -243,6 +243,7 @@ builder.Services.AddSingleton<AMES.Web.Services.ActorNames>();   // 행위자 �
 builder.Services.AddSingleton<AMES.Web.Services.UomFormat>();    // 수량 표시 = MD_Uom.DecimalPrec 자릿수, 5분 캐시
 builder.Services.AddSingleton(sp => new EquipmentRepository(factory));
 builder.Services.AddSingleton(sp => new MasterDataRepository(factory));
+builder.Services.AddSingleton(sp => new PalletStockRepository(factory));
 builder.Services.AddSingleton(sp => new ProductionRepository(factory));
 builder.Services.AddSingleton(sp => new DefectRepository(factory));
 builder.Services.AddSingleton(sp => new QcRepository(factory));
@@ -264,6 +265,7 @@ builder.Services.AddSingleton(sp => new AuthRepository(factory));
 builder.Services.AddSingleton(sp => new WorkerRepository(factory));
 builder.Services.AddSingleton(sp => new LineSupervisorRepository(factory));
 builder.Services.AddSingleton(sp => new LineScheduleRepository(factory));
+builder.Services.AddSingleton(sp => new WoActualRepository(factory));   // WO 팝업 「실제 작업 이력」(12-04)
 builder.Services.AddSingleton(sp => new ApsRepository(factory));   // PP-APS 생산계획 — BuildBundle·SaveRun·LoadRun·MD_ApsLineStage
 builder.Services.AddSingleton(sp => new OeeRepository(factory));
 builder.Services.AddSingleton<ServerMonitorService>();

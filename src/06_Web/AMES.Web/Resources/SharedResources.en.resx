@@ -2218,7 +2218,7 @@
     <value>Created WO Status</value>
   </data>
   <data name="PP.PlanConfirm.Dlg.Hint" xml:space="preserve">
-    <value>Each selected plan is created, released, and auto-scheduled from today so it finishes by its production deadline (due − {0} workdays). Overflow continues up to the due date; whatever still does not fit stays unplaced for the PP-LSB board.</value>
+    <value>Each selected plan is created, released, and auto-scheduled from the selected start date so it finishes by its production deadline (due − {0} workdays). Overflow continues up to the due date; whatever still does not fit stays unplaced for the PP-LSB board.</value>
   </data>
   <data name="PP.PlanConfirm.Dlg.StartDate" xml:space="preserve">
     <value>Start date</value>
@@ -5470,7 +5470,7 @@
     <value>Enter a duration</value>
   </data>
   <data name="PP.LineSchedule.Msg.BandFull" xml:space="preserve">
-    <value>This operating band is already full.</value>
+    <value>This operating band is already full. To run longer, click the work block, turn on 'Run through non-operating time' and increase the duration.</value>
   </data>
   <data name="PP.PlanConfirm.Status.NoRouting" xml:space="preserve">
     <value>Routing Not Set</value>
@@ -12024,7 +12024,7 @@
     <value>No pallets registered.</value>
   </data>
   <data name="MD.Pallet.Ph.Search" xml:space="preserve">
-    <value>Pallet No/Customer/Note</value>
+    <value>Pallet No/Customer/Note/Item/Name</value>
   </data>
   <data name="MD.Pallet.Ph.Shared" xml:space="preserve">
     <value>Blank = shared</value>
@@ -14394,7 +14394,8 @@ Late = not shipped and past the requested date
   </data>
   <data name="PP.LineSchedule.Kpi.Util.Tip" xml:space="preserve">
     <value>Utilization = WO and mold-change load time ÷ available operating time × 100
-Over 100% means overload that cannot fit in the day (shown up to 999%); 80%+ is the healthy range.</value>
+Over 100% means overload that cannot fit in the day (shown up to 999%); 80%+ is the healthy range.
+Continuous-run time counts as load, so it can exceed 100%.</value>
   </data>
   <data name="Home.Kpi.OnTime.Tip" xml:space="preserve">
     <value>On-time rate = orders not late ÷ all orders of the last 30 days × 100
@@ -15301,5 +15302,373 @@ Late = not shipped and past the requested date
   </data>
   <data name="Home.Style.Access" xml:space="preserve">
     <value>screens accessible</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.Time.Help" xml:space="preserve">
+    <value>How work time is calculated
+• Run time = quantity × BOP standard cycle (sec) ÷ 60, rounded up to minutes
+• No cycle: proportional to line daily capacity (operating time of the day × qty ÷ daily capacity). Neither: one 60-minute block
+• Placed only in operating hours of the line time pattern, from the start date (from now if today). Non-working days are skipped
+• Booked work and PM are avoided; work starts after the last job of the day
+• A later step starts only after the previous step has started, up to the quantity placed for that step
+• An item with a set start time is placed after that time (items without one are placed first)
+• Mold changeover time is added before production when the previous mold differs
+• Production deadline = due date − {0} workdays. Work after it is late; what does not fit by the due date is short
+• Orders already past due are placed within 60 days from the start date (all late)
+• This is a preview; the server recalculates on creation. LH/RH parts molded together share one time slot, so actual time can be shorter
+• Adjust times after creation in PP-LSB (Line Schedule)</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.Time.Prod" xml:space="preserve">
+    <value>Run {0}</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.Time.Mc" xml:space="preserve">
+    <value>Changeover {0}</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.Time.HM" xml:space="preserve">
+    <value>{0}h {1}m</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.Time.H" xml:space="preserve">
+    <value>{0}h</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.Time.M" xml:space="preserve">
+    <value>{0}m</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.Time.NextDay" xml:space="preserve">
+    <value>next day</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.Time.MoreSlots" xml:space="preserve">
+    <value>+{0} more</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.Time.MoreDays" xml:space="preserve">
+    <value>+{0} more days (to {1})</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt" xml:space="preserve">
+    <value>Start at</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.Ph" xml:space="preserve">
+    <value>Auto start</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.Actual" xml:space="preserve">
+    <value>First work {0}</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.Later" xml:space="preserve">
+    <value>Later than set {0}</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.Help" xml:space="preserve">
+    <value>Start time per item (blank = automatic)
+• Work starts at or after the set time
+• Operating hours and booked work are respected, so the actual start can be later
+• Items without a set time are placed first
+• A time before the first shift of the day starts with the first shift
+• A past time means from now. A date before the schedule start date is allowed
+• This schedule is only a plan and does not block production at POP</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.NonOp" xml:space="preserve">
+    <value>The set time is in non-operating hours.</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.NonOpList" xml:space="preserve">
+    <value>{0} {1} non-operating: {2}</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.NoOp" xml:space="preserve">
+    <value>Line {0} has no operating hours on that day.</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.Holiday" xml:space="preserve">
+    <value>The set date is a non-working day.</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.BeforeDayStart" xml:space="preserve">
+    <value>That day's schedule starts at {0}, so work is planned after it.</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.Past" xml:space="preserve">
+    <value>The set time has passed; planning from now.</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.Reason" xml:space="preserve">
+    <value>Due to booked work, PM or items placed earlier.</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.ViewSchedule" xml:space="preserve">
+    <value>View non-operating hours (Line Schedule)</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.Main" xml:space="preserve">
+    <value>Operating and break hours (the line's base timetable) are changed in MD-028 Line Time Pattern Master.</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.Link" xml:space="preserve">
+    <value>Open MD-028 (new tab)</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.NoPerm" xml:space="preserve">
+    <value>You do not have access to MD-028. Ask someone with that permission to change the timetable.</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.Current" xml:space="preserve">
+    <value>Pattern shown</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.LineOnly" xml:space="preserve">
+    <value>This line only</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.LineOnlyNote" xml:space="preserve">
+    <value>Changing it does not affect other lines.</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.GlobalNote" xml:space="preserve">
+    <value>Changing it changes every line that has no pattern of its own.</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.More" xml:space="preserve">
+    <value>New here? What to change where</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.Roles" xml:space="preserve">
+    <value>This screen (PP-LSB) edits the work placed on the selected date (WO, PM, mold change). MD-028 edits the line's base timetable (operating, break, meal, downtime).</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.Order" xml:space="preserve">
+    <value>Which pattern applies: the pattern saved for that day, then the line's own ACTIVE pattern, then the global pattern (no line). On a day not yet saved you pick the pattern here (line patterns are listed first); PP-003 auto-placement follows that order within the effective dates. PP-APS gives priority to the pattern set in the APS settings.</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.Global" xml:space="preserve">
+    <value>Changing the global pattern affects every line without its own pattern. To change one line only, create a new pattern for that line.</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.Saved" xml:space="preserve">
+    <value>Saved days still read their hours from the pattern, so editing a pattern also changes how saved (including past) days look. A saved day keeps its pattern; to switch patterns you must Reset it (which also removes that day's placements).</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.HowTo" xml:space="preserve">
+    <value>To make a line pattern: in MD-028 press Create, enter ID and name, select the line (not Global), a shift model and status ACTIVE. Then press Schedule on that row, pick a state, drag on the timeline and Save. Refresh this screen (F5) afterwards.</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.Cont" xml:space="preserve">
+    <value>To keep running through breaks or downtime to reach the target, do not edit the timetable: click the work block (or a non-operating band) and turn on 'Run through non-operating time'.</value>
+  </data>
+  <data name="PP.LineSchedule.Prod.Current" xml:space="preserve">
+    <value>It is {0}; production day {1} is still running (before the {2} day start). Edit here and press Apply. Reset is unavailable because it would also delete finished work.</value>
+  </data>
+  <data name="PP.LineSchedule.Prod.Other" xml:space="preserve">
+    <value>Production day {0} is still running (before the {1} day start). Edit the work running now on {0}.</value>
+  </data>
+  <data name="PP.LineSchedule.Prod.Go" xml:space="preserve">
+    <value>Go to running day</value>
+  </data>
+  <data name="PP.LineSchedule.Err.ProdDayClosed" xml:space="preserve">
+    <value>Production day {0} ended at the {1} day start and can no longer be edited.</value>
+  </data>
+  <data name="PP.LineSchedule.Cont.Label" xml:space="preserve">
+    <value>Run through non-operating time (continuous run)</value>
+  </data>
+  <data name="PP.LineSchedule.Cont.Hint" xml:space="preserve">
+    <value>Runs on through breaks, meals and downtime. Later work is not moved automatically; overlaps with PM, other work or mold changes are refused.</value>
+  </data>
+  <data name="PP.LineSchedule.Cont.Tag" xml:space="preserve">
+    <value>Continuous</value>
+  </data>
+  <data name="PP.LineSchedule.Cont.NonOpBand" xml:space="preserve">
+    <value>This is non-operating time. Turn on 'Run through non-operating time' to place work here.</value>
+  </data>
+  <data name="PP.LineSchedule.Cont.TurnOnHint" xml:space="preserve">
+    <value>To run through breaks or downtime, turn on 'Run through non-operating time'.</value>
+  </data>
+  <data name="PP.LineSchedule.Cont.NoShift" xml:space="preserve">
+    <value>Continuous run does not move later work. Shorten the time or move the overlapping work first.</value>
+  </data>
+  <data name="PP.LineSchedule.Err.OverlapWith" xml:space="preserve">
+    <value>Not saved, it overlaps with: {0}.</value>
+  </data>
+  <data name="PP.LineSchedule.Err.CrossDay" xml:space="preserve">
+    <value>Production day {0} ends at {1}. Starting at {2} you can place up to {3} min. Place the rest on the next day ({4}).</value>
+  </data>
+  <data name="PP.LineSchedule.Ok.Split" xml:space="preserve">
+    <value>Placed as two blocks, split at midnight.</value>
+  </data>
+  <data name="PP.LineSchedule.Hint.BandClickNonOp" xml:space="preserve">
+    <value>Click to place as continuous run</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Title" xml:space="preserve">
+    <value>Actual work history</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Estimate" xml:space="preserve">
+    <value>Estimate</value>
+  </data>
+  <data name="PP.WoDetail.Actual.NoteFmt" xml:space="preserve">
+    <value>Estimated from output times. A gap of more than {0} min without output counts as a stop. Time to make the first piece is not included.</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Loading" xml:space="preserve">
+    <value>Loading…</value>
+  </data>
+  <data name="PP.WoDetail.Actual.None" xml:space="preserve">
+    <value>No output records.</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Error" xml:space="preserve">
+    <value>Could not load the work history. Collapse and open it again.</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Last" xml:space="preserve">
+    <value>Last output</value>
+  </data>
+  <data name="PP.WoDetail.Actual.LastTip" xml:space="preserve">
+    <value>The step is not finished, so the end time is the last output time.</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Total" xml:space="preserve">
+    <value>Elapsed</value>
+  </data>
+  <data name="PP.WoDetail.Actual.FromShots" xml:space="preserve">
+    <value>By LOT production time</value>
+  </data>
+  <data name="PP.WoDetail.Actual.FromConfirm" xml:space="preserve">
+    <value>By confirmation time</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Run" xml:space="preserve">
+    <value>Run</value>
+  </data>
+  <data name="PP.WoDetail.Actual.RunTip" xml:space="preserve">
+    <value>Sum of first-to-last output time in each run. A run with a single record counts as 0.</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Outside" xml:space="preserve">
+    <value>Run during breaks / non-operating</value>
+  </data>
+  <data name="PP.WoDetail.Actual.OutsideTip" xml:space="preserve">
+    <value>Run time outside the operating hours of the line time pattern. A line without a time pattern shows none.</value>
+  </data>
+  <data name="PP.WoDetail.Actual.PlannedEnd" xml:space="preserve">
+    <value>Planned end</value>
+  </data>
+  <data name="PP.WoDetail.Actual.NoPlan" xml:space="preserve">
+    <value>No line schedule</value>
+  </data>
+  <data name="PP.WoDetail.Actual.OnTime" xml:space="preserve">
+    <value>On time</value>
+  </data>
+  <data name="PP.WoDetail.Actual.LateFmt" xml:space="preserve">
+    <value>{0} late</value>
+  </data>
+  <data name="PP.WoDetail.Actual.EarlyFmt" xml:space="preserve">
+    <value>{0} early</value>
+  </data>
+  <data name="PP.WoDetail.Actual.OverFmt" xml:space="preserve">
+    <value>{0} over (in progress)</value>
+  </data>
+  <data name="PP.WoDetail.Actual.NoneShort" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="PP.WoDetail.Actual.AboutFmt" xml:space="preserve">
+    <value>~{0}</value>
+  </data>
+  <data name="PP.WoDetail.Actual.TimesFmt" xml:space="preserve">
+    <value>{0}×</value>
+  </data>
+  <data name="PP.WoDetail.Actual.ResultsFmt" xml:space="preserve">
+    <value>{0} records</value>
+  </data>
+  <data name="PP.WoDetail.Actual.IntervalsFmt" xml:space="preserve">
+    <value>Intervals (run {0} · stop {1})</value>
+  </data>
+  <data name="PP.WoDetail.Actual.NoReason" xml:space="preserve">
+    <value>No reason recorded</value>
+  </data>
+  <data name="PP.WoDetail.Actual.WorkersFmt" xml:space="preserve">
+    <value>Assigned workers: {0}</value>
+  </data>
+  <data name="PP.WoDetail.Actual.NoWorkers" xml:space="preserve">
+    <value>No workers — no assignment scan recorded</value>
+  </data>
+  <data name="PP.WoDetail.Actual.NotOut" xml:space="preserve">
+    <value>no release record</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Src.Badge" xml:space="preserve">
+    <value>Scan</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Src.Login" xml:space="preserve">
+    <value>Login</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Src.Web" xml:space="preserve">
+    <value>Web</value>
+  </data>
+  <data name="MD.Pallet.Col.Load" xml:space="preserve">
+    <value>Current Load</value>
+  </data>
+  <data name="MD.Pallet.Load.Empty" xml:space="preserve">
+    <value>Empty</value>
+  </data>
+  <data name="MD.Pallet.Load.Full" xml:space="preserve">
+    <value>Full</value>
+  </data>
+  <data name="MD.Pallet.Load.Items" xml:space="preserve">
+    <value>{0} items</value>
+  </data>
+  <data name="MD.Pallet.Load.QtyPack" xml:space="preserve">
+    <value>Loaded / Pack qty</value>
+  </data>
+  <data name="MD.Pallet.Load.NotStored" xml:space="preserve">
+    <value>Not received</value>
+  </data>
+  <data name="MD.Pallet.Load.Err" xml:space="preserve">
+    <value>Could not read the load data. Please search again.</value>
+  </data>
+  <data name="MD.Pallet.State.All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="MD.Pallet.State.InUse" xml:space="preserve">
+    <value>In use</value>
+  </data>
+  <data name="MD.Pallet.State.Tip.All" xml:space="preserve">
+    <value>All pallets (inactive empty pallets appear only here)</value>
+  </data>
+  <data name="MD.Pallet.State.Tip.InUse" xml:space="preserve">
+    <value>Not shipped and loaded (inactive pallets with contents included)</value>
+  </data>
+  <data name="MD.Pallet.State.Tip.Empty" xml:space="preserve">
+    <value>Not shipped, nothing loaded and active — available</value>
+  </data>
+  <data name="MD.Pallet.State.Tip.Shipped" xml:space="preserve">
+    <value>Pallets marked as shipped (not yet returned)</value>
+  </data>
+  <data name="MD.Pallet.EmptyFiltered" xml:space="preserve">
+    <value>No pallets match the filter.</value>
+  </data>
+  <data name="MD.Pallet.Force.Btn" xml:space="preserve">
+    <value>Force empty</value>
+  </data>
+  <data name="MD.Pallet.Force.Total" xml:space="preserve">
+    <value>Total loaded: {0}</value>
+  </data>
+  <data name="MD.Pallet.Force.Mode" xml:space="preserve">
+    <value>Action</value>
+  </data>
+  <data name="MD.Pallet.Force.Mode.Delete" xml:space="preserve">
+    <value>Delete stock</value>
+  </data>
+  <data name="MD.Pallet.Force.Mode.Detach" xml:space="preserve">
+    <value>Detach only</value>
+  </data>
+  <data name="MD.Pallet.Force.Desc.Delete" xml:space="preserve">
+    <value>Stock exists only in the system. Deletes the loaded stock and records a (−) adjustment. LOTs and production results are kept.</value>
+  </data>
+  <data name="MD.Pallet.Force.Desc.Detach" xml:space="preserve">
+    <value>The parts exist and only the pallet is reused. Keeps the stock and removes the pallet link. Caution: stock without a location drops out of POP automatic consumption once detached.</value>
+  </data>
+  <data name="MD.Pallet.Force.Warn.LocDelete" xml:space="preserve">
+    <value>Some stock has a location — it will also be removed from warehouse stock.</value>
+  </data>
+  <data name="MD.Pallet.Force.Warn.LocDetach" xml:space="preserve">
+    <value>Some stock has a location — it stays there but leaves the pallet, which changes warehouse stock.</value>
+  </data>
+  <data name="MD.Pallet.Force.Reason" xml:space="preserve">
+    <value>Reason</value>
+  </data>
+  <data name="MD.Pallet.Force.Run" xml:space="preserve">
+    <value>Empty pallet</value>
+  </data>
+  <data name="MD.Pallet.Force.Done" xml:space="preserve">
+    <value>{0} emptied (qty {1})</value>
+  </data>
+  <data name="MD.Pallet.Force.Err.Reason" xml:space="preserve">
+    <value>Enter a reason.</value>
+  </data>
+  <data name="MD.Pallet.Force.Err.NotFound" xml:space="preserve">
+    <value>The pallet does not exist.</value>
+  </data>
+  <data name="MD.Pallet.Force.Err.Shipped" xml:space="preserve">
+    <value>The pallet is shipped — use the return process.</value>
+  </data>
+  <data name="MD.Pallet.Force.Err.OnDelivery" xml:space="preserve">
+    <value>It is loaded on a DCR — unload it on the PDA first.</value>
+  </data>
+  <data name="MD.Pallet.Force.Err.Empty" xml:space="preserve">
+    <value>The pallet is already empty.</value>
+  </data>
+  <data name="MD.Pallet.Force.Err.Changed" xml:space="preserve">
+    <value>The quantity changed meanwhile — check the contents again.</value>
+  </data>
+  <data name="MD.Pallet.Force.Err.Nested" xml:space="preserve">
+    <value>It contains cases or boxes — handle it on the warehouse screen.</value>
   </data>
 </root>

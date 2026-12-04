@@ -840,7 +840,19 @@ public sealed partial class PpRepository
     /// <summary>라인 필수 단계 하나의 라인 선택. 날짜·분은 패커가 정한다.</summary>
     public sealed record StepChoice(int StepSeq, string LineId);
     /// <param name="Qty">직접 입력 수량. null 이면 useNetReq 기준(순수요/수주량)에서 기발행분을 뺀 잔량. 수주량 초과 허용.</param>
-    public sealed record OrderPlan(int SoId, IReadOnlyList<StepChoice> Steps, decimal? Qty = null);
+    /// <param name="StartAt">품목별 시작 지정 — 이 시각 이후에 배치한다(null = 자동). 지정한 수주는 자동 수주 뒤에 배치한다.</param>
+    public sealed record OrderPlan(int SoId, IReadOnlyList<StepChoice> Steps, decimal? Qty = null, DateTime? StartAt = null);
+
+    /// <summary>
+    /// 수주의 배치 시작 바닥(일자, 분). 지정이 없으면 일괄 시작(batchDay, batchMin), 있으면 지정 시각 —
+    /// 일괄 시작일보다 앞서도 되지만 지난 시각은 지금으로 당긴다. PP-003 다이얼로그 미리보기도 같은 규칙을 쓴다.
+    /// </summary>
+    public static (DateTime Day, int Min) StartFloor(DateTime? startAt, DateTime now, DateTime batchDay, int batchMin)
+    {
+        if (startAt is not { } at) return (batchDay.Date, batchMin);
+        if (at < now) at = now;
+        return (at.Date, at.Hour * 60 + at.Minute);
+    }
 
     public sealed record OrderOutcome(string WoNumber, int SoId, DateTime? Deadline, DateTime? DueDate,
                                       IReadOnlyList<DeadlinePacker.Placement> Placements,
@@ -901,16 +913,19 @@ public sealed partial class PpRepository
 
             var so       = ReadOrderKeys(conn, tx, plans.Select(p => p.SoId));
             var lastDue  = so.Values.Select(v => v.Due).Where(d => d is not null).DefaultIfEmpty(today).Max() ?? today;
-            var calEnd   = lastDue > today.AddDays(61) ? lastDue.AddDays(1) : today.AddDays(61);
-            var cal      = new WorkdayCalendar(ReadCalendar(conn, tx, today.AddDays(-1), calEnd));
+            var lastStart = plans.Select(p => p.StartAt?.Date).Max() is { } ls && ls > today ? ls : today;
+            var calEnd   = lastDue > lastStart.AddDays(61) ? lastDue.AddDays(1) : lastStart.AddDays(61);
+            var cal      = new WorkdayCalendar(ReadCalendar(conn, tx, now.Date.AddDays(-1), calEnd));
             var dailyCap = ReadDailyCap(conn, tx);
             var days = new DeadlinePacker.DayStateCache(
                 (line, date) => LineScheduleRepository.ReadDayCapacity(conn, tx, line, date),
                 (line, date) => LineScheduleRepository.LineLastMoldBefore(conn, tx, line, date));
 
             // 순방향 탐욕 채움은 순서에 민감하다 — 급한 납기부터(EDD). 그리드 정렬과 무관하게 서버가 정한다.
+            // 시작을 지정한 수주는 자동 수주 뒤에 지정 시각순으로 — 배치 순서 = 시간 순서라야 금형 교체 판정이 맞는다.
             var ordered = plans
-                .OrderBy(p => so.TryGetValue(p.SoId, out var k) && k.Due is DateTime d ? d : DateTime.MaxValue)
+                .OrderBy(p => p.StartAt ?? DateTime.MinValue)
+                .ThenBy(p => so.TryGetValue(p.SoId, out var k) && k.Due is DateTime d ? d : DateTime.MaxValue)
                 .ThenBy(p => so.TryGetValue(p.SoId, out var k) ? k.SoNumber : null)
                 .ThenBy(p => so.TryGetValue(p.SoId, out var k) ? k.SoLineNo : null)
                 .ToList();
@@ -967,12 +982,13 @@ public sealed partial class PpRepository
 
                 // 같은 금형·색상으로 한 샷에 함께 찍히는 형제 품번(LH/RH)이 앞 수주에서 이미 시간을 받았으면 그 슬롯에 0분 슬롯으로 얹는다 —
                 // 전에는 수주마다 사출 시간을 따로 잡아 2캐비티 금형이 실제의 두 배 시간을 썼다(10-27, APS 형제 규칙과 같음). 전량이 덮일 때만 얹는다
+                var (floorDay, floorMin) = StartFloor(plan.StartAt, now, today, nowMin);
                 var riders = new List<DeadlinePacker.Placement>();
                 var first  = demands.FirstOrDefault();
                 var firstT = first is null ? null : template.FirstOrDefault(t => t.StepSeq == first.StepSeq);
                 var firstM = first is null ? null : molds.GetValueOrDefault(first.StepSeq);
                 if (first is not null && firstT is not null && firstM is not null && MoldResolver.NeedsMold(firstT.ProcessCode)
-                    && TryRideSiblings(siblingSlots, first.LineId, firstM.MoldId, firstM.Color, firstT.ItemNo, qty, today, first.StepSeq) is { } ride)
+                    && TryRideSiblings(siblingSlots, first.LineId, firstM.MoldId, firstM.Color, firstT.ItemNo, qty, floorDay, first.StepSeq, plan.StartAt is null ? null : floorMin) is { } ride)
                 {
                     foreach (var r in ride)
                         LineScheduleRepository.AppendWoSlot(conn, tx, r.LineId, r.Date, days.Get(r.LineId, r.Date).PatternId,
@@ -980,8 +996,8 @@ public sealed partial class PpRepository
                     riders.AddRange(ride);
                     demands = demands.Skip(1).ToList();
                 }
-                var startDay = riders.Count > 0 && riders[0].Date > today ? riders[0].Date : today;
-                var startMin = riders.Count == 0 ? nowMin : startDay > today ? riders[0].StartMin : Math.Max(nowMin, riders[0].StartMin);
+                var startDay = riders.Count > 0 && riders[0].Date > floorDay ? riders[0].Date : floorDay;
+                var startMin = riders.Count == 0 ? floorMin : startDay > floorDay ? riders[0].StartMin : Math.Max(floorMin, riders[0].StartMin);
 
                 var packed = demands.Count == 0
                     ? new DeadlinePacker.Result(Array.Empty<DeadlinePacker.Placement>(), Array.Empty<DeadlinePacker.StepShortfall>(), Array.Empty<DeadlinePacker.MoldChange>())
@@ -1016,13 +1032,13 @@ public sealed partial class PpRepository
     /// 한 샷에 형제 품번이 같이 나오므로 덮는 양 = 그 슬롯 수량(2캐비티 LH/RH 는 캐비티가 같다).
     /// </summary>
     static List<DeadlinePacker.Placement>? TryRideSiblings(List<SiblingSlot> slots, string lineId, string moldId, string? color,
-                                                           string itemNo, decimal qty, DateTime today, int stepSeq)
+                                                           string itemNo, decimal qty, DateTime today, int stepSeq, int? notBeforeMin = null)
     {
         var cands = slots.Where(x => string.Equals(x.LineId, lineId, StringComparison.OrdinalIgnoreCase)
                                   && string.Equals(x.MoldId, moldId, StringComparison.OrdinalIgnoreCase)
                                   && string.Equals(x.Color ?? "", color ?? "", StringComparison.OrdinalIgnoreCase)
                                   && !string.Equals(x.ItemNo, itemNo, StringComparison.OrdinalIgnoreCase)
-                                  && x.Date >= today.Date)
+                                  && (x.Date > today.Date || (x.Date == today.Date && (notBeforeMin is not int nb || x.StartMin >= nb))))
                          .OrderBy(x => x.Date).ThenBy(x => x.StartMin).ToList();
         if (qty <= 0 || cands.Sum(x => x.Qty - x.Used.GetValueOrDefault(itemNo)) < qty) return null;
         var list = new List<DeadlinePacker.Placement>();

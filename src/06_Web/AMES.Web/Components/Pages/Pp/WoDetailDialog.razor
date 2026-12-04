@@ -138,6 +138,9 @@ else
     @* 시간별 생산(12-01) — 공정 단계 표 대신. 행 = 단계(라인마다 색), 열 = 시간·교대·일, 칸을 누르면 실적·LOT 상세 *@
     <WoHourlyTable WoId="@_wo.WoId" OrderQty="@_wo.OrderQty" Steps="@_steps" Cells="@_hourly" Operators="@OperatorTip" @bind-Open="_openHourly" />
 
+    @* 실제 작업 이력(12-04) — 접힌 채 시작하고 펼칠 때 읽는다(팝업 열기는 그대로) *@
+    <WoActualSection WoId="@_wo.WoId" WoStatus="@_wo.Status" Steps="@_steps" @bind-Open="_openActual" />
+
     @* 팔레트 — 현재 상태는 칩 한 줄(팔레트 · 수량 · 위치/출하, 접어도 보인다), 이력은 표(제목을 눌러 접기). 이력은 LOT 별 연속 거래를 한 줄로 묶고(PalletEventRules) 줄을 누르면 LOT 상세 팝업 *@
     <div class="ipk-sub wod-sec @(_openPallet ? "open" : null)" title="@L["PP.WoDetail.PalletLog.Hint"]" @onclick="() => _openPallet = !_openPallet">@L["PP.WoDetail.PalletLog.Title"] · @_palletEvents.Count</div>
     @if (_pallets.Count > 0)
@@ -397,10 +400,10 @@ else
         return min >= 60 ? $"{min / 60}{L["PP.WoDetail.Unit.Hour"].Value} {min % 60}{L["PP.WoDetail.Unit.Min"].Value}" : $"{min}{L["PP.WoDetail.Unit.Min"].Value}";
     }
 
-    // 접기 상태(12-01) — 수주·금형은 처음에 접고, 시간별 생산·팔레트 이력은 펼친다. 머리의 「모두 펼치기/접기」가 한 번에 바꾼다.
-    bool _openOrder, _openMold, _openHourly = true, _openPallet = true;
-    bool AllOpen => (_order is null || _openOrder) && (_moldInfo.Count == 0 || _openMold) && _openHourly && (_palletEvents.Count == 0 || _openPallet);
-    void SetAll(bool open) => _openOrder = _openMold = _openHourly = _openPallet = open;
+    // 접기 상태(12-01) — 수주·금형·실제 작업 이력은 처음에 접고, 시간별 생산·팔레트 이력은 펼친다. 머리의 「모두 펼치기/접기」가 한 번에 바꾼다.
+    bool _openOrder, _openMold, _openHourly = true, _openActual, _openPallet = true;
+    bool AllOpen => (_order is null || _openOrder) && (_moldInfo.Count == 0 || _openMold) && _openHourly && _openActual && (_palletEvents.Count == 0 || _openPallet);
+    void SetAll(bool open) => _openOrder = _openMold = _openHourly = _openActual = _openPallet = open;
 
     // 팔레트 이력 줄 마우스 글 — 담당(+N)과 「눌러서 LOT 상세 보기」
     string PalletTip(AMES.Data.Repositories.WorkOrderRepository.WoPalletEvent e)

@@ -28,6 +28,7 @@
         if (!text) return;
         var b = ensure();
         b.textContent = text;
+        b.classList.toggle('wide', helpEl.hasAttribute('data-tip-wide'));
         b.style.left = '0px'; b.style.top = '0px';
         b.classList.add('on');
         var r = h.getBoundingClientRect(), w = b.offsetWidth, ht = b.offsetHeight, gap = 6;
@@ -41,7 +42,8 @@
     function resolve(t) {
         if (!t || !t.closest) return null;
         // .fc-po[data-tip] — PP-001 예측 현황·일별 구매계획의 PO·C 배지(12-02), 수주 상세를 같은 상자로 보인다
-        var h = t.closest('.ames-kpi-l, .ames-kpi-help, .fc-po[data-tip]');
+        // .ames-tip-host[data-tip] — 칸 전체가 툴팁 대상인 요소(PP-003 작업 시간 칸)
+        var h = t.closest('.ames-kpi-l, .ames-kpi-help, .fc-po[data-tip], .ames-tip-host[data-tip]');
         if (!h) return null;
         var helpEl = h.hasAttribute('data-tip') ? h : h.querySelector('.ames-kpi-help');
         return helpEl ? { host: h, help: helpEl } : null;

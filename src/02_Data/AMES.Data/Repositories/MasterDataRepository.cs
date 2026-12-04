@@ -5788,6 +5788,30 @@ public sealed class MasterDataRepository
                 r["Remark"] as string, (bool)r["ActiveFlag"],
                 r["CreatedBy"] as string, r["CreatedTS"] as DateTime?, r["ModifiedBy"] as string, r["ModifiedTS"] as DateTime?));
 
+    /// <summary>팔레트에 지금 실려 있는 것 — 품번 × 위치 한 줄.</summary>
+    /// <param name="Qty">남은 수량 합.</param>
+    /// <param name="PalletQty">그 품번의 적입수량(MD_Item.PalletQty) — 없으면 null.</param>
+    /// <param name="LocationNo">창고 입고로 받은 위치 — 아직 입고 전(생산 팔레트)이면 null.</param>
+    public sealed record PalletLoadRow(string PalletNo, string ItemNo, string? ItemName, decimal Qty, int? PalletQty, string? LocationNo);
+
+    /// <summary>
+    /// 모든 팔레트의 현재 적재 — POP 적재 판정과 같은 기준(WH_Inventory.ParentLotNo = 팔레트 번호, Qty &gt; 0).
+    /// 줄이 없는 팔레트는 비어 있다. 출고되면 수량이 0 이 되어 여기서 빠진다.
+    /// </summary>
+    public List<PalletLoadRow> ListPalletLoads()
+        => Query("""
+            SELECT p.PalletNo, ISNULL(w.PartNo, '') AS PartNo, MAX(i.ItemName) AS ItemName, SUM(w.Qty) AS Qty,
+                   MAX(i.PalletQty) AS PalletQty, w.LocationNo
+            FROM   dbo.MD_Pallet p
+            JOIN   dbo.WH_Inventory w ON w.ParentLotNo = p.PalletNo AND w.Qty > 0
+            LEFT JOIN dbo.MD_Item i ON i.ItemNo = w.PartNo
+            GROUP  BY p.PalletNo, w.PartNo, w.LocationNo
+            ORDER  BY p.PalletNo, w.PartNo, w.LocationNo;
+            """,
+            r => new PalletLoadRow(
+                (string)r["PalletNo"], (string)r["PartNo"], r["ItemName"] as string, Convert.ToDecimal(r["Qty"]),
+                r["PalletQty"] as int?, r["LocationNo"] as string));
+
     /// <summary>팔레트 번호 접두어 — EOS-PLT-yyMM-(DB 날짜 기준 그 달)</summary>
     public static string PalletNoPrefix(DateTime day) => $"EOS-PLT-{day:yyMM}-";
 

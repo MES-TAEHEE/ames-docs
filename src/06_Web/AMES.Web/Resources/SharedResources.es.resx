@@ -2215,7 +2215,7 @@
     <value>Estado de OT Creada</value>
   </data>
   <data name="PP.PlanConfirm.Dlg.Hint" xml:space="preserve">
-    <value>Cada plan seleccionado se crea, libera y programa automáticamente desde hoy para terminar antes de su fecha límite de producción (entrega − {0} días hábiles). El excedente continúa hasta la fecha de entrega; lo que no quepa queda sin asignar para el tablero PP-LSB.</value>
+    <value>Cada plan seleccionado se crea, libera y programa automáticamente desde la fecha de inicio seleccionada para terminar antes de su fecha límite de producción (entrega − {0} días hábiles). El excedente continúa hasta la fecha de entrega; lo que no quepa queda sin asignar para el tablero PP-LSB.</value>
   </data>
   <data name="PP.PlanConfirm.Dlg.StartDate" xml:space="preserve">
     <value>Fecha de inicio</value>
@@ -5467,7 +5467,7 @@
     <value>Ingrese una duración</value>
   </data>
   <data name="PP.LineSchedule.Msg.BandFull" xml:space="preserve">
-    <value>Esta franja de operación ya está llena.</value>
+    <value>Esta franja ya está llena. Para producir más, haga clic en el bloque, active 'Operar también en tiempo no operativo' y aumente la duración.</value>
   </data>
   <data name="PP.Oee.Kpi.Overall" xml:space="preserve">
     <value>OEE Global</value>
@@ -12024,7 +12024,7 @@
     <value>No hay pallets registrados.</value>
   </data>
   <data name="MD.Pallet.Ph.Search" xml:space="preserve">
-    <value>N.º pallet/Cliente/Nota</value>
+    <value>N.º pallet/Cliente/Nota/Artículo/Nombre</value>
   </data>
   <data name="MD.Pallet.Ph.Shared" xml:space="preserve">
     <value>Vacío = compartido</value>
@@ -14394,7 +14394,8 @@ Tardío = no enviado y con fecha vencida
   </data>
   <data name="PP.LineSchedule.Kpi.Util.Tip" xml:space="preserve">
     <value>Utilización = tiempo de carga de OT y cambio de molde ÷ tiempo operativo disponible × 100
-Más de 100% es sobrecarga (hasta 999%); 80%+ es el rango sano.</value>
+Más de 100% es sobrecarga (hasta 999%); 80%+ es el rango sano.
+El tiempo en continuo cuenta como carga, por lo que puede superar el 100%.</value>
   </data>
   <data name="Home.Kpi.OnTime.Tip" xml:space="preserve">
     <value>Entrega a tiempo = pedidos no tardíos ÷ todos los pedidos de los últimos 30 días × 100
@@ -15301,5 +15302,373 @@ Tardío = no enviado y con fecha vencida
   </data>
   <data name="Home.Style.Access" xml:space="preserve">
     <value>pantallas accesibles</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.Time.Help" xml:space="preserve">
+    <value>Cómo se calcula el tiempo de trabajo
+• Tiempo de producción = cantidad × ciclo estándar BOP (s) ÷ 60, redondeado al minuto superior
+• Sin ciclo: proporcional a la capacidad diaria de la línea (tiempo operativo del día × cantidad ÷ capacidad diaria). Sin ambos: un bloque de 60 minutos
+• Solo en las horas operativas del patrón de la línea, desde la fecha de inicio (desde ahora si es hoy). Se omiten los días no laborables
+• Se evitan los trabajos ya asignados y el PM; empieza después del último trabajo del día
+• Un proceso posterior empieza después de que haya empezado el anterior, hasta la cantidad asignada a este
+• Un artículo con hora de inicio fijada se programa después de esa hora (primero los que no la tienen)
+• Si el molde anterior es distinto, se añade el cambio de molde antes de producir
+• Fecha límite de producción = entrega − {0} días hábiles. Lo posterior queda atrasado; lo que no quepa hasta la entrega queda faltante
+• Los pedidos con entrega vencida se programan dentro de 60 días desde el inicio (todo atrasado)
+• Es una vista previa; el servidor recalcula al crear. Las piezas LH/RH que salen del mismo molde comparten horario, por lo que puede ser más corto
+• Ajuste las horas después de crear en PP-LSB (Programación de línea)</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.Time.Prod" xml:space="preserve">
+    <value>Prod. {0}</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.Time.Mc" xml:space="preserve">
+    <value>Cambio {0}</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.Time.HM" xml:space="preserve">
+    <value>{0} h {1} min</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.Time.H" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.Time.M" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.Time.NextDay" xml:space="preserve">
+    <value>día sig.</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.Time.MoreSlots" xml:space="preserve">
+    <value>+{0} más</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.Time.MoreDays" xml:space="preserve">
+    <value>+{0} días más (hasta {1})</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt" xml:space="preserve">
+    <value>Inicio fijado</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.Ph" xml:space="preserve">
+    <value>Inicio autom.</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.Actual" xml:space="preserve">
+    <value>Primer trabajo {0}</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.Later" xml:space="preserve">
+    <value>Posterior a lo fijado {0}</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.Help" xml:space="preserve">
+    <value>Hora de inicio por artículo (vacío = automático)
+• El trabajo empieza a la hora fijada o después
+• Se respetan las horas operativas y los trabajos asignados, por lo que el inicio real puede ser posterior
+• Los artículos sin hora fijada se programan primero
+• Una hora anterior al primer turno del día empieza con el primer turno
+• Una hora pasada significa desde ahora. Se permite una fecha anterior a la fecha de inicio
+• Esta programación es solo un plan y no bloquea la producción en POP</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.NonOp" xml:space="preserve">
+    <value>La hora fijada está en horario no operativo.</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.NonOpList" xml:space="preserve">
+    <value>{0} {1} no operativo: {2}</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.NoOp" xml:space="preserve">
+    <value>La línea {0} no tiene horas operativas ese día.</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.Holiday" xml:space="preserve">
+    <value>La fecha fijada no es laborable.</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.BeforeDayStart" xml:space="preserve">
+    <value>La programación de ese día empieza a las {0}; se planifica después.</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.Past" xml:space="preserve">
+    <value>La hora fijada ya pasó; se planifica desde ahora.</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.Reason" xml:space="preserve">
+    <value>Por trabajos asignados, PM o artículos programados antes.</value>
+  </data>
+  <data name="PP.PlanConfirm.Dlg.StartAt.ViewSchedule" xml:space="preserve">
+    <value>Ver horas no operativas (Programa de Línea)</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.Main" xml:space="preserve">
+    <value>Las horas de operación y descanso (horario base de la línea) se cambian en MD-028 Maestro de Patrones de Tiempo de Línea.</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.Link" xml:space="preserve">
+    <value>Abrir MD-028 (pestaña nueva)</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.NoPerm" xml:space="preserve">
+    <value>No tiene acceso a MD-028. Pida a alguien con ese permiso que cambie el horario.</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.Current" xml:space="preserve">
+    <value>Patrón mostrado</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.LineOnly" xml:space="preserve">
+    <value>Solo esta línea</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.LineOnlyNote" xml:space="preserve">
+    <value>Cambiarlo no afecta a otras líneas.</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.GlobalNote" xml:space="preserve">
+    <value>Cambiarlo modifica todas las líneas sin patrón propio.</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.More" xml:space="preserve">
+    <value>¿Primera vez? Qué se cambia y dónde</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.Roles" xml:space="preserve">
+    <value>Esta pantalla (PP-LSB) edita los trabajos de la fecha elegida (OT, PM, cambio de molde). MD-028 edita el horario base de la línea (operación, descanso, comida, parada).</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.Order" xml:space="preserve">
+    <value>Qué patrón se aplica: el guardado para ese día, luego el patrón ACTIVE propio de la línea y después el global (sin línea). En un día sin guardar se elige aquí (los de la línea aparecen primero); la colocación automática de PP-003 sigue ese orden dentro de las fechas vigentes. PP-APS da prioridad al patrón indicado en la configuración APS.</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.Global" xml:space="preserve">
+    <value>Cambiar el patrón global afecta a todas las líneas sin patrón propio. Para cambiar una sola línea, cree un patrón nuevo para ella.</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.Saved" xml:space="preserve">
+    <value>Los días guardados leen sus horas del patrón, así que editarlo cambia también cómo se ven (incluidos los pasados). Un día guardado conserva su patrón; para cambiarlo hay que Restablecer (también borra las colocaciones de ese día).</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.HowTo" xml:space="preserve">
+    <value>Para crear un patrón de línea: en MD-028 pulse Crear, escriba ID y nombre, elija la línea (no Global), un modelo de turnos y estado ACTIVE. Luego pulse Programa en esa fila, elija un estado, arrastre en la línea de tiempo y guarde. Actualice esta pantalla (F5) al terminar.</value>
+  </data>
+  <data name="PP.LineSchedule.Guide.Cont" xml:space="preserve">
+    <value>Para seguir produciendo en descansos o paradas hasta alcanzar el objetivo, no edite el horario: haga clic en el bloque (o en una franja no operativa) y active 'Operar también en tiempo no operativo'.</value>
+  </data>
+  <data name="PP.LineSchedule.Prod.Current" xml:space="preserve">
+    <value>Son las {0}; el día de producción {1} sigue en curso (antes del inicio a las {2}). Edite aquí y pulse Aplicar. Restablecer no está disponible porque borraría también el trabajo terminado.</value>
+  </data>
+  <data name="PP.LineSchedule.Prod.Other" xml:space="preserve">
+    <value>El día de producción {0} sigue en curso (antes del inicio a las {1}). Edite en {0} el trabajo que está en marcha.</value>
+  </data>
+  <data name="PP.LineSchedule.Prod.Go" xml:space="preserve">
+    <value>Ver día en curso</value>
+  </data>
+  <data name="PP.LineSchedule.Err.ProdDayClosed" xml:space="preserve">
+    <value>El día de producción {0} terminó al inicio de las {1} y ya no se puede editar.</value>
+  </data>
+  <data name="PP.LineSchedule.Cont.Label" xml:space="preserve">
+    <value>Operar también en tiempo no operativo (continuo)</value>
+  </data>
+  <data name="PP.LineSchedule.Cont.Hint" xml:space="preserve">
+    <value>Continúa durante descansos, comidas y paradas. Los trabajos posteriores no se mueven; no se guarda si se solapa con PM, otro trabajo o cambio de molde.</value>
+  </data>
+  <data name="PP.LineSchedule.Cont.Tag" xml:space="preserve">
+    <value>Continuo</value>
+  </data>
+  <data name="PP.LineSchedule.Cont.NonOpBand" xml:space="preserve">
+    <value>Es tiempo no operativo. Active 'Operar también en tiempo no operativo' para colocar trabajo aquí.</value>
+  </data>
+  <data name="PP.LineSchedule.Cont.TurnOnHint" xml:space="preserve">
+    <value>Para operar en descansos o paradas, active 'Operar también en tiempo no operativo'.</value>
+  </data>
+  <data name="PP.LineSchedule.Cont.NoShift" xml:space="preserve">
+    <value>El modo continuo no mueve trabajos posteriores. Reduzca el tiempo o mueva antes el trabajo solapado.</value>
+  </data>
+  <data name="PP.LineSchedule.Err.OverlapWith" xml:space="preserve">
+    <value>No se guardó, se solapa con: {0}.</value>
+  </data>
+  <data name="PP.LineSchedule.Err.CrossDay" xml:space="preserve">
+    <value>El día de producción {0} termina a las {1}. Empezando a las {2} caben hasta {3} min. Coloque el resto en el día siguiente ({4}).</value>
+  </data>
+  <data name="PP.LineSchedule.Ok.Split" xml:space="preserve">
+    <value>Colocado en dos bloques, divididos a medianoche.</value>
+  </data>
+  <data name="PP.LineSchedule.Hint.BandClickNonOp" xml:space="preserve">
+    <value>Clic para colocar como operación continua</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Title" xml:space="preserve">
+    <value>Historial real de trabajo</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Estimate" xml:space="preserve">
+    <value>Estimado</value>
+  </data>
+  <data name="PP.WoDetail.Actual.NoteFmt" xml:space="preserve">
+    <value>Estimado a partir de las horas de producción. Más de {0} min sin producción se considera parada. No incluye el tiempo de la primera pieza.</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Loading" xml:space="preserve">
+    <value>Cargando…</value>
+  </data>
+  <data name="PP.WoDetail.Actual.None" xml:space="preserve">
+    <value>Sin registros de producción.</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Error" xml:space="preserve">
+    <value>No se pudo cargar el historial. Ciérrelo y ábralo de nuevo.</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Last" xml:space="preserve">
+    <value>Última producción</value>
+  </data>
+  <data name="PP.WoDetail.Actual.LastTip" xml:space="preserve">
+    <value>La operación no ha terminado; la hora final es la de la última producción.</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Total" xml:space="preserve">
+    <value>Duración total</value>
+  </data>
+  <data name="PP.WoDetail.Actual.FromShots" xml:space="preserve">
+    <value>Según hora de producción del LOT</value>
+  </data>
+  <data name="PP.WoDetail.Actual.FromConfirm" xml:space="preserve">
+    <value>Según hora de confirmación</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Run" xml:space="preserve">
+    <value>Marcha</value>
+  </data>
+  <data name="PP.WoDetail.Actual.RunTip" xml:space="preserve">
+    <value>Suma del tiempo entre la primera y la última producción de cada tramo. Un tramo con un solo registro cuenta como 0.</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Stop" xml:space="preserve">
+    <value>Parada</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Outside" xml:space="preserve">
+    <value>Marcha en descansos / no operativo</value>
+  </data>
+  <data name="PP.WoDetail.Actual.OutsideTip" xml:space="preserve">
+    <value>Tiempo en marcha fuera del horario operativo del patrón de la línea. Una línea sin patrón muestra ninguno.</value>
+  </data>
+  <data name="PP.WoDetail.Actual.PlannedEnd" xml:space="preserve">
+    <value>Fin planificado</value>
+  </data>
+  <data name="PP.WoDetail.Actual.NoPlan" xml:space="preserve">
+    <value>Sin programa de línea</value>
+  </data>
+  <data name="PP.WoDetail.Actual.OnTime" xml:space="preserve">
+    <value>A tiempo</value>
+  </data>
+  <data name="PP.WoDetail.Actual.LateFmt" xml:space="preserve">
+    <value>{0} de retraso</value>
+  </data>
+  <data name="PP.WoDetail.Actual.EarlyFmt" xml:space="preserve">
+    <value>{0} de adelanto</value>
+  </data>
+  <data name="PP.WoDetail.Actual.OverFmt" xml:space="preserve">
+    <value>{0} de exceso (en curso)</value>
+  </data>
+  <data name="PP.WoDetail.Actual.NoneShort" xml:space="preserve">
+    <value>Ninguno</value>
+  </data>
+  <data name="PP.WoDetail.Actual.AboutFmt" xml:space="preserve">
+    <value>~{0}</value>
+  </data>
+  <data name="PP.WoDetail.Actual.TimesFmt" xml:space="preserve">
+    <value>{0} veces</value>
+  </data>
+  <data name="PP.WoDetail.Actual.ResultsFmt" xml:space="preserve">
+    <value>{0} registros</value>
+  </data>
+  <data name="PP.WoDetail.Actual.IntervalsFmt" xml:space="preserve">
+    <value>Tramos (marcha {0} · parada {1})</value>
+  </data>
+  <data name="PP.WoDetail.Actual.NoReason" xml:space="preserve">
+    <value>Sin motivo registrado</value>
+  </data>
+  <data name="PP.WoDetail.Actual.WorkersFmt" xml:space="preserve">
+    <value>Trabajadores asignados: {0}</value>
+  </data>
+  <data name="PP.WoDetail.Actual.NoWorkers" xml:space="preserve">
+    <value>Sin trabajadores — no hay escaneo de asignación</value>
+  </data>
+  <data name="PP.WoDetail.Actual.NotOut" xml:space="preserve">
+    <value>sin registro de salida</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Src.Badge" xml:space="preserve">
+    <value>Escaneo</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Src.Login" xml:space="preserve">
+    <value>Sesión</value>
+  </data>
+  <data name="PP.WoDetail.Actual.Src.Web" xml:space="preserve">
+    <value>Web</value>
+  </data>
+  <data name="MD.Pallet.Col.Load" xml:space="preserve">
+    <value>Carga actual</value>
+  </data>
+  <data name="MD.Pallet.Load.Empty" xml:space="preserve">
+    <value>Vacío</value>
+  </data>
+  <data name="MD.Pallet.Load.Full" xml:space="preserve">
+    <value>Lleno</value>
+  </data>
+  <data name="MD.Pallet.Load.Items" xml:space="preserve">
+    <value>{0} artículos</value>
+  </data>
+  <data name="MD.Pallet.Load.QtyPack" xml:space="preserve">
+    <value>Cargado / Cant. por pallet</value>
+  </data>
+  <data name="MD.Pallet.Load.NotStored" xml:space="preserve">
+    <value>Sin recibir</value>
+  </data>
+  <data name="MD.Pallet.Load.Err" xml:space="preserve">
+    <value>No se pudo leer la carga. Vuelva a consultar.</value>
+  </data>
+  <data name="MD.Pallet.State.All" xml:space="preserve">
+    <value>Todos</value>
+  </data>
+  <data name="MD.Pallet.State.InUse" xml:space="preserve">
+    <value>En uso</value>
+  </data>
+  <data name="MD.Pallet.State.Tip.All" xml:space="preserve">
+    <value>Todos los pallets (los inactivos y vacíos solo aparecen aquí)</value>
+  </data>
+  <data name="MD.Pallet.State.Tip.InUse" xml:space="preserve">
+    <value>No enviado y con carga (incluye inactivos con contenido)</value>
+  </data>
+  <data name="MD.Pallet.State.Tip.Empty" xml:space="preserve">
+    <value>No enviado, sin carga y activo — disponible</value>
+  </data>
+  <data name="MD.Pallet.State.Tip.Shipped" xml:space="preserve">
+    <value>Pallets marcados como enviados (sin devolver)</value>
+  </data>
+  <data name="MD.Pallet.EmptyFiltered" xml:space="preserve">
+    <value>Ningún pallet coincide con el filtro.</value>
+  </data>
+  <data name="MD.Pallet.Force.Btn" xml:space="preserve">
+    <value>Forzar vaciado</value>
+  </data>
+  <data name="MD.Pallet.Force.Total" xml:space="preserve">
+    <value>Total cargado: {0}</value>
+  </data>
+  <data name="MD.Pallet.Force.Mode" xml:space="preserve">
+    <value>Acción</value>
+  </data>
+  <data name="MD.Pallet.Force.Mode.Delete" xml:space="preserve">
+    <value>Eliminar existencias</value>
+  </data>
+  <data name="MD.Pallet.Force.Mode.Detach" xml:space="preserve">
+    <value>Solo separar</value>
+  </data>
+  <data name="MD.Pallet.Force.Desc.Delete" xml:space="preserve">
+    <value>Las existencias solo constan en el sistema. Las elimina y registra un ajuste (−). Los lotes y la producción se conservan.</value>
+  </data>
+  <data name="MD.Pallet.Force.Desc.Detach" xml:space="preserve">
+    <value>Las piezas existen y solo se reutiliza el pallet. Conserva las existencias y quita el vínculo. Atención: las existencias sin ubicación dejan de descontarse automáticamente (POP) al separarlas.</value>
+  </data>
+  <data name="MD.Pallet.Force.Warn.LocDelete" xml:space="preserve">
+    <value>Hay existencias con ubicación: también se descontarán del almacén.</value>
+  </data>
+  <data name="MD.Pallet.Force.Warn.LocDetach" xml:space="preserve">
+    <value>Hay existencias con ubicación: permanecen allí pero salen del pallet, lo que cambia el almacén.</value>
+  </data>
+  <data name="MD.Pallet.Force.Reason" xml:space="preserve">
+    <value>Motivo</value>
+  </data>
+  <data name="MD.Pallet.Force.Run" xml:space="preserve">
+    <value>Vaciar pallet</value>
+  </data>
+  <data name="MD.Pallet.Force.Done" xml:space="preserve">
+    <value>{0} vaciado (cant. {1})</value>
+  </data>
+  <data name="MD.Pallet.Force.Err.Reason" xml:space="preserve">
+    <value>Introduzca el motivo.</value>
+  </data>
+  <data name="MD.Pallet.Force.Err.NotFound" xml:space="preserve">
+    <value>El pallet no existe.</value>
+  </data>
+  <data name="MD.Pallet.Force.Err.Shipped" xml:space="preserve">
+    <value>El pallet está enviado: use la devolución.</value>
+  </data>
+  <data name="MD.Pallet.Force.Err.OnDelivery" xml:space="preserve">
+    <value>Está cargado en un DCR: descárguelo primero en el PDA.</value>
+  </data>
+  <data name="MD.Pallet.Force.Err.Empty" xml:space="preserve">
+    <value>El pallet ya está vacío.</value>
+  </data>
+  <data name="MD.Pallet.Force.Err.Changed" xml:space="preserve">
+    <value>La cantidad cambió entretanto: revise el contenido.</value>
+  </data>
+  <data name="MD.Pallet.Force.Err.Nested" xml:space="preserve">
+    <value>Contiene cajas o bultos: gestiónelo en la pantalla de almacén.</value>
   </data>
 </root>

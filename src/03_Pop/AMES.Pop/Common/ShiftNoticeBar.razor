@@ -1,0 +1,98 @@
+@using AMES.Data.Scheduling
+@using AMES.Pop.Services
+@implements IDisposable
+
+@*  비가동 시간 안내 — 상단바와 본문 사이 경계의 띠(자리를 차지하지 않는다). 표시 전용, 생산·스캔을 막지 않는다.
+    누르면 그 라인의 하루 비가동 시간 목록. 데이터는 ShiftNotice(오프라인에서는 저장된 사본).
+    @onmousedown:preventDefault — 눌러도 스캔 입력칸의 포커스가 빠지지 않는다.
+    Lang 매개변수는 KO/EN 토글 때 다시 그리기 위한 것: 매개변수가 문자열뿐이라 호스트의 1초 시계 렌더는 여기까지 오지 않는다. *@
+
+@if (_status is { } s && (s.Current ?? s.Next) is { } band)
+{
+    var off = s.Current is not null;
+    <div class="shift-anchor">
+        <button type="button" tabindex="-1" class="shift-bar @(off ? "off" : "next")" title="@T("OffTimeView")"
+                @onmousedown:preventDefault="true" @onclick="@(() => _open = true)">
+            <span>@T(off ? "OffTimeNow" : "OffTimeNextBand", Range(band))</span>
+            <span class="shift-more">@T("OffTimeView") ▸</span>
+        </button>
+    </div>
+
+    @if (_open)
+    {
+        <div class="picker-backdrop" @onmousedown:preventDefault="true" @onclick="@(() => _open = false)">
+            <div class="picker-modal shift-modal" @onclick:stopPropagation="true">
+                <div class="picker-h">@T("OffTimeListTitle", LineId)</div>
+                <div class="picker-list">
+                    @foreach (var i in s.NonOperating)
+                    {
+                        var isNow = i == s.Current;
+                        var isNext = !isNow && i == s.Next;
+                        <div class="shift-row @(isNow ? "now" : "")">
+                            <span class="shift-time">@Range(i)</span>
+                            <span class="shift-len">@T("OffTimeMinutes", (i.EndMin - i.StartMin + 1440) % 1440)</span>
+                            <span class="shift-tag">@(isNow ? T("OffTimeIsNow") : isNext ? T("OffTimeIsNext") : "")</span>
+                        </div>
+                    }
+                </div>
+                <div class="shift-hint">@T("OffTimeListHint", Clock(s.DayStart))</div>
+                <button type="button" class="picker-cancel" @onclick="@(() => _open = false)"><i class="ic-x" aria-hidden="true"></i>@T("Close")</button>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    static string T(string key, params object?[] args) => PopLang.T(key, args);
+
+    [Parameter] public string? LineId { get; set; }
+    [Parameter] public string? Lang { get; set; }
+
+    const int TickMs = 30_000;
+    const int RefreshMs = 5 * 60_000;
+
+    ShiftNotice.Status? _status;
+    string _shown = "";
+    bool _open, _disposed;
+    long _nextRefresh;
+    System.Threading.Timer? _timer;
+
+    protected override void OnInitialized()
+        => _timer = new System.Threading.Timer(_ => Tick(), null, 0, TickMs);
+
+    // 타이머(스레드 풀)에서 돈다 — DB 읽기(Refresh)가 UI 스레드를 붙잡지 않는다. 예외가 새면 프로세스가 죽으므로 여기서 삼킨다.
+    void Tick()
+    {
+        var line = LineId;
+        if (_disposed || string.IsNullOrEmpty(line)) return;
+        try
+        {
+            Publish(ShiftNotice.Current(line));   // 저장된 사본부터 — 접속이 느리거나 끊겨도 바로 보인다
+            if (Environment.TickCount64 < _nextRefresh) return;
+            _nextRefresh = Environment.TickCount64 + RefreshMs;
+            ShiftNotice.Refresh(line);
+            Publish(ShiftNotice.Current(line));
+        }
+        catch (Exception ex) { PopLog.Append("shift", "ShiftNoticeBar", $"{line}: {ex.Message}"); }
+    }
+
+    // 보이는 내용이 바뀔 때만 다시 그린다.
+    void Publish(ShiftNotice.Status? status)
+        => _ = InvokeAsync(() =>
+        {
+            if (_disposed) return;
+            var key = status is null ? "" : $"{status.Current}|{status.Next}|{status.DayStart}|{string.Join(",", status.NonOperating)}";
+            if (key == _shown) return;
+            (_shown, _status) = (key, status);
+            StateHasChanged();
+        });
+
+    static string Clock(int min) => $"{min / 60:00}:{min % 60:00}";
+    static string Range(SlotPacker.Interval i) => $"{Clock(i.StartMin)}~{Clock(i.EndMin)}";
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _timer?.Dispose();
+    }
+}

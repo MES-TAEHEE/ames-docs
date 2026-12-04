@@ -15,6 +15,8 @@
 @inject AMES.Web.Services.AuditLogger Audit
 @inject IJSRuntime JS
 @inject SysRepository Sys
+@inject UomFormat UomFmt
+@inject PalletStockRepository Pallets
 
 <PageTitle>MD-034 @L["MD.Pallet.Title"] · AMES</PageTitle>
 <AmesPageHeader Code="MD-034" TitleKey="MD.Pallet.Title" />
@@ -48,19 +50,41 @@
     <RadzenAlert AlertStyle="@(_isErr ? AlertStyle.Danger : AlertStyle.Success)" Variant="Variant.Flat">@_msg</RadzenAlert>
 }
 
+@if (_loadsFailed)
+{
+    <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" AllowClose="false">@L["MD.Pallet.Load.Err"]</RadzenAlert>
+}
+
 <div class="ames-card">
     <div class="ames-card-h" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span style="white-space:nowrap;">▼ @L["MD.Pallet.List"] · @_rows.Count @L["Lbl.Items"]@(_rows.Count < _allRows.Count ? $" / {L["Lbl.TotalOf"]} {_allRows.Count}" : "")</span>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.75rem" Wrap="FlexWrap.Wrap">
+            <span style="white-space:nowrap;">▼ @L["MD.Pallet.List"] · @_rows.Count @L["Lbl.Items"]@(_rows.Count < _allRows.Count ? $" / {L["Lbl.TotalOf"]} {_allRows.Count}" : "")</span>
+            @* 상태 구분 — 누르면 바로 걸러진다. 개수는 검색·용도·고객 조건을 적용한 값 *@
+            <RadzenSelectBar TValue="string" Value="@_fState" ValueChanged="@SetState" Size="ButtonSize.Small" Disabled="@_loadsFailed" class="plt-state">
+                <Items>
+                    <RadzenSelectBarItem Value="@StateAll">
+                        <Template><span title="@L["MD.Pallet.State.Tip.All"]">@L["MD.Pallet.State.All"] <b>@_cntAll</b></span></Template>
+                    </RadzenSelectBarItem>
+                    <RadzenSelectBarItem Value="@StateInUse">
+                        <Template><span title="@L["MD.Pallet.State.Tip.InUse"]">@L["MD.Pallet.State.InUse"] <b>@(_loadsFailed ? "—" : _cntInUse.ToString())</b></span></Template>
+                    </RadzenSelectBarItem>
+                    <RadzenSelectBarItem Value="@StateEmpty">
+                        <Template><span title="@L["MD.Pallet.State.Tip.Empty"]">@L["MD.Pallet.Load.Empty"] <b>@(_loadsFailed ? "—" : _cntEmpty.ToString())</b></span></Template>
+                    </RadzenSelectBarItem>
+                    <RadzenSelectBarItem Value="@StateShipped">
+                        <Template><span title="@L["MD.Pallet.State.Tip.Shipped"]">@L["MD.Pallet.Lbl.Shipped"] <b>@_cntShipped</b></span></Template>
+                    </RadzenSelectBarItem>
+                </Items>
+            </RadzenSelectBar>
+        </RadzenStack>
         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
-            <RadzenTextBox @bind-Value="_fSearch" Change="@OnSearchChanged" @onkeydown="OnSearchKeyDown" Immediate="true" Placeholder="@L["MD.Pallet.Ph.Search"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:240px;" />
+            <RadzenTextBox @bind-Value="_fSearch" Change="@OnSearchChanged" @onkeydown="OnSearchKeyDown" Immediate="true" Placeholder="@L["MD.Pallet.Ph.Search"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:310px;" />
             <RadzenLabel Text="@L["MD.Pallet.Col.Use"]" Component="DropDownUse" />
             <RadzenDropDown Name="DropDownUse" @bind-Value="_fUse" Data="UseOptions" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Filter.All"]" AllowClear="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:170px;" />
             <RadzenLabel Text="@L["Col.Customer"]" Component="DropDownCustomer" />
             <RadzenDropDown Name="DropDownCustomer" @bind-Value="_fCustomer" Data="CustomerFilterOptions" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Filter.All"]" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" InputSize="InputSize.Small" class="ames-rz-input" Style="width:320px;" />
-            <RadzenLabel Text="@L["MD.Pallet.Col.Shipped"]" Component="DropDownShipped" />
-            <RadzenDropDown Name="DropDownShipped" @bind-Value="_fShipped" Data="ShippedOptions" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Filter.All"]" AllowClear="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px;" />
 
-            <RadzenButton Text="@L["Btn.Search"]" Icon="search" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click="@ApplyFilter" class="ames-rz-btn" />
+            <RadzenButton Text="@L["Btn.Search"]" Icon="search" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click="@ReloadRestorePage" class="ames-rz-btn" />
             <RadzenButton Text="@(_picked.Count > 0 ? string.Format(L["MD.Pallet.Btn.PrintN"].Value, _picked.Count) : L["MD.Pallet.Btn.Print"].Value)" Icon="print" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click="@OpenPrintPicked" Disabled="@(_picked.Count == 0)" class="ames-rz-btn" title="@L["MD.Pallet.Hint.PickToPrint"]" />
             @if (_canEdit)
             {
@@ -70,7 +94,7 @@
     </div>
 
     <RadzenDataGrid @ref="_pgGrid" Page="OnPgPage" TItem="MasterDataRepository.PalletRow" Data="@_rows" AllowPaging="true" PageSize="25" PagerHorizontalAlign="HorizontalAlign.Center" AllowSorting="true"
-                    PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="@_showPagerSummary" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" RowClick="@OnRowClick" RowRender="@RowRender" EmptyText="@L["MD.Pallet.Empty"]" PageSizeChanged="@(s => _pageRows = s)" Style="@($"--ames-page-rows:{_pageRows}")" Class="ames-rz-grid ames-grid-fixed">
+                    PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="@_showPagerSummary" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" RowClick="@OnRowClick" RowRender="@RowRender" EmptyText="@(_allRows.Count == 0 ? L["MD.Pallet.Empty"].Value : L["MD.Pallet.EmptyFiltered"].Value)" PageSizeChanged="@(s => _pageRows = s)" Style="@($"--ames-page-rows:{_pageRows}")" Class="ames-rz-grid ames-grid-fixed">
         <Columns>
             @* 라벨 출력 대상 선택 — 머리글은 지금 걸러진 목록 전체 *@
             <RadzenDataGridColumn TItem="MasterDataRepository.PalletRow" Width="44px" MinWidth="44px" TextAlign="TextAlign.Center" Sortable="false" Filterable="false">
@@ -87,6 +111,39 @@
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="MasterDataRepository.PalletRow" Property="PalletNo" Title="@L["MD.Pallet.Col.PalletNo"]" Width="180px" MinWidth="180px">
                 <Template Context="r"><span class="code">@r.PalletNo</span></Template>
+            </RadzenDataGridColumn>
+            @* 현재 적재 — 고정 행 높이라 한 줄로만 그리고, 넘치면 말줄임 + 툴팁(품번 × 위치 전체) *@
+            <RadzenDataGridColumn TItem="MasterDataRepository.PalletRow" Title="@L["MD.Pallet.Col.Load"]" Width="420px" MinWidth="320px" Sortable="false" Filterable="false">
+                <Template Context="r">
+                    @{
+                        var loads = LoadsOf(r.PalletNo);
+                    }
+                    @if (_loadsFailed) { <span class="dim">—</span> }
+                    else if (loads.Count == 0) { <span class="plt-load-empty">@L["MD.Pallet.Load.Empty"]</span> }
+                    else
+                    {
+                        var items = ByItem(loads);
+                        var locations = LocationsOf(loads);
+                        <div class="plt-load" title="@LoadTip(loads)">
+                            @if (items.Count > 1) { <span class="pill info">@string.Format(L["MD.Pallet.Load.Items"].Value, items.Count)</span> }
+                            <span class="plt-load-items">
+                                @foreach (var it in items)
+                                {
+                                    <span class="plt-load-item @(it.Full ? "full" : "")">
+                                        @if (it.ItemNo.Length > 0) { <span class="code" data-item="@it.ItemNo">@it.ItemNo</span> }
+                                        else { <span class="dim">—</span> }
+                                        <b>@UomFmt.Qty(it.Qty, null)</b> / @PackText(it.PalletQty)
+                                        @if (it.Full) { <span class="pill ok">@L["MD.Pallet.Load.Full"]</span> }
+                                    </span>
+                                }
+                            </span>
+                            @if (locations.Count > 0)
+                            {
+                                <span class="plt-load-loc"><RadzenIcon Icon="place" />@locations[0]@(locations.Count > 1 ? $" +{locations.Count - 1}" : "")</span>
+                            }
+                        </div>
+                    }
+                </Template>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="MasterDataRepository.PalletRow" Property="PalletUse" Title="@L["MD.Pallet.Col.Use"]" TextAlign="TextAlign.Center" Width="130px" MinWidth="130px">
                 <Template Context="r"><span class="pill @(r.PalletUse == MasterDataRepository.PalletExternal ? "info" : "")">@UseName(r.PalletUse)</span></Template>
@@ -185,7 +242,7 @@
 @if (_modal == "edit" && _sel is not null)
 {
     <div class="ames-modal-bg" @onmousedown="OnBgMouseDown" @onclick="OnBgClick">
-        <div class="ames-modal" style="max-width:560px;" @onmousedown:stopPropagation @onclick:stopPropagation>
+        <div class="ames-modal" style="max-width:640px;" @onmousedown:stopPropagation @onclick:stopPropagation>
             <div class="ames-modal-h">@L["MD.Pallet.Title"] — @L["Modal.Edit"] <span class="dim" style="font-weight:400;font-size:.9em;">@_sel.PalletNo</span></div>
 
             <RadzenRow Gap="8px">
@@ -208,6 +265,21 @@
                 <RadzenCheckBox TValue="bool" @bind-Value="_f.ActiveFlag" Name="EditChkActive" />
                 <RadzenLabel Text="@L["Lbl.Active"]" Component="EditChkActive" style="cursor:pointer;" />
             </RadzenStack>
+
+            @* 현재 적재 — 보기만(마지막 조회 시점). 강제 비움은 승인(A) 권한 · 미출고 · 적재가 있을 때만 *@
+            @{
+                var selLoads = LoadsOf(_sel.PalletNo);
+            }
+            <div class="plt-load-h">
+                <span>@L["MD.Pallet.Col.Load"]</span>
+                @if (_canApprove && !_sel.ShippedFlag && selLoads.Sum(x => x.Qty) > 0)
+                {
+                    <RadzenButton Text="@L["MD.Pallet.Force.Btn"]" Click="@OpenForceEmpty" Disabled="@_busy" Icon="layers_clear" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.ExtraSmall" class="ames-rz-btn" />
+                }
+            </div>
+            @if (_loadsFailed) { <span class="dim">@L["MD.Pallet.Load.Err"]</span> }
+            else if (selLoads.Count == 0) { <span class="plt-load-empty">@L["MD.Pallet.Load.Empty"]</span> }
+            else { @LoadTable(selLoads) }
 
             @* 삭제 버튼 클릭 후 인라인 확인 *@
             @if (_confirmDelete)
@@ -236,6 +308,61 @@
                 <RadzenButton Text="@L["MD.Pallet.Btn.Print"]" Click="@(() => OpenPrint([_sel.PalletNo]))" Disabled="@_busy" Icon="print" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
                 <RadzenButton Text="@L["Btn.Delete"]" Click="@AskDelete" Disabled="@_busy" Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" class="ames-rz-btn" />
                 <RadzenButton Text="@L["Btn.Cancel"]" Click="@CloseModal" Icon="close" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
+            </RadzenStack>
+        </div>
+    </div>
+}
+
+@* ── 강제 비움 확인 — 수정 팝업 위에 뜬다 ─────────────────────────── *@
+@if (_emptyNo is not null)
+{
+    var total = _emptyLoads.Sum(x => x.Qty);
+    var hasLocation = _emptyLoads.Any(x => !string.IsNullOrEmpty(x.LocationNo));
+    var delete = _emptyMode == PalletStockRepository.ForceEmptyMode.Delete;
+    <div class="ames-modal-bg" style="z-index:1050;" @onmousedown="() => _emptyBgDown = true" @onclick="OnEmptyBgClick">
+        <div class="ames-modal" style="max-width:640px;" @onmousedown:stopPropagation @onclick:stopPropagation>
+            <div class="ames-modal-h">@L["MD.Pallet.Force.Btn"] <span class="dim" style="font-weight:400;font-size:.9em;">@_emptyNo</span></div>
+
+            @if (_emptyLoads.Count == 0)
+            {
+                <span class="plt-load-empty">@L["MD.Pallet.Load.Empty"]</span>
+            }
+            else
+            {
+                <div>@string.Format(L["MD.Pallet.Force.Total"].Value, UomFmt.Qty(total, null))</div>
+                @LoadTable(_emptyLoads)
+            }
+
+            <div class="plt-load-h"><span>@L["MD.Pallet.Force.Mode"]</span></div>
+            <RadzenRadioButtonList TValue="PalletStockRepository.ForceEmptyMode" @bind-Value="_emptyMode" Name="ForceRadioMode" Disabled="@_busy" Orientation="Orientation.Horizontal">
+                <Items>
+                    <RadzenRadioButtonListItem Text="@L["MD.Pallet.Force.Mode.Delete"]" Value="PalletStockRepository.ForceEmptyMode.Delete" />
+                    <RadzenRadioButtonListItem Text="@L["MD.Pallet.Force.Mode.Detach"]" Value="PalletStockRepository.ForceEmptyMode.Detach" />
+                </Items>
+            </RadzenRadioButtonList>
+            <div class="plt-force-desc">
+                <div class="@(delete ? "on" : "")"><b>@L["MD.Pallet.Force.Mode.Delete"]</b> — @L["MD.Pallet.Force.Desc.Delete"]</div>
+                <div class="@(delete ? "" : "on")"><b>@L["MD.Pallet.Force.Mode.Detach"]</b> — @L["MD.Pallet.Force.Desc.Detach"]</div>
+            </div>
+
+            @if (hasLocation)
+            {
+                <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" AllowClose="false">@(delete ? L["MD.Pallet.Force.Warn.LocDelete"] : L["MD.Pallet.Force.Warn.LocDetach"])</RadzenAlert>
+            }
+
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Style="width:100%;margin-top:6px;">
+                <RadzenLabel Text="@(L["MD.Pallet.Force.Reason"].Value + " *")" class="ames-rz-modal-label" Component="ForceTextBoxReason" />
+                <RadzenTextBox Name="ForceTextBoxReason" @bind-Value="_emptyReason" MaxLength="200" Disabled="@_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="flex:1;width:100%;" AutoCompleteType="AutoCompleteType.Off" />
+            </RadzenStack>
+
+            @if (!string.IsNullOrEmpty(_emptyErr))
+            {
+                <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" AllowClose="false">@_emptyErr</RadzenAlert>
+            }
+
+            <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.5rem" class="ames-modal-footer">
+                <RadzenButton Text="@(_busy ? L["Msg.Saving"] : L["MD.Pallet.Force.Run"])" Click="@DoForceEmpty" Disabled="@(_busy || _emptyLoads.Count == 0)" Icon="layers_clear" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" class="ames-rz-btn" />
+                <RadzenButton Text="@L["Btn.Cancel"]" Click="@CloseForceEmpty" Disabled="@_busy" Icon="close" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
             </RadzenStack>
         </div>
     </div>
@@ -352,11 +479,24 @@
     MasterDataRepository.PalletRow? _sel;
 
     string _fSearch = "";
-    string? _fUse, _fCustomer, _fShipped;
+    string? _fUse, _fCustomer;
+
+    // 상태 구분 버튼 — 사용 중: 미출고 + 적재 있음 / 비어 있음: 미출고 + 적재 없음 + 사용 / 출고됨: 출고 표시
+    const string StateAll = "", StateInUse = "inuse", StateEmpty = "empty", StateShipped = "shipped";
+    string _fState = StateAll;
+    int _cntAll, _cntInUse, _cntEmpty, _cntShipped;
+
+    // 팔레트 번호 → 지금 실린 것(품번 × 위치). 줄이 없으면 비어 있음
+    Dictionary<string, List<MasterDataRepository.PalletLoadRow>> _loads = new(StringComparer.OrdinalIgnoreCase);
+    bool _loadsFailed;   // 못 읽었을 때 「비어 있음」으로 잘못 보이지 않게
+    sealed record ItemLoad(string ItemNo, decimal Qty, int? PalletQty)
+    {
+        public bool Full => PalletQty is > 0 && Qty >= PalletQty;
+    }
     string _modal = "", _modalErr = "", _msg = "";
     bool _busy, _bgMouseDownOnSelf, _isErr, _confirmDelete;
     string _deleteBlocked = "";
-    bool _canEdit;
+    bool _canEdit, _canApprove;
     string _actor = "system";
 
     FormModel _f = new();
@@ -372,11 +512,6 @@
     IEnumerable<DropDownItem> CustomerFilterOptions => new[] { new DropDownItem { Value = SharedFilter, Text = L["MD.Pallet.Lbl.Shared"] } }
         .Concat(_customers.Where(c => _allRows.Any(r => r.CustomerID == c.CustomerID))
             .Select(c => new DropDownItem { Value = c.CustomerID, Text = c.Label }));
-    IEnumerable<DropDownItem> ShippedOptions => new[]
-    {
-        new DropDownItem { Value = "Y", Text = L["MD.Pallet.Lbl.Shipped"] },
-        new DropDownItem { Value = "N", Text = L["MD.Pallet.Lbl.InStock"] },
-    };
     string CustomerPlaceholder => _f.PalletUse == MasterDataRepository.PalletExternal ? L["MD.Pallet.Ph.Shared"] : "—";
 
     string UseName(string? code)
@@ -388,6 +523,7 @@
         _actor = AMES.Web.Services.ActorCode.Of(auth.User, "system");
         await PermSvc.EnsureAsync(AuthPrvd);
         _canEdit = PermSvc.CanEdit("md/ql/pallet");
+        _canApprove = PermSvc.CanApprove("md/ql/pallet");
         try { _useItems  = MD.ListCodeItems("PALLET_USE"); } catch { }
         try { _customers = MD.ListCustomers(); } catch { }
         Reload();
@@ -408,24 +544,80 @@
         }
     }
 
-    void Reload() { try { _allRows = MD.ListPallets(); } catch { _allRows = new(); } ApplyFilter(); }
-
-    void ApplyFilter() { _rows = _allRows.Where(r =>
-        (string.IsNullOrEmpty(_fSearch) ||
-            r.PalletNo.Contains(_fSearch, StringComparison.OrdinalIgnoreCase) ||
-            (r.CustomerName ?? "").Contains(_fSearch, StringComparison.OrdinalIgnoreCase) ||
-            (r.Remark       ?? "").Contains(_fSearch, StringComparison.OrdinalIgnoreCase)) &&
-        (_fUse      == null || r.PalletUse == _fUse) &&
-        (_fCustomer == null || (_fCustomer == SharedFilter
-            ? r.PalletUse == MasterDataRepository.PalletExternal && r.CustomerID == null
-            : r.CustomerID == _fCustomer)) &&
-        (_fShipped  == null || r.ShippedFlag == (_fShipped == "Y"))
-    ).ToList();
+    void Reload()
+    {
+        try { _allRows = MD.ListPallets(); } catch { _allRows = new(); }
+        try
+        {
+            _loads = MD.ListPalletLoads()
+                .GroupBy(x => x.PalletNo, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+            _loadsFailed = false;
+        }
+        catch { _loads = new(StringComparer.OrdinalIgnoreCase); _loadsFailed = true; _fState = StateAll; }
+        ApplyFilter();
     }
+
+    void ApplyFilter()
+    {
+        var matched = _allRows.Where(r =>
+            (string.IsNullOrEmpty(_fSearch) ||
+                r.PalletNo.Contains(_fSearch, StringComparison.OrdinalIgnoreCase) ||
+                (r.CustomerName ?? "").Contains(_fSearch, StringComparison.OrdinalIgnoreCase) ||
+                (r.Remark       ?? "").Contains(_fSearch, StringComparison.OrdinalIgnoreCase) ||
+                LoadsOf(r.PalletNo).Any(x =>
+                    x.ItemNo.Contains(_fSearch, StringComparison.OrdinalIgnoreCase) ||
+                    (x.ItemName ?? "").Contains(_fSearch, StringComparison.OrdinalIgnoreCase))) &&
+            (_fUse      == null || r.PalletUse == _fUse) &&
+            (_fCustomer == null || (_fCustomer == SharedFilter
+                ? r.PalletUse == MasterDataRepository.PalletExternal && r.CustomerID == null
+                : r.CustomerID == _fCustomer))
+        ).ToList();
+        _cntAll     = matched.Count;
+        _cntInUse   = matched.Count(r => InState(r, StateInUse));
+        _cntEmpty   = matched.Count(r => InState(r, StateEmpty));
+        _cntShipped = matched.Count(r => InState(r, StateShipped));
+        _rows = matched.Where(r => InState(r, _fState)).ToList();
+    }
+
+    bool InState(MasterDataRepository.PalletRow r, string state) => state switch
+    {
+        StateInUse   => !r.ShippedFlag && LoadsOf(r.PalletNo).Count > 0,
+        StateEmpty   => !r.ShippedFlag && r.ActiveFlag && LoadsOf(r.PalletNo).Count == 0,
+        StateShipped => r.ShippedFlag,
+        _            => true,
+    };
+
+    async Task SetState(string state)
+    {
+        _fState = state ?? StateAll;
+        ApplyFilter();
+        _pgIndex = 0;
+        if (_pgGrid is not null) await _pgGrid.GoToPage(0);
+    }
+
+    List<MasterDataRepository.PalletLoadRow> LoadsOf(string palletNo)
+        => _loads.TryGetValue(palletNo, out var list) ? list : [];
+
+    // 적입수량은 품번마다 따로 센다 — 위치가 나뉘어 있으면 품번별로 합친다
+    static List<ItemLoad> ByItem(List<MasterDataRepository.PalletLoadRow> loads)
+        => loads.GroupBy(x => x.ItemNo, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new ItemLoad(g.Key, g.Sum(x => x.Qty), g.First().PalletQty)).ToList();
+
+    static List<string> LocationsOf(List<MasterDataRepository.PalletLoadRow> loads)
+        => loads.Where(x => !string.IsNullOrEmpty(x.LocationNo)).Select(x => x.LocationNo!)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    string PackText(int? palletQty) => palletQty is > 0 ? UomFmt.Qty((decimal)palletQty.Value, null) : "—";
+
+    string LoadTip(List<MasterDataRepository.PalletLoadRow> loads)
+        => string.Join("\n", loads.Select(x =>
+            $"{(x.ItemNo.Length > 0 ? x.ItemNo : "—")} {x.ItemName} · {UomFmt.Qty(x.Qty, null)} / {PackText(x.PalletQty)} · "
+            + (string.IsNullOrEmpty(x.LocationNo) ? L["MD.Pallet.Load.NotStored"].Value : $"{L["Col.Location"].Value} {x.LocationNo}")));
 
     void OnSearchChanged(string value) => _fSearch = value ?? "";
 
-    void OnSearchKeyDown(KeyboardEventArgs e) { if (e.Key == "Enter") ApplyFilter(); }
+    async Task OnSearchKeyDown(KeyboardEventArgs e) { if (e.Key == "Enter") await ReloadRestorePage(); }
 
     void RowRender(RowRenderEventArgs<MasterDataRepository.PalletRow> args)
     {
@@ -460,7 +652,7 @@
         _modal = "edit";
     }
 
-    void CloseModal() { _modal = ""; _sel = null; _modalErr = ""; _confirmDelete = false; _deleteBlocked = ""; }
+    void CloseModal() { _modal = ""; _sel = null; _modalErr = ""; _confirmDelete = false; _deleteBlocked = ""; _emptyNo = null; }
 
     void OnBgMouseDown() => _bgMouseDownOnSelf = true;
     void OnBgClick() { if (_bgMouseDownOnSelf) CloseModal(); _bgMouseDownOnSelf = false; }
@@ -542,6 +734,97 @@
         catch (Exception ex) { _modalErr = ex.Message; _confirmDelete = false; }
         finally { _busy = false; }
     }
+
+    // ── 강제 비움 ────────────────────────────────────────────────────────
+    string? _emptyNo;   // null = 확인 팝업 닫힘
+    List<MasterDataRepository.PalletLoadRow> _emptyLoads = [];
+    PalletStockRepository.ForceEmptyMode _emptyMode;
+    string _emptyReason = "", _emptyErr = "";
+    bool _emptyBgDown;
+
+    // 적재량은 현장에서 바뀌므로 열 때 다시 읽는다 — 여기 보인 합이 실행 때의 expectedQty
+    void OpenForceEmpty()
+    {
+        if (!_canApprove || _sel is null) return;
+        _modalErr = "";
+        var no = _sel.PalletNo;
+        try
+        {
+            _emptyLoads = MD.ListPalletLoads().Where(x => string.Equals(x.PalletNo, no, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        catch (Exception ex) { _modalErr = ex.Message; return; }
+        _loads[no] = _emptyLoads;
+        if (_emptyLoads.Count == 0) _loads.Remove(no);
+        _emptyMode = PalletStockRepository.ForceEmptyMode.Delete;
+        _emptyReason = ""; _emptyErr = ""; _emptyBgDown = false;
+        _emptyNo = no;
+    }
+
+    void CloseForceEmpty() { if (!_busy) _emptyNo = null; }
+    void OnEmptyBgClick() { if (_emptyBgDown) CloseForceEmpty(); _emptyBgDown = false; }
+
+    async Task DoForceEmpty()
+    {
+        if (!await PermSvc.RecheckApproveAsync(AuthPrvd, "md/ql/pallet")) return;
+        if (_busy || _emptyNo is not { } no) return;
+        _emptyErr = "";
+        var reason = _emptyReason?.Trim() ?? "";
+        if (reason.Length == 0) { _emptyErr = L["MD.Pallet.Force.Err.Reason"]; return; }
+        var mode = _emptyMode;
+        var expected = _emptyLoads.Sum(x => x.Qty);
+        _busy = true;
+        try
+        {
+            var result = await Task.Run(() => Pallets.ForceEmpty(no, mode, expected, reason, _actor));
+            if (result.Outcome != PalletStockRepository.ForceEmptyOutcome.Ok)
+            {
+                _emptyErr = L[$"MD.Pallet.Force.Err.{result.Outcome}"];
+                // 화면이 낡았다는 뜻이므로 목록과 팝업의 내역을 새로 읽어 보여 준다
+                await ReloadRestorePage();
+                _sel = _allRows.FirstOrDefault(r => r.PalletNo == no) ?? _sel;
+                _emptyLoads = LoadsOf(no);
+                return;
+            }
+            Audit.Log("MD-034", "FORCE_EMPTY", "MD_Pallet", no, result.Lots,
+                new { Mode = mode.ToString(), Reason = reason, result.TotalQty });
+            CloseModal(); await ReloadRestorePage();
+            ShowMsg(string.Format(L["MD.Pallet.Force.Done"].Value, no, UomFmt.Qty(result.TotalQty, null)), false);
+        }
+        catch (Exception ex) { _emptyErr = ex.Message; }
+        finally { _busy = false; }
+    }
+
+    // 품번 × 위치 내역(읽기 전용) — 수정 팝업과 강제 비움 확인이 같이 쓴다
+    RenderFragment LoadTable(List<MasterDataRepository.PalletLoadRow> loads) => __builder =>
+    {
+        var fullItems = ByItem(loads).Where(i => i.Full).Select(i => i.ItemNo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        <div class="plt-load-box">
+            <table class="ames-table plt-load-table">
+                <thead>
+                    <tr>
+                        <th>@L["Col.ItemNo"]</th>
+                        <th>@L["Col.ItemName"]</th>
+                        <th class="num">@L["MD.Pallet.Load.QtyPack"]</th>
+                        <th>@L["Col.Location"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var x in loads)
+                    {
+                        <tr>
+                            <td class="code">@if (x.ItemNo.Length > 0) { <span data-item="@x.ItemNo">@x.ItemNo</span> } else { <span>—</span> }</td>
+                            <td class="name" title="@x.ItemName">@(x.ItemName ?? "—")</td>
+                            <td class="num">
+                                @UomFmt.Qty(x.Qty, null) / @PackText(x.PalletQty)
+                                @if (fullItems.Contains(x.ItemNo)) { <span class="pill ok">@L["MD.Pallet.Load.Full"]</span> }
+                            </td>
+                            <td>@if (!string.IsNullOrEmpty(x.LocationNo)) { @x.LocationNo } else { <span class="dim">@L["MD.Pallet.Load.NotStored"]</span> }</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    };
 
     void ShowMsg(string msg, bool isErr)
     {

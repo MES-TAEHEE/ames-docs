@@ -339,4 +339,12 @@
   <data name="LoginStyle" xml:space="preserve"><value>Login screen style</value></data>
   <data name="LoginStylePlain" xml:space="preserve"><value>Classic</value></data>
   <data name="LoginStyleNeu" xml:space="preserve"><value>Neumorphic</value></data>
+  <data name="OffTimeNow" xml:space="preserve"><value>Non-operating time ({0})</value></data>
+  <data name="OffTimeNextBand" xml:space="preserve"><value>Next non-operating time {0}</value></data>
+  <data name="OffTimeView" xml:space="preserve"><value>Daily times</value></data>
+  <data name="OffTimeListTitle" xml:space="preserve"><value>{0} daily non-operating times</value></data>
+  <data name="OffTimeListHint" xml:space="preserve"><value>In order from the {0} production day start · For information only; you can keep working</value></data>
+  <data name="OffTimeIsNow" xml:space="preserve"><value>Now</value></data>
+  <data name="OffTimeIsNext" xml:space="preserve"><value>Next</value></data>
+  <data name="OffTimeMinutes" xml:space="preserve"><value>{0} min</value></data>
 </root>
