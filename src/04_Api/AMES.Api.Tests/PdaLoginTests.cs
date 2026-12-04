@@ -42,19 +42,19 @@ public sealed class PdaLoginTests
     {
         var code=Read("05_Pda/AMES.Pda/Components/Pages/Login.razor");
         Assert.DoesNotContain("RadzenAutoComplete",code);
-        Assert.DoesNotContain("<input",code, StringComparison.OrdinalIgnoreCase);
+        var employeePicker=code[code.IndexOf("Component=\"employee-id\"",StringComparison.Ordinal)..code.IndexOf("for=\"login-pin\"",StringComparison.Ordinal)];
+        Assert.DoesNotContain("<input",employeePicker,StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("FocusAsync();",code.Replace("_employeeDialog.FocusAsync();", ""));
         Assert.Contains("aria-haspopup=\"dialog\"",code);
         Assert.Contains("role=\"dialog\"",code);
         Assert.Contains("SelectEmployee(employee)",code);
         Assert.Contains("EmployeeNo = employee.EmployeeNo",code);
         Assert.Contains("_employeeDialog.FocusAsync()",code);
-        Assert.Contains("pda-login-keypad",code);
-        Assert.Contains("pda-pin-dot",code);
-        Assert.Contains("_pin.Length >= 4",code);
-        Assert.Contains("PressPinDigit",code);
-        Assert.Contains("DeletePinDigit",code);
-        Assert.DoesNotContain("RadzenPassword",code);
+        Assert.Contains("inputmode=\"numeric\"",code);
+        Assert.Contains("type=\"password\"",code);
+        Assert.Contains("maxlength=\"4\"",code);
+        Assert.Contains("value.Where(char.IsAsciiDigit).Take(4)",code);
+        Assert.DoesNotContain("pda-login-keypad",code);
         Assert.Contains("Api.LoginAsync(_employeeNo.Trim(), _pin)",code);
         Assert.Contains("Api.LoginByBarcodeAsync(barcode)",code);
         Assert.Contains("BadgeScanParser.Parse(barcode)",code);
@@ -65,12 +65,12 @@ public sealed class PdaLoginTests
     }
 
     [Fact]
-    public void Login_keypad_is_slightly_larger_without_changing_other_screen_keypads()
+    public void Login_uses_native_pin_input_and_retains_the_warehouse_quantity_keypad()
     {
-        var css=Read("05_Pda/AMES.Pda/wwwroot/css/pda.css");
-        Assert.Contains(".pda-login .pda-login-keypad { gap: 8px",css);
-        Assert.Contains("height: 50px; min-height: 50px",css);
-        Assert.Contains(".pda-login .pda-login-keypad .pda-key { height: 42px; min-height: 42px; }",css);
+        var login=Read("05_Pda/AMES.Pda/Components/Pages/Login.razor");
+        var inventory=Read("05_Pda/AMES.Pda/Components/Pages/Wh/Wh03InventoryStatus.razor");
+        Assert.Contains("@bind:event=\"oninput\"",login);
+        Assert.Contains("class=\"pda-keypad\"",inventory);
     }
 
     [Fact]

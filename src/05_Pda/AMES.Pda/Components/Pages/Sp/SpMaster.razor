@@ -8,8 +8,8 @@
 
 <div class="pda-shell wh sp-master">
     <div class="pda-tbar">
-        <button class="pda-tbar-back" disabled="@_busy" @onclick='() => Nav.NavigateTo(_fromTransactions ? "/sp/08" : "/sp")'>&lt;</button>
-        <span class="pda-tbar-brand">LABEL PRINT</span>
+        <button class="pda-tbar-back" disabled="@_busy" @onclick='() => Nav.NavigateTo(_fromTransactions ? "/sp/08" : "/sp")' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
+        <span class="pda-tbar-brand">Label Print</span>
     </div>
     <div class="pda-bd master-body @(_selected is not null ? "hidden" : "")">
         <div class="search-row">

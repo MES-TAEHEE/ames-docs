@@ -1,0 +1,874 @@
+:root {
+    color-scheme: dark;
+    --pda-page: #0c1320;
+    --pda-surface: #0f1d33;
+    --pda-panel: #16263d;
+    --pda-input-bg: #071225;
+    --pda-text: #e8eef7;
+    --pda-muted: #b7c6d9;
+    --pda-border: #425875;
+    --pda-accent: #93c5fd;
+    --pda-selected: #223c5f;
+    --pda-success: #86efac;
+    --pda-success-bg: #123529;
+    --pda-danger: #fecaca;
+    --pda-danger-bg: #391d28;
+    --pda-warning: #fcd34d;
+    --pda-warning-bg: #342b15;
+    --pda-neu-bg: #161d2e;
+    --pda-neu-hi: #263149;
+    --pda-neu-lo: #090e19;
+    --pda-neu-raise: 5px 5px 10px var(--pda-neu-lo), -4px -4px 8px var(--pda-neu-hi);
+    --pda-neu-well: inset 4px 4px 8px var(--pda-neu-lo), inset -3px -3px 8px var(--pda-neu-hi);
+}
+
+html[data-pda-theme="light"] {
+    color-scheme: light;
+    --pda-page: #eef2f7;
+    --pda-surface: #fff;
+    --pda-panel: #e7eef6;
+    --pda-input-bg: #fff;
+    --pda-text: #17283e;
+    --pda-muted: #405571;
+    --pda-border: #9aacc2;
+    --pda-accent: #1b4c96;
+    --pda-selected: #daeaff;
+    --pda-success: #12533c;
+    --pda-success-bg: #ddf4e9;
+    --pda-danger: #902725;
+    --pda-danger-bg: #fce9e8;
+    --pda-warning: #78500b;
+    --pda-warning-bg: #fff2d5;
+    --pda-neu-bg: #e8edf4;
+    --pda-neu-hi: #fff;
+    --pda-neu-lo: #afbdcf;
+    --rz-base-background-color: var(--pda-surface);
+    --rz-text-color: var(--pda-text);
+}
+
+.pda-theme-toggle {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    margin-right: 6px;
+    border: 1px solid var(--pda-border);
+    border-radius: 12px;
+    background: var(--pda-neu-bg);
+    color: var(--pda-accent);
+    box-shadow: var(--pda-neu-raise);
+    cursor: pointer;
+}
+
+.pda-theme-toggle .rzi { display: block; font-size: 23px; }
+.pda-theme-toggle:active { box-shadow: var(--pda-neu-well); }
+.pda-theme-dark-icon,
+html[data-pda-theme="light"] .pda-theme-light-icon { display: none; }
+html[data-pda-theme="light"] .pda-theme-dark-icon { display: inline; }
+
+/* Module cards and navigation lists share the raised theme control. */
+.pda-module-home, .wh-home-shell, .pda-part-inventory {
+    --pda-card-line: color-mix(in srgb, var(--pda-border) 66%, var(--pda-page));
+    --pda-list-shadow: 0 2px 5px #0002;
+}
+
+body #app :is(.pda-module-home, .wh-home-shell) > .pda-bd {
+    background: var(--pda-page) !important;
+    padding: 18px 16px 24px !important;
+}
+
+.pda-module-home .pda-greet {
+    color: var(--pda-text);
+    font-size: 25px;
+    line-height: 1.18;
+    overflow-wrap: anywhere;
+}
+
+.pda-module-home .pda-greet-sub {
+    color: var(--pda-muted);
+    font-size: 13px;
+    margin-bottom: 4px;
+}
+
+.pda-module-home .pda-tbar-emp { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pda-module-home .pda-theme-toggle { margin-right: 0; }
+
+.pda-module-home .pda-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    padding-bottom: 8px;
+}
+
+html[data-pda-theme] body #app .pda-module-home .pda-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    min-height: clamp(112px, 36vw, 155px);
+    gap: 10px;
+    padding: clamp(10px, 4vw, 16px);
+    border: 1px solid var(--pda-card-line) !important;
+    border-radius: 20px;
+    background: var(--pda-neu-bg) !important;
+    box-shadow: var(--pda-neu-raise) !important;
+    text-align: left;
+}
+
+html[data-pda-theme] body #app .wh-home-shell .wh-home-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px !important;
+}
+
+html[data-pda-theme] body #app .wh-home-shell .wh-home-tile {
+    display: grid !important;
+    grid-template-columns: 42px minmax(0, 1fr) 20px;
+    column-gap: 12px !important;
+    min-height: 60px !important;
+    padding: 8px 12px !important;
+    border: 1px solid var(--pda-card-line) !important;
+    border-radius: 15px !important;
+    background: var(--pda-surface) !important;
+    box-shadow: var(--pda-list-shadow) !important;
+    text-align: left !important;
+}
+
+html[data-pda-theme] body #app .wh-home-shell .wh-home-tile:active,
+html[data-pda-theme] body #app .pda-part-inventory button.inventory-part-row:active {
+    background: var(--pda-selected) !important;
+    box-shadow: none !important;
+}
+
+html[data-pda-theme] body #app :is(.pda-module-home, .wh-home-shell) .pda-tile-cap {
+    min-width: 0;
+    margin: 0 !important;
+    color: var(--pda-text) !important;
+    font-family: var(--pda-font) !important;
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    line-height: 1.22 !important;
+    letter-spacing: 0 !important;
+    overflow-wrap: anywhere;
+}
+
+html[data-pda-theme] body #app :is(.pda-module-home .pda-tile-ic, .wh-home-shell .wh-home-tile-ic),
+.pda-part-inventory .inventory-part-icon {
+    display: grid !important;
+    place-items: center;
+    width: 42px !important;
+    height: 42px !important;
+    border: 0;
+    border-radius: 12px !important;
+    background: color-mix(in srgb, var(--pda-icon, var(--pda-accent)) 16%, var(--pda-surface)) !important;
+    color: var(--pda-icon, var(--pda-accent)) !important;
+}
+
+html[data-pda-theme] body #app .pda-module-home .pda-tile-ic {
+    width: 56px !important;
+    height: 56px !important;
+    border-radius: 15px !important;
+}
+
+html[data-pda-theme] body #app .pda-module-home .pda-tile-ic .rzi { font-size: 32px !important; }
+html[data-pda-theme] body #app .wh-home-shell .wh-home-tile-ic .rzi,
+.pda-part-inventory .inventory-part-icon .rzi { font-size: 23px !important; }
+
+html[data-pda-theme] body #app .wh-home-shell .wh-home-tile-go {
+    display: grid !important;
+    place-items: center;
+}
+
+.wh-home-tile-go .rzi, .inventory-part-go .rzi { color: var(--pda-muted) !important; font-size: 20px; }
+body #app .wh-home-shell .pda-tbar-back { display: inline-grid; place-items: center; }
+body #app .wh-home-shell .wh-home-title span:last-child { color: var(--pda-muted) !important; }
+
+.pda-tile.maintenance, .mnt-home, .wh-home-tile.transactions { --pda-icon: #c4b5fd; }
+.pda-tile.wh { --pda-icon: var(--pda-accent); }
+.pda-tile.sp, .sp-screen, .sp-home-shell, .wh-home-tile.inbound { --pda-icon: #86efac; }
+.pda-tile.fg, .wh-home-tile.inventory { --pda-icon: #fcd34d; }
+.wh-home-tile:is(.release, .defect, .delivery-check) { --pda-icon: #fda4af; }
+.wh-home-tile.adjust { --pda-icon: #5eead4; }
+.mnt-home .mnt-work { --pda-icon: #fdba74; }
+html[data-pda-theme="light"] :is(.pda-tile.maintenance, .mnt-home, .wh-home-tile.transactions) { --pda-icon: #554198; }
+html[data-pda-theme="light"] :is(.pda-tile.sp, .sp-screen, .sp-home-shell, .wh-home-tile.inbound) { --pda-icon: #176847; }
+html[data-pda-theme="light"] :is(.pda-tile.fg, .wh-home-tile.inventory, .mnt-home .mnt-work) { --pda-icon: #895116; }
+html[data-pda-theme="light"] .wh-home-tile:is(.release, .defect, .delivery-check) { --pda-icon: #a13248; }
+html[data-pda-theme="light"] .wh-home-tile.adjust { --pda-icon: #146762; }
+
+/* Sign-in uses one raised card and recessed fields in both themes. */
+#app .pda-login {
+    background: radial-gradient(ellipse at 50% 0%, var(--pda-neu-hi), var(--pda-neu-bg) 75%) !important;
+    color: var(--pda-text) !important;
+    padding: 20px 18px;
+}
+
+.pda-login-center {
+    width: min(100%, 410px);
+    margin-inline: auto;
+    justify-content: safe center;
+    gap: 16px;
+}
+
+#app .pda-login :is(.pda-login-panel, .pda-login-employee-dialog) {
+    border: 1px solid var(--pda-border);
+    border-radius: 24px;
+    background: var(--pda-neu-bg) !important;
+    color: var(--pda-text) !important;
+    box-shadow: var(--pda-neu-raise) !important;
+}
+
+#app .pda-login .pda-login-panel { position: relative; padding: 26px clamp(16px, 6vw, 30px); gap: 17px; }
+.pda-login-header {
+    display: grid;
+    place-items: center;
+    min-height: 80px;
+    margin-bottom: 8px;
+}
+.pda-login > .pda-theme-toggle { align-self: flex-end; margin: 0; }
+.pda-login-emblem { display: block; width: min(100%, 224px); height: auto; }
+html[data-pda-theme="dark"] .pda-login-emblem { filter: brightness(1.9); }
+.pda-boot-logo { display: block; width: min(200px, 60vw); height: auto; margin-bottom: 8px; }
+
+#app .pda-login .pda-login-employee-dialog .wh08-sheet-head strong { color: var(--pda-accent) !important; }
+#app .pda-login :is(.pda-login-scan-state, .pda-login-list-note, .placeholder) { color: var(--pda-muted) !important; }
+
+#app .pda-login :is(.pda-login-employee-trigger, .pda-login-pin-field, .pda-login-employee-option, .wh08-sheet-close, .pda-login-scan-state.camera) {
+    border: 0 !important;
+    border-radius: 12px !important;
+    background: var(--pda-neu-bg) !important;
+    color: var(--pda-text) !important;
+    box-shadow: var(--pda-neu-raise) !important;
+}
+
+#app .pda-login :is(.pda-login-employee-trigger, .pda-login-pin-field) {
+    width: 100%;
+    min-height: 48px;
+    padding: 11px 14px;
+    font: inherit;
+    font-size: 16px;
+    box-shadow: var(--pda-neu-well) !important;
+}
+
+.pda-login-pin-field { position: relative; }
+/* Keep the input touchable for the Android keyboard. The slots paint the PIN state. */
+.pda-login-pin-field .pda-login-pin {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+}
+.pda-login-pin-slots {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(14px, 5vw, 24px);
+    pointer-events: none;
+}
+.pda-login-pin-slots > span {
+    width: clamp(18px, 6vw, 24px);
+    aspect-ratio: 1;
+    border: 2px solid var(--pda-accent);
+    border-radius: 50%;
+}
+.pda-login-pin-slots > span.filled {
+    background: var(--pda-accent);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--pda-accent) 60%, transparent);
+}
+
+#app .pda-login .pda-login-employee-option.selected,
+#app .pda-login :is(.pda-login-employee-trigger, .pda-login-employee-option, .wh08-sheet-close):active {
+    color: var(--pda-accent) !important;
+    box-shadow: var(--pda-neu-well) !important;
+}
+
+#app .pda-login .pda-login-employee-options { padding: 6px 6px 10px; gap: 10px; }
+#app .pda-login .pda-login-submit {
+    min-height: 48px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #4b66cc, #3447bb);
+    box-shadow: var(--pda-neu-raise);
+    color: #fff;
+}
+
+#app .pda-login .pda-login-submit .rzi { order: 1; }
+#app .pda-login .pda-login-submit:disabled { background: var(--pda-panel); border-color: var(--pda-border); color: var(--pda-muted); box-shadow: none; }
+
+#app .pda-theme-toggle:focus-visible,
+#app .pda-login .pda-login-pin-field:focus-within,
+#app .pda-login :is(.pda-login-employee-trigger, .pda-login-employee-option):focus-visible {
+    outline: 2px solid var(--pda-accent);
+    outline-offset: 2px;
+}
+
+/* Shared cards, filters and alerts also include overlays outside the page body. */
+body #app :is(.wh-modal-card, .wh08-filter-sheet, .wh03-filter-sheet, .wh02-test-panel, .pda-session-message),
+body #app .pda-shell.wh .wh-modal-card {
+    background: var(--pda-surface) !important;
+    color: var(--pda-text) !important;
+    border-color: var(--pda-border) !important;
+}
+
+body #app :is(.wh-modal-title, .wh08-sheet-head strong, .wh03-filter-sheet-head strong) { color: var(--pda-text) !important; }
+body #app :is(.wh-modal-message, .wh08-sheet-head span) { color: var(--pda-muted) !important; }
+body #app :is(.wh-modal-btn.secondary, .wh08-sheet-close, .wh03-sheet-close, .pda-session-message button) {
+    background: var(--pda-panel) !important;
+    color: var(--pda-text) !important;
+    border-color: var(--pda-border) !important;
+}
+body #app :is(.wh-modal-btn.secondary, .wh08-sheet-close, .wh03-sheet-close) :is(.rzi, .rz-button-text) { color: inherit !important; }
+html[data-pda-theme="light"] body #app .wh-modal-btn.primary:not([disabled]) {
+    background: #1b52a6 !important;
+    border-color: #1b52a6 !important;
+    color: #fff !important;
+}
+html[data-pda-theme="light"] body #app .wh-modal-card.danger .wh-modal-btn.primary:not([disabled]) {
+    background: #a02830 !important;
+    border-color: #a02830 !important;
+}
+html[data-pda-theme="light"] body #app .wh-modal-btn.primary:not([disabled]) :is(.rzi, .rz-button-text) { color: inherit !important; }
+body #app .wh-modal-mark { background: var(--pda-selected) !important; color: var(--pda-accent) !important; }
+body #app .wh-modal-card.warn .wh-modal-mark { background: var(--pda-warning-bg) !important; color: var(--pda-warning) !important; }
+body #app .wh-modal-card.danger .wh-modal-mark { background: var(--pda-danger-bg) !important; color: var(--pda-danger) !important; }
+body #app .wh-modal-card.success .wh-modal-mark { background: var(--pda-success-bg) !important; color: var(--pda-success) !important; }
+
+.pda-page-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 74px;
+    padding: 12px;
+    color: var(--pda-muted);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.pda-page-spinner {
+    width: 20px;
+    height: 20px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: pda-boot-spin .8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) { .pda-page-spinner { animation: none; } }
+
+.pda-part-inventory .inventory-part-list {
+    display: grid;
+    gap: 8px;
+}
+
+html[data-pda-theme] body #app .pda-part-inventory .inventory-part-row {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) auto 16px;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 62px;
+    padding: 9px;
+    border: 1px solid var(--pda-card-line);
+    border-radius: 14px;
+    background: var(--pda-surface);
+    box-shadow: var(--pda-list-shadow);
+    color: var(--pda-text);
+    font: inherit;
+    text-align: left;
+}
+
+.pda-part-inventory button.inventory-part-row { cursor: pointer; }
+html[data-pda-theme] body #app .pda-part-inventory :is(.inventory-part-summary, .inventory-lot-row) {
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+}
+html[data-pda-theme] body #app .pda-part-inventory .inventory-part-summary {
+    background: var(--pda-panel);
+    padding-block: 12px;
+}
+.pda-part-inventory .inventory-part-summary .inventory-part-qty { background: var(--pda-surface); }
+.inventory-lot-location { display: flex !important; align-items: center; gap: 3px; }
+.inventory-lot-location .rzi { font-size: 14px; color: var(--pda-accent); }
+
+.pda-part-inventory .inventory-part-icon { width: 38px !important; height: 38px !important; }
+.pda-part-inventory .inventory-part-name {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.pda-part-inventory .inventory-part-name strong { font-size: 15px; }
+.pda-part-inventory .inventory-part-name small {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    color: var(--pda-muted);
+    font-size: 12px;
+}
+
+.pda-part-inventory .inventory-part-qty {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    justify-self: end;
+    padding: 4px 7px;
+    border-radius: 7px;
+    background: var(--pda-panel);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.pda-part-inventory .inventory-part-qty strong { font-size: 15px; }
+.pda-part-inventory .inventory-part-qty small { color: var(--pda-muted); font-size: 12px; }
+.pda-part-inventory .inventory-part-go .rzi { font-size: 16px; }
+
+.pda-part-inventory .inventory-part-row:focus-visible,
+:is(.pda-module-home, .wh-home-shell) .pda-tile:focus-visible {
+    outline: 2px solid var(--pda-accent);
+    outline-offset: 2px;
+}
+
+.pda-part-inventory .pda-bd { overflow-y: auto; }
+.supplier-deliveries-shell .delivery-check-feedback.wh-modal-backdrop { z-index: 20000; }
+.supplier-deliveries-shell .wh08-tbar-actions { margin-left: auto; flex-shrink: 0; }
+body #app .supplier-delivery-dialog .wh-modal-actions { grid-template-columns: 1fr; }
+body #app .supplier-delivery-dialog .wh-modal-actions:has(.primary) { grid-template-columns: 1fr 1fr; }
+
+html[data-pda-theme="light"] body,
+html[data-pda-theme="light"] body #app :is(.pda-root, .pda-shell, .pda-bd, .pda-session-cover) {
+    background: var(--pda-page) !important;
+    color: var(--pda-text) !important;
+}
+
+html[data-pda-theme="light"] body #app :is(.pda-tbar, .pda-tile, .rz-card, .inventory-detail-head, .inventory-table-row,
+    .supplier-delivery-row, .supplier-delivery-item, .supplier-delivery-close, .wh08-value-rows > div, .wh08-kpi,
+    .wh07-order-row, .wh07-direct-card, .wh07-direct-row, .wh08-row-card, .wh03-location-browser-meta,
+    .wh03-location-detail-card, .wh03-compact-row, .wh01-release-card, .wh01-release-facts, .wh02-document-card, .wh02-lot-card,
+    .wh02-location-row, .wh-putaway-document-summary, .wh-putaway-box-row, .sp-detail-row) {
+    background: var(--pda-surface) !important;
+    color: var(--pda-text) !important;
+    border-color: var(--pda-border) !important;
+    box-shadow: none !important;
+}
+
+html[data-pda-theme="light"] body #app :is(.pda-tbar-brand, .pda-tbar-emp, .wh-home-title, .wh-home-title span,
+    .pda-tile-cap, .pda-greet, .inventory-detail-head strong, .inventory-table-row strong, .supplier-delivery-row strong,
+    .supplier-delivery-part strong, .wh08-value-rows dd, .wh08-row-part, .wh08-kpi strong,
+    .wh02-document-head strong, .wh-putaway-box-row strong, .wh03-location-detail-name, .sp-detail-row strong) { color: var(--pda-text) !important; }
+
+html[data-pda-theme="light"] body #app :is(.pda-empty, .pda-greet-sub, .pda-tile-sub, .pda-tbar-sub,
+    .pda-fld label, .pda-card-h, .inventory-part-cell small, .inventory-detail-head em, .supplier-delivery-part :is(span, small),
+    .wh08-value-rows dt, .wh08-kpi :is(span, small), .pda-status.dim, .wh-inbound-row > span,
+    .wh02-document-meta, .wh-putaway-box-meta,
+    .wh01-release-facts dt, .wh07-order-row small, .wh08-row-top small, .sp-detail-row > span) { color: var(--pda-muted) !important; }
+
+html[data-pda-theme="light"] body #app :is(.inventory-table-head, .pda-tbar-back, .pda-tbar-out,
+    .wh07-refresh, .wh03-refresh, .wh08-refresh, .wh01-tbar-refresh, .wh02-clear-btn, .wh08-filter-toggle,
+    .wh08-clear, .wh08-date-reset, .inventory-back, .pda-camera-scan,
+    .wh03-pin-dialog .pda-key:not(.ok), .wh03-quantity-pad-value, .wh03-qty-step, .inventory-browse-tab, .wh03-view-tab,
+    .wh07-qty-stepper button, .label-printer-row .label-action) {
+    color: var(--pda-accent) !important;
+    background: var(--pda-panel) !important;
+    border-color: var(--pda-border) !important;
+}
+
+html[data-pda-theme="light"] body #app :is(.wh03-refresh, .wh08-refresh, .wh01-tbar-refresh, .wh08-filter-toggle, .wh08-clear,
+    .wh08-date-reset, .wh02-clear-btn, .rz-datepicker-trigger, .rz-dropdown-trigger, .supplier-delivery-close) :is(.rz-button-text, .rzi),
+html[data-pda-theme="light"] body #app :is(.rz-datepicker-trigger, .rz-dropdown-trigger, .pda-date-filter-head, .wh-home-tile-go,
+    .supplier-delivery-quantity) { color: var(--pda-accent) !important; }
+
+html[data-pda-theme="light"] body #app :is(input.pda-input, input.pda-barcode-input, textarea, .rz-dropdown, .rz-calendar input,
+    .rz-datepicker input, .wh08-date-picker input, .pda-filter-select .rz-dropdown-label) {
+    color: var(--pda-text) !important;
+    background: var(--pda-input-bg) !important;
+    border-color: var(--pda-border) !important;
+    caret-color: var(--pda-text);
+}
+
+html[data-pda-theme="light"] body #app :is(input, textarea)::placeholder { color: var(--pda-muted) !important; opacity: 1; }
+
+html[data-pda-theme] body :is(.rz-dialog, .rz-dialog-titlebar, .rz-dialog-content, .rz-dialog-side,
+    .rz-dropdown-panel, .rz-popup .rz-dropdown-items-wrapper, .rz-dropdown-panel .rz-dropdown-items-wrapper,
+    .rz-dropdown-items, .rz-dropdown-item, .rz-datepicker-popup-container, .rz-calendar, .rz-calendar-header,
+    .rz-calendar-view, .rz-calendar-panel-header, .rz-datepicker-footer) {
+    background: var(--pda-surface) !important;
+    color: var(--pda-text) !important;
+    border-color: var(--pda-border) !important;
+}
+html[data-pda-theme] body :is(.rz-dialog-title, .rz-dialog-titlebar-close, .rz-dialog-side-title,
+    .rz-dialog-alert-message, .rz-dialog-confirm-message, .rz-calendar-title, .rz-calendar :is(th, td, button),
+    .rz-calendar-month-dropdown .rz-dropdown-label, .rz-calendar-year-dropdown .rz-dropdown-label) {
+    color: var(--pda-text) !important;
+}
+html[data-pda-theme] body .rz-calendar button { background: transparent; }
+html[data-pda-theme] body :is(.rz-dropdown-panel, .rz-popup, .rz-calendar)
+    :is(.rz-dropdown-item:hover, .rz-state-highlight, .rz-state-selected, .rz-calendar-today) {
+    background: var(--pda-selected) !important;
+    color: var(--pda-accent) !important;
+}
+html[data-pda-theme] body :is(.rz-dropdown-panel, .rz-popup) .rz-dropdown-item span { color: inherit !important; }
+
+html[data-pda-theme="light"] body #app :is(.pda-status.ok, .supplier-delivery-item.received) { color: var(--pda-success) !important; background: var(--pda-success-bg) !important; }
+html[data-pda-theme="light"] body #app :is(.pda-status.error, .pda-status.fail) { color: var(--pda-danger) !important; background: var(--pda-danger-bg) !important; }
+html[data-pda-theme="light"] body #app :is(.pda-status.warn, .wh-inbound-missing) { color: var(--pda-warning) !important; background: var(--pda-warning-bg) !important; }
+html[data-pda-theme="light"] body #app .supplier-delivery-item.received .supplier-delivery-receipt { color: var(--pda-success) !important; }
+html[data-pda-theme="light"] body #app .pending-receipt .supplier-delivery-receipt { color: var(--pda-danger) !important; }
+
+
+html[data-pda-theme="light"] body #app :is(.wh02-type-chip, .wh02-status-chip, .wh02-shipping-unit-head, .wh02-section-title,
+    .wh03-section-title, .wh08-detail-close, .wh03-location-modal-head, .supplier-delivery-receipt, .label-printer-row > label) {
+    color: var(--pda-accent) !important;
+}
+html[data-pda-theme="light"] body #app .wh03-pin-dialog .pda-key.del { color: var(--pda-danger) !important; }
+html[data-pda-theme="light"] body #app :is(.wh03-pin-dialog .pda-key.ok) { color: #fff !important; background: #00763d !important; }
+html[data-pda-theme="light"] body #app :is(.label-printer-choice, .wh08-kpi) {
+    color: var(--pda-text) !important;
+    border-color: var(--pda-border) !important;
+}
+html[data-pda-theme="light"] body #app :is(.wh08-kpi.active, .inventory-browse-tab.active, .wh03-view-tab.active) {
+    color: var(--pda-accent) !important;
+    background: var(--pda-selected) !important;
+    border-color: var(--pda-accent) !important;
+}
+html[data-pda-theme="light"] body #app .label-printer-choice.selected {
+    background: var(--pda-success-bg) !important;
+    border-color: var(--pda-success) !important;
+}
+html[data-pda-theme="light"] body #app .label-printer-choice :is(strong, small) { color: var(--pda-text) !important; }
+
+/* The older stock workflows have custom cards, action trays and nested values outside Radzen. */
+html[data-pda-theme="light"] body #app :is(
+    .wh03-adjust-stock-list, .wh03-adjust-summary > div, .wh03-info-box, .wh03-qty-readout,
+    .wh03-adjust-location-item, .wh03-location-mini-card, .wh03-compact-location,
+    .wh07-order-panel, .wh07-lot-row, .wh07-info, .wh07-line-grid > div, .wh07-summary-grid > div,
+    .wh01-stat, .wh01-qty, .wh02-info, .wh02-document-part, .wh-putaway-selection,
+    .wh08-snapshot > div, .wh08-reason > div, .fg05-section-head, .fg05-item-row) {
+    background: var(--pda-panel) !important;
+    color: var(--pda-text) !important;
+    border-color: var(--pda-border) !important;
+}
+html[data-pda-theme="light"] body #app :is(
+    .wh02-action-bar, .wh03-action-row, .wh07-result-scroll, .wh08-detail-rows,
+    .wh02-document-line, .wh02-location-card, .wh-pallet-card, .wh03-location-detail-list) {
+    background: var(--pda-surface) !important;
+    color: var(--pda-text) !important;
+    border-color: var(--pda-border) !important;
+}
+html[data-pda-theme="light"] body #app :is(
+    .wh03-adjust-stock-list dd, .wh03-adjust-summary strong, .wh03-info-box strong, .wh03-work-head strong,
+    .wh03-lot-top strong, .wh03-location-mini-card strong, .wh03-qty-readout strong,
+    .wh07-order-head strong, .wh07-order-main strong, .wh07-line-main strong, .wh07-line-qty strong,
+    .wh07-lot-row strong, .wh07-info strong, .wh07-summary-top strong,
+    .wh02-document-meta strong, .wh02-document-line strong, .wh02-lot-main strong,
+    .wh-putaway-document-head strong, .wh08-snapshot strong, .wh08-reason strong,
+    .wh08-row-main strong, .fg05-detail-row strong, .fg05-section-head strong, .fg05-item-primary > strong,
+    .wh01-release-facts strong, .wh01-po-no) { color: var(--pda-text) !important; }
+html[data-pda-theme="light"] body #app :is(
+    .wh03-adjust-stock-list dt, .wh03-adjust-summary span, .wh03-work-head :is(span, em), .wh03-info-box span,
+    .wh03-lot-top span, .wh03-lot-part span, .wh03-location-mini-card span, .wh03-adjust-location-item small,
+    .wh07-order-head span, .wh07-order-main span, .wh07-order-progress span, .wh07-line-qty span,
+    .wh07-line-name, .wh07-type-description, .wh07-line-main :is(span, em), .wh07-info span, .wh07-order-empty,
+    .wh01-release-facts span, .wh01-po-sub, .wh01-desc, .wh01-car-line, .wh02-lot-main span,
+    .wh02-document-head span, .wh02-document-meta span, .wh02-document-line span,
+    .wh02-document-line-progress :is(span, small), .wh02-location-card-top :is(span, em),
+    .wh-putaway-box-main span, .wh-putaway-box-meta span, .wh-putaway-document-summary span,
+    .wh08-snapshot span, .wh08-reason span, .wh08-row-part span, .wh08-row-main span,
+    .fg05-section-head span, .fg05-detail-row span, .fg05-item-secondary > span) { color: var(--pda-muted) !important; }
+html[data-pda-theme="light"] body #app :is(
+    .wh03-qty-input, .wh03-reason-select select, .wh03-work-input, .wh03-work-note, .wh07-type-select,
+    .wh07-type-select .rz-dropdown-label, .fg05-shell .rz-dropdown-label, .fg06-shell .rz-dropdown-label) {
+    background: var(--pda-input-bg) !important;
+    color: var(--pda-text) !important;
+    border-color: var(--pda-border) !important;
+}
+html[data-pda-theme="light"] body #app :is(
+    .wh03-reason-arrow, .wh07-order-go, .wh07-order-progress strong, .wh07-lot-row > div:first-child span,
+    .wh07-pick-location, .wh07-pick-from, .wh-putaway-document-head span, .wh02-document-head strong,
+    .wh07-type-select .rz-dropdown-trigger, .wh08-row .wh08-badge) { color: var(--pda-accent) !important; }
+html[data-pda-theme="light"] body #app :is(
+    .wh07-lot-row.scanned, .wh07-line-card.scanned, .fg05-item-card.scanned, .wh03-adjust-location-item.selected,
+    .wh-putaway-box-row.selected, .wh02-document-progress, .wh08-row-card.inbound) { background: var(--pda-success-bg) !important; }
+html[data-pda-theme="light"] body #app :is(
+    .wh07-lot-row.scanned :is(strong, span), .wh07-line-qty .wh07-check, .wh07-line-checked, .wh07-line-checked strong,
+    .wh03-adjust-summary .plus, .wh03-qty-readout.plus strong, .wh-putaway-document-summary strong,
+    .wh02-document-progress, .wh02-document-part.complete .wh02-document-line b, .fg05-item-card.scanned .fg05-detail-row span,
+    .fg05-shell .wh07-check) { color: var(--pda-success) !important; }
+html[data-pda-theme="light"] body #app :is(
+    .wh07-type-panel.type-attention, .wh08-row-card.outbound) { background: var(--pda-warning-bg) !important; }
+html[data-pda-theme="light"] body #app :is(
+    .wh07-type-panel.type-attention .pda-fld label, .wh07-lot-qty span, .wh02-document-line b) { color: var(--pda-warning) !important; }
+html[data-pda-theme="light"] body #app :is(
+    .wh07-order-empty.error, .wh03-adjust-summary .minus, .wh03-qty-readout.minus strong) { color: var(--pda-danger) !important; }
+html[data-pda-theme="light"] body #app :is(
+    .wh02-action-bar, .wh03-action-row, .wh07-action-bar, .wh-modal-actions, .pda-login-panel)
+    :is(button:disabled, .rz-state-disabled, .rz-button.blocked) {
+    opacity: 1 !important;
+    color: var(--pda-muted) !important;
+    background: var(--pda-panel) !important;
+    border-color: var(--pda-border) !important;
+    box-shadow: none !important;
+}
+html[data-pda-theme="light"] body #app :is(
+    .wh02-action-bar, .wh03-action-row, .wh07-action-bar, .wh-modal-actions, .pda-login-panel)
+    :is(button:disabled, .rz-state-disabled, .rz-button.blocked) :is(.rzi, .rz-button-text) { color: inherit !important; }
+
+html[data-pda-theme="light"] body #app :is(.wh02-mode, .wh03-location-clear-bar) {
+    background: var(--pda-surface) !important;
+    border-color: var(--pda-border) !important;
+}
+html[data-pda-theme="light"] body #app :is(.wh02-mode-btn, .wh03-date-clear, .wh04-tbar-refresh, .wh08-detail-btn) {
+    background: var(--pda-panel) !important;
+    border-color: var(--pda-border) !important;
+    color: var(--pda-accent) !important;
+}
+html[data-pda-theme="light"] body #app .wh02-mode-btn.on { background: var(--pda-selected) !important; border-color: var(--pda-accent) !important; }
+html[data-pda-theme="light"] body #app :is(.wh02-mode-btn, .wh03-date-clear, .wh04-tbar-refresh, .wh08-detail-btn)
+    :is(.rz-button-text, .rzi) { color: inherit !important; }
+html[data-pda-theme="light"] body #app :is(.wh01-stat strong, .shipment-order-parts) { color: var(--pda-text) !important; }
+html[data-pda-theme="light"] body #app .wh01-stat span { color: var(--pda-muted) !important; }
+html[data-pda-theme="light"] body #app .wh08-status {
+    background: var(--pda-selected) !important;
+    border-color: var(--pda-border) !important;
+    color: var(--pda-accent) !important;
+}
+html[data-pda-theme="light"] body #app .wh08-status:is(.in, .ok) { background: var(--pda-success-bg) !important; color: var(--pda-success) !important; }
+html[data-pda-theme="light"] body #app .wh08-status:is(.out, .adj) { background: var(--pda-warning-bg) !important; color: var(--pda-warning) !important; }
+html[data-pda-theme="light"] body #app .wh08-status:is(.loss, .cancel, .fail) { background: var(--pda-danger-bg) !important; color: var(--pda-danger) !important; }
+html[data-pda-theme="light"] body #app .wh08-row-part strong { color: var(--pda-text) !important; }
+
+html[data-pda-theme="light"] body #app .pda-kpi {
+    background: var(--pda-panel) !important;
+    border-color: var(--pda-border) !important;
+}
+html[data-pda-theme="light"] body #app .pda-kpi .lbl { color: var(--pda-muted) !important; }
+html[data-pda-theme="light"] body #app .pda-kpi .val { color: var(--pda-text) !important; }
+
+
+/* The toolbar and the task cards keep the same scale across all PDA modules. */
+html[data-pda-theme] body #app .pda-shell > .pda-tbar {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    min-height: 64px !important;
+    padding: 9px 16px !important;
+    background: var(--pda-surface) !important;
+    border-bottom: 1px solid color-mix(in srgb, var(--pda-border) 65%, var(--pda-page)) !important;
+    box-shadow: none !important;
+}
+
+html[data-pda-theme] body #app .pda-shell > .pda-tbar .pda-tbar-brand {
+    min-width: 0;
+    color: var(--pda-text) !important;
+    font: 700 16px/1.2 var(--pda-font) !important;
+    letter-spacing: 0 !important;
+    text-transform: none !important;
+    white-space: normal !important;
+    overflow-wrap: break-word;
+}
+
+html[data-pda-theme] body #app .pda-shell > .pda-tbar :is(.pda-tbar-back, .pda-tbar-icon-action) {
+    display: inline-grid !important;
+    place-items: center;
+    flex: 0 0 44px !important;
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    margin: 0;
+    padding: 0 !important;
+    border: 1px solid var(--pda-border) !important;
+    border-radius: 11px !important;
+    background: var(--pda-panel) !important;
+    color: var(--pda-accent) !important;
+    box-shadow: none !important;
+}
+
+html[data-pda-theme] body #app .pda-shell > .pda-tbar .pda-tbar-icon-action { margin-inline-start: auto; }
+html[data-pda-theme] body #app .pda-shell > .pda-tbar :is(.pda-tbar-back, .pda-tbar-icon-action) .rzi {
+    margin: 0 !important;
+    color: inherit !important;
+    font-size: 22px !important;
+    line-height: 1;
+}
+
+html[data-pda-theme] body #app .pda-shell > .pda-tbar
+    :is(.wh01-tbar-refresh, .wh03-refresh, .wh04-tbar-refresh, .wh07-refresh, .wh08-refresh) {
+    min-height: 40px !important;
+    border-radius: 10px !important;
+    font: 700 13px/1.15 var(--pda-font) !important;
+    letter-spacing: 0 !important;
+}
+html[data-pda-theme] body #app .pda-shell > .pda-tbar
+    :is(.wh01-tbar-refresh, .wh03-tbar-actions, .wh04-tbar-actions, .wh07-tbar-actions, .wh08-tbar-actions) {
+    flex-shrink: 0;
+    margin-inline-start: auto;
+}
+
+html[data-pda-theme] body #app .pda-shell :is(.pda-fld label, .pda-date-filter-head, .wh03-section-title) {
+    font: 650 13px/1.3 var(--pda-font) !important;
+    letter-spacing: 0 !important;
+}
+
+html[data-pda-theme] body #app .pda-shell
+    :is(.wh01-filter, .wh08-date-filter, .wh08-search-card, .wh07-type-panel, .hardware-scan-panel, .wh02-lot-card,
+        .wh02-document-card, .wh03-work-card, .wh-label-panel, .wh04-location-detail-card, .label-panel,
+        .fg04-unit, .fg05-pallet, .mnt-filter) {
+    border-radius: 14px !important;
+}
+
+html[data-pda-theme] body #app .pda-shell
+    :is(.supplier-delivery-row, .wh07-order-row, .shipment-order-row, .wh08-row-card) {
+    border-radius: 12px !important;
+    font-family: var(--pda-font) !important;
+    letter-spacing: 0 !important;
+}
+
+html[data-pda-theme] body #app .pda-shell .pda-barcode-input { border-radius: 10px !important; }
+
+html[data-pda-theme] body #app .pda-shell .pda-bd
+    :is(.wh02-mode, .pda-filter-select, .wh08-date-picker input, .wh03-date-picker input) {
+    border-radius: 10px !important;
+}
+
+html[data-pda-theme] body #app .pda-shell .pda-bd
+    :is(.wh02-mode-btn, .wh08-date-apply, .wh08-kpi, .schedule-tabs > button,
+        .wh02-action-bar .rz-button, .wh03-action-row .rz-button, .wh07-action-bar .rz-button) {
+    border-radius: 10px !important;
+    font-family: var(--pda-font) !important;
+    letter-spacing: 0 !important;
+}
+
+/* Keep transaction metadata on the same surface in both themes. */
+html[data-pda-theme] body #app .pda-shell.wh.wh08-shell .wh08-transaction-card {
+    --txn-accent: var(--pda-accent);
+    --txn-tint: var(--pda-selected);
+    display: grid !important;
+    gap: 10px;
+    padding: 12px !important;
+    border: 1px solid var(--pda-border) !important;
+    border-left: 3px solid var(--txn-accent) !important;
+    border-radius: 14px !important;
+    background: var(--pda-surface) !important;
+    color: var(--pda-text) !important;
+    box-shadow: 0 2px 5px #0002 !important;
+}
+
+html[data-pda-theme] body #app .pda-shell.wh.wh08-shell .wh08-transaction-card.inbound {
+    --txn-accent: var(--pda-success);
+    --txn-tint: var(--pda-success-bg);
+}
+
+html[data-pda-theme] body #app .pda-shell.wh.wh08-shell .wh08-transaction-card.outbound {
+    --txn-accent: var(--pda-warning);
+    --txn-tint: var(--pda-warning-bg);
+}
+
+html[data-pda-theme] body #app .pda-shell.wh.wh08-shell .wh08-transaction-card.adjust {
+    --txn-accent: var(--pda-danger);
+    --txn-tint: var(--pda-danger-bg);
+}
+
+html[data-pda-theme] body #app .wh08-transaction-card :is(.wh08-card-icon, .wh08-status) {
+    background: var(--txn-tint) !important;
+    color: var(--txn-accent) !important;
+    border: 0 !important;
+    border-radius: 9px !important;
+}
+
+.wh08-card-heading { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.wh08-card-icon { display: grid; place-items: center; width: 38px; height: 38px; }
+.wh08-card-icon .rzi { font-size: 21px; }
+.wh08-card-identity { display: grid; gap: 3px; line-height: 1.2; overflow-wrap: anywhere; }
+.wh08-card-identity small, .wh08-card-part span { color: var(--pda-muted); font-size: 12px; }
+.wh08-card-identity strong { color: var(--pda-text); font-size: 15px; }
+.wh08-card-part { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; }
+.wh08-card-part strong, .wh08-card-part span { overflow-wrap: anywhere; }
+.wh08-card-part strong { color: var(--pda-text); font-size: 13px; }
+.wh08-card-part span { display: inline-flex; align-items: center; gap: 3px; }
+.wh08-card-part .rzi { font-size: 14px; }
+
+.wh08-card-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    margin: 0;
+    border: 1px solid var(--pda-border);
+    border-radius: 9px;
+    background: var(--pda-border);
+    overflow: hidden;
+}
+
+.wh08-card-facts.move-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wh08-card-facts > div { min-width: 0; padding: 6px 9px; background: var(--pda-panel); }
+.wh08-card-facts dt { color: var(--pda-muted); font-size: 11px; }
+.wh08-card-facts dd {
+    margin: 2px 0 0;
+    color: var(--pda-text);
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+html[data-pda-theme] body #app .pda-shell.wh.wh08-shell .wh08-card-detail {
+    display: inline-flex;
+    align-items: center;
+    justify-self: end;
+    min-height: 36px;
+    gap: 4px;
+    padding: 0 7px 0 10px;
+    border: 0;
+    border-radius: 9px !important;
+    background: var(--txn-tint);
+    color: var(--txn-accent);
+    font: 700 12px/1.2 var(--pda-font);
+    cursor: pointer;
+}
+
+.wh08-card-detail .rzi { font-size: 18px; }
+html[data-pda-theme] body #app .wh08-detail-dialog .wh08-value-rows > div { background: transparent !important; }
+html[data-pda-theme] body #app .wh08-detail-dialog .wh08-value-rows dt { color: var(--pda-muted) !important; }
+html[data-pda-theme] body #app .wh08-detail-dialog .wh08-value-rows dd { color: var(--pda-text) !important; }
+
+html[data-pda-theme] body #app .pda-shell.wh.wh03-shell.wh03-adjust-only .wh03-reason-prompt {
+    width: 100%;
+    min-height: 42px;
+    padding: 0 38px 0 12px !important;
+    border: 1px solid var(--pda-border) !important;
+    border-radius: 9px !important;
+    background: var(--pda-input-bg) !important;
+    color: var(--pda-muted) !important;
+    font: 600 14px/1.2 var(--pda-font) !important;
+    text-align: left;
+}
+
+html[data-pda-theme] body #app .pda-shell.wh.wh03-shell .wh03-qty-step {
+    border-radius: 9px !important;
+    border-color: var(--pda-border) !important;
+    background: var(--pda-panel) !important;
+    color: var(--pda-accent) !important;
+}
+
+html[data-pda-theme] body #app .pda-shell.wh.wh03-shell .wh03-reason-arrow { color: var(--pda-accent) !important; }
+html[data-pda-theme] body #app .pda-shell.wh.wh03-shell .wh03-quantity-dialog .wh03-quantity-pad-value {
+    background: var(--pda-input-bg) !important;
+    color: var(--pda-text) !important;
+    border-color: var(--pda-border);
+}
+
+html[data-pda-theme] body #app .pda-shell.wh.wh07-shell.wh07-release-shell .wh07-order-panel {
+    background: var(--pda-surface);
+    border: 1px solid var(--pda-border);
+    border-radius: 13px;
+}
+
+html[data-pda-theme] body #app .wh07-release-shell .wh07-order-head strong { color: var(--pda-text); }
+html[data-pda-theme] body #app .wh07-release-shell .wh07-order-head span { color: var(--pda-muted); }
+html[data-pda-theme] body #app .wh07-release-shell .wh07-order-head button {
+    background: var(--pda-panel);
+    color: var(--pda-accent);
+}

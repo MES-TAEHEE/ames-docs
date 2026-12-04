@@ -7,8 +7,8 @@
 
 <div class="pda-shell wh wh02-shell fg06-shell">
     <div class="pda-tbar">
-        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo("/fg"))' Text="&lt;" />
-        <span class="pda-tbar-brand">CUSTOMER RETURN</span>
+        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo("/fg"))' Icon="chevron_left" aria-label="Back" />
+        <span class="pda-tbar-brand">Customer Return</span>
         @if (IsPptTestMode)
         {
             <PptScenarioPanel Title="CUSTOMER RETURN" Steps="ActiveScenarioSteps" ModeLabel="@ScenarioModeLabel" Busy="@_isBusy" OnStart="StartPptStep" OnValue="RunPptValue" OnReset="ResetPptData" OpenChanged="@((bool open) => _pptOpen = open)" />

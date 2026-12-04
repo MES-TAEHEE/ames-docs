@@ -5,17 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>EOS PDA</title>
     <base href="/" />
+    <script src="js/pda-theme.js"></script>
     <link rel="stylesheet" href="_content/Radzen.Blazor/css/material-base.css" />
     <link rel="stylesheet" href="css/pda.css?v=20260902-fg05-stock-location-unit" />
     <link rel="stylesheet" href="AMES.Pda.styles.css" />
-    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="css/pda-theme.css" />
+    <link rel="icon" href="brand/eos_mark.png">
 </head>
 
 <body>
 
     <div id="app">
         <div class="pda-boot-loader" role="status" aria-live="polite">
-            <div class="pda-boot-spinner"></div>
+            <img class="pda-boot-logo" src="brand/eos_logo.png" alt="EOS" />
+            <div class="pda-boot-spinner" aria-hidden="true"></div>
             <div class="pda-boot-text">Loading...</div>
         </div>
     </div>

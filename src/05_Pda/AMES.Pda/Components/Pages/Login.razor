@@ -8,9 +8,7 @@
 @inject ApiEndpoint Endpoint
 
 <div class="pda-login">
-    <div class="pda-login-brand">EOS</div>
-    <div class="pda-login-sub">SIGN IN / PDA</div>
-
+    <PdaThemeButton />
     <div class="pda-login-center">
         @* 서버 선택은 서버가 둘 이상 설정됐을 때만 보인다 — 지금은 Dev Server 하나로 고정(11-24 사용자 요청) *@
         @if (Endpoint.Servers.Count > 1)
@@ -41,6 +39,10 @@
         </div>
         }
         <div class="pda-login-panel">
+            <header class="pda-login-header">
+                <img class="pda-login-emblem" src="brand/eos_logo.png" alt="EOS" />
+            </header>
+
             <div class="pda-fld">
                 <RadzenLabel Text="EMPLOYEE ID" Component="employee-id" />
                 <RadzenButton id="employee-id" Click="OpenEmployeeList" Disabled="@_submitting"
@@ -58,43 +60,42 @@
                 }
             </div>
             <div class="pda-fld">
-                <label id="login-pin-label">PIN</label>
-                <div class="pda-pin-dots" role="status" aria-live="polite" aria-label="@($"{_pin.Length} of 4 PIN digits entered")">
-                    @for (var i = 0; i < 4; i++)
-                    {
-                        <span class="pda-pin-dot @(i < _pin.Length ? "on" : "")" aria-hidden="true"></span>
-                    }
-                </div>
-                <div class="pda-keypad pda-login-keypad" role="group" aria-labelledby="login-pin-label">
-                    @foreach (var digit in new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9" })
-                    {
-                        <RadzenButton Text="@digit" class="pda-key" Click="@(() => PressPinDigit(digit))" Disabled="@_submitting" />
-                    }
-                    <RadzenButton Text="CLEAR" class="pda-key del" Click="ClearPin" Disabled="@_submitting" />
-                    <RadzenButton Text="0" class="pda-key" Click='@(() => PressPinDigit("0"))' Disabled="@_submitting" />
-                    <RadzenButton Icon="backspace" class="pda-key del" Click="DeletePinDigit" Disabled="@_submitting" aria-label="Delete last PIN digit" />
+                <label for="login-pin">PIN</label>
+                <div class="pda-login-pin-field">
+                    <input id="login-pin" class="pda-login-pin" type="password" inputmode="numeric" pattern="[0-9]{4}"
+                           maxlength="4" autocomplete="off" aria-label="4-digit PIN" disabled="@_submitting"
+                           @bind:get="_pin" @bind:set="SetPin" @bind:event="oninput" />
+                    <span class="pda-login-pin-slots" aria-hidden="true">
+                        @for (var slot = 0; slot < 4; slot++)
+                        {
+                            <span class="@(slot < _pin.Length ? "filled" : null)"></span>
+                        }
+                    </span>
                 </div>
             </div>
-            <RadzenButton Text="SIGN IN" Click="AuthenticatePinAsync" class="pda-login-submit"
+            @if (!string.IsNullOrWhiteSpace(_status))
+            {
+                <div class="pda-status @_cls" role="@(_cls == "fail" ? "alert" : "status")">@_status</div>
+            }
+            <RadzenButton Text="SIGN IN" Icon="arrow_forward" Click="AuthenticatePinAsync" class="pda-login-submit"
                           Disabled="@(_submitting || string.IsNullOrWhiteSpace(_employeeNo) || _pin.Length != 4)" />
-            @if (PdaCameraScan.IsAvailable)
-            {
-                <button type="button" class="pda-login-scan-state camera" data-no-busy
-                        disabled="@(_submitting || _cameraBusy)" @onclick="ScanBadgeWithCamera">
-                    <RadzenIcon Icon="photo_camera" />
-                    <strong>@(_submitting ? "SIGNING IN..." : "TAP TO SCAN BADGE")</strong>
-                </button>
-            }
-            else
-            {
-                <div class="pda-login-scan-state">
-                    <RadzenIcon Icon="barcode_scanner" />
-                    <strong>@(_submitting ? "SIGNING IN..." : "OR SCAN BADGE TO SIGN IN")</strong>
-                </div>
-            }
         </div>
 
-        <div class="pda-status @_cls">@_status</div>
+        @if (PdaCameraScan.IsAvailable)
+        {
+            <button type="button" class="pda-login-scan-state camera" data-no-busy
+                    disabled="@(_submitting || _cameraBusy)" @onclick="ScanBadgeWithCamera">
+                <RadzenIcon Icon="photo_camera" />
+                <strong>TAP TO SCAN BADGE</strong>
+            </button>
+        }
+        else
+        {
+            <div class="pda-login-scan-state">
+                <RadzenIcon Icon="barcode_scanner" />
+                <strong>OR SCAN BADGE TO SIGN IN</strong>
+            </div>
+        }
     </div>
 
     @if (_employeeListOpen)
@@ -253,19 +254,8 @@
         Set(" ", "dim");
     }
 
-    private void PressPinDigit(string digit)
-    {
-        if (_submitting || _pin.Length >= 4) return;
-        if (string.IsNullOrWhiteSpace(_employeeNo))
-        {
-            Set("Select employee ID first.", "fail");
-            return;
-        }
-        _pin += digit;
-    }
-
-    private void ClearPin() { if (!_submitting) _pin = ""; }
-    private void DeletePinDigit() { if (!_submitting && _pin.Length > 0) _pin = _pin[..^1]; }
+    private void SetPin(string? value) =>
+        _pin = value is null ? "" : new string(value.Where(char.IsAsciiDigit).Take(4).ToArray());
 
     private async Task AuthenticatePinAsync()
     {

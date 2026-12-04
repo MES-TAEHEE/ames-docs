@@ -5,8 +5,8 @@
 
 <div class="pda-shell wh wh-adjust-box-label">
     <div class="pda-tbar">
-        <button class="pda-tbar-back" @onclick='() => Nav.NavigateTo("/wh/03?tab=adjust")'>&lt;</button>
-        <span class="pda-tbar-brand">REPRINT</span>
+        <button class="pda-tbar-back" @onclick='() => Nav.NavigateTo("/wh/03?tab=adjust")' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
+        <span class="pda-tbar-brand">Reprint</span>
     </div>
     <div class="pda-bd label-master-body">
         @if (!string.IsNullOrWhiteSpace(_message))

@@ -7,9 +7,9 @@
 
 <div class="pda-shell wh wh04-shell">
     <div class="pda-tbar">
-        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo("/wh"))' Text="&lt;" />
+        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo("/wh"))' Icon="chevron_left" aria-label="Back" />
         <div class="wh04-tbar-title">
-            <span class="pda-tbar-brand">LOCATION SEARCH</span>
+            <span class="pda-tbar-brand">Location Search</span>
         </div>
         <RadzenButton class="wh04-tbar-refresh" Click="@LoadAsync" Disabled="@_loading" Text="REFRESH" />
     </div>

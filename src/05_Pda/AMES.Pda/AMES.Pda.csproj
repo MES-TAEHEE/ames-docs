@@ -28,8 +28,8 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0c2a4d" />
-        <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0c2a4d" BaseSize="128,128" />
+        <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="wwwroot\brand\eos_mark.png" ForegroundScale="0.65" Color="#f6f8fb" />
+        <MauiSplashScreen Include="wwwroot\brand\eos_logo.png" Color="#f6f8fb" BaseSize="160,37" Resize="true" />
         <MauiImage Include="Resources\Images\*" />
         <MauiImage Update="Resources\Images\dotnet_bot.svg" BaseSize="168,208" />
         <MauiFont Include="Resources\Fonts\*" />
