@@ -196,6 +196,31 @@ html[data-pda-theme="light"] .wh-home-tile:is(.release, .defect, .delivery-check
 html[data-pda-theme="light"] .wh-home-tile.adjust { --pda-icon: #146762; }
 
 /* Sign-in uses one raised card and recessed fields in both themes. */
+.pda-api-toast {
+    position: fixed;
+    inset-inline: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: 1200;
+    margin-inline: auto;
+    max-width: 390px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid currentColor;
+    border-radius: 12px;
+    background: var(--pda-surface);
+    color: var(--pda-text);
+    box-shadow: 0 6px 20px #0003;
+    font-size: 14px;
+    font-weight: 600;
+    pointer-events: none;
+}
+
+.pda-api-toast .rzi { display: block; font-size: 20px; }
+.pda-api-toast.ok { color: var(--pda-success); background: var(--pda-success-bg); }
+.pda-api-toast.fail { color: var(--pda-danger); background: var(--pda-danger-bg); }
+
 #app .pda-login {
     background: radial-gradient(ellipse at 50% 0%, var(--pda-neu-hi), var(--pda-neu-bg) 75%) !important;
     color: var(--pda-text) !important;

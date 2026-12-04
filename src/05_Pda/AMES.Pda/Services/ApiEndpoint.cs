@@ -1,17 +1,14 @@
-using System.Diagnostics;
-
 namespace AMES.Pda.Services;
 
-public sealed record PdaApiServer(string Name, string Url);
+public sealed record PdaApiServer(string Name, string Url, string? ScanCode = null);
 
 /// <summary>
-/// The API server the PDA talks to. Chosen on the login screen and remembered on the device;
+/// The API server the PDA talks to. Selected by a login barcode and remembered on the device;
 /// every API request is sent to it by <see cref="ApiBaseHandler"/>.
 /// </summary>
 public sealed class ApiEndpoint
 {
     private const string PreferenceKey = "pda.apiBaseUrl";
-    private static readonly HttpClient Probe = new() { Timeout = Timeout.InfiniteTimeSpan };
 
     public IReadOnlyList<PdaApiServer> Servers { get; }
     public string Current { get; private set; }
@@ -23,8 +20,6 @@ public sealed class ApiEndpoint
         var saved = Preferences.Default.Get(PreferenceKey, "");
         Current = Servers.Any(s => SameUrl(s.Url, saved)) ? saved : settings.ApiBaseUrl;
     }
-
-    public PdaApiServer? CurrentServer => Servers.FirstOrDefault(s => SameUrl(s.Url, Current));
 
     public void Select(string url)
     {
@@ -40,22 +35,6 @@ public sealed class ApiEndpoint
     /// </summary>
     public static Uri Combine(string baseUrl, string pathAndQuery) =>
         new(baseUrl.TrimEnd('/') + "/" + pathAndQuery.TrimStart('/'));
-
-    public static async Task<(bool Ok, long Ms, string Message)> TestAsync(string baseUrl)
-    {
-        var sw = Stopwatch.StartNew();
-        try
-        {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(6));
-            using var response = await Probe.GetAsync(Combine(baseUrl, "/api/health"), timeout.Token);
-            sw.Stop();
-            return response.IsSuccessStatusCode
-                ? (true, sw.ElapsedMilliseconds, "OK")
-                : (false, sw.ElapsedMilliseconds, $"HTTP {(int)response.StatusCode}");
-        }
-        catch (OperationCanceledException) { return (false, sw.ElapsedMilliseconds, "Timeout"); }
-        catch (Exception ex) { return (false, sw.ElapsedMilliseconds, ex.GetBaseException().Message); }
-    }
 
     private static bool SameUrl(string a, string b) =>
         string.Equals(a.TrimEnd('/'), b.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
