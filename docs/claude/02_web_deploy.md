@@ -4,6 +4,14 @@
 
 ## AMES.Web 배포
 
+### PDA 빌드 배포
+
+- 운영 반영 전 `dist/migrate_sys_pda_build.sql`을 Web·API가 공유하는 DB에 적용한다. 두 서비스를 새 버전으로 배포한다.
+- **System → SYS-011 PDA 관리**에서 쓰기 권한으로 서명 APK를 업로드한다. APK와 버전은 `SYS_PdaBuild`에 저장된다.
+- Android 배포 APK는 `tools/publish-pda.ps1`로 빌드한다. 첫 빌드는 `1.0.0`이고 이후 성공한 빌드마다 마지막 숫자와 Android 버전 코드가 1씩 증가한다. `publish/AMES.Pda/EOS-PDA-1.0.*.apk`는 다음 버전 계산에 사용하므로 최신 파일을 유지한다.
+- PDA 로그인 화면의 업데이트 버튼은 배포 목록을 브라우저에서 열며, APK 다운로드에는 사내 웹 로그인이 필요하다. 관리 화면에서 쓰기 권한으로 등록된 빌드를 삭제할 수 있다.
+- PDA 빌드 다운로드와 업로드는 System 관리 화면에서 제공한다. 기존 라벨 프린터는 표시 번호 SYS-012를 사용한다.
+
 ### IIS WebSocket 기능
 
 - 웹 서버에는 IIS 의 WebSocket 기능(`IIS-WebSockets`)을 켠다. 꺼져 있으면 Blazor Server 가 long polling 으로 내려가 화면 조작이 느려진다. 운영 서버는 12-03 에 켰다(`Enable-WindowsOptionalFeature -Online -FeatureName IIS-WebSockets -All -NoRestart` 후 앱풀 `AMES` 재시작, 재부팅 없었음).
