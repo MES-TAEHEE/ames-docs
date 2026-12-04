@@ -1,0 +1,223 @@
+@page "/wh/inventory"
+@page "/fg/inventory"
+@page "/sp/inventory"
+@inject WarehouseApi Api
+@inject SparePartsApi SpApi
+@inject PdaUomFormat Uom
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="pda-shell wh wh03-shell inventory-browser-shell pda-part-inventory">
+    <div class="pda-tbar">
+        <RadzenButton class="pda-tbar-back" Icon="chevron_left" Click="Back" aria-label="Back" />
+        <span class="pda-tbar-brand">@PageTitle</span>
+        <RadzenButton class="pda-tbar-icon-action" Icon="refresh" Click="Refresh" Disabled="_busy"
+                      aria-label="Refresh" title="Refresh" />
+    </div>
+    <div class="pda-bd wh03-body">
+        @if (_selected is null)
+        {
+            <RadzenTextBox class="pda-input pda-barcode-input" @bind-Value="_search" Immediate="true" @onkeydown="OnSearchKey" Placeholder="Scan Part" aria-label="Scan Part" />
+        }
+        @if (_busy)
+        {
+            <PdaPageLoading Text="@(_selected is null ? "Loading inventory…" : "Loading stock details…")" />
+        }
+        else if (_error is not null)
+        {
+            <div class="pda-status error" role="alert">@_error</div>
+        }
+        else if (_selected is { } part)
+        {
+            <div class="inventory-part-row inventory-part-summary">
+                <span class="inventory-part-icon" aria-hidden="true"><RadzenIcon Icon="inventory_2" /></span>
+                <span class="inventory-part-name">
+                    <strong>@part.Number</strong>
+                    <small>@part.Name</small>
+                </span>
+                <PdaStockQuantity Quantity="part.Quantity" Unit="@Uom.Symbol(part.Unit)" />
+            </div>
+            <div class="inventory-part-list">
+                @foreach (var lot in _lots)
+                {
+                    <div class="inventory-part-row inventory-lot-row" @key="lot">
+                        <span class="inventory-part-icon" aria-hidden="true"><RadzenIcon Icon="qr_code_2" /></span>
+                        <span class="inventory-part-name">
+                            <strong>@lot.LotNo</strong>
+                            <small class="inventory-lot-location">
+                                <RadzenIcon Icon="place" />
+                                @(string.IsNullOrWhiteSpace(lot.LocationId) ? "Unassigned" : lot.LocationId)
+                            </small>
+                        </span>
+                        <PdaStockQuantity Quantity="lot.RemainingQty" Unit="@Uom.Symbol(part.Unit)" />
+                    </div>
+                }
+            </div>
+            @if (_lots.Count == 0) { <div class="pda-empty">@(IsSpareParts ? "No spare part stock." : "No LOTs in stock.")</div> }
+        }
+        else
+        {
+            var visible = _parts.Where(MatchesSearch).ToList();
+            <div class="inventory-part-list">
+                @foreach (var item in visible)
+                {
+                    <button type="button" class="inventory-part-row" @key="item.Number" @onclick="() => OpenPart(item)">
+                        <span class="inventory-part-icon" aria-hidden="true"><RadzenIcon Icon="inventory_2" /></span>
+                        <span class="inventory-part-name">
+                            <strong>@item.Number</strong>
+                            @if (!string.IsNullOrWhiteSpace(item.Name))
+                            {
+                                <small>@item.Name</small>
+                            }
+                        </span>
+                        <PdaStockQuantity Quantity="item.Quantity" Unit="@Uom.Symbol(item.Unit)" />
+                        <span class="inventory-part-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
+                    </button>
+                }
+            </div>
+            @if (visible.Count == 0)
+            {
+                <div class="pda-empty">@(string.IsNullOrWhiteSpace(_search) ? "No parts in stock." : "No matching parts.")</div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private sealed record PartStock(string Number, string? Name, decimal Quantity, string? Unit, DateTime? OldestStockDate, string[]? SpareSearchTerms);
+
+    private List<PartStock> _parts = [];
+    private List<PdaApi.LotStatusRow> _lots = [];
+    private PartStock? _selected;
+    private string _search = "";
+    private string? _error;
+    private bool _busy;
+    private string? _loadedScope;
+    private DotNetObjectReference<PdaPartInventory>? _scanner;
+
+    private bool IsFinishedGoods => Nav.ToBaseRelativePath(Nav.Uri).StartsWith("fg/", StringComparison.OrdinalIgnoreCase);
+    private bool IsSpareParts => Nav.ToBaseRelativePath(Nav.Uri).StartsWith("sp/", StringComparison.OrdinalIgnoreCase);
+    private string ModuleHome => IsSpareParts ? "/sp" : IsFinishedGoods ? "/fg" : "/wh";
+    private string StockKind => IsFinishedGoods ? "FG" : "GENERAL";
+    private string PageTitle => _selected is null
+        ? IsSpareParts ? "Spare Parts Inventory" : IsFinishedGoods ? "FG Inventory" : "Material Inventory"
+        : IsSpareParts ? "Spare Part Details" : "LOT Details";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedScope == ModuleHome) return;
+        _loadedScope = ModuleHome;
+        _selected = null;
+        _search = "";
+        await Refresh();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _scanner = DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("pdaScan.register", _scanner, new { developerMode = MauiProgram.IsDeveloperMode });
+        PdaBarcodeHub.Scanned += OnNativeScan;
+    }
+
+    private void OnNativeScan(string partNumber) => _ = OnHardwareScanAsync(partNumber);
+
+    private Task OnSearchKey(KeyboardEventArgs args)
+        => IsSpareParts && args.Key == "Enter" ? OnHardwareScanAsync(_search) : Task.CompletedTask;
+
+    [JSInvokable]
+    public Task OnHardwareScanAsync(string partNumber) => InvokeAsync(async () =>
+    {
+        if (_selected is not null || string.IsNullOrWhiteSpace(partNumber)) return;
+        var search = partNumber.Trim();
+        _search = search;
+        _error = null;
+        StateHasChanged();
+
+        if (!IsSpareParts || _parts.Any(MatchesSearch)) return;
+        try
+        {
+            var lookup = await SpApi.InventoryScanAsync(search);
+            if (IsSpareParts && _selected is null && _search == search && lookup is not null)
+                _search = lookup.SearchText;
+        }
+        catch (Exception ex)
+        {
+            if (IsSpareParts && _selected is null && _search == search) _error = ex.Message;
+        }
+        StateHasChanged();
+    });
+
+    public async ValueTask DisposeAsync()
+    {
+        PdaBarcodeHub.Scanned -= OnNativeScan;
+        if (_scanner is null) return;
+        try { await JS.InvokeVoidAsync("pdaScan.unregister"); }
+        catch (JSException) { }
+        _scanner.Dispose();
+    }
+
+    private bool MatchesSearch(PartStock part) => string.IsNullOrWhiteSpace(_search)
+        || part.Number.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)
+        || part.Name?.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase) == true
+        || part.SpareSearchTerms?.Any(number => number.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)) == true;
+
+    private static string PartNumber(string? itemNo, string? sparePartNo)
+        => string.IsNullOrWhiteSpace(itemNo) ? sparePartNo ?? "" : itemNo;
+
+    private async Task Refresh()
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            var rows = IsSpareParts ? await SpApi.InventoryAsync() : await Api.WhInventoryAsync(stockKind: StockKind);
+            _parts = rows.Where(row => row.OnHandQty > 0)
+                .GroupBy(row => PartNumber(row.ItemNo, IsSpareParts ? row.LotNo : null), StringComparer.OrdinalIgnoreCase)
+                .Where(group => group.Key.Length > 0)
+                .Select(group => new PartStock(group.Key, group.First().ItemName, group.Sum(row => row.OnHandQty),
+                    group.First().Unit, group.Min(row => row.OldestStockDate ?? row.LastReceivedDate),
+                    IsSpareParts ? group.SelectMany(row => new[] { row.LotNo, row.LocationId }).OfType<string>().Distinct().ToArray() : null))
+                .OrderBy(part => part.OldestStockDate ?? DateTime.MaxValue)
+                .ThenBy(part => part.Number, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (_selected is { } selected)
+            {
+                _selected = _parts.FirstOrDefault(part => string.Equals(part.Number, selected.Number, StringComparison.OrdinalIgnoreCase));
+                if (_selected is not null) await ReadLots(_selected);
+            }
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+
+    private async Task OpenPart(PartStock part)
+    {
+        if (_busy) return;
+        _selected = part;
+        _busy = true;
+        _error = null;
+        try { await ReadLots(part); }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+
+    private async Task ReadLots(PartStock part)
+    {
+        var rows = IsSpareParts
+            ? (await SpApi.LotStatusesAsync(part.Number))
+                .Where(row => string.Equals(PartNumber(row.ItemNo, row.LotNo), part.Number, StringComparison.OrdinalIgnoreCase))
+            : await Api.WhInventoryPartLotsAsync(part.Number, stockKind: StockKind);
+        _lots = rows.OrderBy(row => row.LastChangedAt ?? DateTime.MaxValue)
+            .ThenBy(row => row.LotNo, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private void Back()
+    {
+        if (_selected is null) Nav.NavigateTo(ModuleHome);
+        else if (!_busy) { _selected = null; _error = null; }
+    }
+
+}

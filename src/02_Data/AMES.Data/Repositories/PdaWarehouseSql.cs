@@ -311,7 +311,7 @@ public static class PdaWarehouseSql
             (
                 SELECT W.PartNo,NULLIF(LTRIM(RTRIM(W.LocationNo)),N'') LocationNo,MIN(W.LotNo) LotNo,
                     MAX(COALESCE(NULLIF(W.PartName,N''),I.ItemName COLLATE DATABASE_DEFAULT)) PartName,
-                    SUM(W.Qty) SumQty,MAX(W.ReceivedAt) LastReceivedDate,
+                    SUM(W.Qty) SumQty,MAX(W.ReceivedAt) LastReceivedDate,MIN(COALESCE(W.ReceivedAt,W.CreatedAt)) OldestStockDate,
                     COUNT(DISTINCT W.LotNo) LotCount,COUNT(DISTINCT W.LocationNo) LocationCount,
                     MAX(I.CarType) CarType,MAX(COALESCE(I.DefaultUOM,'EA')) Unit,
                     MAX(COALESCE(I.MinStock,0)) MinQty,MAX(COALESCE(I.MaxStock,0)) MaxQty
@@ -334,7 +334,7 @@ public static class PdaWarehouseSql
             )
             SELECT ROW_NUMBER() OVER(ORDER BY S.PartNo,S.LocationNo) INVENTORY_ID,S.PartNo PARTNO,S.PartName PARTNM,
                 S.LotNo LOTNO,COALESCE(S.LocationNo,N'-') PRIMARY_LOCATION,S.SumQty SUM_QTY,
-                CAST(0 AS decimal(21,6)) RESERVED_QTY,S.LastReceivedDate LAST_RECEIVED_DATE,
+                CAST(0 AS decimal(21,6)) RESERVED_QTY,S.LastReceivedDate LAST_RECEIVED_DATE,S.OldestStockDate OLDEST_STOCK_DATE,
                 S.CarType VINCD,S.Unit UNIT,CAST(NULL AS decimal(21,6)) MIN_INV_DAY,S.MinQty MIN_INV_QTY,
                 CAST(NULL AS decimal(21,6)) MAX_INV_DAY,S.MaxQty MAX_INV_QTY,S.LotCount LOT_COUNT,
                 S.LocationCount LOCATION_COUNT,

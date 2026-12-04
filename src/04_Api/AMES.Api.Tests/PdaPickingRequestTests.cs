@@ -51,9 +51,9 @@ public sealed class PdaPickingRequestTests
     }
 
     [Fact]
-    public void Pda_menu_form_and_server_share_the_existing_request_workflow()
+    public void Pda_menu_hides_picking_requests_and_the_request_workflow_remains_available()
     {
-        Assert.Contains("/wh/picking-request",Read("src/05_Pda/AMES.Pda/Components/Pages/Wh/WhHome.razor"));
+        Assert.DoesNotContain("/wh/picking-request",Read("src/05_Pda/AMES.Pda/Components/Pages/Wh/WhHome.razor"));
         var page=Read("src/05_Pda/AMES.Pda/Components/Pages/Wh/WhPickingRequest.razor");
         Assert.Contains("if(_saving || _loading || _options?.CanCreate!=true || _created.Length>0)return;",page);
         Assert.Contains("_created=result.PickSlipNo;",page);
