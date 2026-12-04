@@ -1,4 +1,6 @@
 @page "/wh/01"
+@page "/wh/delivery-check"
+@page "/wh/inbound-tracking"
 @using AMES.Contracts.Dto
 @inject WarehouseApi Api
 @inject PdaUomFormat Uom
@@ -6,29 +8,54 @@
 
 <div class="pda-shell wh wh08-shell supplier-deliveries-shell">
     <div class="pda-tbar">
-        <RadzenButton class="pda-tbar-back" Text="&lt;" Click='@(() => Nav.NavigateTo("/wh"))' />
-        <span class="pda-tbar-brand">SUPPLIER DELIVERIES</span>
-        <RadzenButton class="wh08-refresh" Text="REFRESH" Click="Load" Disabled="@_busy" />
+        <RadzenButton class="pda-tbar-back" Icon="chevron_left" aria-label="Back" Click='@(() => Nav.NavigateTo("/wh"))' />
+        <span class="pda-tbar-brand">Supplier Delivery Check</span>
+        <div class="wh08-tbar-actions">
+            <RadzenButton class="wh08-refresh" Text="REFRESH" Click="Load" Disabled="@_busy" />
+        </div>
     </div>
     <div class="pda-bd wh08-body supplier-deliveries">
         <RadzenCard class="wh08-date-filter">
-            <div class="pda-fld"><label>SHIP DATE</label></div>
+            <PdaFilterPanel Title="DELIVERY DATE" ActiveCount="@(string.IsNullOrWhiteSpace(_search) ? 0 : 1)" @bind-Open="_filtersOpen">
+                <div class="pda-fld">
+                    <label for="delivery-check-search">DELIVERY NOTE / PO / PART / SUPPLIER</label>
+                    <RadzenTextBox id="delivery-check-search" @bind-Value="_search" class="pda-input" MaxLength="120" />
+                </div>
+            </PdaFilterPanel>
             <div class="wh08-filter-date">
-                <div class="pda-fld"><label>FROM</label><RadzenDatePicker TValue="DateTime?" @bind-Value="_from" DateFormat="yyyy-MM-dd" class="wh08-date-picker" NavigationMode="DatePickerNavigationMode.DropDown" /></div>
-                <div class="pda-fld"><label>TO</label><RadzenDatePicker TValue="DateTime?" @bind-Value="_to" DateFormat="yyyy-MM-dd" class="wh08-date-picker" NavigationMode="DatePickerNavigationMode.DropDown" /></div>
+                <div class="pda-fld">
+                    <label>FROM</label>
+                    <RadzenDatePicker TValue="DateTime?" @bind-Value="_from" DateFormat="yyyy-MM-dd" AllowClear="false"
+                                      Max="@_to" class="wh08-date-picker" NavigationMode="DatePickerNavigationMode.DropDown" />
+                </div>
+                <div class="pda-fld">
+                    <label>TO</label>
+                    <RadzenDatePicker TValue="DateTime?" @bind-Value="_to" DateFormat="yyyy-MM-dd" AllowClear="false"
+                                      Min="@_from" class="wh08-date-picker" NavigationMode="DatePickerNavigationMode.DropDown" />
+                </div>
             </div>
-            <div class="pda-fld"><label>DELIVERY NOTE / PO / PART / SUPPLIER</label><RadzenTextBox @bind-Value="_search" class="pda-input" MaxLength="120" /></div>
             <RadzenButton class="wh08-date-apply" Text="APPLY" Click="Load" Disabled="@_busy" />
         </RadzenCard>
-        <div class="pda-status dim">ON THE WAY / PARTIALLY RECEIVED · @_rows.Count delivery notes</div>
+        <WhDeliveryCheck @ref="_check" SuspendScan="@(_selected is not null || _filtersOpen)" ArrivalRecorded="RefreshArrival" />
+        <div class="pda-status dim">@_rows.Count delivery notes · @_rows.Count(d => d.NeedsReceipt) pending receipts</div>
         @if (_error.Length > 0) { <div class="pda-status error" role="alert">@_error</div> }
+        @if (_notice.Length > 0) { <div class="pda-status ok" role="status">@_notice</div> }
+        @if (_busy && _selected is null) { <PdaPageLoading Text="Loading deliveries…" /> }
         <div class="supplier-delivery-list">
             @foreach (var document in _rows)
             {
-                <RadzenButton class="supplier-delivery-row" Text="@document.Number" Click="() => OpenDetail(document)" />
+                <RadzenButton @key="document.Number" class="supplier-delivery-row" Click="() => OpenDetail(document)" Disabled="_busy">
+                    <span class="wh-inbound-row">
+                        <strong>@document.Number</strong>
+                        <span>
+                            @if (document.NeedsReceipt) { <span class="wh-inbound-attention" aria-hidden="true"></span> }
+                            @Status(document) · @document.ReceivedItems/@document.UnitItems
+                        </span>
+                    </span>
+                </RadzenButton>
             }
         </div>
-        @if (!_busy && _rows.Count == 0 && _error.Length == 0) { <div class="pda-status dim">No shipped delivery notes remain in this date range.</div> }
+        @if (!_busy && _rows.Count == 0 && _error.Length == 0) { <div class="pda-status dim">No delivery notes to check.</div> }
     </div>
     @if (_selected is {} selected)
     {
@@ -39,11 +66,16 @@
                     <RadzenButton Icon="close" Click="CloseDetail" class="supplier-delivery-close" aria-label="Close delivery details" />
                 </div>
                 <div class="wh08-detail-rows">
+                    @if (_error.Length > 0) { <div class="pda-status error" role="alert">@_error</div> }
                     <dl class="wh08-value-rows">
                         <div><dt>Supplier</dt><dd>@selected.VendorName · @selected.VendorId</dd></div>
                         <div><dt>Delivery date</dt><dd>@selected.DeliveryDate.ToString("yyyy-MM-dd")</dd></div>
                         <div><dt>Ship date</dt><dd>@(selected.ShipDate?.ToString("yyyy-MM-dd") ?? "—")</dd></div>
-                        <div><dt>Status</dt><dd>@(selected.Status == "PartiallyReceived" ? "PARTIALLY RECEIVED" : "ON THE WAY")</dd></div>
+                        <div><dt>Status</dt><dd>@Status(selected)</dd></div>
+                        @if (selected.ArrivedAt is { } arrived)
+                        {
+                            <div><dt>Arrived</dt><dd>@arrived.ToString("yyyy-MM-dd HH:mm:ss") · @selected.ArrivedBy</dd></div>
+                        }
                         <div><dt>Received</dt><dd>@selected.ReceivedItems / @selected.UnitItems UNIT ITEMS</dd></div>
                     </dl>
                     @foreach (var line in selected.Lines)
@@ -63,8 +95,15 @@
                     }
                 </div>
                 <div class="wh-modal-actions">
-                    <RadzenButton class="wh-modal-btn secondary" Text="CLOSE" Click="CloseDetail" />
-                    <RadzenButton class="wh-modal-btn primary" Text="OPEN INBOUND" Click="() => OpenInbound(selected.Number)" />
+                    <RadzenButton class="wh-modal-btn secondary" Text="CANCEL" Click="CloseDetail" Disabled="_busy" />
+                    @if (selected.CanConfirmReceipt)
+                    {
+                        <RadzenButton class="wh-modal-btn primary" Text="CONFIRM RECEIPT" Click="ConfirmReceipt" Disabled="_busy" />
+                    }
+                    else if (selected.ArrivedAt is null && !selected.Complete)
+                    {
+                        <RadzenButton class="wh-modal-btn primary" Text="CHECK ARRIVAL" Click="() => CheckArrival(selected.Number)" Disabled="_busy" />
+                    }
                 </div>
             </RadzenCard>
         </div>
@@ -74,14 +113,15 @@
 @code {
     List<SupplierDeliveryProgressDto> _rows = [];
     DateTime? _from, _to;
-    string _search = "", _error = "";
+    string _search = "", _error = "", _notice = "";
     SupplierDeliveryProgressDto? _selected;
-    bool _busy;
+    WhDeliveryCheck? _check;
+    bool _busy, _filtersOpen;
     protected override Task OnInitializedAsync() => Load();
     async Task Load()
     {
         if (_busy) return;
-        _busy = true; _error = ""; _selected = null;
+        _busy = true; _error = ""; _notice = "";
         try
         {
             if (_from is null || _to is null)
@@ -92,14 +132,60 @@
             }
             if (_from > _to || (_to.Value - _from.Value).TotalDays > 366)
             { _rows = []; _error = "Select a valid delivery date range (up to 366 days)."; return; }
-            _rows = await Api.SupplierDeliveriesAsync(_from.Value,_to.Value,_search);
+            var schedule = Api.SupplierDeliveriesAsync(_from.Value, _to.Value, _search);
+            var tracking = Api.InboundTrackingAsync(includeConfirmed: false);
+            await Task.WhenAll(schedule, tracking);
+            _rows = tracking.Result.Where(MatchesSearch).Concat(schedule.Result)
+                .DistinctBy(document => document.Number, StringComparer.OrdinalIgnoreCase).ToList();
+            if (_selected is { } selected)
+                _selected = _rows.FirstOrDefault(document => document.Number == selected.Number);
         }
         catch (Exception ex) { _rows = []; _error = ex.Message; }
         finally { _busy = false; }
     }
-    void OpenDetail(SupplierDeliveryProgressDto document) => _selected = document;
-    void CloseDetail() => _selected = null;
+    bool MatchesSearch(SupplierDeliveryProgressDto document)
+    {
+        var search = _search.Trim();
+        bool Contains(string? value) => value?.Contains(search, StringComparison.OrdinalIgnoreCase) == true;
+        return search.Length == 0 || Contains(document.Number) || Contains(document.VendorId) || Contains(document.VendorName)
+            || document.Lines.Any(line => Contains(line.OrderNumber) || Contains(line.PartNo) || Contains(line.PartName));
+    }
+
+    void OpenDetail(SupplierDeliveryProgressDto document)
+    {
+        _selected = document;
+    }
+    void CloseDetail() { if (!_busy) _selected = null; }
     void OnDetailKey(KeyboardEventArgs e) { if (e.Key == "Escape") CloseDetail(); }
-    void OpenInbound(string number) => Nav.NavigateTo("/wh/02?delivery=" + Uri.EscapeDataString(number));
+    Task CheckArrival(string number) => _check?.CheckArrivalAsync(number) ?? Task.CompletedTask;
+
+    async Task RefreshArrival(string number)
+    {
+        await Load();
+        var updated = _rows.FirstOrDefault(document => document.Number == number);
+        if (updated is not null) OpenDetail(updated);
+    }
+
+    async Task ConfirmReceipt()
+    {
+        if (_busy || _selected is not { CanConfirmReceipt: true } selected) return;
+        _busy = true;
+        try { await Api.ConfirmInboundReceiptAsync(selected.Number, selected.ReceiptVersion); }
+        catch (Exception ex) { _error = ex.Message; return; }
+        finally { _busy = false; }
+        _selected = null;
+        await Load();
+        _notice = $"{selected.Number} receipt confirmed.";
+    }
+
+    static string Status(SupplierDeliveryProgressDto document) => document.ArrivedAt is null
+        ? document.Status == "PartiallyReceived" ? "Partially received" : "On the way"
+        : document.TrackingStatus switch
+        {
+            "Confirmed" => "Confirmed",
+            "Ready" => "Ready to confirm",
+            "Partial" => "Partially received",
+            _ => "Arrived / Not received"
+        };
     static string Qty(decimal value) => AMES.Contracts.Formatting.UomQty.Format(value, null);
 }
