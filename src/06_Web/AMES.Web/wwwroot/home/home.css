@@ -785,3 +785,94 @@ html[data-theme="light"] .my-pv-nav { background: rgba(255,255,255,.55); }
 .my-seg button:focus-visible { outline: 2px solid var(--ames-tx-blue-300); outline-offset: 1px; }
 html[data-theme="light"] .my-seg { background: var(--ames-hover); border-color: var(--ames-border); }
 html[data-theme="light"] .my-seg button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 3px rgba(80,60,20,.18); }
+
+/* ═══ 내부 로그인·계정 안내 화면 뉴모피즘(.ames-auth--neu — Account/Login, AuthCard: 잠김·접근 거부·사용자 오류) ═══
+   홈 스타일과 상관없이 항상 뉴모피즘, 낮·밤은 data-theme(ames.theme 쿠키 → App.razor). 토큰은 스튜디오·소프트와 같은 값.
+   외부 포탈 로그인(.portal-auth)은 대상이 아니다. 렌더 비용 규칙: backdrop-filter·filter·mask 없이 box-shadow 2~4겹만. */
+.ames-auth--neu {
+    --na-bg: #161d2e; --na-hi: #202a41; --na-lo: #0b0f19;
+    --na-text: #e8edf6; --na-muted: #a6b1c6; --na-faint: #7d89a1;
+    --na-acc: #93c5fd; --na-ring: rgba(147,197,253,.75); --na-err: #fca5a5; --na-err-bar: #ef4444;
+    --na-code-bg: rgba(0,0,0,.28);
+    --na-raise: 14px 14px 32px var(--na-lo), -14px -14px 32px var(--na-hi);
+    --na-raise-sm: 6px 6px 14px var(--na-lo), -5px -5px 12px var(--na-hi);
+    --na-press-sm: 2px 2px 5px var(--na-lo), -2px -2px 4px var(--na-hi);
+    --na-well: inset 5px 5px 10px var(--na-lo), inset -5px -5px 10px var(--na-hi);
+    --na-well-sm: inset 3px 3px 7px var(--na-lo), inset -3px -3px 7px var(--na-hi);
+    background: radial-gradient(1000px 640px at 50% -10%, rgba(147,197,253,.06), transparent 60%), var(--na-bg);
+    color: var(--na-text);
+}
+/* 라이트 — 홈 뉴모피즘과 같은 아이보리 판(--ames-bg), 밝은 그림자 흰색·어두운 그림자 #c9bea6 */
+html[data-theme="light"] .ames-auth--neu {
+    --na-bg: var(--ames-bg); --na-hi: #ffffff; --na-lo: #c9bea6;
+    --na-text: var(--ames-text); --na-muted: var(--ames-text-dim); --na-faint: #756b58;
+    --na-acc: #1d4ed8; --na-ring: rgba(29,78,216,.7); --na-err: #b91c1c; --na-err-bar: #dc2626;
+    --na-code-bg: rgba(255,255,255,.7);
+    background: radial-gradient(1000px 640px at 50% -10%, rgba(37,99,235,.05), transparent 60%), var(--na-bg);
+}
+.ames-auth--neu .ames-auth-bg-grid { display: none; }
+/* 솟은 카드 */
+.ames-auth--neu .ames-auth-card {
+    background: var(--na-bg); border: 0; border-radius: 28px; padding: 38px 38px 30px;
+    box-shadow: var(--na-raise); backdrop-filter: none;
+}
+/* 브랜드 — 솟은 배지 안의 블루 점(시안 v8 브랜드 점) + 블루 글자 로고 */
+.ames-auth--neu .ames-auth-brand { margin-bottom: 26px; }
+.ames-auth--neu .ames-auth-brand::before {
+    content: ""; display: block; width: 60px; height: 60px; margin: 0 auto 18px; border-radius: 19px;
+    background: radial-gradient(circle at 50% 50%, #6BB8FF 0, #2F7FF0 5px, #1A5FD6 7px, transparent 8px), var(--na-bg);
+    box-shadow: var(--na-raise-sm);
+}
+.ames-auth--neu .ames-auth-logo { background: linear-gradient(135deg, #93c5fd, #5b98e6); -webkit-background-clip: text; background-clip: text; }
+html[data-theme="light"] .ames-auth--neu .ames-auth-logo { background: linear-gradient(135deg, #2f7ff0, #1a5fd6); -webkit-background-clip: text; background-clip: text; }
+.ames-auth--neu .ames-auth-sub { color: var(--na-muted); }
+/* 오류 — 파인 홈 + 왼쪽 빨간 표시줄 */
+.ames-auth--neu .ames-auth-error {
+    background: var(--na-bg); border: 0; border-radius: 14px; color: var(--na-err); font-weight: 600;
+    box-shadow: inset 4px 0 0 var(--na-err-bar), var(--na-well-sm);
+}
+.ames-auth--neu .ames-auth-label { color: var(--na-muted); }
+/* 파인 입력칸 — 포커스는 블루 고리, 검증 실패(Blazor .invalid)는 빨간 고리 */
+.ames-auth--neu .ames-auth-input {
+    background: var(--na-bg); border: 1px solid transparent; border-radius: 14px; padding: 13px 16px;
+    color: var(--na-text); caret-color: var(--na-acc); box-shadow: var(--na-well); transition: none;
+}
+.ames-auth--neu .ames-auth-input::placeholder { color: var(--na-faint); }
+.ames-auth--neu .ames-auth-input:focus { border-color: transparent; box-shadow: var(--na-well), 0 0 0 2px var(--na-ring); }
+.ames-auth--neu .ames-auth-input.invalid { box-shadow: var(--na-well), 0 0 0 2px var(--na-err-bar); }
+/* 브라우저 자동완성 — 기본 노란/흰 바탕을 판 색으로 덮되(맨 아래 겹), 파인 그림자는 그 위에 */
+.ames-auth--neu .ames-auth-input:-webkit-autofill,
+.ames-auth--neu .ames-auth-input:-webkit-autofill:hover {
+    -webkit-text-fill-color: var(--na-text); caret-color: var(--na-text);
+    -webkit-box-shadow: var(--na-well), 0 0 0 1000px var(--na-bg) inset;
+}
+.ames-auth--neu .ames-auth-input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--na-text);
+    -webkit-box-shadow: var(--na-well), 0 0 0 2px var(--na-ring), 0 0 0 1000px var(--na-bg) inset;
+}
+.ames-auth--neu .ames-auth-vm { color: var(--na-err); }
+.ames-auth--neu .ames-auth-remember { color: var(--na-muted); }
+.ames-auth--neu .ames-auth-remember input { accent-color: #2563eb; }
+/* 솟은 주 버튼 — 블루 3단(흰 글자 대비 4.5 이상), 올리면 그림자가 줄어 눌리기 시작, 누르면 안으로 */
+.ames-auth--neu .ames-auth-submit {
+    border-radius: 14px; padding: 14px 16px; color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.2);
+    background: linear-gradient(180deg, #5aa6ff 0%, #2563eb 58%, #1d4ed8 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 -1px 0 rgba(0,0,0,.18), var(--na-raise-sm);
+    transition: transform .1s;
+}
+.ames-auth--neu .ames-auth-submit:hover {
+    transform: none;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 -1px 0 rgba(0,0,0,.18), var(--na-press-sm);
+}
+.ames-auth--neu .ames-auth-submit:active {
+    transform: translateY(1px);
+    box-shadow: inset 3px 3px 8px rgba(0,0,0,.35), inset -2px -2px 5px rgba(255,255,255,.12);
+}
+.ames-auth--neu .ames-auth-submit:focus-visible { outline: 2px solid var(--na-ring); outline-offset: 3px; }
+/* 개발 계정 안내 — 파인 홈 */
+.ames-auth--neu .ames-auth-hint { background: var(--na-bg); border: 0; border-radius: 14px; color: var(--na-muted); box-shadow: var(--na-well-sm); }
+.ames-auth--neu .ames-auth-hint code { color: var(--na-acc); background: var(--na-code-bg); }
+.ames-auth--neu .ames-auth-meta { color: var(--na-faint); }
+.ames-auth--neu .ames-auth-meta a { color: var(--na-acc); }
+.ames-auth--neu .ames-auth-meta a:hover { color: var(--na-text); }
+.ames-auth--neu .ames-auth-foot { color: var(--na-faint); }
