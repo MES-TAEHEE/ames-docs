@@ -49,6 +49,8 @@ public sealed class PdaStockScopeTests
         var wh=Read("src/05_Pda/AMES.Pda/Components/Pages/Wh/WhHome.razor");
         Assert.Contains(">Set Location</div>",wh);
         Assert.Contains(">Material Inventory</div>",wh);
+        Assert.Contains(">Material Transactions</div>",wh);
+        Assert.Contains(">FG Transactions</div>",fg);
         Assert.DoesNotContain(">Picking Request</div>",wh);
         var partList=Read("src/05_Pda/AMES.Pda/Components/Pages/Wh/PdaPartInventory.razor");
         Assert.Contains("IsFinishedGoods ? \"FG\" : \"GENERAL\"",partList);

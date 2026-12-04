@@ -12,9 +12,9 @@
 
 <div class="@($"pda-shell wh wh08-shell {(IsSpareParts ? "sp-screen" : "")}")">
     <div class="pda-tbar">
-        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo(ModuleHome))' Text="&lt;" />
+        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo(ModuleHome))' Icon="chevron_left" aria-label="Back" />
         <div class="wh08-tbar-title">
-            <span class="pda-tbar-brand">TRANSACTIONS</span>
+            <span class="pda-tbar-brand">@(IsFinishedGoods ? "FG Transactions" : IsSpareParts ? "Transactions" : "Material Transactions")</span>
         </div>
         <div class="wh08-tbar-actions">
             @if (IsDetailedWhTestMode)
@@ -30,6 +30,7 @@
     </div>
 
     <div class="pda-bd wh08-body">
+        @if (_loading) { <PdaPageLoading Text="Loading transactions…" /> }
         <RadzenCard class="wh08-date-filter" @onfocusin="BeginFilterEdit" @onpointerdown="BeginFilterEdit">
             <div class="pda-date-filter-head">TRANSACTION DATE</div>
             <div class="wh08-filter-date">
@@ -102,35 +103,37 @@
             </div>
         </RadzenCard>
 
-        @if (_loading)
-        {
-            <RadzenCard class="wh08-empty">Loading transactions...</RadzenCard>
-        }
-        else if (!FilteredRows.Any())
+        @if (!_loading && !FilteredRows.Any())
         {
             <RadzenCard class="wh08-empty">@_msg</RadzenCard>
         }
-        else
+        else if (!_loading)
         {
             <div class="wh08-list">
                 @foreach (var row in FilteredRows)
                 {
-                    <RadzenCard class="@($"wh08-row-card {RowCardClass(row)} {(row.DeliveryId is not null || (IsSpareParts && IsSpMove(row)) ? "interactive" : "")}")"
+                    var cardType = RowCardClass(row);
+                    <RadzenCard @key="row.RowNo"
+                                class="@($"wh08-row-card wh08-transaction-card {cardType} {(row.DeliveryId is not null || (IsSpareParts && IsSpMove(row)) ? "interactive" : "")}")"
                                 @onclick="@(() => OpenTransaction(row))">
-                        <div class="wh08-row-top">
-                            <div class="wh08-row-main">
-                                <span>@LogDateText(row)</span>
+                        <div class="wh08-card-heading">
+                            <span class="wh08-card-icon" aria-hidden="true"><RadzenIcon Icon="@TransactionIcon(cardType)" /></span>
+                            <div class="wh08-card-identity">
+                                <small>@LogDateText(row)</small>
                                 <strong>@Text(row.LotNo)</strong>
                             </div>
                             <RadzenBadge class="@($"wh08-status {StatusClass(row.Status)}")" Text="@(IsFinishedGoods ? FgTransactionDisplay.Status(row.Status) : Text(row.Status))" />
                         </div>
 
-                        <div class="wh08-row-part">
-                            <strong>@(row.DeliveryId is not null ? $"{row.PartCount} PARTS" : Text(row.PartNo))</strong>
-                            <span>@(row.DeliveryId is not null ? "VIEW PARTS ›" : IsMove(row) ? $"To {Text(row.AfterLocation ?? row.LocationId)}" : Text(row.LocationId))</span>
+                        <div class="wh08-card-part">
+                            <strong>@(row.DeliveryId is not null ? $"{row.PartCount} Parts" : Text(row.PartNo))</strong>
+                            @if (row.DeliveryId is null && !IsMove(row) && !string.IsNullOrWhiteSpace(row.LocationId))
+                            {
+                                <span><RadzenIcon Icon="place" />@row.LocationId</span>
+                            }
                         </div>
 
-                        <dl class="wh08-value-rows">
+                        <dl class="wh08-card-facts @(IsMove(row) ? "move-facts" : "")">
                             @if (IsMove(row))
                             {
                                 <div><dt>From</dt><dd>@Text(row.BeforeLocation)</dd></div>
@@ -138,15 +141,24 @@
                             }
                             else
                             {
-                                <div><dt>@(IsAdjust(row) ? "Change" : $"{(IsFinishedGoods ? FgTransactionDisplay.Label(row.Direction) : row.Direction)} Qty")</dt><dd>@(IsAdjust(row) ? SignedQtyText(row.DeltaQty) : QtyText(MovementQty(row))) @Uom.Symbol(row.Unit)</dd></div>
+                                <div>
+                                    <dt>@(IsAdjust(row) ? "Change" : $"{(IsFinishedGoods ? FgTransactionDisplay.Label(row.Direction) : row.Direction)} Qty")</dt>
+                                    <dd>@(IsAdjust(row) ? SignedQtyText(row.DeltaQty) : QtyText(MovementQty(row))) @Uom.Symbol(row.Unit)</dd>
+                                </div>
                             }
                             <div><dt>Worker</dt><dd>@Text(row.WorkerId)</dd></div>
                         </dl>
 
-                        @if (row.DeliveryId is null && (IsAdjust(row) || IsMove(row) || IsFinishedGoods))
+                        @if (row.DeliveryId is not null)
                         {
-                            <button type="button" class="wh08-detail-btn" @onclick="@(() => OpenDetail(row))">
-                                DETAIL
+                            <button type="button" class="wh08-card-detail" @onclick="@(() => OpenTransaction(row))" @onclick:stopPropagation>
+                                View Parts <RadzenIcon Icon="chevron_right" />
+                            </button>
+                        }
+                        else if (IsAdjust(row) || IsMove(row) || IsFinishedGoods)
+                        {
+                            <button type="button" class="wh08-card-detail" @onclick="@(() => OpenDetail(row))" @onclick:stopPropagation>
+                                Details <RadzenIcon Icon="chevron_right" />
                             </button>
                         }
                     </RadzenCard>
@@ -328,11 +340,11 @@
 </div>
 
 @code {
-    private string _stockKind = "ALL";
-    private bool IsFinishedGoods => !IsSpareParts && _stockKind == "FG";
-    private bool IsSpareParts => Nav.ToAbsoluteUri(Nav.Uri).AbsolutePath.StartsWith("/sp/", StringComparison.OrdinalIgnoreCase);
-    private string ModuleHome => IsSpareParts ? "/sp" : "/wh";
+    private bool IsFinishedGoods => ModuleKey.StartsWith("/fg/", StringComparison.OrdinalIgnoreCase);
+    private bool IsSpareParts => ModuleKey.StartsWith("/sp/", StringComparison.OrdinalIgnoreCase);
+    private string ModuleHome => IsFinishedGoods ? "/fg" : IsSpareParts ? "/sp" : "/wh";
     private string ModuleKey => Nav.ToAbsoluteUri(Nav.Uri).AbsolutePath;
+    private string StockKind => IsFinishedGoods ? "FG" : "GENERAL";
     private string? AreaScope => IsSpareParts ? PdaApi.SparePartsAreaCode : null;
     private DateTime _databaseToday;
 
@@ -376,7 +388,7 @@
         _detailRow = null;
         _pptReady = _pptOpen = _testPanelOpen = false;
         _simulateFgHistoryApiFailure = false;
-        await Load();
+        await Load(routeChanged: true);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -458,10 +470,15 @@
         _scannerRef?.Dispose();
     }
 
-    private async Task Load()
+    private Task Load() => Load(routeChanged: false);
+
+    private async Task Load(bool routeChanged)
     {
-        if (_loading) return;
-        _pageGeneration++;_hasMore=false;_moreError="";CloseDcr();
+        if (_loading && !routeChanged) return;
+        var generation = ++_pageGeneration;
+        _hasMore = false;
+        _moreError = "";
+        CloseDcr();
         _editingFilters = false;
         _loading = true;
         _search = NormalizeHardwareScan(_search);
@@ -472,7 +489,9 @@
             if (SimulateHistoryApiFailure)
                 throw new HttpRequestException("Simulated warehouse transaction API failure.");
 
-            _databaseToday = (await Api.DatabaseTimeAsync()).Date;
+            var today = await Api.DatabaseTimeAsync();
+            if (generation != _pageGeneration) return;
+            _databaseToday = today.Date;
             _dateFrom ??= IsSpareParts ? _databaseToday.AddDays(-30) : _databaseToday.AddMonths(-1);
             _dateTo ??= IsSpareParts ? _databaseToday : _databaseToday.AddMonths(1);
 
@@ -483,12 +502,22 @@
                 return;
             }
 
-            if(IsSpareParts)_rows=await Api.WhWarehouseTransactionsAsync(_search,DateFrom,DateTo,false,AreaScope);
+            if (IsSpareParts)
+            {
+                var rows = await Api.WhWarehouseTransactionsAsync(_search, DateFrom, DateTo, false, AreaScope);
+                if (generation != _pageGeneration) return;
+                _rows = rows;
+            }
             else
             {
-                _feedQuery=new(_search,DateFrom,DateTo,_worker,_reason,_type);
-                _feedPage=await Api.TransactionPageAsync(_search,DateFrom,DateTo,_worker,_reason,_type);
-                _rows=_feedPage.Items.Select(ToHistoryRow).ToList();_hasMore=_feedPage.HasMore;
+                var query = new FeedQuery(_search, DateFrom, DateTo, _worker, _reason, _type, StockKind);
+                var page = await Api.TransactionPageAsync(query.Search, query.From, query.To,
+                    query.Worker, query.Reason, query.Direction, stockKind: query.StockKind);
+                if (generation != _pageGeneration) return;
+                _feedQuery = query;
+                _feedPage = page;
+                _rows = page.Items.Select(ToHistoryRow).ToList();
+                _hasMore = page.HasMore;
             }
             _detailRow = null;
             _msg = string.IsNullOrWhiteSpace(_search)
@@ -497,6 +526,7 @@
         }
         catch
         {
+            if (generation != _pageGeneration) return;
             _rows = new();
             if (Auth.Session is null) { _msg = ""; return; }
             _msg = IsFinishedGoods
@@ -507,7 +537,7 @@
         }
         finally
         {
-            _loading = false;
+            if (generation == _pageGeneration) _loading = false;
         }
     }
 
@@ -661,6 +691,15 @@
         => IsDirection(row, "IN") || IsDirection(row, "OUT");
     private static bool IsDirection(PdaApi.WarehouseTransactionRow row, string direction)
         => string.Equals(FgTransactionDisplay.Direction(row.Direction), FgTransactionDisplay.Direction(direction), StringComparison.Ordinal);
+
+    private static string TransactionIcon(string cardType) => cardType switch
+    {
+        "inbound" => "move_to_inbox",
+        "outbound" => "outbox",
+        "adjust" => "tune",
+        "move" => "swap_horiz",
+        _ => "history"
+    };
 
     private static string RowCardClass(PdaApi.WarehouseTransactionRow row)
         => FgTransactionDisplay.Direction(row.Direction) switch
