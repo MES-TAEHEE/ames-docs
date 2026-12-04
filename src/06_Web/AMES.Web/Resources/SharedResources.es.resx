@@ -16619,4 +16619,73 @@ Tardío = no enviado y con fecha vencida
   <data name="MD.Pallet.Force.Err.Nested" xml:space="preserve">
     <value>Contiene cajas o bultos: gestiónelo en la pantalla de almacén.</value>
   </data>
+  <data name="SYS.PdaBuild.Download" xml:space="preserve">
+    <value>Descargar APK</value>
+  </data>
+  <data name="SYS.PdaBuild.Empty" xml:space="preserve">
+    <value>No hay una versión de la aplicación PDA disponible para descargar.</value>
+  </data>
+  <data name="SYS.PdaBuild.Title" xml:space="preserve">
+    <value>Gestión de PDA</value>
+  </data>
+  <data name="SYS.PdaBuild.List" xml:space="preserve">
+    <value>Versiones de PDA</value>
+  </data>
+  <data name="SYS.PdaBuild.Upload" xml:space="preserve">
+    <value>Subir APK</value>
+  </data>
+  <data name="SYS.PdaBuild.Select" xml:space="preserve">
+    <value>Seleccionar un APK de EOS PDA (hasta 128 MB)</value>
+  </data>
+  <data name="SYS.PdaBuild.Version" xml:space="preserve">
+    <value>Versión</value>
+  </data>
+  <data name="SYS.PdaBuild.Latest" xml:space="preserve">
+    <value>Más reciente</value>
+  </data>
+  <data name="SYS.PdaBuild.Code" xml:space="preserve">
+    <value>Número de compilación</value>
+  </data>
+  <data name="SYS.PdaBuild.Size" xml:space="preserve">
+    <value>Tamaño</value>
+  </data>
+  <data name="SYS.PdaBuild.Uploaded" xml:space="preserve">
+    <value>Fecha de carga</value>
+  </data>
+  <data name="SYS.PdaBuild.By" xml:space="preserve">
+    <value>Cargado por</value>
+  </data>
+  <data name="SYS.PdaBuild.Denied" xml:space="preserve">
+    <value>No tiene permiso para administrar versiones.</value>
+  </data>
+  <data name="SYS.PdaBuild.Invalid" xml:space="preserve">
+    <value>Seleccione un APK válido de EOS PDA de hasta 128 MB.</value>
+  </data>
+  <data name="SYS.PdaBuild.Duplicate" xml:space="preserve">
+    <value>El número de compilación ya está registrado.</value>
+  </data>
+  <data name="SYS.PdaBuild.UploadError" xml:space="preserve">
+    <value>No se pudo guardar la versión. Inténtelo de nuevo.</value>
+  </data>
+  <data name="SYS.PdaBuild.LoadError" xml:space="preserve">
+    <value>No se pudo cargar la lista de versiones.</value>
+  </data>
+  <data name="SYS.PdaBuild.UploadedOk" xml:space="preserve">
+    <value>Se cargó la versión {0}.</value>
+  </data>
+  <data name="SYS.PdaBuild.ConfirmDelete" xml:space="preserve">
+    <value>¿Eliminar la versión {0}?</value>
+  </data>
+  <data name="SYS.PdaBuild.Deleted" xml:space="preserve">
+    <value>Se eliminó la versión {0}.</value>
+  </data>
+  <data name="SYS.PdaBuild.DeleteError" xml:space="preserve">
+    <value>No se pudo eliminar la versión. Inténtelo de nuevo.</value>
+  </data>
+  <data name="SYS.PdaBuild.BuildChanged" xml:space="preserve">
+    <value>La versión cambió o ya se eliminó.</value>
+  </data>
+  <data name="SYS.PdaBuild.InvalidVersion" xml:space="preserve">
+    <value>Seleccione un APK de EOS PDA con versión 1.0.0 o posterior.</value>
+  </data>
 </root>
