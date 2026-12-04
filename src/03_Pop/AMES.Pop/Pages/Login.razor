@@ -12,8 +12,7 @@
     of seeded operators so testers don't have to type the badge number.
 *@
 
-@* 로그인 화면 모양(12-03) — 일반(종전) / 뉴모피즘(.pop-neu, pop.css 끝 절). 값은 PopPrefs(로컬 파일)라 재시작해도 남는다 *@
-<div class="login-shell @(_neu ? "pop-neu" : "")">
+<div class="login-shell">
     <div class="pop-tbar">
         <div style="display:flex; align-items:center;">
             <span class="pop-tbar-logo">A-MES</span>
@@ -30,11 +29,6 @@
             <HelpButton ContentType="@(typeof(AMES.Pop.Pages.Help.LoginHelp))" />
             <CloseAppButton />
         </div>
-    </div>
-
-    <div class="login-style-sw" role="group" aria-label="@T("LoginStyle")">
-        <button class="@(_neu ? "" : "on")" aria-pressed="@(!_neu)" @onclick="@(() => SetLoginStyle(false))">@T("LoginStylePlain")</button>
-        <button class="@(_neu ? "on" : "")" aria-pressed="@_neu" @onclick="@(() => SetLoginStyle(true))">@T("LoginStyleNeu")</button>
     </div>
 
     <div class="login-body">
@@ -211,14 +205,6 @@
 @code {
     static string T(string key, params object?[] args) => PopLang.T(key, args);
     void ToggleLang() => PopLang.Lang = PopLang.IsKo ? "en" : "ko";
-
-    // 로그인 화면 모양 — 모양만 바꾼다(입력 중인 PIN·선택은 그대로)
-    bool _neu = PopPrefs.IsLoginNeu;
-    void SetLoginStyle(bool neu)
-    {
-        _neu = neu;
-        PopPrefs.LoginStyle = neu ? PopPrefs.LoginNeu : PopPrefs.LoginPlain;
-    }
 
     System.Text.StringBuilder _pin = new();
     string?  _pickedNo, _pickedName;

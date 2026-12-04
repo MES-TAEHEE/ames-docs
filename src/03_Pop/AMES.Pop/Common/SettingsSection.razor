@@ -1,0 +1,16 @@
+@*  설정 창의 한 절 — 제목 + 조작부 + (선택) 안내 한 줄. *@
+
+<section class="settings-sec">
+    <div class="settings-sec-h">@Title</div>
+    @ChildContent
+    @if (Hint is not null)
+    {
+        <div class="settings-sec-hint">@Hint</div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string         Title        { get; set; } = "";
+    [Parameter]                 public string?        Hint         { get; set; }
+    [Parameter]                 public RenderFragment? ChildContent { get; set; }
+}

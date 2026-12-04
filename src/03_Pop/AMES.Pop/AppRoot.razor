@@ -21,7 +21,8 @@
     StateHasChanged: without it every touch would re-render the router and
     diff the whole INJ-MAIN grid. Pokes render only when the warning is up. *@
 
-<div class="idle-hook" @onpointerdown="Poke" @onkeydown="Poke">
+@* 화면 모양(설정 창, PopPrefs) — 여기 한 곳에서 .pop-neu 를 걸어 모든 화면·팝업에 적용한다(pop.css 끝 절) *@
+<div class="idle-hook @(PopPrefs.IsNeu ? "pop-neu" : "")" @onpointerdown="Poke" @onkeydown="Poke">
     <CascadingValue Value="State.Session">
         <CascadingValue Value="State">
             <App />
@@ -58,6 +59,7 @@
         State.SessionReplaced += OnSessionReplaced;
         Nav.LocationChanged  += OnLocationChanged;
         Scanner.OnScan       += OnScan;
+        PopPrefs.Changed     += OnPrefsChanged;
 
         if (Idle.IsEnabled)
             _idleTimer = new System.Threading.Timer(
@@ -76,6 +78,9 @@
         SyncIdleTimer();
         InvokeAsync(StateHasChanged);
     }
+
+    // 설정에서 모양을 바꾸면 바로 반영 — 감싼 div 의 클래스만 바뀌고 열린 화면의 상태는 그대로다.
+    private void OnPrefsChanged() => InvokeAsync(StateHasChanged);
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
         => EnsureAuthed();
@@ -188,6 +193,7 @@
         State.SessionReplaced -= OnSessionReplaced;
         Nav.LocationChanged -= OnLocationChanged;
         Scanner.OnScan      -= OnScan;
+        PopPrefs.Changed    -= OnPrefsChanged;
         _idleTimer?.Dispose();
     }
 }

@@ -1777,129 +1777,6 @@ body {
 .jdg-btn:disabled, .def-btn.jdg-busy { opacity: .4; cursor: not-allowed; }
 /* 판정 팝업의 스캔 수신칸 — 포커스는 받아야 하므로 display:none 대신 화면 밖으로 */
 .jdg-scan-sink { position: absolute; left: -10000px; top: 0; width: 1px; height: 1px; opacity: 0; }
-
-/* ============================================================
-   로그인 화면 모양 전환(12-03) — 일반(위 종전 규칙) / 뉴모피즘(.login-shell.pop-neu)
-   값은 PopPrefs(로컬 파일 pop-prefs.json). POP 에는 낮·밤 테마가 없어 다크 한 가지(Web .ames-auth--neu 다크와 같은 토큰).
-   현장 터미널 사양 — backdrop-filter·filter·mix-blend·mask 없이 box-shadow 2~4겹만, 전환은 transform 만.
-   파인 칸은 테두리를 두지 않는다(border:0) — 투명 테두리 자리에 inset 그림자가 닿지 않아 밝은 선이 비치는 문제(Web 비밀번호 칸) 방지.
-   ============================================================ */
-/* 모양 전환 분할 버튼 — 오른쪽 아래 구석, 장갑 터치용 높이 56px. 두 모양 모두에서 보인다 */
-.login-shell { position: relative; }
-.login-style-sw {
-    position: absolute; right: 24px; bottom: 20px; z-index: 5;
-    display: flex; gap: 4px; padding: 4px;
-    background: rgba(8, 18, 32, .85); border: 1px solid rgba(37, 99, 235, .35); border-radius: 14px;
-}
-.login-style-sw button {
-    min-width: 120px; min-height: 56px; padding: 0 18px;
-    border: 0; border-radius: 10px; background: transparent;
-    color: rgba(255, 255, 255, .6); font-family: 'Noto Sans KR', sans-serif; font-size: 17px; font-weight: 700;
-    cursor: pointer;
-}
-.login-style-sw button.on { background: var(--mod); color: #fff; }
-.login-style-sw button:focus-visible { outline: 2px solid var(--mod-tint); outline-offset: 2px; }
-
-.login-shell.pop-neu {
-    --pn-bg: #161d2e; --pn-hi: #202a41; --pn-lo: #0b0f19;
-    --pn-text: #e8edf6; --pn-muted: #a6b1c6; --pn-faint: #7d89a1;
-    --pn-acc: #93c5fd; --pn-ring: rgba(147, 197, 253, .75); --pn-err: #fca5a5; --pn-warn: #f59e0b;
-    --pn-raise: 14px 14px 32px var(--pn-lo), -14px -14px 32px var(--pn-hi);
-    --pn-raise-sm: 6px 6px 14px var(--pn-lo), -5px -5px 12px var(--pn-hi);
-    --pn-press: inset 4px 4px 9px var(--pn-lo), inset -3px -3px 7px var(--pn-hi);
-    --pn-well: inset 5px 5px 10px var(--pn-lo), inset -5px -5px 10px var(--pn-hi);
-    --pn-well-sm: inset 3px 3px 7px var(--pn-lo), inset -3px -3px 7px var(--pn-hi);
-    background: radial-gradient(1200px 700px at 50% -10%, rgba(147, 197, 253, .06), transparent 60%), var(--pn-bg);
-    color: var(--pn-text);
-}
-/* 상단바 — 판 색 위에 아래쪽 그림자 한 겹(내용은 종전 그대로) */
-.pop-neu .pop-tbar { background: var(--pn-bg); border-bottom: 0; box-shadow: 0 6px 16px var(--pn-lo); position: relative; z-index: 1; }
-/* 솟은 카드 */
-.pop-neu .login-card {
-    background: var(--pn-bg); border: 0; border-radius: 28px; box-shadow: var(--pn-raise);
-}
-.pop-neu .login-title { color: var(--pn-acc); }
-.pop-neu .login-sub   { color: var(--pn-muted); }
-/* 라인·스테이션 — 솟은 버튼, 고를 차례면 호박색 고리, 누르면 안으로 */
-.pop-neu .login-sel-btn {
-    background: var(--pn-bg); border: 0; border-radius: 14px; padding: 12px 16px;
-    color: var(--pn-text); box-shadow: var(--pn-raise-sm); transition: transform .06s;
-}
-.pop-neu .login-sel-btn.need { box-shadow: var(--pn-raise-sm), 0 0 0 2px var(--pn-warn); }
-.pop-neu .login-sel-btn:not(:disabled):active { transform: translateY(1px); box-shadow: var(--pn-press); }
-.pop-neu .login-sel-btn:disabled { opacity: .55; box-shadow: var(--pn-well-sm); }
-.pop-neu .login-sel-btn .lsb-l { color: var(--pn-faint); }
-.pop-neu .picker-err { color: var(--pn-err); }
-/* 배지 스캔 칸 — 파인 홈(스캔을 받는 자리), [ BADGE ] 는 솟은 칩. 누르면(사용자 고르기) 더 깊게 */
-.pop-neu .badge-zone {
-    background: var(--pn-bg); border: 0; border-radius: 18px; box-shadow: var(--pn-well); transition: none;
-}
-.pop-neu .badge-zone:hover  { background: var(--pn-bg); }
-.pop-neu .badge-zone:active { box-shadow: inset 7px 7px 14px var(--pn-lo), inset -6px -6px 12px var(--pn-hi); }
-.pop-neu .badge-icon {
-    padding: 10px 14px; border-radius: 12px; font-size: 24px; color: var(--pn-acc);
-    background: var(--pn-bg); box-shadow: var(--pn-raise-sm);
-}
-.pop-neu .badge-h { color: var(--pn-acc); }
-.pop-neu .badge-s { color: var(--pn-muted); }
-.pop-neu .login-or { color: var(--pn-faint); }
-/* PIN 점 — 파인 띠 안의 파인 구멍, 찬 점은 블루 구슬 */
-.pop-neu .pin-dots { background: var(--pn-bg); border: 0; border-radius: 16px; box-shadow: var(--pn-well); }
-.pop-neu .pin-dot  { border: 0; background: var(--pn-bg); box-shadow: var(--pn-well-sm); }
-.pop-neu .pin-dot.on {
-    background: radial-gradient(circle at 35% 30%, #93c5fd 0, #3b82f6 55%, #1d4ed8 100%);
-    box-shadow: 0 0 14px rgba(59, 130, 246, .55), 2px 2px 5px var(--pn-lo);
-}
-/* 키패드 — 솟은 키가 누르는 즉시 들어간다(:active, transform 만 전환). hover 는 바꾸지 않는다(터치에서 남지 않게) */
-.pop-neu .login-key {
-    background: var(--pn-bg); color: var(--pn-text); border: 0; border-radius: 18px;
-    box-shadow: var(--pn-raise-sm); transition: transform .06s;
-}
-.pop-neu .login-key:hover  { background: var(--pn-bg); }
-.pop-neu .login-key:active { transform: translateY(2px); box-shadow: var(--pn-press); }
-.pop-neu .login-key.del    { color: var(--pn-err); }
-.pop-neu .login-key.ok {
-    color: #fff; text-shadow: 0 1px 1px rgba(0, 0, 0, .25);
-    background: linear-gradient(180deg, #34d399 0%, #0db87a 60%, #0a9463 100%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1px 0 rgba(0, 0, 0, .18), var(--pn-raise-sm);
-}
-.pop-neu .login-key.ok:active {
-    box-shadow: inset 3px 3px 8px rgba(0, 0, 0, .35), inset -2px -2px 5px rgba(255, 255, 255, .12);
-}
-.pop-neu .login-status.dim { color: var(--pn-faint); }
-/* 투입 체크 — 솟은 버튼(켜지면 초록 판), 안내는 파인 홈 */
-.pop-neu .login-attend-btn {
-    min-height: 52px; border: 0; border-radius: 14px; background: var(--pn-bg); color: var(--ok);
-    box-shadow: var(--pn-raise-sm); transition: transform .06s;
-}
-.pop-neu .login-attend-btn:active { transform: translateY(1px); box-shadow: var(--pn-press); }
-.pop-neu .login-attend-btn.on { background: linear-gradient(180deg, #34d399, #0db87a); color: #00170e; }
-.pop-neu .login-attend-banner { background: var(--pn-bg); border-radius: 14px; box-shadow: var(--pn-well-sm); }
-/* 이 화면의 선택 창(사용자·라인·스테이션·PIN 설정·투입 위치) — 흐림 없이 어둡게만, 창은 솟은 판 */
-.pop-neu .picker-backdrop { backdrop-filter: none; background: rgba(5, 8, 14, .78); }
-.pop-neu .picker-modal { background: var(--pn-bg); border: 0; border-radius: 24px; box-shadow: var(--pn-raise); }
-.pop-neu .picker-h { color: var(--pn-acc); border-bottom: 0; padding-bottom: 4px; }
-.pop-neu .picker-list { padding: 6px 10px 12px; gap: 12px; }
-.pop-neu .picker-row {
-    background: var(--pn-bg); color: var(--pn-text); border: 0; border-radius: 14px;
-    box-shadow: var(--pn-raise-sm); transition: transform .06s;
-}
-.pop-neu .picker-row:hover  { background: var(--pn-bg); }
-.pop-neu .picker-row:active { transform: translateY(1px); box-shadow: var(--pn-press); }
-.pop-neu .picker-no    { color: var(--pn-acc); }
-.pop-neu .picker-lines,
-.pop-neu .picker-empty { color: var(--pn-faint); }
-.pop-neu .picker-cancel {
-    min-height: 56px; background: var(--pn-bg); color: var(--pn-text); border: 0; border-radius: 14px;
-    box-shadow: var(--pn-raise-sm);
-}
-.pop-neu .picker-cancel:hover  { background: var(--pn-bg); }
-.pop-neu .picker-cancel:active { box-shadow: var(--pn-press); }
-/* 전환 버튼 — 뉴모피즘에서는 파인 홈 안의 솟은 선택 칸 */
-.pop-neu .login-style-sw { background: var(--pn-bg); border: 0; padding: 6px; box-shadow: var(--pn-well-sm); }
-.pop-neu .login-style-sw button    { color: var(--pn-muted); }
-.pop-neu .login-style-sw button.on { background: var(--pn-bg); color: var(--pn-acc); box-shadow: var(--pn-raise-sm); }
-
 /* ============================================================
    비가동 시간 안내(Common/ShiftNoticeBar.razor) — 상단바·본문 경계에 겹쳐 놓는다.
    앵커 높이 0: 상단바 아래 여백(18px)과 본문 위 여백(24px)만 써서 표 높이가 그대로다.
@@ -1935,3 +1812,385 @@ body {
 .shift-tag  { font-size: 15px; font-weight: 700; color: var(--mod-tint); text-align: right; }
 .shift-row.now .shift-tag { color: var(--warn); }
 .shift-hint { font-size: 13px; text-align: center; opacity: .65; }
+
+/* ============================================================
+   설정 창(Common/SettingsButton·SettingsModal·SettingsSection) — 상단바 「⚙」, 창 틀은 picker-* 재사용
+   ============================================================ */
+.settings-btn {
+    position: relative; flex: none; width: 48px; height: 40px; border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .06);
+    color: #fff; font-size: 22px; line-height: 1; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+}
+.settings-btn::before { content: ""; position: absolute; inset: -8px -6px; }   /* 장갑 터치 — 누르는 영역만 넓힌다 */
+.settings-btn:active  { transform: translateY(1px); }
+.settings-backdrop { z-index: 9000; }   /* 도움말 창과 같은 층 — 확인창 위, 토스트·유휴 경고 아래 */
+.picker-modal.settings-modal { width: 640px; color: #fff; font-size: 16px; }
+.settings-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; padding: 6px 10px 12px; }
+.settings-sec { display: flex; flex-direction: column; gap: 12px; }
+.settings-sec-h    { font-size: 18px; font-weight: 700; color: var(--mod-tint); }
+.settings-sec-hint { font-size: 14px; color: rgba(255, 255, 255, .55); }
+.settings-opts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 14px; }
+.settings-opt {
+    min-height: 76px; border-radius: 12px; border: 2px solid rgba(37, 99, 235, .35);
+    background: #1c263c; color: rgba(255, 255, 255, .7);
+    font-family: 'Noto Sans KR', sans-serif; font-size: 22px; font-weight: 700; cursor: pointer;
+}
+.settings-opt.on { background: var(--mod); border-color: var(--mod-tint); color: #fff; }
+
+/* ============================================================
+   화면 모양 「입체」(뉴모피즘) — 설정 창에서 고른다. AppRoot 의 감싼 div(display:contents)에
+   .pop-neu 가 걸려 모든 화면·팝업에 적용된다. 값은 PopPrefs(로컬 파일 pop-prefs.json).
+   POP 에는 낮·밤 테마가 없어 다크 한 가지(Web .ames-auth--neu 다크와 같은 토큰).
+   규칙
+   - 모든 선택자는 .pop-neu 로 시작한다(일반 모드는 그대로). 이 절은 파일 끝에 둔다(순서로 이긴다).
+   - 현장 터미널 사양 — backdrop-filter·filter·mix-blend·mask 없이 box-shadow 만, 전환은 transform 만.
+   - 치수는 일반 모드와 같게 — 테두리는 없애지 않고 색만 바꾼다. 파인 칸의 테두리는 위·왼쪽 어둡게,
+     아래·오른쪽 밝게 칠해 홈의 경사로 쓴다(투명 테두리면 안쪽 그림자 바깥에 밝은 선이 비친다).
+   - 상태색(OK/NG·경고·안돈·온라인/오프라인)은 바꾸지 않는다. 표는 바깥 틀만, 칸에는 그림자를 두지 않는다.
+   ============================================================ */
+.pop-neu {
+    --pn-bg: #161d2e; --pn-hi: #202a41; --pn-lo: #0b0f19;
+    --pn-text: #e8edf6; --pn-muted: #a6b1c6; --pn-faint: #7d89a1;
+    --pn-acc: #93c5fd; --pn-ring: rgba(147, 197, 253, .75); --pn-err: #fca5a5; --pn-warn: #f59e0b;
+}
+/* QC 는 붉은 계열 판 — 모듈 구분을 남긴다 */
+.pop-neu .pop-shell.qc {
+    --pn-bg: #211719; --pn-hi: #2f2124; --pn-lo: #110b0c;
+    --pn-muted: #bfa9a9; --pn-faint: #a89797; --pn-acc: #fca5a5;
+}
+/* 합성 토큰은 바탕색을 바꾸는 곳에서 다시 계산해야 한다(var 는 선언한 요소에서 풀린다) */
+.pop-neu, .pop-neu .pop-shell.qc {
+    --pn-raise: 14px 14px 32px var(--pn-lo), -14px -14px 32px var(--pn-hi);
+    --pn-raise-sm: 6px 6px 14px var(--pn-lo), -5px -5px 12px var(--pn-hi);
+    --pn-raise-xs: 3px 3px 7px var(--pn-lo), -2px -2px 6px var(--pn-hi);
+    --pn-press: inset 4px 4px 9px var(--pn-lo), inset -3px -3px 7px var(--pn-hi);
+    --pn-well: inset 5px 5px 10px var(--pn-lo), inset -5px -5px 10px var(--pn-hi);
+    --pn-well-sm: inset 3px 3px 7px var(--pn-lo), inset -3px -3px 7px var(--pn-hi);
+    --pn-bevel: var(--pn-lo) var(--pn-hi) var(--pn-hi) var(--pn-lo);
+    /* 색 버튼(초록·빨강 등) 위의 솟음·눌림 */
+    --pn-color-raise: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -2px 0 rgba(0, 0, 0, .22), var(--pn-raise-sm);
+    --pn-color-press: inset 3px 3px 9px rgba(0, 0, 0, .45), inset -2px -2px 5px rgba(255, 255, 255, .12);
+}
+
+/* ── 화면 틀 ── */
+.pop-neu .pop-shell,
+.pop-neu .login-shell {
+    background: radial-gradient(1200px 700px at 50% -10%, rgba(147, 197, 253, .06), transparent 60%), var(--pn-bg);
+    color: var(--pn-text);
+}
+.pop-neu .pop-shell.qc {
+    background: radial-gradient(1200px 700px at 50% -10%, rgba(252, 165, 165, .07), transparent 60%), var(--pn-bg);
+}
+.pop-neu .pop-bd,
+.pop-neu .pop-shell.qc .pop-bd { background: transparent; }
+/* 상단바 — 아래쪽 그림자 한 겹. z-index 는 주지 않는다: 상단바 안에서 뜨는 창(설정·도움말·투입 체크)이 갇히지 않게 */
+.pop-neu .pop-tbar,
+.pop-neu .pop-shell.qc .pop-tbar {
+    background: var(--pn-bg); border-bottom-color: transparent; box-shadow: 0 6px 16px var(--pn-lo); position: relative;
+}
+.pop-neu .pop-nav,
+.pop-neu .pop-shell.qc .pop-nav {
+    background: var(--pn-bg); border-top-color: transparent; box-shadow: 0 -6px 16px var(--pn-lo);
+}
+
+/* ── 상단바 버튼 ── */
+.pop-neu .injm-lang-btn,
+.pop-neu .injm-logout-btn,
+.pop-neu .injm-close-btn,
+.pop-neu .settings-btn,
+.pop-neu .help-btn,
+.pop-neu .attend-chip {
+    background: var(--pn-bg); border-color: transparent; box-shadow: var(--pn-raise-xs); transition: transform .06s;
+}
+.pop-neu .injm-lang-btn, .pop-neu .settings-btn, .pop-neu .help-btn { color: var(--pn-text); }
+.pop-neu .injm-logout-btn, .pop-neu .injm-close-btn { color: var(--pn-err); }
+.pop-neu .attend-chip { color: var(--ok); }
+.pop-neu .injm-andon-chip { box-shadow: var(--pn-color-raise); }
+.pop-neu .injm-lang-btn:active,
+.pop-neu .injm-logout-btn:active,
+.pop-neu .injm-close-btn:active,
+.pop-neu .settings-btn:active,
+.pop-neu .help-btn:active,
+.pop-neu .attend-chip:active { box-shadow: var(--pn-press); }
+.pop-neu .imgm-date-input {
+    background: var(--pn-bg); border-color: var(--pn-bevel); box-shadow: var(--pn-well-sm); color: var(--pn-text);
+}
+
+/* ── 카드 ── */
+.pop-neu .pop-card,
+.pop-neu .pop-shell.qc .pop-card {
+    background: var(--pn-bg); border-color: transparent; border-radius: 18px; box-shadow: var(--pn-raise-sm);
+}
+
+/* ── 표 — 바깥 틀만 ── */
+.pop-neu .injm-tbl-wrap,
+.pop-neu .injm-scroll,
+.pop-neu .wol-scroll { border-radius: 10px; box-shadow: var(--pn-well-sm); }
+.pop-neu .injm-tbl th,
+.pop-neu .injm-subtbl th { background: var(--pn-bg); box-shadow: inset 0 -2px 0 var(--pn-lo); }
+.pop-neu .injm-total { background: var(--pn-bg); border-radius: 14px; box-shadow: var(--pn-well-sm); }
+.pop-neu .qc-meas { box-shadow: var(--pn-raise-xs); }
+.pop-neu .qc-meas th { border-bottom-color: var(--pn-lo); }
+
+/* ── 입력칸 — 파인 홈 ── */
+.pop-neu .injm-scan-input,
+.pop-neu .rwk-note,
+.pop-neu .qc-input {
+    background: var(--pn-bg); border-color: var(--pn-bevel); box-shadow: var(--pn-well-sm); color: var(--pn-text);
+}
+.pop-neu .injm-scan-input:focus,
+.pop-neu .rwk-note:focus { border-color: var(--mod); }
+.pop-neu .qc-input:focus { border-color: var(--pn-acc); }
+
+/* ── 결과 배너·칩·진행 막대 (ok/ng/bad 배너는 상태색 그대로) ── */
+.pop-neu .injm-banner.idle { background: var(--pn-bg); border-style: solid; border-color: var(--pn-bevel); box-shadow: var(--pn-well-sm); }
+.pop-neu .injm-chip,
+.pop-neu .dfp-lot { background: var(--pn-bg); border-color: var(--pn-bevel); box-shadow: var(--pn-well-sm); }
+.pop-neu .entry-bar,
+.pop-neu .qc-pareto-row .bar,
+.pop-neu .qc-capa .pbar { background: var(--pn-lo); }
+
+/* ── 작업 버튼 ── */
+.pop-neu .nav-btn {
+    background: var(--pn-bg); color: var(--pn-text); border-color: transparent; border-radius: 14px;
+    box-shadow: var(--pn-raise-sm); transition: transform .06s;
+}
+.pop-neu .nav-btn.primary { background: var(--mod);  color: #fff; box-shadow: var(--pn-color-raise); }
+.pop-neu .nav-btn.warn    { background: #a04a14;     color: #fff; box-shadow: var(--pn-color-raise); }
+.pop-neu .nav-btn.alert   { background: #b91c1c;     color: #fff; box-shadow: var(--pn-color-raise); }
+.pop-neu .nav-btn.good    { background: #15803d;     color: #fff; box-shadow: var(--pn-color-raise); }
+.pop-neu .nav-btn.gold    { background: #a37410;     color: #fff; box-shadow: var(--pn-color-raise); }
+.pop-neu .nav-btn.muted   { color: var(--pn-muted); }
+.pop-neu .nav-btn:active:not(:disabled)  { box-shadow: var(--pn-press); }
+.pop-neu .nav-btn:is(.primary, .warn, .alert, .good, .gold):active:not(:disabled) { box-shadow: var(--pn-color-press); }
+.pop-neu .nav-btn:disabled { opacity: .4; box-shadow: var(--pn-well-sm); cursor: not-allowed; }
+/* QC 하단 메뉴 — QC 전용 규칙보다 선택자를 높인다. 현재 화면은 눌린 상태 + 아래 강조선 */
+.pop-neu .pop-shell.qc .nav-btn { background: var(--pn-bg); color: var(--pn-acc); border-color: transparent; }
+.pop-neu .pop-shell.qc .nav-btn.muted { background: var(--pn-bg); color: var(--pn-muted); }
+.pop-neu .pop-nav .nav-btn.active,
+.pop-neu .pop-shell.qc .pop-nav .nav-btn.active {
+    background: var(--pn-bg); border-color: transparent; color: #fff;
+    box-shadow: var(--pn-press), inset 0 -3px 0 var(--pn-acc);
+}
+
+.pop-neu .injm-mini-btn {
+    background: var(--pn-bg); color: var(--pn-text); border-color: transparent; border-radius: 10px;
+    box-shadow: var(--pn-raise-xs); transition: transform .06s;
+}
+.pop-neu .injm-mini-btn:active { transform: translateY(1px); box-shadow: var(--pn-press); }
+.pop-neu .imgm-print { border-radius: 16px; box-shadow: var(--pn-color-raise); transition: transform .06s; }
+.pop-neu .imgm-print:hover  { filter: none; }
+.pop-neu .imgm-print:active { box-shadow: var(--pn-color-press); }
+.pop-neu .imgm-print:disabled { background: var(--pn-bg); color: var(--pn-faint); box-shadow: var(--pn-well-sm); }
+
+/* ── 선택 카드(불량·원인 코드) — 고른 것은 눌려 들어가고 파란 테두리 ── */
+.pop-neu .def-btn {
+    background: var(--pn-bg); color: var(--pn-text); border-color: transparent; border-radius: 14px;
+    box-shadow: var(--pn-raise-xs); transition: transform .06s;
+}
+.pop-neu .def-btn:active { transform: translateY(1px); box-shadow: var(--pn-press); }
+.pop-neu .def-btn.on { background: rgba(37, 99, 235, .24); border-color: var(--mod); box-shadow: var(--pn-press); }
+/* 스크롤 상자가 카드 그림자를 자르지 않게 — 안팎 여백을 상쇄해 자리는 그대로 */
+.pop-neu .dfp-codes { padding: 8px; margin: -8px; }
+
+/* ── 판정 OK/NG — 색은 그대로, 솟음·눌림만 ── */
+.pop-neu .jdg-btn { border-radius: 22px; box-shadow: var(--pn-raise-sm); transition: transform .06s; }
+.pop-neu .jdg-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: var(--pn-color-press); }
+
+/* ── 팝업 공통 — 흐림 없이 어둡게만, 창은 솟은 판 ── */
+.pop-neu .picker-backdrop,
+.pop-neu .pmod-backdrop,
+.pop-neu .help-backdrop,
+.pop-neu .confirm-backdrop { backdrop-filter: none; background: rgba(5, 8, 14, .82); }
+.pop-neu .idle-backdrop    { backdrop-filter: none; background: rgba(5, 8, 14, .9); }
+.pop-neu .pmod,
+.pop-neu .help-modal,
+.pop-neu .confirm-modal,
+.pop-neu .idle-modal {
+    background: var(--pn-bg); border-right-color: transparent; border-bottom-color: transparent;
+    border-left-color: transparent; border-radius: 24px; box-shadow: var(--pn-raise);
+}
+.pop-neu .pmod,
+.pop-neu .help-modal { border-top-color: transparent; color: var(--pn-text); }
+/* 확인창·유휴 경고의 위 색띠(파랑/빨강/노랑)는 남긴다 */
+.pop-neu .pmod-tbar,
+.pop-neu .help-modal-tbar { background: var(--pn-bg); border-bottom-color: transparent; box-shadow: 0 5px 12px var(--pn-lo); position: relative; z-index: 1; }
+.pop-neu .help-modal-foot { background: var(--pn-bg); border-top-color: var(--pn-lo); }
+.pop-neu .pmod-x,
+.pop-neu .help-modal-x { background: var(--pn-bg); box-shadow: var(--pn-raise-xs); transition: transform .06s; }
+.pop-neu .pmod-x:active,
+.pop-neu .help-modal-x:active { background: var(--pn-bg); color: var(--pn-err); box-shadow: var(--pn-press); }
+.pop-neu .help-btn-close,
+.pop-neu .confirm-btn:not(.primary) { background: var(--pn-bg); color: var(--pn-text); border-color: transparent; box-shadow: var(--pn-raise-sm); }
+.pop-neu .confirm-btn { border-radius: 12px; box-shadow: var(--pn-color-raise); }
+.pop-neu .confirm-btn:not(.primary) { box-shadow: var(--pn-raise-sm); }
+.pop-neu .help-btn-close:active,
+.pop-neu .confirm-btn:not(.primary):active { box-shadow: var(--pn-press); }
+.pop-neu .confirm-btn.primary:active { box-shadow: var(--pn-color-press); }
+.pop-neu .idle-btn { border-radius: 16px; box-shadow: var(--pn-raise-sm); }
+.pop-neu .idle-btn:active { box-shadow: var(--pn-press); }
+.pop-neu .toast { border-radius: 14px; }
+
+/* ── 선택 창(사용자·라인·스테이션·PIN 설정·투입 체크·비가동 시간표·설정) ── */
+.pop-neu .picker-modal { background: var(--pn-bg); border: 0; border-radius: 24px; box-shadow: var(--pn-raise); color: var(--pn-text); }
+.pop-neu .picker-h { color: var(--pn-acc); border-bottom: 0; padding-bottom: 4px; }
+.pop-neu .picker-list { padding: 6px 10px 12px; gap: 12px; }
+.pop-neu .picker-row {
+    background: var(--pn-bg); color: var(--pn-text); border: 0; border-radius: 14px;
+    box-shadow: var(--pn-raise-sm); transition: transform .06s;
+}
+.pop-neu .picker-row:hover  { background: var(--pn-bg); }
+.pop-neu .picker-row:active { transform: translateY(1px); box-shadow: var(--pn-press); }
+/* 투입 중 목록은 누를 수 없는 줄 — 파인 칸 */
+.pop-neu .picker-row.attend-row,
+.pop-neu .picker-row.attend-row:active { transform: none; box-shadow: var(--pn-well-sm); }
+.pop-neu .picker-no    { color: var(--pn-acc); }
+.pop-neu .picker-lines,
+.pop-neu .picker-empty { color: var(--pn-faint); }
+.pop-neu .picker-cancel {
+    min-height: 56px; background: var(--pn-bg); color: var(--pn-text); border: 0; border-radius: 14px;
+    box-shadow: var(--pn-raise-sm);
+}
+.pop-neu .picker-cancel:hover  { background: var(--pn-bg); }
+.pop-neu .picker-cancel:active { box-shadow: var(--pn-press); }
+.pop-neu .attend-btn { border-color: transparent; border-radius: 14px; box-shadow: var(--pn-color-raise); }
+.pop-neu .attend-btn:not(.out) { background: var(--pn-bg); box-shadow: var(--pn-raise-sm); }
+.pop-neu .attend-btn:active { box-shadow: var(--pn-press); }
+
+/* ── 설정 창 — 고르지 않은 칸은 솟음, 고른 칸은 눌림 + 강조 고리 ── */
+.pop-neu .settings-sec-h    { color: var(--pn-acc); }
+.pop-neu .settings-sec-hint { color: var(--pn-muted); }
+.pop-neu .settings-opt {
+    background: var(--pn-bg); border-color: transparent; border-radius: 16px; color: var(--pn-muted);
+    box-shadow: var(--pn-raise-sm); transition: transform .06s;
+}
+.pop-neu .settings-opt.on { color: var(--pn-acc); border-color: var(--pn-ring); box-shadow: var(--pn-press); }
+
+/* ── 비가동 시간 (비가동 중 띠·현재 시간대는 경고색 그대로) ── */
+.pop-neu .shift-bar.next { background: var(--pn-bg); border-color: transparent; box-shadow: var(--pn-raise-xs); }
+.pop-neu .shift-bar.off  { box-shadow: var(--pn-raise-xs); }
+.pop-neu .shift-row:not(.now) { background: var(--pn-bg); border-color: var(--pn-bevel); box-shadow: var(--pn-well-sm); }
+
+/* ── REWORK 탭 — 고른 탭이 아래 카드와 이어진다(아래쪽 그림자는 잘라 낸다) ── */
+.pop-neu .rwk-tab { color: var(--pn-faint); }
+.pop-neu .rwk-tab:hover { background: transparent; }
+.pop-neu .rwk-tab.on {
+    background: var(--pn-bg); border-color: transparent; color: var(--pn-acc);
+    box-shadow: var(--pn-raise-sm), inset 0 3px 0 var(--pn-acc); clip-path: inset(-20px -20px 0 -20px);
+}
+.pop-neu .rwk-detail-sep { background: var(--pn-lo); box-shadow: 0 1px 0 var(--pn-hi); }
+
+/* ── 도움말 본문 (왼쪽 색띠는 그대로) ── */
+.pop-neu .help-step {
+    background: var(--pn-bg); border-top-color: transparent; border-right-color: transparent;
+    border-bottom-color: transparent; box-shadow: var(--pn-raise-xs);
+}
+.pop-neu .help-svg { border-color: var(--pn-bevel); box-shadow: var(--pn-raise-xs); }
+
+/* ── QC — 카드의 상태 색띠(위 또는 왼쪽)는 남기고 나머지 테두리만 숨긴다 ── */
+.pop-neu .qc-kpi {
+    background: var(--pn-bg); border-right-color: transparent; border-bottom-color: transparent;
+    border-left-color: transparent; box-shadow: var(--pn-raise-xs);
+}
+.pop-neu .qc-insp,
+.pop-neu .qc-ncr,
+.pop-neu .qc-hold,
+.pop-neu .qc-capa,
+.pop-neu .qc-tnode {
+    background: var(--pn-bg); border-top-color: transparent; border-right-color: transparent;
+    border-bottom-color: transparent; box-shadow: var(--pn-raise-xs); transition: transform .06s;
+}
+.pop-neu .qc-mod,
+.pop-neu .qc-std { background: var(--pn-bg); border-color: transparent; box-shadow: var(--pn-raise-xs); }
+.pop-neu .qc-insp.selected,
+.pop-neu .qc-capa.selected,
+.pop-neu .qc-std.selected { background: rgba(220, 38, 38, .16); border-color: var(--pn-acc); box-shadow: var(--pn-press); }
+.pop-neu .qc-btn { box-shadow: var(--pn-color-raise); transition: transform .06s; }
+.pop-neu .qc-btn.sec { background: var(--pn-bg); border-color: transparent; box-shadow: var(--pn-raise-sm); }
+.pop-neu .qc-btn:active:not(:disabled) { box-shadow: var(--pn-color-press); }
+.pop-neu .qc-btn.sec:active:not(:disabled) { box-shadow: var(--pn-press); }
+.pop-neu .qc-btn:disabled { box-shadow: var(--pn-well-sm); }
+
+/* ── 안돈 — 붉은 바탕·깜빡임·상태색은 그대로. 버튼·칩·창에 붉은 바탕용 그림자만 ── */
+.pop-neu .andon-shell {
+    --an-raise: 6px 6px 14px rgba(0, 0, 0, .55), -4px -4px 10px rgba(255, 130, 130, .14);
+    --an-color-raise: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -2px 0 rgba(0, 0, 0, .25), var(--an-raise);
+    --an-press: inset 4px 4px 10px rgba(0, 0, 0, .55), inset -3px -3px 7px rgba(255, 255, 255, .12);
+}
+.pop-neu .andon-btn,
+.pop-neu .andon-cause-btn,
+.pop-neu .andon-dept-chip { box-shadow: var(--an-color-raise); }
+.pop-neu .andon-btn       { border-radius: 14px; }
+.pop-neu .andon-cause-btn { border-color: rgba(255, 255, 255, .14); border-radius: 18px; }
+.pop-neu .andon-dept-chip { border-color: rgba(255, 255, 255, .22); }
+.pop-neu .andon-btn:active,
+.pop-neu .andon-cause-btn:active,
+.pop-neu .andon-dept-chip:active:not(:disabled),
+.pop-neu .andon-cause-btn.on,
+.pop-neu .andon-dept-chip.on { transform: translateY(1px); box-shadow: var(--an-press); }
+.pop-neu .andon-cause-btn.on { border-color: #fbbf24; }
+.pop-neu .andon-dept-chip.on { border-color: var(--ok-dk); }
+.pop-neu .andon-dept-chip.andon-sev.on { border-color: #b45309; }
+.pop-neu .andon-dept-chip.called { box-shadow: none; }
+.pop-neu .andon-shell .andon-x { background: rgba(0, 0, 0, .30); box-shadow: var(--an-raise); }
+.pop-neu .andon-cause,
+.pop-neu .andon-sup,
+.pop-neu .andon-dept-tbl,
+.pop-neu .andon-pick { border-radius: 18px; box-shadow: var(--an-raise); }
+
+/* ── 로그인 ── */
+.pop-neu .login-card { background: var(--pn-bg); border: 0; border-radius: 28px; box-shadow: var(--pn-raise); }
+.pop-neu .login-title { color: var(--pn-acc); }
+.pop-neu .login-sub   { color: var(--pn-muted); }
+/* 라인·스테이션 — 솟은 버튼, 고를 차례면 호박색 고리, 누르면 안으로 */
+.pop-neu .login-sel-btn {
+    background: var(--pn-bg); border: 0; border-radius: 14px; padding: 12px 16px;
+    color: var(--pn-text); box-shadow: var(--pn-raise-sm); transition: transform .06s;
+}
+.pop-neu .login-sel-btn.need { box-shadow: var(--pn-raise-sm), 0 0 0 2px var(--pn-warn); }
+.pop-neu .login-sel-btn:not(:disabled):active { transform: translateY(1px); box-shadow: var(--pn-press); }
+.pop-neu .login-sel-btn:disabled { opacity: .55; box-shadow: var(--pn-well-sm); }
+.pop-neu .login-sel-btn .lsb-l { color: var(--pn-faint); }
+.pop-neu .picker-err { color: var(--pn-err); }
+/* 배지 스캔 칸 — 파인 홈(스캔을 받는 자리), [ BADGE ] 는 솟은 칩. 누르면(사용자 고르기) 더 깊게 */
+.pop-neu .badge-zone { background: var(--pn-bg); border: 0; border-radius: 18px; box-shadow: var(--pn-well); transition: none; }
+.pop-neu .badge-zone:hover  { background: var(--pn-bg); }
+.pop-neu .badge-zone:active { box-shadow: inset 7px 7px 14px var(--pn-lo), inset -6px -6px 12px var(--pn-hi); }
+.pop-neu .badge-icon {
+    padding: 10px 14px; border-radius: 12px; font-size: 24px; color: var(--pn-acc);
+    background: var(--pn-bg); box-shadow: var(--pn-raise-sm);
+}
+.pop-neu .badge-h { color: var(--pn-acc); }
+.pop-neu .badge-s { color: var(--pn-muted); }
+.pop-neu .login-or { color: var(--pn-faint); }
+/* PIN 점 — 파인 띠 안의 파인 구멍, 찬 점은 블루 구슬 */
+.pop-neu .pin-dots { background: var(--pn-bg); border: 0; border-radius: 16px; box-shadow: var(--pn-well); }
+.pop-neu .pin-dot  { border: 0; background: var(--pn-bg); box-shadow: var(--pn-well-sm); }
+.pop-neu .pin-dot.on {
+    background: radial-gradient(circle at 35% 30%, #93c5fd 0, #3b82f6 55%, #1d4ed8 100%);
+    box-shadow: 0 0 14px rgba(59, 130, 246, .55), 2px 2px 5px var(--pn-lo);
+}
+/* 키패드 — 솟은 키가 누르는 즉시 들어간다. hover 는 바꾸지 않는다(터치에서 남지 않게) */
+.pop-neu .login-key {
+    background: var(--pn-bg); color: var(--pn-text); border: 0; border-radius: 18px;
+    box-shadow: var(--pn-raise-sm); transition: transform .06s;
+}
+.pop-neu .login-key:hover  { background: var(--pn-bg); }
+.pop-neu .login-key:active { transform: translateY(2px); box-shadow: var(--pn-press); }
+.pop-neu .login-key.del    { color: var(--pn-err); }
+.pop-neu .login-key.ok {
+    color: #fff; text-shadow: 0 1px 1px rgba(0, 0, 0, .25);
+    background: linear-gradient(180deg, #34d399 0%, #0db87a 60%, #0a9463 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1px 0 rgba(0, 0, 0, .18), var(--pn-raise-sm);
+}
+.pop-neu .login-key.ok:active { box-shadow: inset 3px 3px 8px rgba(0, 0, 0, .35), inset -2px -2px 5px rgba(255, 255, 255, .12); }
+.pop-neu .login-status.dim { color: var(--pn-faint); }
+/* 투입 체크 — 솟은 버튼(켜지면 초록 판), 안내는 파인 홈 */
+.pop-neu .login-attend-btn {
+    min-height: 52px; border: 0; border-radius: 14px; background: var(--pn-bg); color: var(--ok);
+    box-shadow: var(--pn-raise-sm); transition: transform .06s;
+}
+.pop-neu .login-attend-btn:active { transform: translateY(1px); box-shadow: var(--pn-press); }
+.pop-neu .login-attend-btn.on { background: linear-gradient(180deg, #34d399, #0db87a); color: #00170e; }
+.pop-neu .login-attend-banner { background: var(--pn-bg); border-radius: 14px; box-shadow: var(--pn-well-sm); }

@@ -1,0 +1,40 @@
+@*
+    SettingsModal — 이 터미널의 설정 창. 항목을 늘릴 때는 SettingsSection 블록을 하나 더하고,
+    값은 Common/PopPrefs 에 속성을 더해 저장한다. 바꾼 값은 바로 적용된다(저장 버튼 없음).
+    Help 창처럼 화면의 시리얼 스캔은 막지 않고, 창 안의 터치는 유휴 감시(AppRoot)에 그대로 잡힌다.
+*@
+
+@if (IsOpen)
+{
+    <div class="picker-backdrop settings-backdrop" @onmousedown:preventDefault="true" @onclick="OnClose">
+        <div class="picker-modal settings-modal" @onclick:stopPropagation="true">
+            <div class="picker-h">⚙ @PopLang.T("Settings")</div>
+            <div class="settings-body">
+
+                <SettingsSection Title="@PopLang.T("ScreenStyle")" Hint="@PopLang.T("ScreenStyleHint")">
+                    <div class="settings-opts" role="group" aria-label="@PopLang.T("ScreenStyle")">
+                        @foreach (var (value, key) in Styles)
+                        {
+                            var on = PopPrefs.ScreenStyle == value;
+                            <button type="button" class="settings-opt @(on ? "on" : "")" aria-pressed="@(on ? "true" : "false")"
+                                    @onclick="@(() => PopPrefs.ScreenStyle = value)">@(on ? "✓ " : "")@PopLang.T(key)</button>
+                        }
+                    </div>
+                </SettingsSection>
+
+            </div>
+            <button type="button" class="picker-cancel" @onclick="OnClose"><i class="ic-x" aria-hidden="true"></i>@PopLang.T("Close")</button>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool          IsOpen  { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    static readonly (string Value, string Key)[] Styles =
+    {
+        (PopPrefs.StylePlain, "ScreenStylePlain"),
+        (PopPrefs.StyleNeu,   "ScreenStyleNeu"),
+    };
+}

@@ -1,0 +1,14 @@
+@*
+    SettingsButton — 로그인 뒤 화면 상단바의 「⚙」 버튼. 설정 창(SettingsModal)의 열림 상태를 스스로 가진다.
+    로그인 화면에는 두지 않는다. 눌러도 스캔 입력칸의 포커스는 그대로(@onmousedown:preventDefault, ShiftNoticeBar 와 같은 방식).
+
+        <SettingsButton />
+*@
+
+<button type="button" class="settings-btn" title="@PopLang.T("Settings")" aria-label="@PopLang.T("Settings")"
+        @onmousedown:preventDefault="true" @onclick="@(() => _open = true)">⚙</button>
+<SettingsModal IsOpen="_open" OnClose="@(() => _open = false)" />
+
+@code {
+    private bool _open;
+}

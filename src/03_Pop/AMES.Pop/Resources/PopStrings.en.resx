@@ -336,9 +336,11 @@
   <data name="PalletFull" xml:space="preserve"><value>Pallet full — scan a new pallet</value></data>
   <data name="PntScanLabel" xml:space="preserve"><value>SCAN FINISHED LABEL · PALLET</value></data>
   <data name="HelpPntMainSub" xml:space="preserve"><value>After painting, press LABEL PRINT for the finished label, then judge OK / NG — no core scan, no work-order acceptance</value></data>
-  <data name="LoginStyle" xml:space="preserve"><value>Login screen style</value></data>
-  <data name="LoginStylePlain" xml:space="preserve"><value>Classic</value></data>
-  <data name="LoginStyleNeu" xml:space="preserve"><value>Neumorphic</value></data>
+  <data name="Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="ScreenStyle" xml:space="preserve"><value>Screen style</value></data>
+  <data name="ScreenStylePlain" xml:space="preserve"><value>Classic</value></data>
+  <data name="ScreenStyleNeu" xml:space="preserve"><value>Raised</value></data>
+  <data name="ScreenStyleHint" xml:space="preserve"><value>Applies to every screen on this terminal right away</value></data>
   <data name="OffTimeNow" xml:space="preserve"><value>Non-operating time ({0})</value></data>
   <data name="OffTimeNextBand" xml:space="preserve"><value>Next non-operating time {0}</value></data>
   <data name="OffTimeView" xml:space="preserve"><value>Daily times</value></data>
