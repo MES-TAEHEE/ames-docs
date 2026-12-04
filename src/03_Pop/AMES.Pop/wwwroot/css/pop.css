@@ -1777,3 +1777,125 @@ body {
 .jdg-btn:disabled, .def-btn.jdg-busy { opacity: .4; cursor: not-allowed; }
 /* 판정 팝업의 스캔 수신칸 — 포커스는 받아야 하므로 display:none 대신 화면 밖으로 */
 .jdg-scan-sink { position: absolute; left: -10000px; top: 0; width: 1px; height: 1px; opacity: 0; }
+
+/* ============================================================
+   로그인 화면 모양 전환(12-03) — 일반(위 종전 규칙) / 뉴모피즘(.login-shell.pop-neu)
+   값은 PopPrefs(로컬 파일 pop-prefs.json). POP 에는 낮·밤 테마가 없어 다크 한 가지(Web .ames-auth--neu 다크와 같은 토큰).
+   현장 터미널 사양 — backdrop-filter·filter·mix-blend·mask 없이 box-shadow 2~4겹만, 전환은 transform 만.
+   파인 칸은 테두리를 두지 않는다(border:0) — 투명 테두리 자리에 inset 그림자가 닿지 않아 밝은 선이 비치는 문제(Web 비밀번호 칸) 방지.
+   ============================================================ */
+/* 모양 전환 분할 버튼 — 오른쪽 아래 구석, 장갑 터치용 높이 56px. 두 모양 모두에서 보인다 */
+.login-shell { position: relative; }
+.login-style-sw {
+    position: absolute; right: 24px; bottom: 20px; z-index: 5;
+    display: flex; gap: 4px; padding: 4px;
+    background: rgba(8, 18, 32, .85); border: 1px solid rgba(37, 99, 235, .35); border-radius: 14px;
+}
+.login-style-sw button {
+    min-width: 120px; min-height: 56px; padding: 0 18px;
+    border: 0; border-radius: 10px; background: transparent;
+    color: rgba(255, 255, 255, .6); font-family: 'Noto Sans KR', sans-serif; font-size: 17px; font-weight: 700;
+    cursor: pointer;
+}
+.login-style-sw button.on { background: var(--mod); color: #fff; }
+.login-style-sw button:focus-visible { outline: 2px solid var(--mod-tint); outline-offset: 2px; }
+
+.login-shell.pop-neu {
+    --pn-bg: #161d2e; --pn-hi: #202a41; --pn-lo: #0b0f19;
+    --pn-text: #e8edf6; --pn-muted: #a6b1c6; --pn-faint: #7d89a1;
+    --pn-acc: #93c5fd; --pn-ring: rgba(147, 197, 253, .75); --pn-err: #fca5a5; --pn-warn: #f59e0b;
+    --pn-raise: 14px 14px 32px var(--pn-lo), -14px -14px 32px var(--pn-hi);
+    --pn-raise-sm: 6px 6px 14px var(--pn-lo), -5px -5px 12px var(--pn-hi);
+    --pn-press: inset 4px 4px 9px var(--pn-lo), inset -3px -3px 7px var(--pn-hi);
+    --pn-well: inset 5px 5px 10px var(--pn-lo), inset -5px -5px 10px var(--pn-hi);
+    --pn-well-sm: inset 3px 3px 7px var(--pn-lo), inset -3px -3px 7px var(--pn-hi);
+    background: radial-gradient(1200px 700px at 50% -10%, rgba(147, 197, 253, .06), transparent 60%), var(--pn-bg);
+    color: var(--pn-text);
+}
+/* 상단바 — 판 색 위에 아래쪽 그림자 한 겹(내용은 종전 그대로) */
+.pop-neu .pop-tbar { background: var(--pn-bg); border-bottom: 0; box-shadow: 0 6px 16px var(--pn-lo); position: relative; z-index: 1; }
+/* 솟은 카드 */
+.pop-neu .login-card {
+    background: var(--pn-bg); border: 0; border-radius: 28px; box-shadow: var(--pn-raise);
+}
+.pop-neu .login-title { color: var(--pn-acc); }
+.pop-neu .login-sub   { color: var(--pn-muted); }
+/* 라인·스테이션 — 솟은 버튼, 고를 차례면 호박색 고리, 누르면 안으로 */
+.pop-neu .login-sel-btn {
+    background: var(--pn-bg); border: 0; border-radius: 14px; padding: 12px 16px;
+    color: var(--pn-text); box-shadow: var(--pn-raise-sm); transition: transform .06s;
+}
+.pop-neu .login-sel-btn.need { box-shadow: var(--pn-raise-sm), 0 0 0 2px var(--pn-warn); }
+.pop-neu .login-sel-btn:not(:disabled):active { transform: translateY(1px); box-shadow: var(--pn-press); }
+.pop-neu .login-sel-btn:disabled { opacity: .55; box-shadow: var(--pn-well-sm); }
+.pop-neu .login-sel-btn .lsb-l { color: var(--pn-faint); }
+.pop-neu .picker-err { color: var(--pn-err); }
+/* 배지 스캔 칸 — 파인 홈(스캔을 받는 자리), [ BADGE ] 는 솟은 칩. 누르면(사용자 고르기) 더 깊게 */
+.pop-neu .badge-zone {
+    background: var(--pn-bg); border: 0; border-radius: 18px; box-shadow: var(--pn-well); transition: none;
+}
+.pop-neu .badge-zone:hover  { background: var(--pn-bg); }
+.pop-neu .badge-zone:active { box-shadow: inset 7px 7px 14px var(--pn-lo), inset -6px -6px 12px var(--pn-hi); }
+.pop-neu .badge-icon {
+    padding: 10px 14px; border-radius: 12px; font-size: 24px; color: var(--pn-acc);
+    background: var(--pn-bg); box-shadow: var(--pn-raise-sm);
+}
+.pop-neu .badge-h { color: var(--pn-acc); }
+.pop-neu .badge-s { color: var(--pn-muted); }
+.pop-neu .login-or { color: var(--pn-faint); }
+/* PIN 점 — 파인 띠 안의 파인 구멍, 찬 점은 블루 구슬 */
+.pop-neu .pin-dots { background: var(--pn-bg); border: 0; border-radius: 16px; box-shadow: var(--pn-well); }
+.pop-neu .pin-dot  { border: 0; background: var(--pn-bg); box-shadow: var(--pn-well-sm); }
+.pop-neu .pin-dot.on {
+    background: radial-gradient(circle at 35% 30%, #93c5fd 0, #3b82f6 55%, #1d4ed8 100%);
+    box-shadow: 0 0 14px rgba(59, 130, 246, .55), 2px 2px 5px var(--pn-lo);
+}
+/* 키패드 — 솟은 키가 누르는 즉시 들어간다(:active, transform 만 전환). hover 는 바꾸지 않는다(터치에서 남지 않게) */
+.pop-neu .login-key {
+    background: var(--pn-bg); color: var(--pn-text); border: 0; border-radius: 18px;
+    box-shadow: var(--pn-raise-sm); transition: transform .06s;
+}
+.pop-neu .login-key:hover  { background: var(--pn-bg); }
+.pop-neu .login-key:active { transform: translateY(2px); box-shadow: var(--pn-press); }
+.pop-neu .login-key.del    { color: var(--pn-err); }
+.pop-neu .login-key.ok {
+    color: #fff; text-shadow: 0 1px 1px rgba(0, 0, 0, .25);
+    background: linear-gradient(180deg, #34d399 0%, #0db87a 60%, #0a9463 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1px 0 rgba(0, 0, 0, .18), var(--pn-raise-sm);
+}
+.pop-neu .login-key.ok:active {
+    box-shadow: inset 3px 3px 8px rgba(0, 0, 0, .35), inset -2px -2px 5px rgba(255, 255, 255, .12);
+}
+.pop-neu .login-status.dim { color: var(--pn-faint); }
+/* 투입 체크 — 솟은 버튼(켜지면 초록 판), 안내는 파인 홈 */
+.pop-neu .login-attend-btn {
+    min-height: 52px; border: 0; border-radius: 14px; background: var(--pn-bg); color: var(--ok);
+    box-shadow: var(--pn-raise-sm); transition: transform .06s;
+}
+.pop-neu .login-attend-btn:active { transform: translateY(1px); box-shadow: var(--pn-press); }
+.pop-neu .login-attend-btn.on { background: linear-gradient(180deg, #34d399, #0db87a); color: #00170e; }
+.pop-neu .login-attend-banner { background: var(--pn-bg); border-radius: 14px; box-shadow: var(--pn-well-sm); }
+/* 이 화면의 선택 창(사용자·라인·스테이션·PIN 설정·투입 위치) — 흐림 없이 어둡게만, 창은 솟은 판 */
+.pop-neu .picker-backdrop { backdrop-filter: none; background: rgba(5, 8, 14, .78); }
+.pop-neu .picker-modal { background: var(--pn-bg); border: 0; border-radius: 24px; box-shadow: var(--pn-raise); }
+.pop-neu .picker-h { color: var(--pn-acc); border-bottom: 0; padding-bottom: 4px; }
+.pop-neu .picker-list { padding: 6px 10px 12px; gap: 12px; }
+.pop-neu .picker-row {
+    background: var(--pn-bg); color: var(--pn-text); border: 0; border-radius: 14px;
+    box-shadow: var(--pn-raise-sm); transition: transform .06s;
+}
+.pop-neu .picker-row:hover  { background: var(--pn-bg); }
+.pop-neu .picker-row:active { transform: translateY(1px); box-shadow: var(--pn-press); }
+.pop-neu .picker-no    { color: var(--pn-acc); }
+.pop-neu .picker-lines,
+.pop-neu .picker-empty { color: var(--pn-faint); }
+.pop-neu .picker-cancel {
+    min-height: 56px; background: var(--pn-bg); color: var(--pn-text); border: 0; border-radius: 14px;
+    box-shadow: var(--pn-raise-sm);
+}
+.pop-neu .picker-cancel:hover  { background: var(--pn-bg); }
+.pop-neu .picker-cancel:active { box-shadow: var(--pn-press); }
+/* 전환 버튼 — 뉴모피즘에서는 파인 홈 안의 솟은 선택 칸 */
+.pop-neu .login-style-sw { background: var(--pn-bg); border: 0; padding: 6px; box-shadow: var(--pn-well-sm); }
+.pop-neu .login-style-sw button    { color: var(--pn-muted); }
+.pop-neu .login-style-sw button.on { background: var(--pn-bg); color: var(--pn-acc); box-shadow: var(--pn-raise-sm); }

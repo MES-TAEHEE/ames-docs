@@ -11,7 +11,7 @@
 #### INJ (사출 공정) — 통합 메인 + 팝업 구조
 | 화면 ID | 파일 | 설명 |
 |---------|------|------|
-| Login | `Pages/Login.razor` | PIN 인증, 사원 선택 |
+| Login | `Pages/Login.razor` | PIN 인증, 사원 선택 — 오른쪽 아래 「일반 / 뉴모피즘」 모양 전환(12-03, 기본 일반, `Common/PopPrefs` → 오프라인 폴더 `pop-prefs.json`, DB 미사용, `pop.css` `.pop-neu` 절, 로그인 화면만) |
 | INJ-MAIN | `Pages/InjMain.razor` | **통합 작업 화면** (기본 진입점) — 좌측 스테이션 BOP 품번 × 선택일(기본 금일, 헤더 달력으로 과거일 조회) PLAN/INPUT/NG/FINAL 그리드 + 스캔 실적확정 + 우측 패널 기능 버튼 (하단바 없음, 로그아웃은 상단바). WO 접수 없음: 품번 행 선택 → `WorkOrderRepository.FindOpenForItem` 이 열린 WO 를 자동 해석(`ConfirmByLotCode` 와 같은 규칙) |
 | (버튼) | `Pages/InjMain.razor` `CreateManualLabel` | 수동 라벨 생성 — 누를 때마다 원천 LOT(RAW) 1개(`CreateManualRawLots` qty=1). 수량 입력 없음. 라벨은 `LabelDispatcher` 가 뽑고, 스캔해야 실적 확정 |
 | (팝업) | `Pages/InjPopups/DefectPopup.razor` | 불량 등록 — LOT 라벨 스캔 → 불량코드 → 등록(1 LOT = 1 EA, 수량 입력 없음). 등록된 LOT 은 DEFECT 가 되어 REWORK 스테이션으로 간다. 확정 후 LOT 은 실적을 역분개(−1)한다 |
