@@ -487,4 +487,62 @@ public class SapOutTests
         }
         finally { Clean(); }
     }
+
+    // ── IF-T09 재고 조정: 사람이 한 조정·보관 불량만, 거래 한 건씩 ─────────────────────────────────
+    [SkippableFact]
+    public void Manual_adjustments_and_stock_defects_are_enqueued_once_with_signed_qty_and_approver()
+    {
+        var f = TryFactory(); Skip.If(f is null, Skipped);
+        void Clean() => Exec(f!, """
+            DELETE dbo.SAP_IfOutbox WHERE IfID = 'IF-T09' AND PayloadJson LIKE '%ITEST-ADJ-%';
+            DELETE dbo.WH_InventoryTransaction WHERE LotNo LIKE 'ITEST-ADJ-%';
+            DELETE dbo.SYS_Config WHERE ConfigKey IN ('SAP_IF_ADJ_FROM', 'SAP_IF_ADJ_WHSCODE', 'SAP_IF_ADJ_FG_WHSCODE') AND CreatedBy = 'ITEST';
+            """);
+        Clean();
+        try
+        {
+            var raw = Scalar(f!, "SELECT TOP 1 ItemNo FROM dbo.MD_Item WHERE SAPFlag = 1 AND ItemType = 'MATERIAL' ORDER BY ItemNo") as string;
+            var fg = Scalar(f!, "SELECT TOP 1 ItemNo FROM dbo.MD_Item WHERE SAPFlag = 1 AND ItemType = 'ASSY' ORDER BY ItemNo") as string;
+            Skip.If(raw is null || fg is null, "no SAP items in the local DB");
+            void Move(string lot, string part, decimal qty, string reason, string source) => Exec(f!, """
+                INSERT dbo.WH_InventoryTransaction (TransactionType, ReasonCode, SourceType, PartNo, LotNo, LocationNo, QtyChange, TransactionTime, CreatedBy, CreatedTS)
+                VALUES ('ADJ', @R, @S, @P, @Lot, 'ITEST-LOC', @Q, DATEADD(MINUTE, -30, SYSDATETIME()), 'ITEST', SYSDATETIME());
+                """, ("@R", reason), ("@S", source), ("@P", part), ("@Lot", lot), ("@Q", qty));
+            void Config(string key, string value) => Exec(f!,
+                "INSERT dbo.SYS_Config (ConfigKey, ConfigType, Category, ConfigValue, IsActive, CreatedBy, CreatedTS) VALUES (@K, 'TEXT', 'SAP_IF', @V, 1, 'ITEST', SYSDATETIME())",
+                ("@K", key), ("@V", value));
+            List<SapOutPayload> Sent()
+            {
+                var list = new List<SapOutPayload>();
+                using var c = f!.OpenConnection();
+                using var cmd = new Microsoft.Data.SqlClient.SqlCommand("SELECT PayloadJson FROM dbo.SAP_IfOutbox WHERE IfID = 'IF-T09' AND PayloadJson LIKE '%ITEST-ADJ-%' ORDER BY OutboxID", c);
+                using var r = cmd.ExecuteReader();
+                while (r.Read()) list.Add(SapOutPayload.Parse(SapOutSpecs.Find("IF-T09")!, r.GetString(0)));
+                return list;
+            }
+
+            Move("ITEST-ADJ-1", raw!, -3m, "COUNT_DIFF", "LOT");
+            Move("ITEST-ADJ-2", fg!, -2m, "DEFECT", "INV_DEFECT");          // 보관 불량 → DAMAGED
+            Move("ITEST-ADJ-3", raw!, -5m, "INBOUND_CANCEL", "SCM_DeliveryLine");  // 제외
+            Move("ITEST-ADJ-4", fg!, -1m, "FG_DEFECT_REG", "FG_DEFECT_REG");       // 제외
+            var col = new SapOutCollector(f!, new SapIfLogRepository(f!));
+            col.Collect();
+            Assert.Empty(Sent());                                            // 시작일 설정 전에는 꺼져 있다
+
+            Config("SAP_IF_ADJ_FROM", DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd"));
+            Config("SAP_IF_ADJ_WHSCODE", "RAWWH");
+            Config("SAP_IF_ADJ_FG_WHSCODE", "FGWH");
+            col.Collect();
+            col.Collect();                                                   // 다시 훑어도 중복되지 않는다
+            var sent = Sent();
+            Assert.Equal(2, sent.Count);
+            Assert.Equal("COUNT_DIFF", sent[0].Hdr["ReasonCode"]?.ToString());
+            Assert.Equal(-3m, Convert.ToDecimal(sent[0].Hdr["AdjQty"]));
+            Assert.Equal("RAWWH", sent[0].Hdr["WhsCode"]?.ToString());
+            Assert.Equal("ITEST", sent[0].Hdr["ApprovedBy"]?.ToString());
+            Assert.Equal("DAMAGED", sent[1].Hdr["ReasonCode"]?.ToString());
+            Assert.Equal("FGWH", sent[1].Hdr["WhsCode"]?.ToString());
+        }
+        finally { Clean(); }
+    }
 }

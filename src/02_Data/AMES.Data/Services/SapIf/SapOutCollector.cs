@@ -5,9 +5,9 @@ using Microsoft.Data.SqlClient;
 
 namespace AMES.Data.Services.SapIf;
 
-public sealed record SapCollectResult(int Issues, int Receipts, int Rejects, int Closes, int Cancels, string? Error, int Deliveries = 0, int PoReceipts = 0)
+public sealed record SapCollectResult(int Issues, int Receipts, int Rejects, int Closes, int Cancels, string? Error, int Deliveries = 0, int PoReceipts = 0, int Adjustments = 0)
 {
-    public int Total => Issues + Receipts + Rejects + Closes + Cancels + Deliveries + PoReceipts;
+    public int Total => Issues + Receipts + Rejects + Closes + Cancels + Deliveries + PoReceipts + Adjustments;
 }
 
 /// <summary>
@@ -18,6 +18,7 @@ public sealed record SapCollectResult(int Issues, int Receipts, int Rejects, int
 /// 같은 키는 한 번만 들어가므로(아웃박스 UNIQUE) 다시 훑어도 중복되지 않는다. 마지막으로 보낸 지점은 아웃박스 키 끝의 번호(마지막 ID)로 안다.
 /// 키 형식(≤30자): 투입 I{WoID}-{마지막 거래ID} · 실적 R{WoID}-{yyMMdd}{교대}-{마지막 ResultID} · 불량 D{WoID}-{마지막 DefectID}.
 /// PO 입고(IF-T05, 12-03)는 SAP 에서 받은 PO(B1DocEntry)의 PDA 입고를 납품(G{DeliveryID}) 또는 직접 LOT 입고(L{PoID}) 묶음으로 — SAP_IF_GRPO_FROM 을 넣어야 켜진다.
+/// 재고 조정(IF-T09, 12-04)은 사람이 한 수량 조정과 보관 재고 불량 처리를 거래 한 건씩(키 = A{거래ID}) — SAP_IF_ADJ_FROM 을 넣어야 켜진다.
 /// 출하(IF-T07, 11-25)는 WO 와 무관하게 출하 확정된 DCR 한 건을 B1 납품 한 건으로(키 = DCR 번호) — SAP_IF_DELIVERY_FROM 을 넣어야 켜진다.
 /// </summary>
 public sealed class SapOutCollector(AmesConnectionFactory f, SapIfLogRepository log)
@@ -31,7 +32,7 @@ public sealed class SapOutCollector(AmesConnectionFactory f, SapIfLogRepository 
 
     public SapCollectResult Collect(CancellationToken ct = default)
     {
-        int iss = 0, rec = 0, rej = 0, cls = 0, can = 0, dlv = 0, grpo = 0;
+        int iss = 0, rec = 0, rej = 0, cls = 0, can = 0, dlv = 0, grpo = 0, adj = 0;
         var errors = new List<string>();
         var runId = Guid.NewGuid();
         try
@@ -61,12 +62,13 @@ public sealed class SapOutCollector(AmesConnectionFactory f, SapIfLogRepository 
 
             dlv = CollectDeliveries(conn, runId, whs, errors, ct);
             grpo = CollectPoReceipts(conn, runId, whs, errors, ct);
+            adj = CollectAdjustments(conn, runId, whs, errors, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             errors.Add(SapIfRules.ErrorMessage(ex));
         }
-        return new SapCollectResult(iss, rec, rej, cls, can, errors.Count == 0 ? null : SapIfRules.Truncate(string.Join(" | ", errors), 1000), dlv, grpo);
+        return new SapCollectResult(iss, rec, rej, cls, can, errors.Count == 0 ? null : SapIfRules.Truncate(string.Join(" | ", errors), 1000), dlv, grpo, adj);
     }
 
     // ── IF-T07 출하: 출하 확정(트럭 출발)된 DCR 한 건 = B1 납품(ODLN) 한 건 ─────────────────────────────
@@ -329,6 +331,98 @@ public sealed class SapOutCollector(AmesConnectionFactory f, SapIfLogRepository 
                 sum[k] = sum.GetValueOrDefault(k) + Convert.ToDecimal(l["Qty"]);
             }
         return sum;
+    }
+
+    // ── IF-T09 재고 조정: 사람이 한 수량 조정(실사 차이·파손 등) = B1 입출고 조정 한 건 ─────────────────────
+    /// <summary>T09 수집 시작일(yyyy-MM-dd). 없으면 재고 조정은 수집하지 않는다.</summary>
+    public const string AdjustFromKey = "SAP_IF_ADJ_FROM";
+    /// <summary>원자재·반제품 조정 창고 코드. 없으면 IF-T01 창고(SAP_IF_WO_WHSCODE, 기본 W1MN).</summary>
+    public const string AdjustWhsKey = "SAP_IF_ADJ_WHSCODE";
+    /// <summary>완제품(ItemType ASSY) 조정 창고 코드. 없으면 위 조정 창고.</summary>
+    public const string AdjustFgWhsKey = "SAP_IF_ADJ_FG_WHSCODE";
+    /// <summary>아웃박스 성공 행 정리(90일) 뒤의 거래는 다시 훑지 않는다.</summary>
+    private const int AdjustMaxAgeDays = 80;
+
+    private sealed record Adj(long TxId, string ItemNo, decimal Qty, DateTime At, string Reason, string? Actor,
+        string? Location, string? Lot, string? Note, bool Finished);
+
+    /// <summary>
+    /// 보내는 것(12-04 SAP 회신·사용자 결정): PDA 수량 조정(COUNT_DIFF·FOUND·LOST·OTHER·DAMAGED)과
+    /// 보관 재고 불량 처리(INV_DEFECT → ReasonCode DAMAGED). 승인자 = 조정한 로그인 사용자 사번.
+    /// 보내지 않는 것: 입고 취소(T05 에서 처리)·생산 불량 등록(FG_DEFECT_REG — 생산실적 쪽)·반품 검사·BOM 차감 보정·시험 정리.
+    /// SAP 품목(SAPFlag=1)만 — B1 에 없는 품목은 거부된다.
+    /// </summary>
+    private int CollectAdjustments(SqlConnection conn, Guid runId, string woWhs, List<string> errors, CancellationToken ct)
+    {
+        var fromText = ReadConfig(conn, AdjustFromKey);
+        if (fromText is null) return 0;
+        if (!DateTime.TryParseExact(fromText, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var from))
+        {
+            errors.Add($"{AdjustFromKey} 형식 오류(yyyy-MM-dd): {fromText}");
+            return 0;
+        }
+        var oldest = DbClock.Today.AddDays(-AdjustMaxAgeDays);
+        if (from < oldest) from = oldest;
+        var whs = ReadConfig(conn, AdjustWhsKey) ?? woWhs;
+        var fgWhs = ReadConfig(conn, AdjustFgWhsKey) ?? whs;
+
+        var rows = new List<Adj>();
+        using (var cmd = new SqlCommand($"""
+            SELECT TOP (500) t.TransactionID, t.PartNo, t.QtyChange, t.TransactionTime,
+                   CASE WHEN t.SourceType = 'INV_DEFECT' THEN 'DAMAGED' ELSE t.ReasonCode END AS Reason,
+                   COALESCE(NULLIF(t.CreatedBy, ''), t.OperatorID) AS Actor, t.LocationNo, t.LotNo, t.Note, i.ItemType
+            FROM   dbo.WH_InventoryTransaction t
+            JOIN   dbo.MD_Item i ON i.ItemNo = t.PartNo AND i.SAPFlag = 1
+            WHERE  t.TransactionType = 'ADJ' AND t.QtyChange <> 0
+              AND  ((t.SourceType IN ('LOT', 'FG_ADJUST', 'WH_ADJUST') AND t.ReasonCode IN ('COUNT_DIFF', 'FOUND', 'LOST', 'OTHER', 'DAMAGED'))
+                    OR (t.SourceType = 'INV_DEFECT' AND t.ReasonCode = 'DEFECT'))
+              AND  t.TransactionTime >= @From
+              AND  t.TransactionTime < DATEADD(MINUTE, -{SettleMinutes}, SYSDATETIME())
+              AND  NOT EXISTS (SELECT 1 FROM dbo.SAP_IfOutbox o WHERE o.IfID = 'IF-T09' AND o.MesKey = CONCAT('A', t.TransactionID))
+            ORDER  BY t.TransactionID;
+            """, conn) { CommandTimeout = 30 })
+        {
+            cmd.Parameters.Add("@From", SqlDbType.DateTime2).Value = from;
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+                rows.Add(new Adj(Convert.ToInt64(r["TransactionID"]), (string)r["PartNo"], Convert.ToDecimal(r["QtyChange"]),
+                    (DateTime)r["TransactionTime"], (string)r["Reason"], r["Actor"] as string, r["LocationNo"] as string,
+                    r["LotNo"] as string, r["Note"] as string, (r["ItemType"] as string) == "ASSY"));
+        }
+
+        int n = 0;
+        foreach (var a in rows)
+        {
+            ct.ThrowIfCancellationRequested();
+            var key = $"A{a.TxId}";
+            try
+            {
+                if (string.IsNullOrWhiteSpace(a.Actor))
+                {
+                    // ApprovedBy 는 필수 — 사번이 없는 거래는 보내지 않고 한 번만 알린다.
+                    if (!LogExists(conn, "IF-T09", key, "SKIP"))
+                        log.Write(runId, "IF-T09", "OUT", key, null, "C", "SKIP", $"재고 조정 보류 — 승인자(조정한 사람) 기록이 없다: {a.ItemNo} {a.Qty:0.######}");
+                    continue;
+                }
+                var hdr = new Dictionary<string, object?>
+                {
+                    ["MES_ADJ_NO"] = key, ["ItemNo"] = a.ItemNo, ["WhsCode"] = a.Finished ? fgWhs : whs,
+                    ["AdjQty"] = a.Qty, ["ReasonCode"] = a.Reason, ["PostDate"] = a.At.Date,
+                    ["ApprovedBy"] = SapIfRules.Truncate(a.Actor.Trim(), 20),
+                    ["Remarks"] = SapIfRules.Truncate($"MES LOT {a.Lot}" + (string.IsNullOrWhiteSpace(a.Note) ? "" : " · " + a.Note.Trim()), 254),
+                };
+                if (!string.IsNullOrWhiteSpace(a.Location)) hdr["MES_LOCATION"] = SapIfRules.Truncate(a.Location.Trim(), 20);
+                Enqueue(conn, runId, "IF-T09", key, "C", SapOutPayload.ToJson(hdr), $"{a.ItemNo} {a.Reason} {a.Qty:+0.######;-0.######}");
+                n++;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                errors.Add($"{key}: {SapIfRules.ErrorMessage(ex)}");
+                log.Write(runId, "IF-T09", "OUT", key, null, "C", "FAIL", "아웃박스 적재 실패: " + SapIfRules.ErrorMessage(ex));
+            }
+        }
+        return n;
     }
 
     private static bool LogExists(SqlConnection conn, string ifId, string key, string result)
