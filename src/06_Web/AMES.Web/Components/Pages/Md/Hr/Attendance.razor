@@ -1,0 +1,379 @@
+@page "/md/hr/attendance"
+@rendermode AmesRender.Server
+
+@using Microsoft.AspNetCore.Authorization
+@using AMES.Data.Repositories
+@using AMES.Data.Services
+@using AMES.Web.Services
+@using Radzen
+
+@attribute [Authorize]
+
+@inject AuthenticationStateProvider AuthPrvd
+@inject PermissionService PermSvc
+@inject LaborRepository Labor
+@inject WorkerRepository WorkerRepo
+@inject MasterDataRepository MD
+@inject AMES.Web.Services.ActorNames Actors
+@inject IStringLocalizer<SharedResources> L
+@inject AMES.Web.Services.AuditLogger Audit
+
+@* MD-038 인력 투입 현황(11-30 2단계) — 근무일·교대별 투입 완료(POP 투입 체크가 자동 기록)와 필요 인원 비교, 보정.
+   작업자 각자 POP 에서 배지로 체크인·아웃(Source BADGE). 체크아웃을 빠뜨리면 교대 끝에 자동 마감(AutoCloseFlag) — 여기서 확인·보정한다.
+   보정·수기 추가(Source WEB)·삭제는 E 권한자만. 근무일·교대는 체크인 시각으로 다시 정한다(실적과 같은 규칙). *@
+
+<PageTitle>MD-038 @L["MD.Attend.Title"] · AMES</PageTitle>
+<AmesPageHeader Code="MD-038" TitleKey="MD.Attend.Title" />
+
+@* 12-02 화면 틀 비교 — 지금 화면은 지우지 않고 「기존 화면」 탭으로 두고 배치도 맵·교대 × 공정 표 탭을 앞에 더한다(docs/AMES_인력맵_활용방안.md) *@
+<AmesTabs>
+<AmesTab Title="@L["MD.Attend.Tab.Map"].Value">
+    <LaborFloor Mode="map" />
+</AmesTab>
+<AmesTab Title="@L["MD.Attend.Tab.Table"].Value">
+    <LaborFloor Mode="table" />
+</AmesTab>
+<AmesTab Title="@L["MD.Attend.Tab.Classic"].Value">
+<div class="ames-kpis">
+    <div class="ames-kpi"><div class="ames-kpi-l">@L["MD.Attend.Kpi.People"]</div><div class="ames-kpi-v">@_rows.Select(r => r.WorkerID).Distinct().Count()</div></div>
+    <div class="ames-kpi ok"><div class="ames-kpi-l">@L["MD.Attend.Kpi.Now"]</div><div class="ames-kpi-v">@_rows.Count(r => r.OutTS is null)</div></div>
+    <div class="ames-kpi"><div class="ames-kpi-l">@L["MD.Attend.Kpi.Hours"]</div><div class="ames-kpi-v">@(_rows.Sum(r => NetMinutes(r)) / 60m).ToString("0.0")</div></div>
+    <div class="ames-kpi @(_rows.Any(r => r.AutoCloseFlag) ? "warn" : "")"><div class="ames-kpi-l">@L["MD.Attend.Kpi.AutoClosed"]</div><div class="ames-kpi-v">@_rows.Count(r => r.AutoCloseFlag)</div></div>
+</div>
+
+@if (!string.IsNullOrEmpty(_msg))
+{
+    <RadzenAlert AlertStyle="@(_isErr ? AlertStyle.Danger : AlertStyle.Success)" Variant="Variant.Flat">@_msg</RadzenAlert>
+}
+
+<div class="ames-card">
+    <div class="ames-card-h" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="white-space:nowrap;">▼ @L["MD.Attend.Summary"]</span>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+            <RadzenLabel Text="@L["MD.Attend.Lbl.WorkDate"]" Component="FDate" />
+            <RadzenDatePicker Name="FDate" TValue="DateOnly?" @bind-Value="_fDate" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" class="ames-rz-input" Style="width:140px;" />
+            <RadzenLabel Text="@L["Col.Shift"]" Component="FShift" />
+            <RadzenDropDown Name="FShift" @bind-Value="_fShift" Data="@ShiftOptions" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Filter.All"]" AllowClear="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px;" />
+            <RadzenLabel Text="@L["Col.Process"]" Component="FProc" />
+            <RadzenDropDown Name="FProc" @bind-Value="_fProcess" Data="@ProcessOptions" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Filter.All"]" AllowClear="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:150px;" />
+            <RadzenButton Text="@L["Btn.Search"]" Icon="search" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click="@(_ => Reload())" class="ames-rz-btn" />
+            @if (_canEdit)
+            {
+                <RadzenButton Text="@L["MD.Attend.Btn.Add"]" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="@OpenCreate" class="ames-rz-btn" />
+            }
+        </RadzenStack>
+    </div>
+    <div class="dim" style="font-size:var(--ames-fs-hint);padding:0 0 6px;">@L["MD.Attend.Hint"]</div>
+
+    @if (_summary.Count == 0)
+    {
+        <div class="dim" style="padding:10px;">@L["MD.Attend.SummaryEmpty"]</div>
+    }
+    else
+    {
+        <table class="ames-table" style="width:100%;">
+            <thead><tr>
+                <th>@L["MD.LaborPos.Col.Name"]</th><th>@L["Col.Shift"]</th>
+                <th class="num">@L["MD.Attend.Col.Required"]</th><th class="num">@L["MD.Attend.Col.Attended"]</th>
+                <th class="num">@L["MD.Attend.Col.Now"]</th><th class="num">@L["MD.Attend.Col.Hours"]</th>
+            </tr></thead>
+            <tbody>
+                @foreach (var s in _summary)
+                {
+                    <tr>
+                        <td><span class="code">@s.PositionID</span> @PosNameOf(s.PositionID)</td>
+                        <td>@s.Shift</td>
+                        <td class="num">@s.Required</td>
+                        <td class="num"><span class="pill @(s.Attended < s.Required ? "bad" : s.Attended > s.Required ? "warn" : "ok")">@s.Attended</span></td>
+                        <td class="num">@s.Now</td>
+                        <td class="num">@((s.Minutes / 60m).ToString("0.0"))</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+<div class="ames-card">
+    <div class="ames-card-h">▼ @L["MD.Attend.List"] · @_rows.Count @L["Lbl.Items"]</div>
+    <RadzenDataGrid TItem="LaborRepository.AttendanceRow" Data="@_rows" AllowPaging="true" PageSize="50" AllowSorting="true" PagerHorizontalAlign="HorizontalAlign.Center"
+                    PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" ShowPagingSummary="true"
+                    RowClick="@OnRowClick" RowRender="@RowRender" EmptyText="@L["MD.Attend.Empty"]" Class="ames-rz-grid">
+        <Columns>
+            <RadzenDataGridColumn TItem="LaborRepository.AttendanceRow" Property="EmployeeNo" Title="@L["MD.Attend.Col.Worker"]" Width="200px">
+                <Template Context="r"><span class="code">@r.EmployeeNo</span> @r.EmployeeName</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="LaborRepository.AttendanceRow" Property="PositionID" Title="@L["MD.LaborPos.Col.Name"]">
+                <Template Context="r"><span class="code">@r.PositionID</span> @PosNameOf(r.PositionID)</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="LaborRepository.AttendanceRow" Property="ShiftCode" Title="@L["Col.Shift"]" Width="80px" TextAlign="TextAlign.Center" />
+            <RadzenDataGridColumn TItem="LaborRepository.AttendanceRow" Property="InTS" Title="@L["MD.Attend.Col.In"]" Width="150px" TextAlign="TextAlign.Center">
+                <Template Context="r">@r.InTS.ToString(DateFmt.DateTime)</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="LaborRepository.AttendanceRow" Property="OutTS" Title="@L["MD.Attend.Col.Out"]" Width="170px" TextAlign="TextAlign.Center">
+                <Template Context="r">
+                    @if (r.OutTS is { } o)
+                    {
+                        @o.ToString(DateFmt.DateTime)
+                        @if (r.AutoCloseFlag) { <span class="pill warn" style="margin-left:4px;" title="@L["MD.Attend.AutoClosedHint"]">@L["MD.Attend.AutoClosed"]</span> }
+                    }
+                    else { <span class="pill ok">@L["MD.Attend.Working"]</span> }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="LaborRepository.AttendanceRow" Title="@L["MD.Attend.Col.Hours"]" Width="90px" TextAlign="TextAlign.Right" Sortable="false">
+                <Template Context="r">@((NetMinutes(r) / 60m).ToString("0.00"))</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="LaborRepository.AttendanceRow" Property="Source" Title="@L["MD.Attend.Col.Source"]" Width="90px" TextAlign="TextAlign.Center">
+                <Template Context="r"><span class="pill @(r.Source == LaborRepository.SourceWeb ? "mute" : "info")">@SourceText(r.Source)</span></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="LaborRepository.AttendanceRow" Property="Note" Title="@L["Col.Note"]" />
+        </Columns>
+    </RadzenDataGrid>
+</div>
+</AmesTab>
+</AmesTabs>
+
+@if (_modal != "")
+{
+    var editing = _modal == "edit" && _sel is not null;
+    <div class="ames-modal-bg" @onmousedown="OnBgMouseDown" @onclick="OnBgClick">
+        <div class="ames-modal ames-movable" style="width:min(600px,96vw);" @onmousedown:stopPropagation @onclick:stopPropagation>
+            <div class="ames-modal-h">@L["MD.Attend.Title"] — @(editing ? L["Modal.Edit"] : L["MD.Attend.Btn.Add"])
+                @if (editing) { <span class="dim" style="font-weight:400;font-size:.9em;">@_sel!.EmployeeNo · @_sel.EmployeeName</span> }
+            </div>
+            <RadzenStack Orientation="Orientation.Vertical" Gap="0.75rem" Style="width:100%;">
+                @if (!editing)
+                {
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                        <RadzenLabel Text='@($"{L["MD.Attend.Col.Worker"]} *")' class="ames-rz-modal-label" Component="AWorker" />
+                        <RadzenDropDown Name="AWorker" TValue="int?" @bind-Value="_f.WorkerID" Data="@WorkerOptions" TextProperty="Text" ValueProperty="Id" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" InputSize="InputSize.Small" class="ames-rz-input" Style="flex:1;" />
+                    </RadzenStack>
+                }
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    <RadzenLabel Text='@($"{L["MD.LaborPos.Col.Name"]} *")' class="ames-rz-modal-label" Component="APos" />
+                    <RadzenDropDown Name="APos" @bind-Value="_f.PositionID" Data="@PositionOptions" TextProperty="Text" ValueProperty="Value" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" InputSize="InputSize.Small" class="ames-rz-input" Style="flex:1;" />
+                </RadzenStack>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    <RadzenLabel Text='@($"{L["MD.Attend.Col.In"]} *")' class="ames-rz-modal-label" Component="AIn" />
+                    <RadzenDatePicker Name="AIn" TValue="DateTime?" @bind-Value="_f.InTS" ShowTime="true" HoursStep="1" MinutesStep="1" DateFormat="@DateFmt.DateTime" InputSize="InputSize.Small" class="ames-rz-input" Style="width:200px;" />
+                </RadzenStack>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    <RadzenLabel Text="@L["MD.Attend.Col.Out"]" class="ames-rz-modal-label" Component="AOut" />
+                    <RadzenDatePicker Name="AOut" TValue="DateTime?" @bind-Value="_f.OutTS" ShowTime="true" HoursStep="1" MinutesStep="1" AllowClear="true" DateFormat="@DateFmt.DateTime" InputSize="InputSize.Small" class="ames-rz-input" Style="width:200px;" />
+                    <span class="dim" style="font-size:var(--ames-fs-hint);">@L["MD.Attend.Hint.OutEmpty"]</span>
+                </RadzenStack>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    <RadzenLabel Text="@L["MD.Attend.Lbl.Break"]" class="ames-rz-modal-label" Component="ABreak" />
+                    <RadzenNumeric Name="ABreak" TValue="int?" @bind-Value="_f.BreakMin" Min="0" Max="1440" InputSize="InputSize.Small" class="ames-rz-input" Style="width:110px;" />
+                </RadzenStack>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    <RadzenLabel Text="@L["Col.Note"]" class="ames-rz-modal-label" Component="ANote" />
+                    <RadzenTextBox Name="ANote" @bind-Value="_f.Note" MaxLength="200" InputSize="InputSize.Small" class="ames-rz-input" Style="flex:1;" />
+                </RadzenStack>
+                @if (editing)
+                {
+                    <div class="dim" style="font-size:var(--ames-fs-hint);">
+                        @L["MD.Attend.Col.Source"]: @SourceText(_sel!.Source) @(_sel.TerminalID is { } term ? $"· {term}" : "")
+                        · @L["MD.Workers.Col.CreatedBy"]: @Actors.Display(_sel.CreatedBy)
+                        @if (!string.IsNullOrEmpty(_sel.ModifiedBy)) { <span> · @L["MD.Workers.Lbl.Modified"]: @Actors.Display(_sel.ModifiedBy) · @(_sel.ModifiedTS?.ToString(DateFmt.DateTime) ?? "—")</span> }
+                    </div>
+                }
+            </RadzenStack>
+
+            @if (_confirmDelete)
+            {
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" class="ames-delete-confirm">
+                    <span>@L["MD.Attend.Msg.ConfirmDelete"]</span>
+                    <RadzenButton Text="@L["Msg.No"]" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click='() => _confirmDelete = false' class="ames-rz-btn" />
+                    <RadzenButton Text="@(_busy ? L["Msg.Saving"] : L["Msg.Yes"])" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Click="@Delete" Disabled="@_busy" class="ames-rz-btn" />
+                </RadzenStack>
+            }
+            @if (!string.IsNullOrEmpty(_modalErr))
+            {
+                <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@_modalErr</RadzenAlert>
+            }
+            <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.5rem" class="ames-modal-footer">
+                <RadzenButton Text="@(_busy ? L["Msg.Saving"] : editing ? L["Btn.Save"] : L["Btn.Create"])" Click="@Save" Disabled="@_busy" Icon="save" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" class="ames-rz-btn" />
+                @if (editing)
+                {
+                    <RadzenButton Text="@L["Btn.Delete"]" Click='() => { _confirmDelete = true; _modalErr = ""; }' Disabled="@_busy" Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" class="ames-rz-btn" />
+                }
+                <RadzenButton Text="@L["Btn.Cancel"]" Click="@CloseModal" Icon="close" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
+            </RadzenStack>
+        </div>
+    </div>
+}
+
+@code {
+    const string Screen = "MD-038", Href = "md/hr/attendance";
+    static readonly string[] ShopProcesses = { "INJ", "IMG", "PNT" };   // 간접 인원은 보류(확인사항)
+
+    List<LaborRepository.AttendanceRow> _all = new(), _rows = new();
+    List<LaborRepository.PositionRow> _positions = new();
+    List<LaborRepository.RequirementRow> _reqs = new();
+    List<MasterDataRepository.CodeItemRow> _processes = new(), _shifts = new();
+    List<WorkerRepository.WorkerRow> _workers = new();
+    List<SummaryRow> _summary = new();
+
+    DateOnly? _fDate;
+    string? _fShift, _fProcess;
+    string _modal = "", _msg = "", _modalErr = "", _actor = "system";
+    bool _busy, _canEdit, _isErr, _confirmDelete, _bgMouseDownOnSelf;
+    DateTime _now;
+    LaborRepository.AttendanceRow? _sel;
+    AttForm _f = new();
+
+    record Opt(string Text, string Value);
+    record WorkerOpt(string Text, int? Id);
+    sealed record SummaryRow(string PositionID, string Shift, int Required, int Attended, int Now, int Minutes);
+    static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    IEnumerable<Opt> ProcessOptions => _processes.Where(p => p.UseFlag && ShopProcesses.Contains(p.CodeValue, StringComparer.OrdinalIgnoreCase))
+        .Select(p => new Opt($"{p.CodeValue} · {MasterDataRepository.LocalName(p)}", p.CodeValue!));
+    IEnumerable<Opt> ShiftOptions => _shifts.Where(s => s.UseFlag).Select(s => new Opt($"{s.CodeValue} · {MasterDataRepository.LocalName(s)}", s.CodeValue!));
+    IEnumerable<Opt> PositionOptions => _positions.Where(p => p.ActiveFlag || Same(p.PositionID, _f.PositionID))
+        .Select(p => new Opt($"{p.PositionID} · {MasterDataRepository.LocalName(p.PositionName, p.PositionNameEn)}", p.PositionID));
+    IEnumerable<WorkerOpt> WorkerOptions => _workers.Where(w => w.ActiveFlag).Select(w => new WorkerOpt($"{w.EmployeeNo} · {w.EmployeeName}", w.WorkerId));
+
+    string PosNameOf(string id) => _positions.FirstOrDefault(p => Same(p.PositionID, id)) is { } p ? MasterDataRepository.LocalName(p.PositionName, p.PositionNameEn) : "";
+    string SourceText(string src) => src == LaborRepository.SourceBadge ? "POP" : src == LaborRepository.SourceLogin ? L["MD.Attend.Src.Login"] : L["MD.Attend.Src.Web"];
+    string? ProcessOf(string positionId) => _positions.FirstOrDefault(p => Same(p.PositionID, positionId))?.ProcessCode;
+
+    // 인시 = (퇴근 또는 지금 − 출근) − 휴게. 휴게를 넣지 않은 행은 0(3단계 리포트에서 교대 기본 휴게를 적용)
+    int NetMinutes(LaborRepository.AttendanceRow r)
+        => Math.Max(0, (int)((r.OutTS ?? _now) - r.InTS).TotalMinutes - (r.BreakMin ?? 0));
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthPrvd.GetAuthenticationStateAsync();
+        _actor = ActorCode.Of(auth.User, "system");
+        await PermSvc.EnsureAsync(AuthPrvd);
+        _canEdit = PermSvc.CanEdit(Href);
+        _fDate = DateOnly.FromDateTime(DbClock.Today);
+        try { _processes = MD.ListCodeItems("PROCESS"); _shifts = MD.ListCodeItems("WORK_SHIFT"); } catch { }
+        Reload();
+    }
+
+    void Reload()
+    {
+        _now = DbClock.Now;
+        var day = _fDate ?? DateOnly.FromDateTime(DbClock.Today);
+        try
+        {
+            Labor.CloseExpired();   // 체크아웃을 빠뜨린 행 — 교대 끝에 자동 마감(POP 이 안 돌아도 여기서 정리)
+            _positions = Labor.ListPositions();
+            _reqs = Labor.ListRequirements();
+            _all = Labor.ListAttendance(day, day);
+            if (_canEdit) _workers = WorkerRepo.ListAll();
+        }
+        catch (Exception ex) { ShowMsg(ex.Message, true); }
+
+        _rows = _all.Where(r => (string.IsNullOrEmpty(_fShift) || Same(r.ShiftCode, _fShift)) &&
+                                (string.IsNullOrEmpty(_fProcess) || Same(ProcessOf(r.PositionID), _fProcess))).ToList();
+
+        // 요약 = 필요 인원이 있는 포지션·교대 + 투입 기록이 있는 포지션·교대
+        var calc = _reqs.Select(r => r.ToCalc()).ToList();
+        var keys = _positions.Where(p => p.ActiveFlag && (string.IsNullOrEmpty(_fProcess) || Same(p.ProcessCode, _fProcess)))
+            .SelectMany(p => _shifts.Select(s => (Pos: p.PositionID, Shift: s.CodeValue ?? "")))
+            .Where(k => StaffingPlanCalc.RequiredOn(calc, k.Pos, k.Shift, day) > 0)
+            .Concat(_rows.Select(r => (Pos: r.PositionID, Shift: r.ShiftCode)))
+            .Where(k => string.IsNullOrEmpty(_fShift) || Same(k.Shift, _fShift))
+            .Distinct().ToList();
+        _summary = keys.Select(k =>
+        {
+            var rs = _rows.Where(r => Same(r.PositionID, k.Pos) && Same(r.ShiftCode, k.Shift)).ToList();
+            return new SummaryRow(k.Pos, k.Shift, StaffingPlanCalc.RequiredOn(calc, k.Pos, k.Shift, day),
+                rs.Select(r => r.WorkerID).Distinct().Count(), rs.Count(r => r.OutTS is null), rs.Sum(NetMinutes));
+        })
+        .OrderBy(s => Array.FindIndex(ShopProcesses, x => Same(x, ProcessOf(s.PositionID))) is var i and >= 0 ? i : 99)
+        .ThenBy(s => _positions.FirstOrDefault(p => Same(p.PositionID, s.PositionID))?.SortOrder ?? 0)
+        .ThenBy(s => s.PositionID).ThenBy(s => s.Shift).ToList();
+    }
+
+    void RowRender(RowRenderEventArgs<LaborRepository.AttendanceRow> args)
+    {
+        if (_canEdit) args.Attributes["class"] = args.Attributes.TryGetValue("class", out var c) ? $"{c} ames-row-link" : "ames-row-link";
+    }
+
+    void OnRowClick(DataGridRowMouseEventArgs<LaborRepository.AttendanceRow> args)
+    {
+        if (!_canEdit || args.Data is null) return;
+        var r = args.Data;
+        _sel = r;
+        _f = new() { WorkerID = r.WorkerID, PositionID = r.PositionID, InTS = r.InTS, OutTS = r.OutTS, BreakMin = r.BreakMin, Note = r.Note };
+        _modalErr = ""; _confirmDelete = false; _modal = "edit";
+    }
+
+    void OpenCreate()
+    {
+        if (!_canEdit) return;
+        var day = (_fDate ?? DateOnly.FromDateTime(DbClock.Today)).ToDateTime(new TimeOnly(7, 30));
+        _sel = null; _f = new() { InTS = day }; _modalErr = ""; _confirmDelete = false; _modal = "create";
+    }
+
+    void CloseModal() { _modal = ""; _sel = null; _modalErr = ""; _confirmDelete = false; }
+    void OnBgMouseDown() => _bgMouseDownOnSelf = true;
+    void OnBgClick() { if (_bgMouseDownOnSelf) CloseModal(); _bgMouseDownOnSelf = false; }
+
+    void Save()
+    {
+        if (!_canEdit) return;
+        _modalErr = "";
+        if (_modal == "create" && _f.WorkerID is null) { _modalErr = L["MD.Attend.Err.WorkerRequired"]; return; }
+        if (string.IsNullOrEmpty(_f.PositionID))      { _modalErr = L["MD.Staff.Err.PositionRequired"]; return; }
+        if (_f.InTS is null)                          { _modalErr = L["MD.Attend.Err.InRequired"]; return; }
+        if (_f.OutTS is { } o && o <= _f.InTS)        { _modalErr = L["MD.Attend.Err.OutBeforeIn"]; return; }
+        _busy = true;
+        try
+        {
+            var shift = _shifts.FirstOrDefault()?.CodeValue ?? "A";
+            if (_modal == "create")
+            {
+                var id = Labor.InsertManual(_f.WorkerID!.Value, _f.PositionID, _f.InTS.Value, _f.OutTS, _f.BreakMin, _f.Note, _actor, shift);
+                Audit.Created(Screen, "HR_Attendance", id, _f);
+                ShowMsg(L["MD.Attend.Ok.Created"], false);
+            }
+            else if (_sel is not null)
+            {
+                Labor.UpdateAttendance(_sel.AttendanceID, _f.PositionID, _f.InTS.Value, _f.OutTS, _f.BreakMin, _f.Note, _actor, shift);
+                Audit.Updated(Screen, "HR_Attendance", _sel.AttendanceID, _sel, _f);
+                ShowMsg(L["MD.Attend.Ok.Updated"], false);
+            }
+            CloseModal(); Reload();
+        }
+        catch (LaborRepository.AttendanceOverlapException) { _modalErr = L["MD.Attend.Err.Overlap"]; }
+        catch (Exception ex) { _modalErr = ex.Message.StartsWith("MD.") ? L[ex.Message] : ex.Message; }
+        finally { _busy = false; }
+    }
+
+    void Delete()
+    {
+        if (!_canEdit || _sel is null) return;
+        _busy = true;
+        try
+        {
+            Labor.DeleteAttendance(_sel.AttendanceID);
+            Audit.Deleted(Screen, "HR_Attendance", _sel.AttendanceID, _sel);
+            CloseModal(); Reload();
+            ShowMsg(L["MD.Attend.Ok.Deleted"], false);
+        }
+        catch (Exception ex) { _modalErr = ex.Message; _confirmDelete = false; }
+        finally { _busy = false; }
+    }
+
+    void ShowMsg(string msg, bool isErr)
+    {
+        _msg = msg; _isErr = isErr;
+        _ = Task.Delay(4000).ContinueWith(_ => { _msg = ""; InvokeAsync(StateHasChanged); });
+    }
+
+    sealed class AttForm
+    {
+        public int? WorkerID { get; set; }
+        public string? PositionID { get; set; }
+        public DateTime? InTS { get; set; }
+        public DateTime? OutTS { get; set; }
+        public int? BreakMin { get; set; }
+        public string? Note { get; set; }
+    }
+}

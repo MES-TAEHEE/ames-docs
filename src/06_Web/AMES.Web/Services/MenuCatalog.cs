@@ -145,6 +145,10 @@ public sealed class MenuCatalog
         new("md", "md/fd/line-supervisors",    "MD-033", "라인 책임자 관리",    "Line Supervisor Master"),
         new("md", "md/ql/pallet",              "MD-034", "팔레트 관리",           "Pallet Master"),
         new("md", "md/rp/inj-cond-item",       "MD-035", "사출 조건 항목 관리",    "Injection Condition Item Master"),
+        new("md", "md/hr/labor-position",      "MD-036", "인력 포지션 관리",       "Labor Position Master", "HR"),
+        new("md", "md/hr/staffing-plan",       "MD-037", "인력 운영계획",          "Staffing Plan", "HR"),
+        new("md", "md/hr/attendance",          "MD-038", "인력 투입 현황",         "Labor Attendance", "HR"),
+        new("md", "md/hr/line-uph",            "MD-039", "라인 생산성(UPH) 분석",  "Line Productivity (UPH)", "HR"),
 
         // ── SYS ──
         new("sys", "sys/users",         "SYS-001", "사용자 관리",         "User Management"),
@@ -441,6 +445,10 @@ public sealed class MenuCatalog
         ["md/rp/line-time-pattern"] = "Maestro de Patrones de Tiempo de Línea",
         ["md/rp/inj-cond-item"] = "Maestro de Elementos de Condición de Inyección",
         ["md/ql/pallet"] = "Maestro de Pallets",
+        ["md/hr/labor-position"] = "Maestro de Puestos de Personal",
+        ["md/hr/staffing-plan"] = "Plan de Dotación de Personal",
+        ["md/hr/attendance"] = "Asistencia de Personal",
+        ["md/hr/line-uph"] = "Productividad de Línea (UPH)",
         ["md/ql/recipe"] = "Maestro de Recetas",
         ["md/ql/common-code"] = "Maestro de Códigos Comunes",
         // SYS
@@ -465,6 +473,7 @@ public sealed class MenuCatalog
         ["RE"] = "Recursos y Equipos",
         ["RM"] = "Materias Primas y Pintura",
         ["QL"] = "Calidad y Logística",
+        ["HR"] = "Personal",
     };
 
     public static string? EsFor(string href) => EsByHref.TryGetValue(href, out var v) ? v : null;

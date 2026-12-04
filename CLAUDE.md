@@ -103,6 +103,11 @@ tools\publish-pop.ps1 [-Zip]                                            # POP �
 **POP·현장**
 - 생산이 불가능하면 안 된다 — DB 가 끊겨도 INJ·IMG·PNT 는 오프라인으로 계속 일한다(`docs/claude/11_pop_ops.md`). 현장 장비(POP·InjAgent)는 아직 가동 전이라 이 PC 에서 로컬 테스트로만 돌린다.
 
+## 이어서 작업하기 (12-03 인계)
+
+- **새 세션은 루트의 `내용정리 및 다음 할일.v.2.0.md` 를 먼저 읽는다**(최근 작업·커밋 안 한 로컬 작업·다음 할 일).
+- Web 홈 스타일·로그인 CSS(`wwwroot/home/home.css`)에는 `backdrop-filter`·`filter`·`mix-blend-mode` 를 쓰지 않는다(느려짐).
+
 ## 문서 색인 (`docs/claude/` — 필요할 때만 grep 으로 찾아 읽기)
 
 | 파일 | 담은 내용 | 읽을 때 |

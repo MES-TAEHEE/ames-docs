@@ -15,6 +15,37 @@ DB 가 끊겨도 INJ·IMG·PNT 는 로그인·스캔 확정·불량 등록·수�
 - **안돈·재작업·QC·WO 목록도 오프라인으로 쓴다**(10-28 사용자 결정): 화면 조회는 온라인일 때 읽은 결과를 키별로 남겨 둔 사본(`Services/OfflineReads`, `read-cache.bin`)이고, 아직 열지 않은 화면도 보이게 RWK·QC 로그인 중에는 `RefreshMinutes` 마다 미리 읽는다(INJ·IMG·PNT 는 작업 사본을 받을 때 안돈 코드·라인 슈퍼바이저·진행 중 안돈도 함께). 쓰기는 같은 작업 큐(`work-ops.bin`, `WorkOp.Ref`·`Args`)에 올라가 같은 순서·같은 충돌 목록으로 반영된다. ① **안돈**(`Services/OfflineAndon` + `OfflineAwareAndonStore` — 워크플로 `AndonWorkflow` 는 그대로): 진행 중 안돈 사본 위에 큐의 안돈 작업을 차례로 얹은 상태를 보이고, 오프라인 발동은 임시(음수) 번호·오프라인 부서 호출은 임시 행 ID 로 시작해 반영 때 실제 번호로 바뀐다(부서 행은 안돈 + 부서 코드로 찾는다 `SP_POP_ANDON_FindDeptCall`). 슈퍼바이저 배지는 사본 명단(`SP_POP_ANDON_ListLineSupervisors`)으로 확인하고 명단을 받은 적이 없으면 받아들인다, 이름은 오프라인 로그인 사본. 그 라인에 반영 못 한 안돈 작업이 남아 있으면 온라인이어도 로컬 상태를 보인다. 오프라인 동안 설비 상태(STOP/RUN) 기록은 남기지 않는다 ② **재작업**(`Services/OfflineRework`): 대기열·오늘 판정·칩·원인은 사본, 수리·폐기는 큐(대기열에서 빠지고 오늘 판정에 바로 보임) — 다른 터미널이 오프라인 동안 등록한 불량은 사본에 없어 판정할 수 없다 ③ **QC**(`Services/OfflineQc`): QC-01~03 검사 시작(스캔 값 그대로 — 대상 확인은 복구 때 서버, 없으면 충돌)·판정, QC-04 NCR 등록, QC-05 홀드 해제는 큐, 오프라인에서 만든 검사·NCR 은 `OFFLINE n` 으로 보인다. QC-06·07·08 은 사본 조회만, QC-TRC 는 이 PC 가 온라인으로 본 LOT 만 ④ **WO 목록 팝업**: 작업 사본의 열린 WO. 반영은 같은 저장소 메서드에 발생 시각을 넘긴다 — 안돈·재작업 폐기·QC 프로시저의 선택 매개변수 `@At`(없으면 서버 시각, 구 바이너리는 그대로), 재작업 수리 양품의 전기일·교대도 그 시각. **배포**: `migrate_pop_stored_procedures.sql` 을 신 Pop 보다 먼저(`@At`·새 프로시저 2개). 정본 테스트 `OfflineModulesTests`(DB 없이)·`OfflineModulesReplayDbTests`(`AMES_TEST_CONN` — 안돈·QC 를 원래 시각으로 반영).
 - **범위 밖**: InjAgent(DB 가 끊기면 디스크 큐 — 위 InjAgent 오프라인 큐), 자동 라벨 발행(LOT 은 InjAgent 가 DB 에 만든다 — 오프라인에서는 수동 발행만). 복구 때 서버가 거부한 작업의 처리 정책은 `Claude_확인사항.md` 김현진 보류 「오프라인 작업 충돌 처리 정책」. 정본 테스트 `AMES.Pop.Tests/Offline*`·`AMES.Data.Tests/Offline*`(DB 테스트는 `AMES_TEST_CONN` 또는 개발 DB 가 닿을 때).
 
+## POP 터미널 고정 위치 — `PopTerminal:Location` (11-30 사용자 요청)
+
+공정마다 POP 을 고정 설치하므로 appsettings 에 위치를 넣으면 로그인 화면의 라인·스테이션이 그 값으로 잠긴다(🔒, `AppConfig.FixedLineId`·`FixedStationCode`, 정본 `AMES.Pop.Tests/AppConfigLocationTests`).
+
+```json
+"PopTerminal": { "Location": { "LineID": "IMG-01", "StationCode": "ST-03" } }
+```
+
+| 설정 | 로그인 화면 |
+|---|---|
+| 둘 다 비움·키 없음(기본) | 종전대로 라인·스테이션 모두 고름(직전 선택 프리필) |
+| `LineID` 만 | 라인 잠금, 스테이션은 고름(그 라인의 직전 스테이션 프리필, 하나뿐이면 자동) |
+| `LineID` + `StationCode` | 둘 다 잠금 — 배지만 찍으면 바로 로그인 |
+| `StationCode` 만 | 무시(스테이션은 라인 안의 코드) — 기본과 같음 |
+
+- 시작 때 한 번 읽는다 — 바꾸면 POP 을 다시 켠다. 코드 비교는 DB 콜레이션처럼 대소문자 무시.
+- 설정한 라인·스테이션이 마스터에 없거나 사용 중지면 **경고(`FixedLineNotFound`·`FixedStationNotFound`)를 띄우고 고를 수 있게 둔다** — 설정 오류로 로그인(생산)이 막히지 않게. 로그인 직전 재확인에서 스테이션이 사용 중지로 바뀐 경우(`StationNotActive`)도 같다.
+- 오프라인 사본(라인·스테이션)으로도 같은 규칙. 인력 투입 체크(설계 초안 `docs/AMES_인력투입관리_설계_초안.md`)는 이 고정 위치로 포지션을 정한다.
+
+## POP 투입 체크 — 작업자 각자 배지 (11-30 2단계, `HR_Attendance`)
+
+- **어디서**: 작업 화면 INJ·IMG·PNT 는 **EOS 배지(`EOS*사번*이름`)를 찍으면 LOT 처리 대신 투입 체크**(LOT·팔레트 `EOS-PLT-` 와 형식이 달라 겹치지 않는다 — `AttendPanel.IsBadge`). 로그인 화면은 배지 = 로그인이라 카드 아래 **「👥 투입 체크」 모드**를 켜면 그동안 배지 스캔이 로그인 대신 투입 체크(「로그인으로 돌아가기」로 끔). QC·RWK 화면은 받지 않는다(간접 인원 보류).
+- **위치 → 포지션**: 위치 = 고정 위치 `PopTerminal:Location`, 없으면 로그인한(로그인 화면이면 고른) 라인·스테이션(`OfflineAttend.Resolve`). 포지션 후보 = 그 스테이션에 연결된 MD-036 포지션 → 없으면 라인에만 연결된 포지션 → 없으면 그 공정의 위치 미지정 포지션(`AttendanceRules.CandidatePositions`). **하나면 찍는 즉시**, 여럿이면 고르는 창. 후보가 없으면 「MD-036 에서 라인·스테이션 지정」 안내.
+- **토글**(`AttendanceRules.Decide`): 열린 투입 없음 → 체크인 · 이 자리 포지션에 열려 있음 → 체크아웃(체크인 2분 안이면 「체크아웃할까요?」 확인) · 다른 포지션에 열려 있음 → 이동(앞 행을 그 시각으로 닫고 새 행). 한 자리에 여러 명이 잇달아 찍어도 사람마다 따로(한 사람 열린 행 1개 — `UX_HR_Attendance_Open`). 선택·확인 창이 떠 있는 동안 다른 스캔은 받지 않는다.
+- 상단바 **「👥 N」 칩** = 이 자리에 지금 투입 중인 사람(누르면 명단, 30초마다 갱신, ⏳ = 아직 서버에 못 올린 오프라인 기록). 결과는 토스트(체크인·이동·체크아웃 + 근무 시간).
+- 처음 보는 EOS 배지는 로그인 화면과 같이 그 자리에서 `MD_Worker` 등록. 사용 안 함 작업자는 체크인 불가(체크아웃은 받는다). 웹 계정만 있는 사번(현장 작업자 아님)은 거부.
+- **오프라인**: `OfflineWork` 큐(Process `ATTEND`, Kind `In`·`Out`)에 올리고 화면은 사본 + 남은 작업으로 보인다. 복구 때 **찍은 시각**으로 `LaborRepository.CheckIn/CheckOut(at)` 반영(근무일·교대도 그 시각 기준), 오프라인에서 처음 본 EOS 배지는 그때 등록. 사번만 있는 배지는 직원 사본에 있어야 받는다. 정본 테스트 `AMES.Pop.Tests/OfflineAttendReplayDbTests`.
+- **자동 마감**: 체크아웃을 빠뜨린 행은 교대 끝(`WORK_SHIFT.Attribute2` 실제 근무 끝 — 체크인 뒤가 아니면 `Attribute1` 창 끝)에 `AutoCloseFlag=1` 로 닫힌다(`LaborRepository.CloseExpired`). 도는 곳 = 투입 체크 칩이 있는 POP(5분에 한 번)·웹 MD-038 조회 — 서버 작업(에이전트) 없음. 웹 MD-038 에서 확인·보정.
+- 시각은 DB 서버 시각, 행위자(`CreatedBy`)는 찍은 본인 사번. 테스트 `AMES.Data.Tests/AttendanceRulesTests`.
+- **로그인 = 자동 투입**(12-02 사용자 결정 「투입 인원을 자동으로 계산」): 현장 작업자(`IsWorker`)가 INJ·IMG·PNT 단말에 로그인하면(배지·PIN 무관) 그 자리 포지션 후보가 **하나일 때만** 체크인(`Source='LOGIN'`, 이미 그 포지션이면 그대로, 다른 자리에 열려 있으면 이동) — `Login.EnterShopFloor` → `OfflineAttend.LoginCheckInInBackground`. **직접 로그아웃(USER) = 그 사람 투입 종료**(어느 자리·출처든) — `AppRoot.OnSigningOut` → `OfflineAttend.LogoutCheckOutInBackground`. 유휴 자동 로그아웃(IDLE)은 끝내지 않는다(화면을 안 만졌을 뿐), 로그아웃 없이 다른 사람이 같은 단말에 로그인해도 앞 사람 투입은 그대로(한 스테이션 여러 명) — 교대 끝 자동 마감이 닫는다. 오프라인이면 같은 큐(`Args["Src"]=LOGIN`). 규칙 정본 `AttendanceRules.LoginCheckInPosition`·`LogoutEndsAttendance`, 테스트 `AttendanceRulesTests`·`OfflineAttendReplayDbTests.Offline_login_check_in_replays_with_the_login_source`.
+
 ## POP 시리얼 스캐너 (Zebra DS3678, USB CDC)
 
 INJ-MAIN 은 HID(키보드 웨지) 외에 시리얼 스캔도 받는다. 호스트(`PopBlazorForm`)가 앱 기동 시 `SerialScannerReader` 로 COM 포트를 열고, `ScannerService.OnScan` 으로 화면에 전달하며, INJ-MAIN 이 구독해 HID 와 같은 `ConfirmScan` 경로로 확정한다. 팝업이 열려 있으면 시리얼 스캔은 무시된다 — 단 안돈 팝업은 예외로, 직접 구독해 모든 스캔을 사원증으로 해석한다.

@@ -1,0 +1,1014 @@
+@page "/md/hr/line-uph"
+@rendermode AmesRender.Server
+
+@using Microsoft.AspNetCore.Authorization
+@using AMES.Data.Repositories
+@using AMES.Data.Services
+@using AMES.Web.Services
+@using Microsoft.JSInterop
+@using Radzen
+
+@attribute [Authorize]
+
+@inject AuthenticationStateProvider AuthPrvd
+@inject PermissionService PermSvc
+@inject LaborRepository Labor
+@inject IStringLocalizer<SharedResources> L
+@inject IJSRuntime JS
+
+@* MD-039 라인 생산성(UPH) 분석(12-03) — 조회 전용. 데이터 LaborRepository.LoadUph, 규칙 정본 LineUphCalc(테스트 LineUphCalcTests).
+   UPH 는 근무·가동 기준 둘 다, 안정화는 자동 판정(기준 %·연속 일수 화면에서 조정). 이름은 MD-038 과 같게 E = 전체, 그 밖 = 이름 + 성 이니셜
+   (Analyze 에 넣기 전에 가려서 작업자·이벤트·인원 변동 이름이 모두 가려진다). 차트는 보조축·구간 음영·이벤트 표식이 필요해 SVG 로 직접 그린다. *@
+
+<PageTitle>MD-039 @L["MD.LineUph.Title"] · AMES</PageTitle>
+<AmesPageHeader Code="MD-039" TitleKey="MD.LineUph.Title" />
+
+<div class="lu-note">ⓘ @L["MD.LineUph.Note"]</div>
+
+@* ── 조건 ── *@
+<div class="lu-bar">
+    <RadzenDropDown TValue="string" Value="@_line" ValueChanged="@(v => { _line = v; Load(); })" Data="@LineOptions" TextProperty="Text" ValueProperty="Value"
+                    AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" InputSize="InputSize.Small" class="ames-rz-input" Style="width:230px;"
+                    title="@L["MD.LineUph.Lbl.Line"]" />
+    <RadzenDatePicker TValue="DateOnly" Value="@_from" ValueChanged="@(v => _from = v)" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px;" title="@L["MD.LineUph.Lbl.From"]" />
+    <span class="dim">~</span>
+    <RadzenDatePicker TValue="DateOnly" Value="@_to" ValueChanged="@(v => _to = v)" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px;" title="@L["MD.LineUph.Lbl.To"]" />
+    <span class="lu-quick">
+        @foreach (var q in QuickKeys)
+        {
+            var key = q;
+            <button type="button" class="lu-qbtn" @onclick="@(() => Quick(key))">@L[$"MD.LineUph.Quick.{key}"]</button>
+        }
+    </span>
+    <RadzenButton Text="@L["Btn.Search"]" Icon="search" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="@(_ => Load())" class="ames-rz-btn" />
+    <span class="lu-gap"></span>
+    <RadzenButton Text="@L["MD.LineUph.Btn.Export"]" Icon="download" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click="@ExportXlsx" Disabled="@(_res is null)" class="ames-rz-btn" />
+</div>
+<div class="lu-bar">
+    <span class="lu-lbl">@L["MD.LineUph.Lbl.Grain"]</span>
+    <RadzenSelectBar TValue="LineUphCalc.Grain" Value="@_grain" ValueChanged="@(v => { _grain = v; Recalc(); })" Size="ButtonSize.Small">
+        <Items>
+            @foreach (var g in Enum.GetValues<LineUphCalc.Grain>())
+            {
+                <RadzenSelectBarItem Text="@L[$"MD.LineUph.Grain.{g}"].Value" Value="@g" />
+            }
+        </Items>
+    </RadzenSelectBar>
+    <span class="lu-lbl">@L["MD.LineUph.Lbl.Shift"]</span>
+    <RadzenSelectBar TValue="string" Value="@_shift" ValueChanged="@(v => { _shift = v; Recalc(); })" Size="ButtonSize.Small">
+        <Items>
+            <RadzenSelectBarItem Text="@L["Filter.All"].Value" Value="@("")" />
+            @foreach (var s in ShiftCodes)
+            {
+                <RadzenSelectBarItem Text="@s" Value="@s" />
+            }
+        </Items>
+    </RadzenSelectBar>
+    <span class="lu-lbl" title="@L["MD.LineUph.StableHint"]">@L["MD.LineUph.Lbl.StablePct"]</span>
+    <RadzenNumeric TValue="double" Value="@_pct" ValueChanged="@(v => { _pct = Math.Clamp(v, 50, 100); Recalc(); })" Min="50" Max="100" Step="5"
+                   InputSize="InputSize.Small" class="ames-rz-input" Style="width:84px;" title="@L["MD.LineUph.StableHint"]" />
+    <span class="lu-lbl" title="@L["MD.LineUph.StableHint"]">@L["MD.LineUph.Lbl.StableDays"]</span>
+    <RadzenNumeric TValue="int" Value="@_days" ValueChanged="@(v => { _days = Math.Clamp(v, 1, 30); Recalc(); })" Min="1" Max="30"
+                   InputSize="InputSize.Small" class="ames-rz-input" Style="width:72px;" title="@L["MD.LineUph.StableHint"]" />
+    <span class="lu-gap"></span>
+    @if (_data is not null)
+    {
+        <span class="dim lu-upd">@L["MD.LineUph.Loaded"] @_data.Now.ToString(DateFmt.DateTimeSec)</span>
+    }
+</div>
+
+@if (!string.IsNullOrEmpty(_err))
+{
+    <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@_err</RadzenAlert>
+}
+
+@if (_data is not null && _res is not null)
+{
+    var sum = _res.Summary;
+    var tot = sum.Total;
+
+    @* ── 지금 ── *@
+    @if (ShowNow)
+    {
+        var cur = _nowBucket;
+        <section class="lu-now">
+            <div class="lu-now-h">
+                <span class="lu-live">● @L["MD.LineUph.Now.Title"]</span>
+                <span class="dim">@_data.Now.ToString(DateFmt.DateTime) · @L["MD.LineUph.Now.Shift"] @(cur?.WorkDate?.ToString(DateFmt.Date) ?? _nowWd.ToString(DateFmt.Date)) @(cur?.Shift ?? _nowShift ?? "-")</span>
+                @if (_nowShift is null) { <span class="dim">· @L["MD.LineUph.Now.OffShift"]</span> }
+            </div>
+            <div class="lu-now-body">
+                <div class="lu-now-stats">
+                    <div class="lu-stat main">
+                        <div class="l">@L["MD.LineUph.Now.UphShift"]</div>
+                        <div class="v">@F1(cur?.UphRun) <small>@L["MD.LineUph.Run"]</small></div>
+                        <div class="s">@F1(cur?.UphWork) @L["MD.LineUph.Work"]</div>
+                    </div>
+                    <div class="lu-stat">
+                        <div class="l">@L["MD.LineUph.Col.Good"] / @L["MD.LineUph.Col.Defect"]</div>
+                        <div class="v">@N0(cur?.Good)</div>
+                        <div class="s">@N0(cur?.Defect) · @Pct1(cur?.DefectRate)</div>
+                    </div>
+                    <div class="lu-stat">
+                        <div class="l">@L["MD.LineUph.Now.Heads"]</div>
+                        <div class="v">@_roster.Select(r => r.WorkerName).Distinct().Count()</div>
+                        <div class="s">@L["MD.LineUph.Col.AvgHeads"] @F1(cur?.AvgHeads)</div>
+                    </div>
+                    <div class="lu-stat">
+                        <div class="l">@L["MD.LineUph.Now.LastHour"] <span class="dim">@_lastHourFrom.ToString("HH:mm")–@_lastHourFrom.AddHours(1).ToString("HH:mm")</span></div>
+                        <div class="v">@F1(_lastHour?.UphRun) <small>@L["MD.LineUph.Run"]</small></div>
+                        <div class="s">@F1(_lastHour?.UphWork) @L["MD.LineUph.Work"] · @L["MD.LineUph.Col.Good"] @N0(_lastHour?.Good)</div>
+                    </div>
+                    <div class="lu-stat">
+                        <div class="l">@L["MD.LineUph.Now.VsStd"]</div>
+                        <div class="v @RatioCls(cur?.UphRun, Std)">@Ratio(cur?.UphRun, Std)</div>
+                        <div class="s">@L["MD.LineUph.Kpi.Std"] @F1(Std)</div>
+                    </div>
+                    <div class="lu-stat">
+                        <div class="l">@L["MD.LineUph.Now.VsStable"]</div>
+                        <div class="v @RatioCls(cur?.UphRun, sum.Stable?.UphRun)">@Ratio(cur?.UphRun, sum.Stable?.UphRun)</div>
+                        <div class="s">@L["MD.LineUph.Kpi.Stable"] @F1(sum.Stable?.UphRun)</div>
+                    </div>
+                </div>
+                <div class="lu-roster">
+                    <div class="lu-roster-h">@L["MD.LineUph.Now.Roster"] <span class="dim">(@_roster.Count)</span></div>
+                    @if (_roster.Count == 0)
+                    {
+                        <div class="dim lu-empty">@L["MD.LineUph.Now.NoRoster"]</div>
+                    }
+                    @foreach (var st in _roster.GroupBy(r => r.StationCode ?? ""))
+                    {
+                        <div class="lu-st">
+                            <div class="lu-st-h">@(st.Key == "" ? L["MD.LineUph.NoStation"].Value : st.Key)</div>
+                            @foreach (var pos in st.GroupBy(r => r.PositionName))
+                            {
+                                <div class="lu-pos">
+                                    <span class="lu-pos-n">@pos.Key</span>
+                                    <span class="lu-people">
+                                        @foreach (var r in pos)
+                                        {
+                                            <span class="lu-person">● @r.WorkerName <span class="dim">@r.In.ToString("HH:mm")</span></span>
+                                        }
+                                    </span>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+
+    @* ── 요약 KPI ── *@
+    <div class="ames-kpis compact lu-kpis">
+        <div class="ames-kpi">
+            <div class="ames-kpi-l">@L["MD.LineUph.Kpi.Total"]</div>
+            <div class="ames-kpi-v">@F1(tot.UphRun)</div>
+            <div class="ames-kpi-s">@L["MD.LineUph.Run"] · @L["MD.LineUph.Work"] @F1(tot.UphWork)</div>
+        </div>
+        <div class="ames-kpi ok">
+            <div class="ames-kpi-l">@L["MD.LineUph.Kpi.Stable"]</div>
+            <div class="ames-kpi-v">@F1(sum.Stable?.UphRun)</div>
+            <div class="ames-kpi-s">@L["MD.LineUph.Run"] · @L["MD.LineUph.Work"] @F1(sum.Stable?.UphWork) · @_res.StableDays.Count@L["MD.LineUph.DaysUnit"]</div>
+        </div>
+        <div class="ames-kpi">
+            <div class="ames-kpi-l">@L["MD.LineUph.Kpi.Std"]</div>
+            <div class="ames-kpi-v">@F1(Std)</div>
+            <div class="ames-kpi-s" title="@L["MD.LineUph.StableHint"]">@L["MD.LineUph.Kpi.Ref"] @F1(sum.Reference) · @L["MD.LineUph.Kpi.Line"] @F1(StableLine)</div>
+        </div>
+        <div class="ames-kpi ok lu-click" title="@L["MD.LineUph.GoRow"]" @onclick="@(() => FocusRow(sum.Fastest?.Key))">
+            <div class="ames-kpi-l">@L["MD.LineUph.Kpi.Fastest"]</div>
+            <div class="ames-kpi-v">@F1(sum.Fastest?.UphRun)</div>
+            <div class="ames-kpi-s">@(sum.Fastest is { } fb ? Lbl(fb) : "—")</div>
+        </div>
+        <div class="ames-kpi bad lu-click" title="@L["MD.LineUph.GoRow"]" @onclick="@(() => FocusRow(sum.Slowest?.Key))">
+            <div class="ames-kpi-l">@L["MD.LineUph.Kpi.Slowest"]</div>
+            <div class="ames-kpi-v">@F1(sum.Slowest?.UphRun)</div>
+            <div class="ames-kpi-s">@(sum.Slowest is { } sb ? Lbl(sb) : "—")</div>
+        </div>
+        <div class="ames-kpi">
+            <div class="ames-kpi-l">@L["MD.LineUph.Col.AvgHeads"]</div>
+            <div class="ames-kpi-v">@F1(tot.AvgHeads)</div>
+            <div class="ames-kpi-s">@L["MD.LineUph.Col.PerHead"] @F1(tot.UphPerHead)</div>
+        </div>
+        <div class="ames-kpi warn">
+            <div class="ames-kpi-l">@L["MD.LineUph.Col.DefectRate"]</div>
+            <div class="ames-kpi-v">@Pct1(tot.DefectRate)</div>
+            <div class="ames-kpi-s">@L["MD.LineUph.Col.Good"] @N0(tot.Good) · @L["MD.LineUph.Col.Defect"] @N0(tot.Defect)</div>
+        </div>
+        <div class="ames-kpi warn">
+            <div class="ames-kpi-l">@L["MD.LineUph.Col.StopMin"]</div>
+            <div class="ames-kpi-v">@N0(tot.StopMin)</div>
+            <div class="ames-kpi-s">@L["MD.LineUph.Col.WorkMin"] @N0(tot.WorkedMin) · @Pct1(tot.WorkedMin > 0 ? tot.StopMin * 100.0 / tot.WorkedMin : null)</div>
+        </div>
+        <div class="ames-kpi">
+            <div class="ames-kpi-l">@L["MD.LineUph.Kpi.Mold"]</div>
+            <div class="ames-kpi-v">@sum.MoldCount</div>
+            <div class="ames-kpi-s">@(sum.MoldCount > 0 ? $"{sum.MoldFirstMin} → {sum.MoldLastMin}{L["MD.LineUph.MinUnit"]} · {L["MD.LineUph.Avg"]} {F1(sum.MoldAvgMin)}" : "—")</div>
+        </div>
+    </div>
+
+    @* ── 추이 차트 ── *@
+    <div class="ames-card lu-chart-card">
+        <div class="ames-card-h lu-chart-h">
+            <span>▼ @L["MD.LineUph.Chart.Title"] · @L[$"MD.LineUph.Grain.{_resGrain}"] · @_res.Buckets.Count</span>
+            <span class="lu-legend">
+                <span><i class="lg run"></i>@L["MD.LineUph.Col.UphRun"]</span>
+                <span><i class="lg work"></i>@L["MD.LineUph.Col.UphWork"]</span>
+                <span><i class="lg heads"></i>@L["MD.LineUph.Col.AvgHeads"]</span>
+                @if (Std is not null) { <span><i class="lg std"></i>@L["MD.LineUph.Kpi.Std"]</span> }
+                @if (StableLine is not null) { <span><i class="lg sline"></i>@L["MD.LineUph.Kpi.Line"]</span> }
+                <span><i class="lg ramp"></i>@L["MD.LineUph.Ramp"]</span>
+                <span><b class="ev-in">▲</b>@L["MD.LineUph.Kind.IN"] <b class="ev-out">▼</b>@L["MD.LineUph.Kind.OUT"] <b class="ev-fail">✕</b>@L["MD.LineUph.Kind.FAIL"] <b class="ev-down">■</b>@L["MD.LineUph.Kind.DOWN"] <b class="ev-mold">◆</b>@L["MD.LineUph.Kind.MOLD"]</span>
+            </span>
+        </div>
+        @if (_chart is null || _chart.N == 0)
+        {
+            <div class="ames-empty">@L["MD.LineUph.Empty"]</div>
+        }
+        else
+        {
+            var c = _chart;
+            <svg class="lu-svg" viewBox="0 0 @CW @CH" xmlns="http://www.w3.org/2000/svg" role="img">
+                @* 안정화 중 음영 *@
+                @foreach (var r in c.Ramps)
+                {
+                    <rect class="ramp" x="@P(r.X)" y="@PT" width="@P(r.W)" height="@(PB - PT)" fill-opacity="@P(r.Op)" />
+                }
+                @* 눈금 *@
+                @foreach (var t in c.UTicks)
+                {
+                    <line class="grid" x1="@PL" x2="@PR" y1="@P(c.YU(t))" y2="@P(c.YU(t))" />
+                    <g><text class="ax" x="@(PL - 6)" y="@P(c.YU(t) + 4)" text-anchor="end">@t.ToString("0")</text></g>
+                }
+                @foreach (var t in c.HTicks)
+                {
+                    <g><text class="ax heads" x="@(PR + 6)" y="@P(c.YH(t) + 4)" text-anchor="start">@t</text></g>
+                }
+                <g><text class="ax" x="@(PL - 6)" y="@(PT - 10)" text-anchor="end">UPH</text></g>
+                <g><text class="ax heads" x="@(PR + 6)" y="@(PT - 10)" text-anchor="start">@L["MD.LineUph.HeadsAxis"]</text></g>
+                @* 인원(보조축 계단) *@
+                @if (c.HeadsArea != "")
+                {
+                    <path class="heads-area" d="@c.HeadsArea" />
+                    <path class="heads-line" d="@c.HeadsLine" />
+                }
+                @* 인원 변동일 *@
+                @foreach (var x in c.ChangeXs)
+                {
+                    <line class="chg" x1="@P(x)" x2="@P(x)" y1="@PT" y2="@PB" />
+                }
+                @* 기준선 *@
+                @if (Std is { } sv)
+                {
+                    <line class="std" x1="@PL" x2="@PR" y1="@P(c.YU(sv))" y2="@P(c.YU(sv))" />
+                    <g><text class="ax std-t" x="@(PR - 4)" y="@P(c.YU(sv) - 4)" text-anchor="end">@L["MD.LineUph.Kpi.Std"] @F1(sv)</text></g>
+                }
+                @if (StableLine is { } slv)
+                {
+                    <line class="sline" x1="@PL" x2="@PR" y1="@P(c.YU(slv))" y2="@P(c.YU(slv))" />
+                }
+                @* UPH 선 *@
+                @foreach (var seg in c.WorkSegs)
+                {
+                    <polyline class="ln-work" points="@seg" />
+                }
+                @foreach (var seg in c.RunSegs)
+                {
+                    <polyline class="ln-run" points="@seg" />
+                }
+                @if (c.N <= 120)
+                {
+                    @foreach (var pt in c.RunDots)
+                    {
+                        <circle class="dot-run @pt.Cls" cx="@P(pt.X)" cy="@P(pt.Y)" r="@(pt.Cls == "" ? "2.5" : "4.5")" />
+                    }
+                }
+                @* 이벤트 표식 *@
+                @foreach (var m in c.Marks)
+                {
+                    <g class="ev @m.Cls"><title>@m.Tip</title><text x="@P(m.X)" y="@P(m.Y)" text-anchor="middle">@m.Glyph</text></g>
+                }
+                @* 축 *@
+                <line class="axis" x1="@PL" x2="@PR" y1="@PB" y2="@PB" />
+                @foreach (var xl in c.XLabels)
+                {
+                    <g><text class="ax" x="@P(xl.X)" y="@(PB + 16)" text-anchor="middle">@xl.Text</text></g>
+                }
+                @* 칸 hover·클릭 *@
+                @for (var i = 0; i < c.N; i++)
+                {
+                    var b = _res.Buckets[i];
+                    <rect class="hit" x="@P(PL + i * c.Sw)" y="@PT" width="@P(c.Sw)" height="@(PB - PT)" @onclick="@(() => FocusRow(b.Key))"><title>@Tip(b)</title></rect>
+                }
+            </svg>
+        }
+    </div>
+
+    @* ── 탭 ── *@
+    <AmesTabs @key="_tabsKey" InitialIndex="@_tab" ActiveIndexChanged="@(i => _tab = i)">
+        <AmesTab Title="@L["MD.LineUph.Tab.Period"].Value">
+            <div class="lu-table-wrap">
+                <table class="lu-table">
+                    <thead>
+                        <tr>
+                            <th class="fix">@L["MD.LineUph.Col.Bucket"]</th>
+                            @if (ShowWd) { <th>@L["MD.LineUph.Col.WorkDate"]</th> }
+                            <th class="n">@L["MD.LineUph.Col.AvgHeads"]</th>
+                            <th class="l">@L["MD.LineUph.Col.Workers"]</th>
+                            <th class="n">@L["MD.LineUph.Col.Good"]</th>
+                            <th class="n">@L["MD.LineUph.Col.Defect"]</th>
+                            <th class="n">@L["MD.LineUph.Col.DefectRate"]</th>
+                            <th class="n">@L["MD.LineUph.Col.WorkMin"]</th>
+                            <th class="n">@L["MD.LineUph.Col.StopMin"]</th>
+                            <th class="n">@L["MD.LineUph.Col.RunMin"]</th>
+                            <th class="n">@L["MD.LineUph.Col.UphWork"]</th>
+                            <th class="n">@L["MD.LineUph.Col.UphRun"]</th>
+                            <th class="n">@L["MD.LineUph.Col.PerHead"]</th>
+                            <th>@L["MD.LineUph.Col.Stable"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (_res.Buckets.Count == 0)
+                        {
+                            <tr><td class="fix lu-empty-row" colspan="14">@L["MD.LineUph.Empty"]</td></tr>
+                        }
+                        @foreach (var b in _res.Buckets.Skip(_page * _size).Take(_size))
+                        {
+                            var row = b;
+                            var cls = RowCls(row);
+                            if (row.Key == _focusKey)
+                            {
+                                <tr @ref="_focusRow" tabindex="-1" class="@cls focus" @onclick="@(() => RowClick(row))">@BucketCells(row)</tr>
+                            }
+                            else
+                            {
+                                <tr class="@cls" @onclick="@(() => RowClick(row))">@BucketCells(row)</tr>
+                            }
+                        }
+                    </tbody>
+                    @if (_res.Buckets.Count > 0)
+                    {
+                        <tfoot>
+                            <tr class="total">@BucketCells(tot, true)</tr>
+                        </tfoot>
+                    }
+                </table>
+            </div>
+            <Pager Page="@_page" Total="@_res.Buckets.Count" PageSize="@_size" PageSizeOptions="@PageSizes"
+                   OnPageChange="@(p => _page = p)" OnPageSizeChange="@(s => _size = s)" />
+            <div class="dim lu-hint">@L["MD.LineUph.TableHint"]</div>
+        </AmesTab>
+
+        <AmesTab Title="@L["MD.LineUph.Tab.Changes"].Value">
+            <div class="lu-table-wrap">
+                <table class="lu-table">
+                    <thead>
+                        <tr>
+                            <th class="fix">@L["MD.LineUph.Col.Date"]</th>
+                            <th>@L["MD.LineUph.Col.Heads"]</th>
+                            <th class="l">@L["MD.LineUph.Col.In"]</th>
+                            <th class="l">@L["MD.LineUph.Col.Out"]</th>
+                            <th>@L["MD.LineUph.Col.StableFrom"]</th>
+                            <th class="n">@L["MD.LineUph.Col.DaysToStable"]</th>
+                            <th class="n">@L["MD.LineUph.Col.UphBefore"]</th>
+                            <th class="n">@L["MD.LineUph.Col.UphRamp"]</th>
+                            <th class="n">@L["MD.LineUph.Col.UphAfter"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (_res.Changes.Count == 0)
+                        {
+                            <tr><td class="fix lu-empty-row" colspan="9">@L["MD.LineUph.NoChanges"]</td></tr>
+                        }
+                        @foreach (var ch in _res.Changes)
+                        {
+                            <tr>
+                                <td class="fix">@ch.Date.ToString(DateFmt.DateWeekday)</td>
+                                <td class="c mono">@ch.HeadsBefore → <b class="@(ch.HeadsAfter < ch.HeadsBefore ? "down" : ch.HeadsAfter > ch.HeadsBefore ? "up" : "")">@ch.HeadsAfter</b></td>
+                                <td class="l">@string.Join(", ", ch.In)</td>
+                                <td class="l">@string.Join(", ", ch.Out)</td>
+                                <td class="c">
+                                    @if (ch.StableFrom is { } sf) { @sf.ToString(DateFmt.Date) }
+                                    else { <span class="lu-badge ramp">@L["MD.LineUph.Ramping"]</span> }
+                                </td>
+                                <td class="n">@(ch.WorkDaysToStable?.ToString() ?? "—")</td>
+                                <td class="n">@F1(ch.UphBefore)</td>
+                                <td class="n ramp-v">@F1(ch.UphRamp)</td>
+                                <td class="n">@F1(ch.UphAfter)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="dim lu-hint">@L["MD.LineUph.ChangesHint"]</div>
+        </AmesTab>
+
+        <AmesTab Title="@L["MD.LineUph.Tab.Events"].Value">
+            <div class="lu-subbar">
+                <RadzenSelectBar TValue="string" Value="@_evKind" ValueChanged="@(v => { _evKind = v; _evPage = 0; })" Size="ButtonSize.Small">
+                    <Items>
+                        <RadzenSelectBarItem Text="@($"{L["Filter.All"].Value} {_res.Events.Count}")" Value="@("")" />
+                        @foreach (var k in Kinds)
+                        {
+                            var n = _res.Events.Count(e => e.Kind == k);
+                            if (n == 0) { continue; }
+                            <RadzenSelectBarItem Text="@($"{L[$"MD.LineUph.Kind.{k}"].Value} {n}")" Value="@k" />
+                        }
+                    </Items>
+                </RadzenSelectBar>
+            </div>
+            <div class="lu-table-wrap">
+                <table class="lu-table">
+                    <thead>
+                        <tr>
+                            <th class="fix">@L["MD.LineUph.Col.At"]</th>
+                            <th>@L["MD.LineUph.Col.Kind"]</th>
+                            <th class="n">@L["MD.LineUph.Col.Minutes"]</th>
+                            <th class="n">@L["MD.LineUph.Col.Qty"]</th>
+                            <th class="l">@L["MD.LineUph.Col.Text"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (EventRows.Count == 0)
+                        {
+                            <tr><td class="fix lu-empty-row" colspan="5">@L["MD.LineUph.Empty"]</td></tr>
+                        }
+                        @foreach (var e in EventRows.Skip(_evPage * _evSize).Take(_evSize))
+                        {
+                            <tr>
+                                <td class="fix mono">@e.At.ToString(DateFmt.DateTime)</td>
+                                <td class="c"><span class="lu-badge k-@e.Kind.ToLowerInvariant()">@Glyph(e.Kind) @L[$"MD.LineUph.Kind.{e.Kind}"]</span></td>
+                                <td class="n">@(e.Minutes?.ToString("N0") ?? "")</td>
+                                <td class="n">@(e.Qty?.ToString("N0") ?? "")</td>
+                                <td class="l">@e.Text</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <Pager Page="@_evPage" Total="@EventRows.Count" PageSize="@_evSize" PageSizeOptions="@PageSizes"
+                   OnPageChange="@(p => _evPage = p)" OnPageSizeChange="@(s => _evSize = s)" />
+        </AmesTab>
+
+        <AmesTab Title="@L["MD.LineUph.Tab.Roster"].Value">
+            <div class="lu-subbar">
+                <RadzenDatePicker TValue="DateOnly?" Value="@_rDate" ValueChanged="@(v => { _rDate = v; _rPage = 0; })" DateFormat="@DateFmt.Date" AllowClear="true"
+                                  InputSize="InputSize.Small" class="ames-rz-input" Style="width:140px;" Placeholder="@L["MD.LineUph.AllDates"]" />
+                <RadzenSelectBar TValue="string" Value="@_rShift" ValueChanged="@(v => { _rShift = v; _rPage = 0; })" Size="ButtonSize.Small">
+                    <Items>
+                        <RadzenSelectBarItem Text="@L["Filter.All"].Value" Value="@("")" />
+                        @foreach (var s in ShiftCodes)
+                        {
+                            <RadzenSelectBarItem Text="@s" Value="@s" />
+                        }
+                    </Items>
+                </RadzenSelectBar>
+                <span class="dim">@string.Format(L["MD.LineUph.RosterCount"].Value, RosterRows.Count, RosterRows.Select(p => p.WorkerId).Distinct().Count())</span>
+            </div>
+            <div class="lu-table-wrap">
+                <table class="lu-table">
+                    <thead>
+                        <tr>
+                            <th class="fix">@L["MD.LineUph.Col.WorkDate"]</th>
+                            <th>@L["MD.LineUph.Col.Shift"]</th>
+                            <th class="l">@L["MD.LineUph.Col.Station"]</th>
+                            <th class="l">@L["MD.LineUph.Col.Position"]</th>
+                            <th class="l">@L["MD.LineUph.Col.Worker"]</th>
+                            <th>@L["MD.LineUph.Col.InTs"]</th>
+                            <th>@L["MD.LineUph.Col.OutTs"]</th>
+                            <th class="n">@L["MD.LineUph.Col.Minutes"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (RosterRows.Count == 0)
+                        {
+                            <tr><td class="fix lu-empty-row" colspan="8">@L["MD.LineUph.Empty"]</td></tr>
+                        }
+                        @foreach (var p in RosterRows.Skip(_rPage * _rSize).Take(_rSize))
+                        {
+                            <tr class="@(p.Open ? "open" : "")">
+                                <td class="fix">@p.WorkDate.ToString(DateFmt.DateWeekday)</td>
+                                <td class="c mono">@p.ShiftCode</td>
+                                <td class="l">@(p.StationCode ?? "—")</td>
+                                <td class="l"><span class="code">@p.PositionId</span> @p.PositionName</td>
+                                <td class="l">@p.WorkerName</td>
+                                <td class="c mono">@p.In.ToString(DateFmt.DateTime)</td>
+                                <td class="c mono">@(p.Open ? L["MD.LineUph.Working"].Value : p.Out.ToString(DateFmt.DateTime))</td>
+                                <td class="n">@(((int)(p.Out - p.In).TotalMinutes).ToString("N0"))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <Pager Page="@_rPage" Total="@RosterRows.Count" PageSize="@_rSize" PageSizeOptions="@PageSizes"
+                   OnPageChange="@(p => _rPage = p)" OnPageSizeChange="@(s => _rSize = s)" />
+        </AmesTab>
+    </AmesTabs>
+}
+
+@code {
+    const string Screen = "MD-039", Href = "md/hr/line-uph";
+    const string DefaultLine = "LINE-INJ-01";
+    static readonly string[] QuickKeys = { "Today", "D7", "D30", "D90", "Month", "Year" };
+    static readonly string[] Kinds = { LineUphCalc.KindIn, LineUphCalc.KindOut, LineUphCalc.KindFail, LineUphCalc.KindDown, LineUphCalc.KindMold, LineUphCalc.KindDefect };
+    static readonly int[] PageSizes = { 50, 100, 200 };
+    static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+
+    // 차트 좌표계(viewBox)
+    const int CW = 1200, CH = 300, PL = 56, PR = 1144, PT = 34, PB = 268;
+
+    bool _canEdit;
+    string _err = "";
+    List<LaborRepository.UphLine> _lines = new();
+    string _line = "";
+    DateOnly _from, _to;
+    LineUphCalc.Grain _grain = LineUphCalc.Grain.Day, _resGrain = LineUphCalc.Grain.Day;
+    string _shift = "";
+    double _pct = 90;
+    int _days = 3;
+    TimeSpan _cutoff;
+
+    // 조회 결과 — _qFrom/_qTo 는 마지막 조회 시각 범위
+    LaborRepository.UphData? _data;
+    DateTime _qFrom, _qTo;
+    DateOnly _qFromD, _qToD;
+    string _qLine = "";
+    List<LineUphCalc.Presence> _pres = new();
+    LineUphCalc.Result? _res;
+    Chart? _chart;
+
+    // 지금
+    LineUphCalc.Bucket? _nowBucket, _lastHour;
+    DateOnly _nowWd;
+    string? _nowShift;
+    DateTime _lastHourFrom;
+    List<LineUphCalc.RosterRow> _roster = new();
+
+    // 탭·페이지
+    int _tab, _tabsKey, _page, _size = 50, _evPage, _evSize = 50, _rPage, _rSize = 50;
+    string _evKind = "", _rShift = "";
+    DateOnly? _rDate;
+    string? _focusKey;
+    bool _pendingFocus;
+    ElementReference _focusRow;
+
+    record Opt(string Text, string Value);
+    IEnumerable<Opt> LineOptions => _lines.Select(l => new Opt($"{l.LineID} · {l.LineName}{(l.ProcessCode is { } p ? $" ({p})" : "")}", l.LineID));
+    IEnumerable<string> ShiftCodes => _data?.Shifts.Select(s => s.Code).Distinct() ?? Enumerable.Empty<string>();
+    double? Std => _data?.StdUph is { } d ? (double)d : null;
+    double? StableLine => _res?.Summary.Reference is { } r ? r * _pct / 100.0 : null;
+    bool ShowWd => _resGrain is LineUphCalc.Grain.Hour or LineUphCalc.Grain.Shift;
+    DateOnly TodayWd => DateOnly.FromDateTime(ProdCalendar.ProdDateOf(_data?.Now ?? DbClock.Now, _cutoff));
+    bool ShowNow => _data is not null && _qToD >= TodayWd && _qFromD <= TodayWd;
+
+    List<LineUphCalc.Event> EventRows => _res is null ? new() : _res.Events.Where(e => _evKind == "" || e.Kind == _evKind).ToList();
+    List<LineUphCalc.Presence> RosterRows => _pres.Where(p => (_rDate is null || p.WorkDate == _rDate) && (_rShift == "" || string.Equals(p.ShiftCode, _rShift, StringComparison.OrdinalIgnoreCase)))
+                                                  .OrderBy(p => p.WorkDate).ThenBy(p => p.ShiftCode).ThenBy(p => p.StationCode).ThenBy(p => p.PositionName).ThenBy(p => p.In).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await PermSvc.EnsureAsync(AuthPrvd);
+        _canEdit = PermSvc.CanEdit(Href);
+        try
+        {
+            _cutoff = Labor.ReadDayCutoff();
+            _lines = Labor.ListUphLines();
+        }
+        catch (Exception ex) { _err = ex.Message; }
+        _line = _lines.FirstOrDefault(l => string.Equals(l.LineID, DefaultLine, StringComparison.OrdinalIgnoreCase))?.LineID ?? _lines.FirstOrDefault()?.LineID ?? "";
+        var today = DateOnly.FromDateTime(ProdCalendar.ProdDateOf(DbClock.Now, _cutoff));
+        _to = today;
+        _from = today.AddDays(-89);   // 최근 90일 — 샘플(10/1~) 전체가 보이게
+        Load();
+    }
+
+    void Quick(string key)
+    {
+        var today = DateOnly.FromDateTime(ProdCalendar.ProdDateOf(DbClock.Now, _cutoff));
+        _to = today;
+        _from = key switch
+        {
+            "Today" => today,
+            "D7" => today.AddDays(-6),
+            "D30" => today.AddDays(-29),
+            "D90" => today.AddDays(-89),
+            "Month" => new DateOnly(today.Year, today.Month, 1),
+            _ => new DateOnly(today.Year, 1, 1),
+        };
+        Load();
+    }
+
+    void Load()
+    {
+        _err = "";
+        if (string.IsNullOrEmpty(_line)) { _data = null; _res = null; return; }
+        if (_to < _from) (_from, _to) = (_to, _from);
+        try
+        {
+            _qFromD = _from; _qToD = _to; _qLine = _line;
+            _qFrom = _from.ToDateTime(TimeOnly.MinValue) + _cutoff;
+            _qTo = _to.AddDays(1).ToDateTime(TimeOnly.MinValue) + _cutoff;
+            _data = Labor.LoadUph(_line, _qFrom, _qTo);
+            _cutoff = _data.Cutoff;
+            _pres = _data.Presences.Select(p => p with { WorkerName = Mask(p.WorkerName) }).ToList();
+        }
+        catch (Exception ex) { _err = ex.Message; _data = null; _res = null; return; }
+        _page = _evPage = _rPage = 0;
+        _rDate = null; _focusKey = null;
+        Recalc();
+    }
+
+    void Recalc()
+    {
+        if (_data is null) return;
+        var to = _qTo < _data.Now ? _qTo : _data.Now;
+        var opt = new LineUphCalc.Options(_pct, _days, _shift == "" ? null : _shift);
+        try
+        {
+            _res = LineUphCalc.Analyze(_qFrom, to, _grain, _data.Prod, _pres, _data.Stops, _data.Points, _data.Shifts, _data.Cutoff, opt);
+            _resGrain = _grain;
+            if (_page * _size >= _res.Buckets.Count) _page = 0;
+            _focusKey = null;
+            BuildNow();
+            _chart = BuildChart(_res);
+        }
+        catch (Exception ex) { _err = ex.Message; _res = null; _chart = null; }
+    }
+
+    // ── 지금 — 지금 교대(최근 24시간 안에서 교대 단위로 다시 계산)·직전 1시간·지금 투입 명단 ──
+    void BuildNow()
+    {
+        _nowBucket = _lastHour = null; _roster = new();
+        if (_data is null || !ShowNow) return;
+        var now = _data.Now;
+        var o = new LineUphCalc.Options(_pct, _days);
+        (_nowWd, _nowShift) = LineUphCalc.ShiftOf(now, _data.Shifts, _data.Cutoff);
+        var from24 = now.AddHours(-24) > _qFrom ? now.AddHours(-24) : _qFrom;
+        var r = LineUphCalc.Analyze(from24, now, LineUphCalc.Grain.Shift, _data.Prod, _pres, _data.Stops, _data.Points, _data.Shifts, _data.Cutoff, o);
+        _nowBucket = _nowShift is null ? r.Buckets.LastOrDefault()
+                   : r.Buckets.FirstOrDefault(b => b.WorkDate == _nowWd && string.Equals(b.Shift, _nowShift, StringComparison.OrdinalIgnoreCase));
+        _lastHourFrom = LineUphCalc.HourOf(now).AddHours(-1);
+        if (_lastHourFrom >= _qFrom)
+        {
+            var h = LineUphCalc.Analyze(_lastHourFrom, _lastHourFrom.AddHours(1), LineUphCalc.Grain.Hour, _data.Prod, _pres, _data.Stops, _data.Points, _data.Shifts, _data.Cutoff, o);
+            _lastHour = h.Summary.Total.WorkedMin > 0 ? h.Summary.Total : null;
+        }
+        _roster = LineUphCalc.RosterAt(_pres, now);
+    }
+
+    // 이름 — E 권한자 전체, 그 밖에는 이름 + 성 이니셜(MD-038 과 같은 규칙)
+    string Mask(string name)
+    {
+        if (_canEdit) return name;
+        var parts = (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2 ? $"{parts[0]} {parts[^1][0]}." : name ?? "";
+    }
+
+    // ── 표시 도우미 ──
+    static string F1(double? v) => v is { } d ? d.ToString("N1") : "—";
+    static string N0(int? v) => v is { } d ? d.ToString("N0") : "—";
+    static string Pct1(double? v) => v is { } d ? d.ToString("0.0") + "%" : "—";
+    static string P(double v) => v.ToString("0.##", Inv);
+    static string Ratio(double? a, double? b) => a is { } x && b is { } y && y > 0 ? (x * 100 / y).ToString("0") + "%" : "—";
+    static string RatioCls(double? a, double? b) => a is { } x && b is { } y && y > 0 ? (x >= y * .95 ? "good" : x < y * .8 ? "bad" : "warn") : "";
+    static string Glyph(string kind) => kind switch
+    {
+        LineUphCalc.KindIn => "▲", LineUphCalc.KindOut => "▼", LineUphCalc.KindFail => "✕",
+        LineUphCalc.KindDown => "■", LineUphCalc.KindMold => "◆", _ => "●",
+    };
+
+    string Lbl(LineUphCalc.Bucket b) => _resGrain switch
+    {
+        LineUphCalc.Grain.Hour => $"{b.Start.ToString(DateFmt.Date)} {b.Start:HH}:00",
+        LineUphCalc.Grain.Shift => $"{b.WorkDate?.ToString(DateFmt.Date)} {b.Shift ?? "-"}",
+        LineUphCalc.Grain.Day => b.WorkDate?.ToString(DateFmt.DateWeekday) ?? b.Key,
+        LineUphCalc.Grain.Week => $"{b.Start.ToString(DateFmt.Date)} ~ {b.End.AddDays(-1).ToString(DateFmt.DateShort)}",
+        LineUphCalc.Grain.Month => b.Start.ToString(DateFmt.Month),
+        _ => b.Key,
+    };
+
+    string AxisLbl(LineUphCalc.Bucket b) => _resGrain switch
+    {
+        LineUphCalc.Grain.Hour => $"{b.Start.ToString(DateFmt.DateShort)} {b.Start:HH}h",
+        LineUphCalc.Grain.Shift => $"{b.WorkDate?.ToString(DateFmt.DateShort)} {b.Shift}",
+        LineUphCalc.Grain.Day or LineUphCalc.Grain.Week => b.Start.ToString(DateFmt.DateShort),
+        LineUphCalc.Grain.Month => b.Start.ToString(DateFmt.MonthShort),
+        _ => b.Key,
+    };
+
+    string Tip(LineUphCalc.Bucket b)
+        => $"{Lbl(b)}\n{L["MD.LineUph.Col.UphRun"]} {F1(b.UphRun)} · {L["MD.LineUph.Col.UphWork"]} {F1(b.UphWork)}\n"
+         + $"{L["MD.LineUph.Col.AvgHeads"]} {F1(b.AvgHeads)} · {L["MD.LineUph.Col.Good"]} {N0(b.Good)} · {L["MD.LineUph.Col.Defect"]} {N0(b.Defect)}\n"
+         + $"{L["MD.LineUph.Col.StopMin"]} {N0(b.StopMin)} · {L["MD.LineUph.Col.Stable"]} {b.StableDays}/{b.Days}"
+         + (b.Workers.Count > 0 ? $"\n{string.Join(", ", b.Workers)}" : "");
+
+    string RowCls(LineUphCalc.Bucket b)
+    {
+        var s = _res!.Summary;
+        var cls = s.Fastest?.Key == b.Key ? "fast" : s.Slowest?.Key == b.Key ? "slow" : "";
+        if (b.Days > 0 && b.StableDays < b.Days) cls += " ramp";
+        if (_resGrain is LineUphCalc.Grain.Day or LineUphCalc.Grain.Shift) cls += " link";
+        return cls;
+    }
+
+    RenderFragment BucketCells(LineUphCalc.Bucket b, bool total = false) => __builder =>
+    {
+        var s = _res!.Summary;
+        <td class="fix">
+            @if (total) { <b>@L["MD.LineUph.Total"]</b> }
+            else
+            {
+                @Lbl(b)
+                @if (s.Fastest?.Key == b.Key) { <span class="lu-tag fast">@L["MD.LineUph.Fast"]</span> }
+                @if (s.Slowest?.Key == b.Key) { <span class="lu-tag slow">@L["MD.LineUph.Slow"]</span> }
+            }
+        </td>
+        @if (ShowWd) { <td class="c mono">@(total ? "" : $"{b.WorkDate?.ToString(DateFmt.Date)} {b.Shift}")</td> }
+        <td class="n">@F1(b.AvgHeads)</td>
+        <td class="l workers" title="@string.Join(", ", b.Workers)">@(total ? $"{b.Workers.Count}" : string.Join(", ", b.Workers))</td>
+        <td class="n">@N0(b.Good)</td>
+        <td class="n">@N0(b.Defect)</td>
+        <td class="n">@Pct1(b.DefectRate)</td>
+        <td class="n">@N0(b.WorkedMin)</td>
+        <td class="n @(b.StopMin > 0 ? "stop" : "")">@N0(b.StopMin)</td>
+        <td class="n">@N0(b.OperatingMin)</td>
+        <td class="n">@F1(b.UphWork)</td>
+        <td class="n uph">@F1(b.UphRun)</td>
+        <td class="n">@F1(b.UphPerHead)</td>
+        <td class="c mono">
+            @if (b.Days > 0)
+            {
+                <span class="@(b.StableDays >= b.Days ? "st-ok" : b.StableDays == 0 ? "st-no" : "st-part")">@b.StableDays/@b.Days</span>
+            }
+        </td>
+    };
+
+    void FocusRow(string? key)
+    {
+        if (key is null || _res is null) return;
+        var idx = _res.Buckets.ToList().FindIndex(b => b.Key == key);
+        if (idx < 0) return;
+        _page = idx / _size;
+        _focusKey = key;
+        _pendingFocus = true;
+        if (_tab != 0) { _tab = 0; _tabsKey++; }
+    }
+
+    void RowClick(LineUphCalc.Bucket b)
+    {
+        _focusKey = b.Key;
+        if (_resGrain is not (LineUphCalc.Grain.Day or LineUphCalc.Grain.Shift) || b.WorkDate is null) return;
+        _rDate = b.WorkDate;
+        _rShift = _resGrain == LineUphCalc.Grain.Shift ? b.Shift ?? "" : "";
+        _rPage = 0;
+        _tab = 3; _tabsKey++;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_pendingFocus) return;
+        _pendingFocus = false;
+        try { await _focusRow.FocusAsync(); } catch (Exception) { }
+    }
+
+    // ── 차트 모델 — 좌표 계산은 여기서, 그리기는 마크업에서 ──
+    sealed record Ramp(double X, double W, double Op);
+    sealed record Dot(double X, double Y, string Cls);
+    sealed record Mark(double X, double Y, string Glyph, string Cls, string Tip);
+    sealed record XLabel(double X, string Text);
+    sealed class Chart
+    {
+        public int N;
+        public double Sw, UMax, HMax;
+        public List<double> UTicks = new();
+        public List<int> HTicks = new();
+        public List<string> RunSegs = new(), WorkSegs = new();
+        public List<Dot> RunDots = new();
+        public List<Ramp> Ramps = new();
+        public List<Mark> Marks = new();
+        public List<XLabel> XLabels = new();
+        public List<double> ChangeXs = new();
+        public string HeadsArea = "", HeadsLine = "";
+        public double YU(double v) => PB - Math.Min(v, UMax) / UMax * (PB - PT);
+        public double YH(double v) => PB - v / HMax * (PB - PT);
+        public double X(int i) => PL + (i + .5) * Sw;
+    }
+
+    static double NiceCeil(double v)
+    {
+        if (v <= 0) return 10;
+        var mag = Math.Pow(10, Math.Floor(Math.Log10(v)));
+        foreach (var m in new[] { 1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10 })
+            if (m * mag >= v) return m * mag;
+        return 10 * mag;
+    }
+
+    /// <summary>이벤트 시각·날짜 → 고른 단위의 칸 키(LineUphCalc.KeyOf 와 같은 형식).</summary>
+    string KeyAt(DateTime at, DateOnly? day = null)
+    {
+        var (wd, sh) = day is { } d ? (d, (string?)null) : LineUphCalc.ShiftOf(at, _data!.Shifts, _data.Cutoff);
+        switch (_resGrain)
+        {
+            case LineUphCalc.Grain.Hour: return LineUphCalc.HourOf(at).ToString("yyyy-MM-dd HH:00");
+            case LineUphCalc.Grain.Shift: return $"{wd:yyyy-MM-dd} {sh ?? "-"}";
+            case LineUphCalc.Grain.Day: return wd.ToString("yyyy-MM-dd");
+            case LineUphCalc.Grain.Week:
+                var mon = wd.AddDays(-(((int)wd.DayOfWeek + 6) % 7));
+                return $"{mon:yyyy-MM-dd}~{mon.AddDays(6):MM-dd}";
+            case LineUphCalc.Grain.Month: return wd.ToString("yyyy-MM");
+            default: return wd.Year.ToString();
+        }
+    }
+
+    Chart BuildChart(LineUphCalc.Result res)
+    {
+        var bs = res.Buckets;
+        var c = new Chart { N = bs.Count };
+        if (c.N == 0) return c;
+        c.Sw = (PR - PL) / (double)c.N;
+        var umax = bs.Select(b => Math.Max(b.UphRun ?? 0, b.UphWork ?? 0)).DefaultIfEmpty(0).Max();
+        umax = Math.Max(umax, Math.Max(Std ?? 0, StableLine ?? 0));
+        c.UMax = NiceCeil(umax * 1.08);
+        for (var i = 0; i <= 5; i++) c.UTicks.Add(c.UMax * i / 5);
+        // 인원 — 아래쪽 절반을 쓰도록 축 최대를 최대 인원의 2배로
+        var hmax = bs.Select(b => b.AvgHeads ?? 0).DefaultIfEmpty(0).Max();
+        c.HMax = Math.Max(2, Math.Ceiling(hmax) * 2);
+        var hstep = c.HMax <= 8 ? 1 : (int)Math.Ceiling(c.HMax / 8);
+        for (var t = 0; t <= c.HMax; t += hstep) c.HTicks.Add(t);
+
+        // 선 — 값 없는 칸에서 끊는다
+        void Segs(Func<LineUphCalc.Bucket, double?> f, List<string> segs)
+        {
+            var sb = new System.Text.StringBuilder();
+            for (var i = 0; i < c.N; i++)
+            {
+                if (f(bs[i]) is { } v) sb.Append(P(c.X(i))).Append(',').Append(P(c.YU(v))).Append(' ');
+                else if (sb.Length > 0) { segs.Add(sb.ToString()); sb.Clear(); }
+            }
+            if (sb.Length > 0) segs.Add(sb.ToString());
+        }
+        Segs(b => b.UphRun, c.RunSegs);
+        Segs(b => b.UphWork, c.WorkSegs);
+        // 점 하나뿐인 구간도 보이게 — 칸 수가 적으면 점을 찍는다
+        var s = res.Summary;
+        for (var i = 0; i < c.N; i++)
+            if (bs[i].UphRun is { } v)
+                c.RunDots.Add(new Dot(c.X(i), c.YU(v), s.Fastest?.Key == bs[i].Key ? "fast" : s.Slowest?.Key == bs[i].Key ? "slow" : ""));
+
+        // 인원 계단
+        var area = new System.Text.StringBuilder();
+        var line = new System.Text.StringBuilder();
+        var open = false;
+        for (var i = 0; i < c.N; i++)
+        {
+            var x0 = PL + i * c.Sw; var x1 = x0 + c.Sw;
+            if (bs[i].AvgHeads is { } h)
+            {
+                var y = c.YH(h);
+                if (!open) { area.Append($"M{P(x0)},{PB} L{P(x0)},{P(y)} "); line.Append($"M{P(x0)},{P(y)} "); open = true; }
+                else { area.Append($"L{P(x0)},{P(y)} "); line.Append($"L{P(x0)},{P(y)} "); }
+                area.Append($"L{P(x1)},{P(y)} "); line.Append($"L{P(x1)},{P(y)} ");
+                if (i == c.N - 1 || bs[i + 1].AvgHeads is null) { area.Append($"L{P(x1)},{PB} Z "); open = false; }
+            }
+        }
+        c.HeadsArea = area.ToString(); c.HeadsLine = line.ToString();
+
+        // 안정화 중 음영 — 칸 안 안정화 중인 날의 비율만큼 진하게
+        for (var i = 0; i < c.N; i++)
+            if (bs[i].Days > 0 && bs[i].StableDays < bs[i].Days)
+                c.Ramps.Add(new Ramp(PL + i * c.Sw, c.Sw, .06 + .12 * (bs[i].Days - bs[i].StableDays) / bs[i].Days));
+
+        var idx = new Dictionary<string, int>();
+        for (var i = 0; i < c.N; i++) idx.TryAdd(bs[i].Key, i);
+
+        // 인원 변동일
+        foreach (var ch in res.Changes)
+        {
+            if (_resGrain is LineUphCalc.Grain.Hour or LineUphCalc.Grain.Shift)
+            {   // 그 근무일의 첫 칸 왼쪽
+                var fi = bs.ToList().FindIndex(b => b.WorkDate == ch.Date);
+                if (fi >= 0) c.ChangeXs.Add(PL + fi * c.Sw);
+            }
+            else if (idx.TryGetValue(KeyAt(default, ch.Date), out var ci)) c.ChangeXs.Add(PL + ci * c.Sw);
+        }
+
+        // 이벤트 표식 — 위쪽 두 줄(사람 / 정지), 같은 칸·종류는 하나로 묶어 건수 표시
+        var lanes = new Dictionary<string, (double Y, double Off)>
+        {
+            [LineUphCalc.KindIn] = (13, -.22), [LineUphCalc.KindOut] = (13, .22),
+            [LineUphCalc.KindFail] = (27, -.3), [LineUphCalc.KindDown] = (27, 0), [LineUphCalc.KindMold] = (27, .3),
+        };
+        foreach (var g in res.Events.Where(e => lanes.ContainsKey(e.Kind))
+                                    .GroupBy(e => (Key: KeyAt(e.At), e.Kind)))
+        {
+            if (!idx.TryGetValue(g.Key.Key, out var i)) continue;
+            var (y, off) = lanes[g.Key.Kind];
+            var x = c.X(i) + off * Math.Min(c.Sw, 30);
+            var list = g.ToList();
+            var tip = $"{L[$"MD.LineUph.Kind.{g.Key.Kind}"]} {list.Count}\n"
+                    + string.Join("\n", list.Take(8).Select(e => $"{e.At.ToString(DateFmt.DateTime)} {(e.Minutes is { } m ? $"{m}{L["MD.LineUph.MinUnit"]} " : "")}{e.Text}"))
+                    + (list.Count > 8 ? "\n…" : "");
+            c.Marks.Add(new Mark(x, y, Glyph(g.Key.Kind), "ev-" + g.Key.Kind.ToLowerInvariant(), tip));
+        }
+
+        // X 라벨 — 많아야 12개
+        var step = Math.Max(1, (int)Math.Ceiling(c.N / 12.0));
+        for (var i = 0; i < c.N; i += step) c.XLabels.Add(new XLabel(c.X(i), AxisLbl(bs[i])));
+        return c;
+    }
+
+    // ── 엑셀 ──
+    async Task ExportXlsx()
+    {
+        if (_res is null || _data is null) return;
+        string T(string k) => L[k].Value;
+        static object? R1(double? v) => v is { } d ? Math.Round(d, 1) : null;
+        var s = _res.Summary;
+        var tot = s.Total;
+
+        var sumRows = new List<IReadOnlyList<object?>>
+        {
+            new object?[] { T("MD.LineUph.Lbl.Line"), _qLine },
+            new object?[] { T("MD.LineUph.Lbl.Period"), $"{_qFromD.ToString(DateFmt.Date)} ~ {_qToD.ToString(DateFmt.Date)}" },
+            new object?[] { T("MD.LineUph.Lbl.Grain"), T($"MD.LineUph.Grain.{_resGrain}") },
+            new object?[] { T("MD.LineUph.Lbl.Shift"), _shift == "" ? T("Filter.All") : _shift },
+            new object?[] { T("MD.LineUph.Lbl.StablePct"), _pct },
+            new object?[] { T("MD.LineUph.Lbl.StableDays"), _days },
+            new object?[] { $"{T("MD.LineUph.Kpi.Total")} · {T("MD.LineUph.Col.UphRun")}", R1(tot.UphRun) },
+            new object?[] { $"{T("MD.LineUph.Kpi.Total")} · {T("MD.LineUph.Col.UphWork")}", R1(tot.UphWork) },
+            new object?[] { $"{T("MD.LineUph.Kpi.Stable")} · {T("MD.LineUph.Col.UphRun")}", R1(s.Stable?.UphRun) },
+            new object?[] { $"{T("MD.LineUph.Kpi.Stable")} · {T("MD.LineUph.Col.UphWork")}", R1(s.Stable?.UphWork) },
+            new object?[] { T("MD.LineUph.Kpi.Std"), R1(Std) },
+            new object?[] { T("MD.LineUph.Kpi.Ref"), R1(s.Reference) },
+            new object?[] { T("MD.LineUph.Kpi.Line"), R1(StableLine) },
+            new object?[] { T("MD.LineUph.Kpi.Fastest"), s.Fastest is { } f ? $"{Lbl(f)} · {F1(f.UphRun)}" : "" },
+            new object?[] { T("MD.LineUph.Kpi.Slowest"), s.Slowest is { } w ? $"{Lbl(w)} · {F1(w.UphRun)}" : "" },
+            new object?[] { T("MD.LineUph.Col.AvgHeads"), R1(tot.AvgHeads) },
+            new object?[] { T("MD.LineUph.Col.PerHead"), R1(tot.UphPerHead) },
+            new object?[] { T("MD.LineUph.Col.Good"), tot.Good },
+            new object?[] { T("MD.LineUph.Col.Defect"), tot.Defect },
+            new object?[] { T("MD.LineUph.Col.DefectRate"), R1(tot.DefectRate) },
+            new object?[] { T("MD.LineUph.Col.WorkMin"), tot.WorkedMin },
+            new object?[] { T("MD.LineUph.Col.StopMin"), tot.StopMin },
+            new object?[] { T("MD.LineUph.Col.RunMin"), tot.OperatingMin },
+            new object?[] { T("MD.LineUph.Kpi.Mold"), s.MoldCount },
+            new object?[] { T("MD.LineUph.Xl.MoldFirst"), s.MoldFirstMin },
+            new object?[] { T("MD.LineUph.Xl.MoldLast"), s.MoldLastMin },
+            new object?[] { T("MD.LineUph.Xl.MoldAvg"), R1(s.MoldAvgMin) },
+            new object?[] { T("MD.LineUph.Xl.StableDayCount"), _res.StableDays.Count },
+        };
+        var summary = new XlsxWriter.DataSheet(T("MD.LineUph.Xl.Summary"), new[] { T("MD.LineUph.Xl.Item"), T("MD.LineUph.Xl.Value") }, sumRows, 30);
+
+        var periodHeaders = new[]
+        {
+            T("MD.LineUph.Col.Bucket"), T("MD.LineUph.Col.WorkDate"), T("MD.LineUph.Col.Shift"), T("MD.LineUph.Col.AvgHeads"), T("MD.LineUph.Col.Workers"),
+            T("MD.LineUph.Col.Good"), T("MD.LineUph.Col.Defect"), T("MD.LineUph.Col.DefectRate"), T("MD.LineUph.Col.WorkMin"), T("MD.LineUph.Col.StopMin"),
+            T("MD.LineUph.Col.RunMin"), T("MD.LineUph.Col.UphWork"), T("MD.LineUph.Col.UphRun"), T("MD.LineUph.Col.PerHead"),
+            T("MD.LineUph.Xl.StableDays"), T("MD.LineUph.Xl.Days"), T("MD.LineUph.Xl.Mark"),
+        };
+        var period = new XlsxWriter.DataSheet(T("MD.LineUph.Tab.Period"), periodHeaders, _res.Buckets.Select(b => (IReadOnlyList<object?>)new object?[]
+        {
+            Lbl(b), b.WorkDate?.ToString(DateFmt.Date), b.Shift, R1(b.AvgHeads), string.Join(", ", b.Workers),
+            b.Good, b.Defect, R1(b.DefectRate), b.WorkedMin, b.StopMin, b.OperatingMin, R1(b.UphWork), R1(b.UphRun), R1(b.UphPerHead),
+            b.StableDays, b.Days, s.Fastest?.Key == b.Key ? T("MD.LineUph.Fast") : s.Slowest?.Key == b.Key ? T("MD.LineUph.Slow") : "",
+        }), 14);
+
+        var changes = new XlsxWriter.DataSheet(T("MD.LineUph.Tab.Changes"), new[]
+        {
+            T("MD.LineUph.Col.Date"), T("MD.LineUph.Xl.HeadsBefore"), T("MD.LineUph.Xl.HeadsAfter"), T("MD.LineUph.Col.In"), T("MD.LineUph.Col.Out"),
+            T("MD.LineUph.Col.StableFrom"), T("MD.LineUph.Col.DaysToStable"), T("MD.LineUph.Col.UphBefore"), T("MD.LineUph.Col.UphRamp"), T("MD.LineUph.Col.UphAfter"),
+        }, _res.Changes.Select(ch => (IReadOnlyList<object?>)new object?[]
+        {
+            ch.Date.ToString(DateFmt.Date), ch.HeadsBefore, ch.HeadsAfter, string.Join(", ", ch.In), string.Join(", ", ch.Out),
+            ch.StableFrom?.ToString(DateFmt.Date) ?? T("MD.LineUph.Ramping"), ch.WorkDaysToStable, R1(ch.UphBefore), R1(ch.UphRamp), R1(ch.UphAfter),
+        }), 16);
+
+        var events = new XlsxWriter.DataSheet(T("MD.LineUph.Tab.Events"), new[]
+        {
+            T("MD.LineUph.Col.At"), T("MD.LineUph.Col.Kind"), T("MD.LineUph.Col.Minutes"), T("MD.LineUph.Col.Qty"), T("MD.LineUph.Col.Text"),
+        }, _res.Events.Select(e => (IReadOnlyList<object?>)new object?[]
+        {
+            e.At.ToString(DateFmt.DateTime), T($"MD.LineUph.Kind.{e.Kind}"), e.Minutes, e.Qty, e.Text,
+        }), 22);
+
+        var roster = new XlsxWriter.DataSheet(T("MD.LineUph.Tab.Roster"), new[]
+        {
+            T("MD.LineUph.Col.WorkDate"), T("MD.LineUph.Col.Shift"), T("MD.LineUph.Col.Station"), T("MD.LineUph.Col.Position"), T("MD.LineUph.Xl.PositionName"),
+            T("MD.LineUph.Col.Worker"), T("MD.LineUph.Col.InTs"), T("MD.LineUph.Col.OutTs"), T("MD.LineUph.Col.Minutes"),
+        }, _pres.OrderBy(p => p.WorkDate).ThenBy(p => p.ShiftCode).ThenBy(p => p.StationCode).ThenBy(p => p.PositionName).ThenBy(p => p.In)
+                .Select(p => (IReadOnlyList<object?>)new object?[]
+        {
+            p.WorkDate.ToString(DateFmt.Date), p.ShiftCode, p.StationCode, p.PositionId, p.PositionName, p.WorkerName,
+            p.In.ToString(DateFmt.DateTime), p.Open ? T("MD.LineUph.Working") : p.Out.ToString(DateFmt.DateTime), (int)(p.Out - p.In).TotalMinutes,
+        }), 16);
+
+        try
+        {
+            var bytes = XlsxWriter.BuildWorkbook(summary, period, changes, events, roster);
+            var name = $"LineUph_{_qLine}_{_qFromD:yyyyMMdd}_{_qToD:yyyyMMdd}.xlsx";
+            await JS.InvokeVoidAsync("amesDownload", name, Convert.ToBase64String(bytes), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        }
+        catch (Exception ex) { _err = ex.Message; }
+    }
+}

@@ -41,6 +41,7 @@
             <span>@Session?.EmployeeName · @PopLang.Shift(Session?.ShiftCode ?? "")</span>
             <span>@_now.ToString("yyyy-MM-dd HH:mm:ss")</span>
             <button class="injm-lang-btn" @onclick="ToggleLang">@(PopLang.IsKo ? "EN" : "한국어")</button>
+            <AttendPanel @ref="_attend" Loc="@AttendLoc" />
             <HelpButton ContentType="@(typeof(AMES.Pop.Pages.Help.PntMainHelp))" />
             <SettingsButton />
             <button class="injm-logout-btn" @onclick="Logout">⏻ @T("Logout")</button>
@@ -653,8 +654,21 @@
     // 스캔 한 칸이 두 가지를 받는다 — 팔레트 바코드(EOS-PLT-)면 현재 팔레트, PNT 완제품 라벨이면 판정 팝업. 코어 스캔은 없다:
     // 다른 공정의 LotNo(INJ 코어·IMG 완제품)는 PNT 조회에 없어 LotNotFound 로 끝난다.
     // 팔레트가 없거나 가득 차면 LOT 스캔을 받지 않는다 — OK 가 팔레트에 실려야 한다.
+    // 투입 체크(11-30) — EOS 배지는 LOT 처리 대신 투입 체크로(고정 위치가 없으면 로그인한 라인·스테이션)
+    private AMES.Pop.Common.AttendPanel? _attend;
+    private AttendLocation? AttendLoc => OfflineAttend.Resolve(Session);
+    private bool TryAttend(string code)
+    {
+        if (_attend is null) return false;
+        if (_attend.IsBusy) return true;   // 포지션 선택·확인 창이 떠 있는 동안은 다른 스캔을 받지 않는다
+        if (!AMES.Pop.Common.AttendPanel.IsBadge(code)) return false;
+        _ = _attend.HandleAsync(code);
+        return true;
+    }
+
     private void HandleScan(string raw)
     {
+        if (TryAttend(raw)) return;
         if (Session is null) return;
         try
         {

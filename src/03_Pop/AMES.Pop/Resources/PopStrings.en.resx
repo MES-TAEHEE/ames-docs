@@ -223,6 +223,8 @@
   <data name="SelectEmployeeFirst" xml:space="preserve"><value>Scan your badge QR or select an employee</value></data>
   <data name="SelectLineAndStationFirst" xml:space="preserve"><value>Select a line and station first</value></data>
   <data name="StationNotActive" xml:space="preserve"><value>Station {0} is no longer active — select a station again</value></data>
+  <data name="FixedLineNotFound" xml:space="preserve"><value>Fixed line {0} in the settings is missing or inactive — select a line (check PopTerminal:Location)</value></data>
+  <data name="FixedStationNotFound" xml:space="preserve"><value>Fixed station {0} in the settings is missing or inactive on line {1} — select a station (check PopTerminal:Location)</value></data>
   <data name="NoStationsRegistered" xml:space="preserve"><value>No stations registered for this line — contact an administrator</value></data>
   <data name="MasterLoadFailed" xml:space="preserve"><value>Master data load failed: {0}</value></data>
   <data name="Retry" xml:space="preserve"><value>RETRY</value></data>
@@ -336,6 +338,27 @@
   <data name="PalletFull" xml:space="preserve"><value>Pallet full — scan a new pallet</value></data>
   <data name="PntScanLabel" xml:space="preserve"><value>SCAN FINISHED LABEL · PALLET</value></data>
   <data name="HelpPntMainSub" xml:space="preserve"><value>After painting, press LABEL PRINT for the finished label, then judge OK / NG — no core scan, no work-order acceptance</value></data>
+  <data name="AttendChipTitle" xml:space="preserve"><value>People working here now</value></data>
+  <data name="AttendNow" xml:space="preserve"><value>Working now · {0}</value></data>
+  <data name="AttendNobody" xml:space="preserve"><value>Nobody is checked in here</value></data>
+  <data name="AttendHint" xml:space="preserve"><value>Scan your own badge to check in, scan again to check out. When you move, scan at the POP of the new place.</value></data>
+  <data name="AttendPickPosition" xml:space="preserve"><value>{0} — select your position</value></data>
+  <data name="AttendConfirmOut" xml:space="preserve"><value>{0} — you checked in at {1}. Check out now?</value></data>
+  <data name="AttendDoCheckOut" xml:space="preserve"><value>Check out</value></data>
+  <data name="AttendKeepIn" xml:space="preserve"><value>Stay checked in</value></data>
+  <data name="AttendIn" xml:space="preserve"><value>{0} checked in · {1} · {2}</value></data>
+  <data name="AttendMove" xml:space="preserve"><value>{0} moved · {1} → {2} · {3}</value></data>
+  <data name="AttendOut" xml:space="preserve"><value>{0} checked out · {1} · {2}</value></data>
+  <data name="AttendQueued" xml:space="preserve"><value>(offline — saved when the connection returns)</value></data>
+  <data name="AttendNoLocation" xml:space="preserve"><value>This POP has no line — select a line and station or set PopTerminal:Location</value></data>
+  <data name="AttendNoPosition" xml:space="preserve"><value>No position is linked to {0} · {1} — set the line and station in MD-036</value></data>
+  <data name="AttendUnknownWorker" xml:space="preserve"><value>{0} is not a registered shop-floor worker</value></data>
+  <data name="AttendBusy" xml:space="preserve"><value>Finish the previous worker's selection first</value></data>
+  <data name="AttendFailed" xml:space="preserve"><value>Check-in failed: {0}</value></data>
+  <data name="AttendSince" xml:space="preserve"><value>since {0}</value></data>
+  <data name="AttendMode" xml:space="preserve"><value>Check-in</value></data>
+  <data name="AttendModeOff" xml:space="preserve"><value>Back to login</value></data>
+  <data name="AttendModeOn" xml:space="preserve"><value>Check-in mode — a badge scan checks you in instead of logging in</value></data>
   <data name="Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="ScreenStyle" xml:space="preserve"><value>Screen style</value></data>
   <data name="ScreenStylePlain" xml:space="preserve"><value>Classic</value></data>

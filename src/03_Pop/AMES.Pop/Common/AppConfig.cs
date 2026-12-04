@@ -42,6 +42,18 @@ public sealed class AppConfig
     /// <summary>자동 로그아웃 몇 초 전에 카운트다운 경고를 띄울지.</summary>
     public int IdleWarnSeconds { get; }
 
+    /// <summary>
+    /// 이 터미널의 고정 라인(설정 PopTerminal:Location:LineID). 비어 있으면 null — 로그인 화면에서 라인을 고른다(종전 동작).
+    /// 공정마다 POP 이 고정 설치되면 넣는다. 시작 때 한 번 읽는다(바꾸면 POP 재시작).
+    /// </summary>
+    public string? FixedLineId { get; }
+
+    /// <summary>
+    /// 이 터미널의 고정 스테이션(설정 PopTerminal:Location:StationCode). 스테이션은 라인 안의 코드라 고정 라인이 없으면 무시한다(null).
+    /// 라인만 있으면 스테이션은 로그인 화면에서 고른다.
+    /// </summary>
+    public string? FixedStationCode { get; }
+
     /// <summary>개발용 — true 면 전체 화면(테두리 없음·최대화) 대신 크기 조절 가능한 일반 창으로 연다.</summary>
     public bool DevWindowed { get; }
 
@@ -92,6 +104,14 @@ public sealed class AppConfig
         return Path.IsPathRooted(value) ? value : Path.Combine(baseDir, value);
     }
 
+    /// <summary>고정 위치 해석 — 공백은 값 없음, 라인 없이 스테이션만 있으면 스테이션도 버린다(스테이션은 라인 안의 코드).</summary>
+    public static (string? LineId, string? StationCode) ResolveLocation(string? lineId, string? stationCode)
+    {
+        var line = string.IsNullOrWhiteSpace(lineId) ? null : lineId.Trim();
+        var station = line is null || string.IsNullOrWhiteSpace(stationCode) ? null : stationCode.Trim();
+        return (line, station);
+    }
+
     private static readonly Lazy<AppConfig> _instance = new(Load);
     public static AppConfig Current => _instance.Value;
 
@@ -110,6 +130,8 @@ public sealed class AppConfig
         DefaultShift = root["PopTerminal:DefaultShift"] ?? "A";   // 공통코드 WORK_SHIFT 기준
 
         DevWindowed  = bool.TryParse(root["PopTerminal:DevWindowed"], out var dw) && dw;
+
+        (FixedLineId, FixedStationCode) = ResolveLocation(root["PopTerminal:Location:LineID"], root["PopTerminal:Location:StationCode"]);
 
         DbConnectTimeoutSeconds = int.TryParse(root["PopTerminal:Db:ConnectTimeoutSeconds"], out var cts) && cts > 0 ? cts : 0;
         OfflinePastDays        = int.TryParse(root["PopTerminal:Offline:PastDays"],        out var opd) && opd >= 0 ? opd : 7;

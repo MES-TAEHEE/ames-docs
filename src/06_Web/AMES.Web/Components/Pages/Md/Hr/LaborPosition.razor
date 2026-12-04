@@ -1,0 +1,462 @@
+@page "/md/hr/labor-position"
+@rendermode AmesRender.Server
+
+@using Microsoft.AspNetCore.Authorization
+@using AMES.Data.Repositories
+@using AMES.Data.Services
+@using AMES.Web.Services
+@using Radzen
+
+@attribute [Authorize]
+
+@inject AuthenticationStateProvider AuthPrvd
+@inject PermissionService PermSvc
+@inject LaborRepository Labor
+@inject MasterDataRepository MD
+@inject AMES.Web.Services.ActorNames Actors
+@inject IStringLocalizer<SharedResources> L
+@inject AMES.Web.Services.AuditLogger Audit
+
+@* MD-036 인력 포지션 관리(11-30) — 공정 안의 직무(포지션)와 교대별 필요 인원 이력.
+   라인·스테이션은 POP 고정 위치(PopTerminal:Location)와 연결 — 그 자리 POP 에서 배지를 찍으면 이 포지션으로 투입된다(2단계).
+   필요 인원은 적용일별 이력: 호기 증설·교대 추가(1~3교대)마다 새 행, 교대 운영을 끝내면 0 행. *@
+
+<PageTitle>MD-036 @L["MD.LaborPos.Title"] · AMES</PageTitle>
+<AmesPageHeader Code="MD-036" TitleKey="MD.LaborPos.Title" />
+
+<div class="ames-kpis">
+    <div class="ames-kpi"><div class="ames-kpi-l">@L["Lbl.Total"]</div><div class="ames-kpi-v">@_all.Count</div></div>
+    <div class="ames-kpi ok"><div class="ames-kpi-l">@L["Lbl.Active"]</div><div class="ames-kpi-v">@_all.Count(p => p.ActiveFlag)</div></div>
+    <div class="ames-kpi"><div class="ames-kpi-l">@L["MD.LaborPos.Kpi.ReqToday"]</div><div class="ames-kpi-v">@_all.Where(p => p.ActiveFlag).Sum(p => ReqToday(p.PositionID).Sum(x => x.Hc))</div></div>
+    <div class="ames-kpi warn"><div class="ames-kpi-l">@L["MD.LaborPos.Kpi.NoReq"]</div><div class="ames-kpi-v">@_all.Count(p => p.ActiveFlag && !_reqs.Any(r => Same(r.PositionID, p.PositionID)))</div></div>
+</div>
+
+@if (!string.IsNullOrEmpty(_msg))
+{
+    <RadzenAlert AlertStyle="@(_isErr ? AlertStyle.Danger : AlertStyle.Success)" Variant="Variant.Flat">@_msg</RadzenAlert>
+}
+
+<div class="ames-card">
+    <div class="ames-card-h" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="white-space:nowrap;">▼ @L["MD.LaborPos.List"] · @_rows.Count @L["Lbl.Items"]@(_rows.Count < _all.Count ? $" / {L["Lbl.TotalOf"]} {_all.Count}" : "")</span>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+            <RadzenTextBox @bind-Value="_fSearch" @onkeydown="OnSearchKeyDown" Immediate="true" Placeholder="@L["MD.LaborPos.Ph.Search"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:220px;" />
+            <RadzenLabel Text="@L["Col.Process"]" Component="FilterProcess" />
+            <RadzenDropDown Name="FilterProcess" @bind-Value="_fProcess" Data="@ProcessOptions" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Filter.All"]" AllowClear="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:150px;" />
+            <RadzenLabel Text="@L["Col.Active"]" Component="FilterActive" />
+            <RadzenDropDown Name="FilterActive" @bind-Value="_fActive" Data="@ActiveOptions" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Filter.All"]" AllowClear="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px;" />
+            <RadzenButton Text="@L["Btn.Search"]" Icon="search" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click="@(_ => Reload())" class="ames-rz-btn" />
+            @if (_canEdit)
+            {
+                <RadzenButton Text="@L["Btn.Create"]" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="@OpenCreate" class="ames-rz-btn" />
+            }
+        </RadzenStack>
+    </div>
+    <div class="dim" style="font-size:var(--ames-fs-hint);padding:0 0 6px;">@L["MD.LaborPos.Hint"]</div>
+
+    <RadzenDataGrid @ref="_grid" TItem="LaborRepository.PositionRow" Data="@_rows" AllowPaging="true" PageSize="25" PagerHorizontalAlign="HorizontalAlign.Center" AllowSorting="true"
+                    PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="true" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]"
+                    RowClick="@OnRowClick" RowRender="@RowRender" EmptyText="@L["MD.LaborPos.Empty"]" PageSizeChanged="@(s => _pageRows = s)" Style="@($"--ames-page-rows:{_pageRows}")" Class="ames-rz-grid ames-grid-fixed">
+        <Columns>
+            <RadzenDataGridColumn TItem="LaborRepository.PositionRow" Title="@L["Col.RowNo"]" Width="60px" MinWidth="60px" TextAlign="TextAlign.Center" Sortable="false">
+                <Template Context="rn"><span class="dim">@GridRowNo.Of(_grid, rn)</span></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="LaborRepository.PositionRow" Property="PositionID" Title="@L["MD.LaborPos.Col.Id"]" Width="150px" MinWidth="150px">
+                <Template Context="p"><span class="code">@p.PositionID</span></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="LaborRepository.PositionRow" Property="ProcessCode" Title="@L["Col.Process"]" Width="100px" MinWidth="100px" TextAlign="TextAlign.Center" />
+            <RadzenDataGridColumn TItem="LaborRepository.PositionRow" Property="PositionName" Title="@L["MD.LaborPos.Col.Name"]">
+                <Template Context="p">
+                    @PosName(p)
+                    @if (p.LeaderFlag) { <span class="pill info" style="margin-left:6px;">@L["MD.LaborPos.Leader"]</span> }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="LaborRepository.PositionRow" Property="LineID" Title="@L["Col.Line"]" Width="120px" MinWidth="120px" TextAlign="TextAlign.Center">
+                <Template Context="p"><span class="code">@(p.LineID ?? "—")</span></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="LaborRepository.PositionRow" Property="StationCode" Title="@L["Col.Station"]" Width="120px" MinWidth="120px" TextAlign="TextAlign.Center">
+                <Template Context="p"><span class="code">@(p.StationCode ?? "—")</span></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="LaborRepository.PositionRow" Title="@L["MD.LaborPos.Col.ReqToday"]" Width="200px" MinWidth="200px" Sortable="false">
+                <Template Context="p">
+                    @{ var today = ReqToday(p.PositionID); }
+                    @if (today.Count == 0) { <span class="dim">—</span> }
+                    @foreach (var (shift, hc) in today) { <span class="pill mute" style="margin-right:4px;">@shift @hc</span> }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="LaborRepository.PositionRow" Property="ActiveFlag" Title="@L["Col.Active"]" Width="100px" MinWidth="100px" TextAlign="TextAlign.Center">
+                <Template Context="p">
+                    @if (p.ActiveFlag) { <span class="pill ok">@L["Lbl.Active"]</span> } else { <span class="pill bad">@L["Lbl.Inactive"]</span> }
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+</div>
+
+@if (_modal != "")
+{
+    var editing = _modal == "edit" && _sel is not null;
+    <div class="ames-modal-bg" @onmousedown="OnBgMouseDown" @onclick="OnBgClick">
+        <div class="ames-modal ames-movable" style="width:min(760px,96vw);" @onmousedown:stopPropagation @onclick:stopPropagation>
+            <div class="ames-modal-h">@L["MD.LaborPos.Title"] — @(editing ? L["Modal.Edit"] : L["Modal.Create"])
+                @if (editing) { <span class="dim" style="font-weight:400;font-size:.9em;">@_sel!.PositionID</span> }
+            </div>
+
+            <RadzenStack Orientation="Orientation.Vertical" Gap="0.75rem" Style="width:100%;">
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    <RadzenLabel Text='@($"{L["MD.LaborPos.Col.Id"]} *")' class="ames-rz-modal-label" Component="PosId" />
+                    <RadzenTextBox Name="PosId" @bind-Value="_f.PositionID" Disabled="@editing" MaxLength="20" Placeholder="@L["MD.LaborPos.Ph.Id"]" InputSize="InputSize.Small" class="ames-rz-input" Style="flex:1;" AutoCompleteType="AutoCompleteType.Off" />
+                </RadzenStack>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    <RadzenLabel Text='@($"{L["Col.Process"]} *")' class="ames-rz-modal-label" Component="PosProc" />
+                    <RadzenDropDown Name="PosProc" @bind-Value="_f.ProcessCode" Data="@ProcessOptions" TextProperty="Text" ValueProperty="Value" InputSize="InputSize.Small" class="ames-rz-input" Style="flex:1;" />
+                </RadzenStack>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    <RadzenLabel Text='@($"{L["MD.LaborPos.Col.Name"]} *")' class="ames-rz-modal-label" Component="PosName" />
+                    <RadzenTextBox Name="PosName" @bind-Value="_f.PositionName" MaxLength="50" InputSize="InputSize.Small" class="ames-rz-input" Style="flex:1;" AutoCompleteType="AutoCompleteType.Off" />
+                </RadzenStack>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    <RadzenLabel Text="@L["MD.LaborPos.Col.NameEn"]" class="ames-rz-modal-label" Component="PosNameEn" />
+                    <RadzenTextBox Name="PosNameEn" @bind-Value="_f.PositionNameEn" MaxLength="50" InputSize="InputSize.Small" class="ames-rz-input" Style="flex:1;" AutoCompleteType="AutoCompleteType.Off" />
+                </RadzenStack>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    <RadzenLabel Text="@L["Col.Line"]" class="ames-rz-modal-label" Component="PosLine" />
+                    <RadzenDropDown Name="PosLine" TValue="string" Value="@_f.LineID" ValueChanged="@OnLineChanged" Data="@LineOptions" TextProperty="Text" ValueProperty="Value" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" InputSize="InputSize.Small" class="ames-rz-input" Style="flex:1;" />
+                </RadzenStack>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    <RadzenLabel Text="@L["Col.Station"]" class="ames-rz-modal-label" Component="PosStation" />
+                    <RadzenDropDown Name="PosStation" @bind-Value="_f.StationCode" Data="@StationOptions" TextProperty="Text" ValueProperty="Value" AllowClear="true" Disabled="@string.IsNullOrEmpty(_f.LineID)" InputSize="InputSize.Small" class="ames-rz-input" Style="flex:1;" />
+                </RadzenStack>
+                <div class="dim" style="font-size:var(--ames-fs-hint);margin-top:-6px;">@L["MD.LaborPos.Hint.Location"]</div>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    <RadzenLabel Text="@L["MD.LaborPos.Leader"]" class="ames-rz-modal-label" Component="PosLeader" />
+                    <RadzenCheckBox TValue="bool" @bind-Value="_f.LeaderFlag" Name="PosLeader" />
+                    <RadzenLabel Text="@L["MD.LaborPos.Col.Sort"]" Component="PosSort" />
+                    <RadzenNumeric TValue="int" @bind-Value="_f.SortOrder" Min="0" Max="9999" Name="PosSort" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100px;" />
+                    <RadzenLabel Text="@L["Col.Active"]" Component="PosActive" />
+                    <RadzenCheckBox TValue="bool" @bind-Value="_f.ActiveFlag" Name="PosActive" />
+                </RadzenStack>
+
+                @if (editing)
+                {
+                    <div class="ames-card-h" style="margin-top:6px;">▼ @L["MD.LaborPos.Req.Title"]</div>
+                    <div class="dim" style="font-size:var(--ames-fs-hint);">@L["MD.LaborPos.Req.Hint"]</div>
+                    <table class="ames-table" style="width:100%;">
+                        <thead><tr>
+                            <th>@L["Col.Shift"]</th><th>@L["MD.LaborPos.Req.From"]</th><th class="num">@L["MD.LaborPos.Req.Hc"]</th><th>@L["Col.Note"]</th><th></th>
+                        </tr></thead>
+                        <tbody>
+                            @foreach (var r in SelReqs)
+                            {
+                                var row = r;
+                                <tr class="@(_reqEdit?.RequirementID == row.RequirementID ? "sel" : "")">
+                                    <td><span class="code">@row.ShiftCode</span> <span class="dim">@ShiftName(row.ShiftCode)</span></td>
+                                    <td>@row.EffectiveFrom.ToString(DateFmt.Date)</td>
+                                    <td class="num">@row.ReqHeadcount</td>
+                                    <td>@row.Note</td>
+                                    <td style="white-space:nowrap;text-align:right;">
+                                        @if (_canEdit)
+                                        {
+                                            <RadzenButton Icon="edit" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.ExtraSmall" Click="@(() => EditReq(row))" class="ames-rz-btn" title="@L["Btn.Edit"]" />
+                                            <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.ExtraSmall" Click="@(() => DeleteReq(row))" Disabled="@_busy" class="ames-rz-btn" title="@L["Btn.Delete"]" />
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                            @if (!SelReqs.Any()) { <tr><td colspan="5" class="dim">@L["MD.LaborPos.Req.Empty"]</td></tr> }
+                        </tbody>
+                    </table>
+                    @if (_canEdit)
+                    {
+                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+                            <RadzenDropDown TValue="string" @bind-Value="_rf.ShiftCode" Data="@ShiftOptions" TextProperty="Text" ValueProperty="Value" Disabled="@(_reqEdit is not null)" Placeholder="@L["Col.Shift"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px;" />
+                            <RadzenDatePicker TValue="DateOnly?" @bind-Value="_rf.EffectiveFrom" Disabled="@(_reqEdit is not null)" DateFormat="@DateFmt.Date" Placeholder="@L["MD.LaborPos.Req.From"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:150px;" />
+                            <RadzenNumeric TValue="int" @bind-Value="_rf.Headcount" Min="0" Max="999" Placeholder="@L["MD.LaborPos.Req.Hc"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:90px;" />
+                            <RadzenTextBox @bind-Value="_rf.Note" MaxLength="200" Placeholder="@L["Col.Note"]" InputSize="InputSize.Small" class="ames-rz-input" Style="flex:1;min-width:160px;" />
+                            <RadzenButton Text="@(_reqEdit is null ? L["Btn.Add"] : L["Btn.Save"])" Icon="@(_reqEdit is null ? "add" : "save")" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="@SaveReq" Disabled="@_busy" class="ames-rz-btn" />
+                            @if (_reqEdit is not null)
+                            {
+                                <RadzenButton Text="@L["Btn.Cancel"]" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click="@(() => { _reqEdit = null; _rf = new(); })" class="ames-rz-btn" />
+                            }
+                        </RadzenStack>
+                    }
+
+                    <div class="dim" style="font-size:var(--ames-fs-hint);">
+                        @L["MD.Workers.Col.CreatedBy"]: @Actors.Display(_sel!.CreatedBy) · @(_sel.CreatedTS?.ToString(DateFmt.DateTime) ?? "—")
+                        @if (!string.IsNullOrEmpty(_sel.ModifiedBy)) { <span> · @L["MD.Workers.Lbl.Modified"]: @Actors.Display(_sel.ModifiedBy) · @(_sel.ModifiedTS?.ToString(DateFmt.DateTime) ?? "—")</span> }
+                    </div>
+                }
+            </RadzenStack>
+
+            @if (_confirmDelete)
+            {
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" class="ames-delete-confirm">
+                    <span>@L["MD.LaborPos.Msg.ConfirmDelete"]</span>
+                    <RadzenButton Text="@L["Msg.No"]" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click='() => _confirmDelete = false' class="ames-rz-btn" />
+                    <RadzenButton Text="@(_busy ? L["Msg.Saving"] : L["Msg.Yes"])" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Click="@DeletePosition" Disabled="@_busy" class="ames-rz-btn" />
+                </RadzenStack>
+            }
+            @if (!string.IsNullOrEmpty(_modalErr))
+            {
+                <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@_modalErr</RadzenAlert>
+            }
+
+            <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.5rem" class="ames-modal-footer">
+                @if (_canEdit)
+                {
+                    <RadzenButton Text="@(_busy ? L["Msg.Saving"] : editing ? L["Btn.Save"] : L["Btn.Create"])" Click="@SavePosition" Disabled="@_busy" Icon="save" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" class="ames-rz-btn" />
+                    @if (editing)
+                    {
+                        <RadzenButton Text="@L["Btn.Delete"]" Click='() => { _confirmDelete = true; _modalErr = ""; }' Disabled="@_busy" Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" class="ames-rz-btn" />
+                    }
+                }
+                <RadzenButton Text="@L["Btn.Cancel"]" Click="@CloseModal" Icon="close" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
+            </RadzenStack>
+        </div>
+    </div>
+}
+
+@code {
+    const string Screen = "MD-036", Href = "md/hr/labor-position";
+
+    IEnumerable<int> _pageSizeOptions = new[] { 25, 50, 100 };
+    int _pageRows = 25;
+    RadzenDataGrid<LaborRepository.PositionRow>? _grid;
+
+    List<LaborRepository.PositionRow> _all = new(), _rows = new();
+    List<LaborRepository.RequirementRow> _reqs = new();
+    List<MasterDataRepository.CodeItemRow> _processes = new(), _shifts = new();
+    List<MasterDataRepository.LineRow> _lines = new();
+    List<MasterDataRepository.StationRow> _stations = new();
+
+    string _fSearch = "";
+    string? _fProcess, _fActive;
+    string _modal = "", _msg = "", _modalErr = "", _actor = "system";
+    bool _busy, _canEdit, _isErr, _confirmDelete, _bgMouseDownOnSelf;
+    LaborRepository.PositionRow? _sel;
+    LaborRepository.RequirementRow? _reqEdit;
+    PosForm _f = new();
+    ReqForm _rf = new();
+
+    record Opt(string Text, string Value);
+    static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    // 화면 공정 = PROCESS 공통코드 중 현장 공정(간접 인원은 보류 — 코드만 추가하면 된다)
+    static readonly string[] ShopProcesses = { "INJ", "IMG", "PNT" };
+    IEnumerable<Opt> ProcessOptions => _processes.Where(p => p.UseFlag && ShopProcesses.Contains(p.CodeValue, StringComparer.OrdinalIgnoreCase))
+        .Select(p => new Opt($"{p.CodeValue} · {MasterDataRepository.LocalName(p)}", p.CodeValue!));
+    IEnumerable<Opt> ActiveOptions => new[] { new Opt(L["Lbl.Active"], "ACTIVE"), new Opt(L["Lbl.Inactive"], "INACTIVE") };
+    IEnumerable<Opt> ShiftOptions => _shifts.Where(s => s.UseFlag).Select(s => new Opt($"{s.CodeValue} · {MasterDataRepository.LocalName(s)}", s.CodeValue!));
+    IEnumerable<Opt> LineOptions => _lines.Select(l => new Opt($"{l.LineID} · {MasterDataRepository.LocalName(l.LineName, l.LineNameEn)}", l.LineID));
+    IEnumerable<Opt> StationOptions => _stations.Where(s => Same(s.LineID, _f.LineID))
+        .Select(s => new Opt($"{s.StationCode} · {MasterDataRepository.LocalName(s.StationName, s.StationNameEn)}", s.StationCode));
+    IEnumerable<LaborRepository.RequirementRow> SelReqs => _sel is null ? Enumerable.Empty<LaborRepository.RequirementRow>()
+        : _reqs.Where(r => Same(r.PositionID, _sel.PositionID)).OrderBy(r => ShiftSort(r.ShiftCode)).ThenByDescending(r => r.EffectiveFrom);
+
+    string PosName(LaborRepository.PositionRow p) => MasterDataRepository.LocalName(p.PositionName, p.PositionNameEn);
+    string ShiftName(string code) => _shifts.FirstOrDefault(s => Same(s.CodeValue, code)) is { } s ? MasterDataRepository.LocalName(s) : "";
+    int ShiftSort(string code) => _shifts.FindIndex(s => Same(s.CodeValue, code)) is var i and >= 0 ? i : 99;
+
+    // 오늘 유효한 교대별 필요 인원(0 은 운영 종료라 뺀다)
+    List<(string Shift, int Hc)> ReqToday(string positionId)
+    {
+        var today = DateOnly.FromDateTime(DbClock.Today);
+        var calc = _reqs.Where(r => Same(r.PositionID, positionId)).Select(r => r.ToCalc()).ToList();
+        return calc.Select(r => r.ShiftCode).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(ShiftSort)
+            .Select(s => (s, StaffingPlanCalc.RequiredOn(calc, positionId, s, today))).Where(x => x.Item2 > 0).ToList();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthPrvd.GetAuthenticationStateAsync();
+        _actor = ActorCode.Of(auth.User, "system");
+        await PermSvc.EnsureAsync(AuthPrvd);
+        _canEdit = PermSvc.CanEdit(Href);
+        try { _processes = MD.ListCodeItems("PROCESS"); _shifts = MD.ListCodeItems("WORK_SHIFT"); } catch { }
+        try { _lines = MD.ListLines(); _stations = MD.ListStations(); } catch { }
+        Reload();
+    }
+
+    void Reload()
+    {
+        try { _all = Labor.ListPositions(); _reqs = Labor.ListRequirements(); }
+        catch (Exception ex) { _all = new(); _reqs = new(); ShowMsg(ex.Message, true); }
+        ApplyFilter();
+    }
+
+    void ApplyFilter() => _rows = _all.Where(p =>
+        (string.IsNullOrWhiteSpace(_fSearch) || p.PositionID.Contains(_fSearch, StringComparison.OrdinalIgnoreCase)
+            || p.PositionName.Contains(_fSearch, StringComparison.OrdinalIgnoreCase)
+            || (p.PositionNameEn?.Contains(_fSearch, StringComparison.OrdinalIgnoreCase) ?? false)) &&
+        (string.IsNullOrEmpty(_fProcess) || Same(p.ProcessCode, _fProcess)) &&
+        (string.IsNullOrEmpty(_fActive) || (_fActive == "ACTIVE" ? p.ActiveFlag : !p.ActiveFlag))).ToList();
+
+    void OnSearchKeyDown(KeyboardEventArgs e) { if (e.Key == "Enter") ApplyFilter(); }
+
+    void RowRender(RowRenderEventArgs<LaborRepository.PositionRow> args)
+    {
+        if (_canEdit) args.Attributes["class"] = args.Attributes.TryGetValue("class", out var c) ? $"{c} ames-row-link" : "ames-row-link";
+    }
+
+    void OnRowClick(DataGridRowMouseEventArgs<LaborRepository.PositionRow> args)
+    {
+        if (!_canEdit || args.Data is null) return;
+        _sel = args.Data; _f = PosForm.From(args.Data); _rf = new(); _reqEdit = null;
+        _modalErr = ""; _confirmDelete = false; _modal = "edit";
+    }
+
+    void OpenCreate()
+    {
+        if (!_canEdit) return;
+        _sel = null; _f = new() { ProcessCode = _fProcess ?? "" }; _modalErr = ""; _confirmDelete = false; _modal = "create";
+    }
+
+    void CloseModal() { _modal = ""; _sel = null; _reqEdit = null; _modalErr = ""; _confirmDelete = false; }
+    void OnBgMouseDown() => _bgMouseDownOnSelf = true;
+    void OnBgClick() { if (_bgMouseDownOnSelf) CloseModal(); _bgMouseDownOnSelf = false; }
+
+    void OnLineChanged(string? line)
+    {
+        _f.LineID = line;
+        if (!_stations.Any(s => Same(s.LineID, line) && Same(s.StationCode, _f.StationCode))) _f.StationCode = null;
+    }
+
+    void SavePosition()
+    {
+        if (!_canEdit) return;
+        _modalErr = "";
+        var id = (_f.PositionID ?? "").Trim().ToUpperInvariant();
+        if (id.Length == 0)                                  { _modalErr = L["MD.LaborPos.Err.IdRequired"]; return; }
+        if (string.IsNullOrWhiteSpace(_f.ProcessCode))       { _modalErr = L["MD.LaborPos.Err.ProcessRequired"]; return; }
+        if (string.IsNullOrWhiteSpace(_f.PositionName))      { _modalErr = L["MD.LaborPos.Err.NameRequired"]; return; }
+        if (!string.IsNullOrEmpty(_f.StationCode) && string.IsNullOrEmpty(_f.LineID)) { _modalErr = L["MD.LaborPos.Err.StationNeedsLine"]; return; }
+
+        var row = new LaborRepository.PositionRow(id, _f.ProcessCode, _f.PositionName.Trim(), _f.PositionNameEn, _f.LineID, _f.StationCode,
+            _f.LeaderFlag, _f.SortOrder, _f.ActiveFlag, null, null, null, null);
+        _busy = true;
+        try
+        {
+            if (_modal == "create")
+            {
+                if (Labor.PositionExists(id)) { _modalErr = string.Format(L["MD.LaborPos.Err.Duplicate"].Value, id); return; }
+                Labor.InsertPosition(row, _actor);
+                Audit.Created(Screen, "MD_LaborPosition", id, row);
+                Reload();
+                // 만들고 나면 바로 필요 인원을 넣을 수 있게 수정 창으로 이어 연다
+                _sel = _all.FirstOrDefault(p => Same(p.PositionID, id));
+                if (_sel is not null) { _f = PosForm.From(_sel); _rf = new(); _modal = "edit"; }
+                ShowMsg(string.Format(L["MD.LaborPos.Ok.Created"].Value, id), false);
+            }
+            else if (_sel is not null)
+            {
+                Labor.UpdatePosition(row, _actor);
+                Audit.Updated(Screen, "MD_LaborPosition", id, _sel, row);
+                CloseModal(); Reload();
+                ShowMsg(string.Format(L["MD.LaborPos.Ok.Updated"].Value, id), false);
+            }
+        }
+        catch (Exception ex) { _modalErr = ex.Message; }
+        finally { _busy = false; }
+    }
+
+    void DeletePosition()
+    {
+        if (!_canEdit || _sel is null) return;
+        _busy = true;
+        try
+        {
+            Labor.DeletePosition(_sel.PositionID);
+            Audit.Deleted(Screen, "MD_LaborPosition", _sel.PositionID, _sel);
+            var id = _sel.PositionID;
+            CloseModal(); Reload();
+            ShowMsg(string.Format(L["MD.LaborPos.Ok.Deleted"].Value, id), false);
+        }
+        catch (LaborRepository.PositionInUseException ex)
+        {
+            _modalErr = string.Format(L["MD.LaborPos.Err.InUse"].Value, ex.Plans, ex.Attendance); _confirmDelete = false;
+        }
+        catch (Exception ex) { _modalErr = ex.Message; _confirmDelete = false; }
+        finally { _busy = false; }
+    }
+
+    void EditReq(LaborRepository.RequirementRow r)
+    {
+        if (!_canEdit) return;
+        _reqEdit = r;
+        _rf = new() { ShiftCode = r.ShiftCode, EffectiveFrom = r.EffectiveFrom, Headcount = r.ReqHeadcount, Note = r.Note };
+    }
+
+    void SaveReq()
+    {
+        if (!_canEdit || _sel is null) return;
+        _modalErr = "";
+        if (_reqEdit is null && string.IsNullOrEmpty(_rf.ShiftCode)) { _modalErr = L["MD.LaborPos.Err.ShiftRequired"]; return; }
+        if (_reqEdit is null && _rf.EffectiveFrom is null)           { _modalErr = L["MD.LaborPos.Err.FromRequired"]; return; }
+        _busy = true;
+        try
+        {
+            if (_reqEdit is null)
+            {
+                var id = Labor.InsertRequirement(_sel.PositionID, _rf.ShiftCode!, _rf.EffectiveFrom!.Value, _rf.Headcount, _rf.Note, _actor);
+                Audit.Created(Screen, "MD_LaborRequirement", id, new { _sel.PositionID, _rf.ShiftCode, _rf.EffectiveFrom, _rf.Headcount, _rf.Note });
+            }
+            else
+            {
+                Labor.UpdateRequirement(_reqEdit.RequirementID, _rf.Headcount, _rf.Note, _actor);
+                Audit.Updated(Screen, "MD_LaborRequirement", _reqEdit.RequirementID, _reqEdit, new { _rf.Headcount, _rf.Note });
+            }
+            _reqEdit = null; _rf = new();
+            _reqs = Labor.ListRequirements();
+        }
+        catch (LaborRepository.DuplicateRequirementException) { _modalErr = L["MD.LaborPos.Err.ReqDuplicate"]; }
+        catch (Exception ex) { _modalErr = ex.Message; }
+        finally { _busy = false; }
+    }
+
+    void DeleteReq(LaborRepository.RequirementRow r)
+    {
+        if (!_canEdit) return;
+        _busy = true;
+        try
+        {
+            Labor.DeleteRequirement(r.RequirementID);
+            Audit.Deleted(Screen, "MD_LaborRequirement", r.RequirementID, r);
+            if (_reqEdit?.RequirementID == r.RequirementID) { _reqEdit = null; _rf = new(); }
+            _reqs = Labor.ListRequirements();
+        }
+        catch (Exception ex) { _modalErr = ex.Message; }
+        finally { _busy = false; }
+    }
+
+    void ShowMsg(string msg, bool isErr)
+    {
+        _msg = msg; _isErr = isErr;
+        _ = Task.Delay(4000).ContinueWith(_ => { _msg = ""; InvokeAsync(StateHasChanged); });
+    }
+
+    sealed class PosForm
+    {
+        public string? PositionID { get; set; }
+        public string ProcessCode { get; set; } = "";
+        public string PositionName { get; set; } = "";
+        public string? PositionNameEn { get; set; }
+        public string? LineID { get; set; }
+        public string? StationCode { get; set; }
+        public bool LeaderFlag { get; set; }
+        public int SortOrder { get; set; }
+        public bool ActiveFlag { get; set; } = true;
+        public static PosForm From(LaborRepository.PositionRow p) => new()
+        {
+            PositionID = p.PositionID, ProcessCode = p.ProcessCode, PositionName = p.PositionName, PositionNameEn = p.PositionNameEn,
+            LineID = p.LineID, StationCode = p.StationCode, LeaderFlag = p.LeaderFlag, SortOrder = p.SortOrder, ActiveFlag = p.ActiveFlag,
+        };
+    }
+
+    sealed class ReqForm
+    {
+        public string? ShiftCode { get; set; }
+        public DateOnly? EffectiveFrom { get; set; }
+        public int Headcount { get; set; }
+        public string? Note { get; set; }
+    }
+}

@@ -1,0 +1,240 @@
+@using AMES.Data.Repositories
+@using AMES.Data.Services
+@using AMES.Devices
+@using AMES.Pop.Services
+@implements IDisposable
+@inject ToastService Toasts
+
+@*  투입 체크(11-30 2단계) — 상단바 칩 「👥 N」(이 자리에 지금 투입 중인 사람) + 포지션 선택·체크아웃 확인 창.
+    작업 화면(INJ·IMG·PNT)은 EOS 배지 스캔을, 로그인 화면은 「투입 체크」 모드의 배지 스캔을 HandleAsync 로 넘긴다.
+    작업자 각자 자기 배지를 찍는다 — 한 자리에 여러 명이 잇달아 찍어도 사람마다 따로 기록된다.
+    규칙: AttendanceRules(토글·이동·두 번 찍기 확인), 위치: OfflineAttend.Resolve, 오프라인은 큐에 올렸다가 복구 때 반영. *@
+
+<button class="attend-chip" @onclick="OpenList" title="@T("AttendChipTitle")">👥 @_open.Count</button>
+
+@if (_mode == Mode.PickPosition && _scan is not null)
+{
+    <div class="picker-backdrop" @onclick="Cancel">
+        <div class="picker-modal" @onclick:stopPropagation="true">
+            <div class="picker-h">👥 @T("AttendPickPosition", WhoName)</div>
+            <div class="picker-list">
+                @foreach (var p in _candidates)
+                {
+                    var pos = p;
+                    <button class="picker-row" @onclick="@(() => PickAsync(pos.PositionID))">
+                        <div class="picker-no">@pos.PositionID</div>
+                        <div class="picker-name">@PosName(pos)</div>
+                        <div class="picker-lines">@(pos.StationCode ?? pos.LineID ?? pos.ProcessCode)</div>
+                    </button>
+                }
+            </div>
+            <button class="picker-cancel" @onclick="Cancel"><i class="ic-x" aria-hidden="true"></i>@T("Cancel")</button>
+        </div>
+    </div>
+}
+
+@if (_mode == Mode.ConfirmOut && _scan is not null)
+{
+    <div class="picker-backdrop">
+        <div class="picker-modal" @onclick:stopPropagation="true">
+            <div class="picker-h">👥 @T("AttendConfirmOut", WhoName, _openIn?.ToString("HH:mm") ?? "")</div>
+            <div class="attend-confirm">
+                <button class="attend-btn out" @onclick="ConfirmOutAsync">@T("AttendDoCheckOut")</button>
+                <button class="attend-btn" @onclick="Cancel">@T("AttendKeepIn")</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_mode == Mode.List)
+{
+    <div class="picker-backdrop" @onclick="Cancel">
+        <div class="picker-modal" @onclick:stopPropagation="true">
+            <div class="picker-h">👥 @T("AttendNow", LocLabel)</div>
+            <div class="picker-list">
+                @foreach (var p in _open)
+                {
+                    <div class="picker-row attend-row">
+                        <div class="picker-no">@p.EmployeeNo</div>
+                        <div class="picker-name">@p.Name <span class="attend-pos">· @PosNameOf(p.PositionID)</span></div>
+                        <div class="picker-lines">@T("AttendSince", p.InTS.ToString("HH:mm"))@(p.Pending ? " ⏳" : "")</div>
+                    </div>
+                }
+                @if (_open.Count == 0) { <div class="picker-empty">@T("AttendNobody")</div> }
+            </div>
+            <div class="attend-hint">@T("AttendHint")</div>
+            <button class="picker-cancel" @onclick="Cancel"><i class="ic-x" aria-hidden="true"></i>@T("Close")</button>
+        </div>
+    </div>
+}
+
+@code {
+    static string T(string key, params object?[] args) => PopLang.T(key, args);
+    static bool Eq(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>이 POP 의 투입 위치 — 호스트가 <see cref="OfflineAttend.Resolve"/> 로 정해 넘긴다. null 이면 투입 체크를 받지 않는다.</summary>
+    [Parameter] public AttendLocation? Loc { get; set; }
+
+    enum Mode { None, PickPosition, ConfirmOut, List }
+    Mode _mode;
+    bool _working;
+    BadgeScan? _scan;
+    AttendLocation? _loc, _shownLoc;
+    List<LaborRepository.PositionRow> _candidates = new();
+    List<OfflineAttend.OpenPerson> _open = new();
+    string? _openPos;
+    DateTime? _openIn;
+    System.Threading.Timer? _timer;
+
+    /// <summary>선택·확인 창이 떠 있거나 처리 중 — 호스트는 그동안 다른 스캔을 받지 않는다.</summary>
+    public bool IsBusy => _working || _mode is Mode.PickPosition or Mode.ConfirmOut;
+
+    /// <summary>EOS 양식 배지(EOS*사번*이름) — LOT·팔레트 바코드와 겹치지 않는다.</summary>
+    public static bool IsBadge(string code) => BadgeScanParser.Parse(code).IsEosFormat;
+
+    string WhoName => _scan is { } s ? $"{s.WorkerNo} · {NameOf(s)}" : "";
+    string LocLabel => Loc is null ? "—" : $"{Loc.LineId} · {Loc.StationCode ?? "—"}";
+
+    static string NameOf(BadgeScan s)
+        => !string.IsNullOrWhiteSpace(s.WorkerName) ? s.WorkerName!
+           : OfflineAuth.Cache?.Employees.FirstOrDefault(e => Eq(e.EmployeeNo, s.WorkerNo))?.EmployeeName ?? s.WorkerNo;
+
+    static string PosName(LaborRepository.PositionRow p) => PopLang.IsKo ? p.PositionName : p.PositionNameEn ?? p.PositionName;
+    string PosNameOf(string? id) => id is null ? "" : (_candidates.Concat(SafePositions()).FirstOrDefault(p => Eq(p.PositionID, id)) is { } p ? PosName(p) : id);
+    static List<LaborRepository.PositionRow> SafePositions() { try { return OfflineAttend.Positions(); } catch { return new(); } }
+
+    protected override void OnInitialized()
+        => _timer = new System.Threading.Timer(_ => InvokeAsync(RefreshAsync), null, 500, 30_000);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Loc != _shownLoc) { _shownLoc = Loc; await RefreshAsync(); }
+    }
+
+    async Task RefreshAsync()
+    {
+        var loc = Loc;
+        if (loc is null) { _open = new(); StateHasChanged(); return; }
+        try { _open = await Task.Run(() => OfflineAttend.OpenAt(loc)); }
+        catch (Exception ex) { PopLog.Append("attend", "AttendPanel", $"refresh: {ex.Message}"); }
+        OfflineAttend.CloseExpiredInBackground();
+        StateHasChanged();
+    }
+
+    async Task OpenList() { await RefreshAsync(); _mode = Mode.List; }
+
+    void Cancel() { _mode = Mode.None; _scan = null; _candidates = new(); }
+
+    /// <summary>배지 한 번 = 투입 토글. 포지션이 여럿이거나 방금 체크인했으면 창을 띄우고 기다린다.</summary>
+    public async Task HandleAsync(string raw)
+    {
+        if (IsBusy) { Toasts.Warn(T("AttendBusy")); return; }
+        var scan = BadgeScanParser.Parse(raw);
+        if (scan.WorkerNo.Length == 0) return;
+        var loc = Loc;
+        if (loc is null) { Toasts.Bad(T("AttendNoLocation")); return; }
+
+        _working = true;
+        StateHasChanged();
+        try
+        {
+            // 우리가 발행한 EOS 배지는 모르는 사번이면 그 자리에서 작업자로 만든다(로그인 화면과 같은 규칙). 오프라인이면 복구 때.
+            if (!PopDb.IsOffline && scan.IsEosFormat && scan.WorkerNo.Length <= 20)
+            {
+                try { await Task.Run(() => PopServices.Workers.EnsureRegistered(scan.WorkerNo, scan.WorkerName)); }
+                catch (Exception ex) when (AMES.Data.Connection.DbHealth.IsConnectionFailure(ex)) { }
+                catch (Exception ex) { PopLog.Append("attend", "AttendPanel", $"{scan.WorkerNo}: auto-register failed: {ex.Message}"); }
+            }
+
+            var cands = await Task.Run(() => OfflineAttend.Candidates(loc));
+            if (cands.Count == 0) { Toasts.Bad(T("AttendNoPosition", loc.LineId, loc.StationCode ?? "—")); return; }
+            var (openPos, openIn) = await Task.Run(() => OfflineAttend.OpenOf(scan.WorkerNo, loc));
+            (_scan, _loc, _candidates, _openPos, _openIn) = (scan, loc, cands, openPos, openIn);
+
+            // 이 자리에 이미 투입 중이면 그 포지션을 찍은 것으로 본다(다시 찍기 = 체크아웃)
+            if (openPos is not null && cands.Any(c => Eq(c.PositionID, openPos))) { await DecideAsync(openPos); return; }
+            if (cands.Count == 1) { await DecideAsync(cands[0].PositionID); return; }
+            _mode = Mode.PickPosition;
+        }
+        catch (Exception ex) { Toasts.Bad(T("AttendFailed", ex.Message)); Cancel(); }
+        finally { _working = false; StateHasChanged(); }
+    }
+
+    async Task PickAsync(string positionId)
+    {
+        _mode = Mode.None;
+        _working = true;
+        try { await DecideAsync(positionId); }
+        catch (Exception ex) { Toasts.Bad(T("AttendFailed", ex.Message)); Cancel(); }
+        finally { _working = false; StateHasChanged(); }
+    }
+
+    async Task DecideAsync(string positionId)
+    {
+        var action = AttendanceRules.Decide(_openPos, _openIn, positionId, DbClock.Now);
+        if (action == AttendanceRules.Action.ConfirmCheckOut) { _mode = Mode.ConfirmOut; return; }
+        await ExecuteAsync(action, positionId);
+    }
+
+    async Task ConfirmOutAsync()
+    {
+        _mode = Mode.None;
+        _working = true;
+        try { await ExecuteAsync(AttendanceRules.Action.CheckOut, _openPos!); }
+        catch (Exception ex) { Toasts.Bad(T("AttendFailed", ex.Message)); Cancel(); }
+        finally { _working = false; StateHasChanged(); }
+    }
+
+    async Task ExecuteAsync(AttendanceRules.Action action, string positionId)
+    {
+        var scan = _scan!.Value; var loc = _loc!;
+        var name = NameOf(scan);
+        var checkOut = action == AttendanceRules.Action.CheckOut;
+        var queued = PopDb.IsOffline;
+        DateTime at = DbClock.Now;
+        TimeSpan? worked = _openIn is { } oi ? at - oi : null;
+
+        if (!queued)
+        {
+            try
+            {
+                if (checkOut)
+                {
+                    var row = await Task.Run(() => PopServices.Labor.CheckOut(scan.WorkerNo, scan.WorkerNo));
+                    if (row?.OutTS is { } o) { at = o; worked = o - row.InTS; }
+                }
+                else
+                {
+                    var r = await Task.Run(() => PopServices.Labor.CheckIn(scan.WorkerNo, positionId, loc.StationCode,
+                        LaborRepository.SourceBadge, scan.WorkerNo, OfflineAttend.DefaultShift));
+                    at = r.Row.InTS;
+                }
+            }
+            catch (LaborRepository.UnknownWorkerException) { Toasts.Bad(T("AttendUnknownWorker", scan.WorkerNo)); Cancel(); return; }
+            catch (Exception ex) when (AMES.Data.Connection.DbHealth.IsConnectionFailure(ex)) { queued = true; }
+        }
+        if (queued)
+        {
+            // 오프라인에서 모르는 사람 — EOS 배지면 복구 때 등록, 사번만 있는 배지는 직원 사본에 있어야 받는다
+            if (!scan.IsEosFormat && OfflineAuth.Cache?.Employees.Any(e => Eq(e.EmployeeNo, scan.WorkerNo)) != true)
+            { Toasts.Bad(T("AttendUnknownWorker", scan.WorkerNo)); Cancel(); return; }
+            OfflineAttend.Enqueue(checkOut ? OfflineAttend.KindOut : OfflineAttend.KindIn, scan.WorkerNo, name,
+                checkOut ? null : positionId, loc, scan.IsEosFormat);
+        }
+
+        var suffix = queued ? " " + T("AttendQueued") : "";
+        var text = action switch
+        {
+            AttendanceRules.Action.CheckOut => T("AttendOut", name, at.ToString("HH:mm"), Dur(worked)),
+            AttendanceRules.Action.Move     => T("AttendMove", name, PosNameOf(_openPos), PosNameOf(positionId), at.ToString("HH:mm")),
+            _                               => T("AttendIn", name, PosNameOf(positionId), at.ToString("HH:mm")),
+        };
+        if (checkOut) Toasts.Info(text + suffix); else Toasts.Ok(text + suffix);
+        Cancel();
+        await RefreshAsync();
+    }
+
+    static string Dur(TimeSpan? t) => t is { } d && d > TimeSpan.Zero ? $"{(int)d.TotalHours}h {d.Minutes:00}m" : "—";
+
+    public void Dispose() => _timer?.Dispose();
+}

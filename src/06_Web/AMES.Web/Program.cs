@@ -263,6 +263,7 @@ builder.Services.AddSingleton(sp => new FinishedGoodsRepository(factory));
 builder.Services.AddSingleton(sp => new SysRepository(factory));
 builder.Services.AddSingleton(sp => new AuthRepository(factory));
 builder.Services.AddSingleton(sp => new WorkerRepository(factory));
+builder.Services.AddSingleton(sp => new LaborRepository(factory));   // MD-036·037 인력 포지션·운영계획(11-30)
 builder.Services.AddSingleton(sp => new LineSupervisorRepository(factory));
 builder.Services.AddSingleton(sp => new LineScheduleRepository(factory));
 builder.Services.AddSingleton(sp => new WoActualRepository(factory));   // WO 팝업 「실제 작업 이력」(12-04)

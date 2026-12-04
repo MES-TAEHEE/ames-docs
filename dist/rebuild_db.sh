@@ -229,6 +229,7 @@ FILES=(
   migrate_pp_wo_source.sql           # PP_WorkOrder.SourceType/SourceRef — WO 생성 경로(PP-003·APS·수동) 기록(11-16), 감사 컬럼 정렬 앞
   migrate_pp_so_plan_hold.sql        # PP_CustomerOrder.PlanHold/Reason/By/At — PP-003 계획 확정 보류(검토 대기, 11-17), 감사 컬럼 정렬 앞
   migrate_pp_mrp_onorder_breakdown.sql # PP_MRPResult.PoOrder/PoReceived/PoOpen/PrOpenQty — MRP 발주중 내역(11-27), 감사 컬럼 정렬 앞
+  migrate_hr_labor.sql               # 인력 포지션·필요 인원·채용 계획·투입(HR_Attendance), MD_Worker 입사·퇴사·공정·교대, MD 「인력」 그룹 MD-036·037·038(11-30), 감사 컬럼 정렬 앞
   migrate_md_pallet_force_empty.sql  # MD-034 팔레트 강제 비움 — 승인(A) 기능·관리자 REA(12-04), migrate_md_pallet 뒤
   migrate_audit_columns_last.sql     # 감사 컬럼을 맨 뒤 CreatedBy→CreatedTS→ModifiedBy→ModifiedTS 순으로 — 앞 마이그레이션이 뒤에 붙인 컬럼까지 정리하려고 항상 맨 끝(10-08)
   migrate_pop_stored_procedures.sql  # AMES.Pop 인라인 SQL -> dbo.SP_POP_* 저장 프로시저 145개(10-21) — 신 Pop/Web/Api 보다 먼저

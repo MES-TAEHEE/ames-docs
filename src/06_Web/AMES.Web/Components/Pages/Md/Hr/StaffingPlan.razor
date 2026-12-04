@@ -1,0 +1,880 @@
+@page "/md/hr/staffing-plan"
+@rendermode AmesRender.Server
+
+@using Microsoft.AspNetCore.Authorization
+@using AMES.Data.Repositories
+@using AMES.Data.Services
+@using AMES.Web.Services
+@using Radzen
+
+@attribute [Authorize]
+
+@inject AuthenticationStateProvider AuthPrvd
+@inject PermissionService PermSvc
+@inject LaborRepository Labor
+@inject WorkerRepository WorkerRepo
+@inject MasterDataRepository MD
+@inject IStringLocalizer<SharedResources> L
+@inject AMES.Web.Services.AuditLogger Audit
+
+@* MD-037 인력 운영계획(11-30, 12-01 화면 개선 — docs/AMES_인력화면_개선안.md) — 월 × 포지션 × 교대 표(계획/필요, 부족 칸만 빨강 틴트)와
+   1명 단위 채용·전환 계획. 규칙 정본 StaffingPlanCalc(필요 = 그 달 말일에 유효한 MD-036 이력, 계획 = 말일까지 신규 + 전환 들어옴 − 전환 나감, 취소 제외).
+   요약 줄은 선택한 월 1개 기준(월 머리글 클릭). 칸을 누르면 오른쪽 드로어에 산식·그 달 계획·추가 버튼. *@
+
+<PageTitle>MD-037 @L["MD.Staff.Title"] · AMES</PageTitle>
+<AmesPageHeader Code="MD-037" TitleKey="MD.Staff.Title" />
+
+@if (!string.IsNullOrEmpty(_msg))
+{
+    <RadzenAlert AlertStyle="@(_isErr ? AlertStyle.Danger : AlertStyle.Success)" Variant="Variant.Flat">@_msg</RadzenAlert>
+}
+
+@* ── 필터 한 줄 — 바꾸면 바로 반영 ── *@
+<div class="staff-bar">
+    <RadzenDatePicker TValue="DateOnly?" Value="@_fFrom" ValueChanged="@(v => { _fFrom = v; _selMonth = null; Reload(); })" DateFormat="@DateFmt.Month"
+                      InputSize="InputSize.Small" class="ames-rz-input" Style="width:120px;" title="@L["MD.Staff.Lbl.From"]" />
+    <RadzenSelectBar TValue="int" Value="@_fMonths" ValueChanged="@(v => { _fMonths = v; Reload(); })" Size="ButtonSize.Small">
+        <Items>
+            @foreach (var n in new[] { 3, 6, 12 })
+            {
+                <RadzenSelectBarItem Text="@string.Format(L["MD.Staff.MonthsN"].Value, n)" Value="@n" />
+            }
+        </Items>
+    </RadzenSelectBar>
+    <RadzenSelectBar TValue="string" Value="@(_fProcess ?? "")" ValueChanged="@(v => { _fProcess = v == "" ? null : v; Reload(); })" Size="ButtonSize.Small">
+        <Items>
+            <RadzenSelectBarItem Text="@L["Filter.All"].Value" Value="@("")" />
+            @foreach (var p in ProcessOptions)
+            {
+                <RadzenSelectBarItem Text="@p.Value" Value="@p.Value" />
+            }
+        </Items>
+    </RadzenSelectBar>
+    <label class="staff-check"><RadzenCheckBox TValue="bool" Value="@_shortOnly" ValueChanged="@(v => _shortOnly = v)" /> @L["MD.Staff.ShortOnly"]</label>
+    <span class="staff-help" title="@L["MD.Staff.Hint"]">?</span>
+    <span class="staff-bar-gap"></span>
+    @if (_canEdit)
+    {
+        <RadzenButton Text="@L["MD.Staff.Btn.AddPlan"]" Icon="person_add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="@(() => OpenCreate(null, null, null, 1))" class="ames-rz-btn" />
+    }
+</div>
+
+@* ── 요약 한 줄 — 선택한 월 기준 ── *@
+@{ var sum = BuildSummary(); }
+<div class="staff-strip">
+    <span class="month">@SelMonth.ToString(DateFmt.Month)</span>
+    <span>@L["MD.Staff.Kpi.Required"] <b>@sum.Required</b></span>
+    <span>@L["MD.Staff.Kpi.Planned"] <b>@sum.Planned</b></span>
+    <button type="button" class="chip @(sum.Short > 0 ? "short" : "")" @onclick="@(() => _shortOnly = !_shortOnly)" title="@L["MD.Staff.ShortOnly"]">
+        @L["MD.Staff.Kpi.Short"] <b>@(sum.Short > 0 ? $"−{sum.Short}" : "0")</b>
+        @if (sum.Short > 0)
+        {
+            <small>(@string.Join(" · ", sum.ShortByProcess.Where(x => x.Value > 0).Select(x => $"{x.Key} {x.Value}")))</small>
+        }
+    </button>
+    @if (sum.Over > 0)
+    {
+        <span class="over">@L["MD.Staff.Kpi.Over"] <b>+@sum.Over</b></span>
+    }
+    <button type="button" class="chip" @onclick="@(() => _tab = 3)">@L["MD.Staff.Kpi.Unnamed"] <b>@_kpiOpen</b></button>
+    <span class="dim staff-strip-hint">@L["MD.Staff.ClickMonth"]</span>
+</div>
+
+<AmesTabs InitialIndex="@_tab" ActiveIndexChanged="@(i => _tab = i)" @key="_tab">
+    @* ── ① 엑셀형 한 장 — 오늘 정원·현원·부족 + 월별 입사 예정 + 계획 후 부족 ── *@
+    <AmesTab Title="@L["MD.Staff.Tab.Sheet"].Value">
+        @if (_positions.Count == 0 || _shiftCols.Count == 0)
+        {
+            <div class="dim" style="padding:12px;">@L[_positions.Count == 0 ? "MD.Staff.NoPositions" : "MD.Staff.NoShifts"]</div>
+        }
+        else
+        {
+            var visible = VisiblePositions();
+            var sc = _shiftCols.Count;
+            <div class="staff-scroll">
+                <table class="staff-grid sheet">
+                    <thead>
+                        <tr>
+                            <th rowspan="2" class="pos">@L["MD.LaborPos.Col.Name"]</th>
+                            <th colspan="@(sc + 1)" class="mon">@L["MD.Staff.Sheet.Req"]</th>
+                            <th colspan="@(sc + 1)" class="mon">@L["MD.Staff.Sheet.Have"]</th>
+                            <th rowspan="2" class="mon">@L["MD.Staff.Sheet.ShortNow"]</th>
+                            <th colspan="@_months.Count" class="mon">@L["MD.Staff.Sheet.Arrivals"]</th>
+                            <th rowspan="2" class="mon">@L["MD.Staff.Sheet.EndShort"]</th>
+                        </tr>
+                        <tr>
+                            @for (var g = 0; g < 2; g++)
+                            {
+                                @for (var i = 0; i < sc; i++)
+                                {
+                                    <th class="sh @(i == 0 ? "mstart" : "")">@_shiftCols[i]</th>
+                                }
+                                <th class="sh tot">@L["MD.Staff.Sheet.Sum"]</th>
+                            }
+                            @for (var i = 0; i < _months.Count; i++)
+                            {
+                                <th class="sh @(i == 0 ? "mstart" : "")">@_months[i].ToString("M")</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var grp in visible.GroupBy(p => p.ProcessCode))
+                        {
+                            var proc = grp.Key;
+                            var collapsed = _collapsed.Contains(proc);
+                            var rows = grp.Select(SheetOf).ToList();
+                            <tr class="proc" @onclick="@(() => Toggle(proc))">
+                                <td class="pos"><span class="caret">@(collapsed ? "▸" : "▾")</span> @proc · @ProcessName(proc) <span class="dim">(@grp.Count())</span></td>
+                                @for (var i = 0; i < sc; i++) { var k = i; <td class="cell @(k == 0 ? "mstart" : "")">@Num(rows.Sum(r => r.Req[k]))</td> }
+                                <td class="cell tot">@Num(rows.Sum(r => r.Req.Sum()))</td>
+                                @for (var i = 0; i < sc; i++) { var k = i; <td class="cell @(k == 0 ? "mstart" : "")">@Num(rows.Sum(r => r.Have[k]))</td> }
+                                <td class="cell tot">@Num(rows.Sum(r => r.Have.Sum()))</td>
+                                <td class="cell mstart @ShortCls(rows.Sum(r => r.ShortNow))">@ShortText(rows.Sum(r => r.ShortNow))</td>
+                                @for (var i = 0; i < _months.Count; i++) { var k = i; <td class="cell @(k == 0 ? "mstart" : "") arr">@Plus(rows.Sum(r => r.Hires[k]))</td> }
+                                <td class="cell mstart @ShortCls(rows.Sum(r => r.EndShort))">@ShortText(rows.Sum(r => r.EndShort))</td>
+                            </tr>
+                            @if (!collapsed)
+                            {
+                                @foreach (var r in rows)
+                                {
+                                    var row = r;
+                                    <tr>
+                                        <td class="pos" title="@row.Pos.PositionID"><span class="code">@row.Pos.PositionID</span> @PosName(row.Pos)</td>
+                                        @for (var i = 0; i < sc; i++) { <td class="cell @(i == 0 ? "mstart" : "")">@Num(row.Req[i])</td> }
+                                        <td class="cell tot">@Num(row.Req.Sum())</td>
+                                        @for (var i = 0; i < sc; i++)
+                                        {
+                                            var (k, shift) = (i, _shiftCols[i]);
+                                            var gap = row.Req[k] - row.Have[k];
+                                            <td class="cell @(k == 0 ? "mstart" : "") @(gap > 0 ? "short click" : "")" title="@(gap > 0 ? string.Format(L["MD.Staff.Drawer.FillShort"].Value, gap) : "")"
+                                                @onclick="@(() => { if (gap > 0) OpenCreate(row.Pos.PositionID, shift, ThisMonth, gap); })">@Num(row.Have[k])</td>
+                                        }
+                                        <td class="cell tot">@Num(row.Have.Sum())</td>
+                                        <td class="cell mstart @ShortCls(row.ShortNow)">@ShortText(row.ShortNow)</td>
+                                        @for (var i = 0; i < _months.Count; i++)
+                                        {
+                                            var (k, month) = (i, _months[i]);
+                                            var any = row.Hires[k] > 0 || row.Moves[k] > 0;
+                                            <td class="cell arr @(k == 0 ? "mstart" : "") @(any ? "click" : "")" @onclick="@(() => { if (any) OpenDrawer(row.Pos, null, month); })">
+                                                @Plus(row.Hires[k])
+                                                @if (row.Moves[k] > 0) { <small class="mv" title="@L["MD.Staff.Type.Transfer"]">⇄@row.Moves[k]</small> }
+                                            </td>
+                                        }
+                                        <td class="cell mstart @ShortCls(row.EndShort) @(row.EndShort > 0 && _canEdit ? "click" : "")"
+                                            @onclick="@(() => { if (row.EndShort > 0) OpenTodo(row.Pos.PositionID); })">@ShortText(row.EndShort)</td>
+                                    </tr>
+                                }
+                            }
+                        }
+                        @if (visible.Count == 0)
+                        {
+                            <tr><td class="dim" colspan="@(4 + sc * 2 + _months.Count)" style="padding:12px;">@L["MD.Staff.NoShort"]</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="dim staff-legend">@L["MD.Staff.Sheet.Legend"]</div>
+        }
+    </AmesTab>
+
+    @* ── ② 할 일 목록 — 채워야 할 자리(포지션 × 교대)를 부족이 큰 순으로 ── *@
+    <AmesTab Title="@($"{L["MD.Staff.Tab.Todo"]} · {TodoRows().Count(t => t.Remain > 0)}")">
+        @{ var todo = TodoRows(); var need = todo.Where(t => t.Remain > 0).ToList(); var covered = todo.Where(t => t.Remain == 0).ToList(); }
+        <div class="staff-todo-sum">
+            @((MarkupString)string.Format(L["MD.Staff.Todo.Summary"].Value, $"<b class=\"red\">{need.Count}</b>", $"<b class=\"red\">{need.Sum(t => t.Remain)}</b>", $"<b>{covered.Count}</b>"))
+        </div>
+        @if (todo.Count == 0)
+        {
+            <div class="dim" style="padding:12px;">@L["MD.Staff.NoShort"]</div>
+        }
+        else
+        {
+            <div class="staff-scroll">
+                <table class="staff-grid todo">
+                    <thead>
+                        <tr>
+                            <th class="pos">@L["MD.LaborPos.Col.Name"]</th>
+                            <th>@L["Col.Shift"]</th>
+                            <th>@L["MD.Staff.Todo.Req"]</th>
+                            <th>@L["MD.Staff.Todo.Have"]</th>
+                            <th>@L["MD.Staff.Sheet.ShortNow"]</th>
+                            <th class="left">@L["MD.Staff.Todo.Coming"]</th>
+                            <th>@L["MD.Staff.Todo.Remain"]</th>
+                            <th class="left">@L["MD.Staff.Todo.Action"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in todo)
+                        {
+                            var row = t;
+                            <tr class="@(row.Remain > 0 ? "need" : "done") @(Same(_todoFocus, row.Pos.PositionID) ? "focus" : "")">
+                                <td class="pos" title="@row.Pos.PositionID"><span class="code">@row.Pos.PositionID</span> @PosName(row.Pos)</td>
+                                <td>@row.Shift</td>
+                                <td class="cell">@row.Req</td>
+                                <td class="cell">@row.Have</td>
+                                <td class="cell @ShortCls(row.ShortNow)">@ShortText(row.ShortNow)</td>
+                                <td class="left coming">
+                                    @if (row.Coming.Count == 0) { <span class="dim">—</span> }
+                                    @foreach (var p in row.Coming.Take(3))
+                                    {
+                                        var pl = p;
+                                        <span class="who @(_canEdit ? "click" : "")" @onclick="@(() => OpenEdit(pl))">@pl.PlannedDate.ToString("M/d") @WhoName(pl)</span>
+                                    }
+                                    @if (row.Coming.Count > 3) { <span class="dim">+@(row.Coming.Count - 3)</span> }
+                                </td>
+                                <td class="cell @ShortCls(row.Remain)"><span>@ShortText(row.Remain)</span>@if (row.Remain > 0 && row.FromMonth is { } fm) { <small class="dim"> (@string.Format(L["MD.Staff.Todo.FromMonth"].Value, fm.ToString("M")))</small> }</td>
+                                <td class="left">
+                                    @if (row.Remain > 0)
+                                    {
+                                        @if (_canEdit)
+                                        {
+                                            <RadzenButton Text="@string.Format(L["MD.Staff.Drawer.FillShort"].Value, row.Remain)" Icon="person_add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.ExtraSmall"
+                                                          Click="@(() => OpenCreate(row.Pos.PositionID, row.Shift, row.FromMonth ?? ThisMonth, row.Remain))" class="ames-rz-btn" />
+                                        }
+                                        else { <span class="red">@string.Format(L["MD.Staff.Drawer.FillShort"].Value, row.Remain)</span> }
+                                    }
+                                    else { <span class="ok">✓ @L["MD.Staff.Todo.Covered"]</span> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="dim staff-legend">@L["MD.Staff.Todo.Legend"]</div>
+        }
+    </AmesTab>
+
+    @* ── ③ 월별 흐름 — 월 × 교대 칸에 부족 숫자만(맞으면 빈칸) ── *@
+    <AmesTab Title="@L["MD.Staff.Tab.Grid"].Value">
+        @if (_positions.Count == 0 || _shiftCols.Count == 0)
+        {
+            <div class="dim" style="padding:12px;">@L[_positions.Count == 0 ? "MD.Staff.NoPositions" : "MD.Staff.NoShifts"]</div>
+        }
+        else
+        {
+            var visible = VisiblePositions();
+            <div class="staff-scroll">
+                <table class="staff-grid">
+                    <thead>
+                        <tr>
+                            <th rowspan="2" class="pos">@L["MD.LaborPos.Col.Name"]</th>
+                            @foreach (var m in _months)
+                            {
+                                var month = m;
+                                <th colspan="@_shiftCols.Count" class="mon @(month == SelMonth ? "sel" : "")" @onclick="@(() => _selMonth = month)">@month.ToString(DateFmt.Month)</th>
+                            }
+                        </tr>
+                        <tr>
+                            @foreach (var m in _months)
+                            {
+                                @for (var i = 0; i < _shiftCols.Count; i++)
+                                {
+                                    <th class="sh @(i == 0 ? "mstart" : "") @(m == SelMonth ? "sel" : "")">@_shiftCols[i]</th>
+                                }
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var grp in visible.GroupBy(p => p.ProcessCode))
+                        {
+                            var proc = grp.Key;
+                            var collapsed = _collapsed.Contains(proc);
+                            <tr class="proc" @onclick="@(() => Toggle(proc))">
+                                <td class="pos"><span class="caret">@(collapsed ? "▸" : "▾")</span> @proc · @ProcessName(proc) <span class="dim">(@grp.Count())</span></td>
+                                @foreach (var m in _months)
+                                {
+                                    @for (var i = 0; i < _shiftCols.Count; i++)
+                                    {
+                                        var (month, shift) = (m, _shiftCols[i]);
+                                        var s = grp.Sum(p => Math.Max(0, -Cell(p.PositionID, shift, month).Gap));
+                                        <td class="cell @ShortCls(s) @(i == 0 ? "mstart" : "")">@ShortText(s)</td>
+                                    }
+                                }
+                            </tr>
+                            @if (!collapsed)
+                            {
+                                @foreach (var p in grp)
+                                {
+                                    var pos = p;
+                                    <tr>
+                                        <td class="pos" title="@pos.PositionID"><span class="code">@pos.PositionID</span> @PosName(pos)</td>
+                                        @foreach (var m in _months)
+                                        {
+                                            @for (var i = 0; i < _shiftCols.Count; i++)
+                                            {
+                                                var (month, shift) = (m, _shiftCols[i]);
+                                                var c = Cell(pos.PositionID, shift, month);
+                                                var on = _drawer is { } d && Same(d.PositionID, pos.PositionID) && d.Shift == shift && d.Month == month;
+                                                <td class="cell click @CellClass(c) @(i == 0 ? "mstart" : "") @(on ? "on" : "")" title="@CellTitle(c)"
+                                                    @onclick="@(() => OpenDrawer(pos, shift, month))">@GapText(c)</td>
+                                            }
+                                        }
+                                    </tr>
+                                }
+                            }
+                        }
+                        @if (visible.Count == 0)
+                        {
+                            <tr><td class="dim" colspan="@(1 + _months.Count * _shiftCols.Count)" style="padding:12px;">@L["MD.Staff.NoShort"]</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="dim staff-legend">@L["MD.Staff.Legend"]</div>
+        }
+    </AmesTab>
+    <AmesTab Title="@($"{L["MD.Staff.Tab.Plans"]} · {_planRows.Count}")">
+        <div class="staff-bar" style="margin-bottom:6px;">
+            <RadzenSelectBar TValue="string" Value="@(_fStatus ?? "")" ValueChanged="@(v => { _fStatus = v == "" ? null : v; ApplyPlanFilter(); })" Size="ButtonSize.Small">
+                <Items>
+                    <RadzenSelectBarItem Text="@L["Filter.All"].Value" Value="@("")" />
+                    @foreach (var s in StatusOptions)
+                    {
+                        <RadzenSelectBarItem Text="@s.Text" Value="@s.Value" />
+                    }
+                </Items>
+            </RadzenSelectBar>
+            <span class="dim" style="font-size:var(--ames-fs-hint);">@From.ToString(DateFmt.Month) ~ @To.ToString(DateFmt.Month)</span>
+        </div>
+        <RadzenDataGrid TItem="LaborRepository.HirePlanRow" Data="@_planRows" AllowPaging="true" PageSize="25" AllowSorting="true" PagerHorizontalAlign="HorizontalAlign.Center"
+                        PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" ShowPagingSummary="true" Density="Density.Compact"
+                        RowClick="@OnPlanClick" RowRender="@PlanRowRender" EmptyText="@L["MD.Staff.PlansEmpty"]" Class="ames-rz-grid">
+            <Columns>
+                <RadzenDataGridColumn TItem="LaborRepository.HirePlanRow" Property="PlannedDate" Title="@L["MD.Staff.Col.Date"]" Width="110px" TextAlign="TextAlign.Center">
+                    <Template Context="r">@r.PlannedDate.ToString(DateFmt.Date)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="LaborRepository.HirePlanRow" Property="PlanType" Title="@L["MD.Staff.Col.Type"]" Width="90px" TextAlign="TextAlign.Center">
+                    <Template Context="r"><span class="pill @(r.PlanType == StaffingPlanCalc.Hire ? "info" : "mute")">@TypeName(r.PlanType)</span></Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="LaborRepository.HirePlanRow" Property="PositionID" Title="@L["MD.LaborPos.Col.Name"]">
+                    <Template Context="r"><span class="code">@r.PositionID</span> @PosNameOf(r.PositionID)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="LaborRepository.HirePlanRow" Property="ShiftCode" Title="@L["Col.Shift"]" Width="80px" TextAlign="TextAlign.Center">
+                    <Template Context="r">@ShiftText(r)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="LaborRepository.HirePlanRow" Title="@L["MD.Staff.Col.Person"]" Width="220px" Sortable="false">
+                    <Template Context="r">@PersonCell(r)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="LaborRepository.HirePlanRow" Property="Status" Title="@L["Col.Status"]" Width="100px" TextAlign="TextAlign.Center">
+                    <Template Context="r"><span class="pill @StatusPill(r.Status)">@StatusName(r.Status)</span></Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="LaborRepository.HirePlanRow" Property="Note" Title="@L["Col.Note"]" />
+            </Columns>
+        </RadzenDataGrid>
+    </AmesTab>
+</AmesTabs>
+
+@* ── 칸 드로어 — 산식·그 달 계획·추가 ── *@
+@if (_drawer is { Shift: null } da)
+{
+    @* 엑셀형 월 칸 — 그 포지션의 그 달 계획(전 교대) *@
+    var monthPlans = PlansOfCell(da.PositionID, null, da.Month);
+    <aside class="staff-drawer">
+        <div class="staff-drawer-h">
+            <div>
+                <span class="code">@da.PositionID · @L["MD.Staff.Drawer.AllShifts"] · @da.Month.ToString(DateFmt.Month)</span>
+                <strong>@PosNameOf(da.PositionID)</strong>
+            </div>
+            <button type="button" class="x" @onclick="@(() => _drawer = null)" title="@L["Btn.Close"]">×</button>
+        </div>
+        @if (_canEdit)
+        {
+            <div class="staff-drawer-actions">
+                <RadzenButton Text="@L["MD.Staff.Drawer.AddHere"]" Icon="add" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small"
+                              Click="@(() => OpenCreate(da.PositionID, null, da.Month, 1))" class="ames-rz-btn" />
+            </div>
+        }
+        <div class="staff-drawer-sub">@L["MD.Staff.Drawer.Plans"] · @monthPlans.Count</div>
+        <table class="staff-plans">
+            @foreach (var r in monthPlans)
+            {
+                var row = r;
+                <tr class="@(_canEdit ? "click" : "")" @onclick="@(() => OpenEdit(row))">
+                    <td>@row.PlannedDate.ToString(DateFmt.Date)</td>
+                    <td>@TypeName(row.PlanType) <span class="dim">@ShiftText(row)</span></td>
+                    <td>@PersonCell(row)</td>
+                    <td><span class="pill @StatusPill(row.Status)">@StatusName(row.Status)</span></td>
+                </tr>
+            }
+        </table>
+    </aside>
+}
+else if (_drawer is { Shift: { } drShift } dr)
+{
+    var c = Cell(dr.PositionID, drShift, dr.Month);
+    var prev = Cell(dr.PositionID, drShift, dr.Month.AddMonths(-1));
+    var monthPlans = PlansOfCell(dr.PositionID, drShift, dr.Month);
+    <aside class="staff-drawer">
+        <div class="staff-drawer-h">
+            <div>
+                <span class="code">@dr.PositionID · @drShift · @dr.Month.ToString(DateFmt.Month)</span>
+                <strong>@PosNameOf(dr.PositionID)</strong>
+            </div>
+            <button type="button" class="x" @onclick="@(() => _drawer = null)" title="@L["Btn.Close"]">×</button>
+        </div>
+        <div class="staff-drawer-gap @CellClass(c)">
+            <div><small>@L["MD.Staff.Kpi.Planned"]</small><b>@c.Planned</b></div>
+            <div><small>@L["MD.Staff.Kpi.Required"]</small><b>@c.Required</b></div>
+            <div><small>@L["MD.Staff.Drawer.Gap"]</small><b>@(c.Gap > 0 ? $"+{c.Gap}" : c.Gap < 0 ? $"−{-c.Gap}" : "0")</b></div>
+        </div>
+        <table class="staff-calc">
+            <tr><td>@L["MD.Staff.Drawer.Prev"]</td><td>@prev.Planned</td></tr>
+            <tr><td>+ @L["MD.Staff.Drawer.NewHires"]</td><td>@c.NewHires</td></tr>
+            <tr><td>+ @L["MD.Staff.Drawer.TransIn"]</td><td>@c.TransfersIn</td></tr>
+            <tr><td>− @L["MD.Staff.Drawer.TransOut"]</td><td>@c.TransfersOut</td></tr>
+            <tr class="tot"><td>= @L["MD.Staff.Drawer.MonthEnd"]</td><td>@c.Planned</td></tr>
+            <tr><td>@L["MD.Staff.Drawer.ReqFrom"]</td><td>@(ReqSource(dr.PositionID, drShift, dr.Month) is { } rq ? $"{rq.ReqHeadcount} ({rq.EffectiveFrom.ToString(DateFmt.Date)})" : "—")</td></tr>
+        </table>
+        @if (_canEdit)
+        {
+            <div class="staff-drawer-actions">
+                @if (c.Gap < 0)
+                {
+                    <RadzenButton Text="@string.Format(L["MD.Staff.Drawer.FillShort"].Value, -c.Gap)" Icon="person_add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                  Click="@(() => OpenCreate(dr.PositionID, drShift, dr.Month, -c.Gap))" class="ames-rz-btn" />
+                }
+                <RadzenButton Text="@L["MD.Staff.Drawer.AddHere"]" Icon="add" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small"
+                              Click="@(() => OpenCreate(dr.PositionID, drShift, dr.Month, 1))" class="ames-rz-btn" />
+            </div>
+        }
+        <div class="staff-drawer-sub">@L["MD.Staff.Drawer.Plans"] · @monthPlans.Count</div>
+        @if (monthPlans.Count == 0)
+        {
+            <div class="dim" style="padding:6px 0;">@L["MD.Staff.Drawer.NoPlans"]</div>
+        }
+        else
+        {
+            <table class="staff-plans">
+                @foreach (var r in monthPlans)
+                {
+                    var row = r;
+                    <tr class="@(_canEdit ? "click" : "")" @onclick="@(() => OpenEdit(row))">
+                        <td>@row.PlannedDate.ToString(DateFmt.Date)</td>
+                        <td>@TypeName(row.PlanType) <span class="dim">@ShiftText(row)</span></td>
+                        <td>@PersonCell(row)</td>
+                        <td><span class="pill @StatusPill(row.Status)">@StatusName(row.Status)</span></td>
+                    </tr>
+                }
+            </table>
+        }
+    </aside>
+}
+
+@if (_modal != "")
+{
+    var editing = _modal == "edit" && _sel is not null;
+    var transfer = _f.PlanType == StaffingPlanCalc.Transfer;
+    <div class="ames-modal-bg" @onmousedown="OnBgMouseDown" @onclick="OnBgClick">
+        <div class="ames-modal ames-movable" style="width:min(560px,96vw);" @onmousedown:stopPropagation @onclick:stopPropagation>
+            <div class="ames-modal-h">@L["MD.Staff.PlanModal"] — @(editing ? L["Modal.Edit"] : L["Modal.Create"])</div>
+            <RadzenStack Orientation="Orientation.Vertical" Gap="0.6rem" Style="width:100%;">
+                <RadzenSelectBar TValue="string" @bind-Value="_f.PlanType" Size="ButtonSize.Small">
+                    <Items>
+                        <RadzenSelectBarItem Text="@TypeName(StaffingPlanCalc.Hire)" Value="@StaffingPlanCalc.Hire" />
+                        <RadzenSelectBarItem Text="@TypeName(StaffingPlanCalc.Transfer)" Value="@StaffingPlanCalc.Transfer" />
+                    </Items>
+                </RadzenSelectBar>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    <RadzenLabel Text='@($"{L["MD.LaborPos.Col.Name"]} *")' class="ames-rz-modal-label" Component="PlanPos" />
+                    <RadzenDropDown Name="PlanPos" @bind-Value="_f.PositionID" Data="@PositionOptions" TextProperty="Text" ValueProperty="Value" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" InputSize="InputSize.Small" class="ames-rz-input" Style="flex:1;" />
+                </RadzenStack>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    @if (transfer)
+                    {
+                        <RadzenLabel Text='@($"{L["MD.Staff.Lbl.FromShift"]} *")' class="ames-rz-modal-label" Component="PlanFrom" />
+                        <RadzenDropDown Name="PlanFrom" @bind-Value="_f.FromShiftCode" Data="@ShiftOptions" TextProperty="Text" ValueProperty="Value" InputSize="InputSize.Small" class="ames-rz-input" Style="width:120px;" />
+                        <span>→</span>
+                    }
+                    else
+                    {
+                        <RadzenLabel Text='@($"{L["Col.Shift"]} *")' class="ames-rz-modal-label" Component="PlanShift" />
+                    }
+                    <RadzenDropDown Name="PlanShift" @bind-Value="_f.ShiftCode" Data="@ShiftOptions" TextProperty="Text" ValueProperty="Value" InputSize="InputSize.Small" class="ames-rz-input" Style="width:120px;" />
+                </RadzenStack>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                    <RadzenLabel Text='@($"{L["MD.Staff.Col.Date"]} *")' class="ames-rz-modal-label" Component="PlanDate" />
+                    <RadzenDatePicker Name="PlanDate" TValue="DateOnly?" @bind-Value="_f.PlannedDate" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" class="ames-rz-input" Style="width:150px;" />
+                    @if (!editing)
+                    {
+                        <RadzenLabel Text='@($"{L["MD.Staff.Lbl.Count"]} *")' Component="PlanCount" title="@L["MD.Staff.Hint.Count"]" />
+                        <RadzenNumeric Name="PlanCount" TValue="int" @bind-Value="_f.Count" Min="1" Max="100" InputSize="InputSize.Small" class="ames-rz-input" Style="width:80px;" />
+                    }
+                </RadzenStack>
+
+                <button type="button" class="staff-more" @onclick="@(() => _showDetail = !_showDetail)">@(_showDetail ? "▾" : "▸") @L["MD.Staff.Detail"]</button>
+                @if (_showDetail)
+                {
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                        <RadzenLabel Text="@L["MD.Staff.Lbl.Candidate"]" class="ames-rz-modal-label" Component="PlanCand" />
+                        <RadzenTextBox Name="PlanCand" @bind-Value="_f.CandidateName" MaxLength="50" InputSize="InputSize.Small" class="ames-rz-input" Style="flex:1;" AutoCompleteType="AutoCompleteType.Off" />
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                        <RadzenLabel Text="@L["MD.Staff.Lbl.Worker"]" class="ames-rz-modal-label" Component="PlanWorker" title="@L["MD.Staff.Hint.Worker"]" />
+                        <RadzenDropDown Name="PlanWorker" TValue="int?" @bind-Value="_f.WorkerID" Data="@WorkerOptions" TextProperty="Text" ValueProperty="Id" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" InputSize="InputSize.Small" class="ames-rz-input" Style="flex:1;" />
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                        <RadzenLabel Text='@($"{L["Col.Status"]} *")' class="ames-rz-modal-label" Component="PlanStatus" />
+                        <RadzenDropDown Name="PlanStatus" @bind-Value="_f.Status" Data="@StatusOptions" TextProperty="Text" ValueProperty="Value" InputSize="InputSize.Small" class="ames-rz-input" Style="width:150px;" />
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
+                        <RadzenLabel Text="@L["Col.Note"]" class="ames-rz-modal-label" Component="PlanNote" />
+                        <RadzenTextBox Name="PlanNote" @bind-Value="_f.Note" MaxLength="200" InputSize="InputSize.Small" class="ames-rz-input" Style="flex:1;" />
+                    </RadzenStack>
+                }
+            </RadzenStack>
+
+            @if (_confirmDelete)
+            {
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" class="ames-delete-confirm">
+                    <span>@L["MD.Staff.Msg.ConfirmDelete"]</span>
+                    <RadzenButton Text="@L["Msg.No"]" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click='() => _confirmDelete = false' class="ames-rz-btn" />
+                    <RadzenButton Text="@(_busy ? L["Msg.Saving"] : L["Msg.Yes"])" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Click="@DeletePlan" Disabled="@_busy" class="ames-rz-btn" />
+                </RadzenStack>
+            }
+            @if (!string.IsNullOrEmpty(_modalErr))
+            {
+                <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@_modalErr</RadzenAlert>
+            }
+            <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.5rem" class="ames-modal-footer">
+                <RadzenButton Text="@(_busy ? L["Msg.Saving"] : editing ? L["Btn.Save"] : L["Btn.Create"])" Click="@SavePlan" Disabled="@_busy" Icon="save" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" class="ames-rz-btn" />
+                @if (editing)
+                {
+                    <RadzenButton Text="@L["Btn.Delete"]" Click='() => { _confirmDelete = true; _modalErr = ""; }' Disabled="@_busy" Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" class="ames-rz-btn" />
+                }
+                <RadzenButton Text="@L["Btn.Cancel"]" Click="@CloseModal" Icon="close" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
+            </RadzenStack>
+        </div>
+    </div>
+}
+
+@code {
+    const string Screen = "MD-037", Href = "md/hr/staffing-plan";
+    static readonly string[] ShopProcesses = { "INJ", "IMG", "PNT" };   // 간접 인원은 보류(확인사항)
+
+    List<LaborRepository.PositionRow> _allPositions = new(), _positions = new();
+    List<LaborRepository.RequirementRow> _reqs = new();
+    List<LaborRepository.HirePlanRow> _plans = new(), _planRows = new();
+    List<StaffingPlanCalc.Requirement> _calcReqs = new();
+    List<StaffingPlanCalc.Plan> _calcPlans = new();
+    List<MasterDataRepository.CodeItemRow> _processes = new(), _shifts = new();
+    List<WorkerRepository.WorkerRow> _workers = new();
+    List<DateOnly> _months = new();
+    List<string> _shiftCols = new();
+    readonly HashSet<string> _collapsed = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<(string, string, DateOnly), StaffingPlanCalc.Cell> _cells = new();
+
+    DateOnly? _fFrom, _selMonth;
+    int _fMonths = 3, _tab, _kpiOpen;
+    string? _fProcess, _fStatus;
+    bool _shortOnly;
+
+    sealed record Summary(int Required, int Planned, int Short, int Over, Dictionary<string, int> ShortByProcess);
+    sealed record DrawerKey(string PositionID, string? Shift, DateOnly Month);   // Shift null = 전 교대(엑셀형 월 칸)
+    DrawerKey? _drawer;
+
+    string _modal = "", _msg = "", _modalErr = "", _actor = "system";
+    bool _busy, _canEdit, _isErr, _confirmDelete, _bgMouseDownOnSelf, _showDetail;
+    LaborRepository.HirePlanRow? _sel;
+    PlanForm _f = new();
+
+    record Opt(string Text, string Value);
+    record WorkerOpt(string Text, int? Id);
+    static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    // ── 12-02 화면 틀 비교(엑셀형·할 일·월별 흐름) — 같은 데이터, 표시만 다르다 ──
+    static DateOnly TodayD => DateOnly.FromDateTime(DbClock.Today);
+    static DateOnly ThisMonth => new(TodayD.Year, TodayD.Month, 1);
+    List<StaffingPlanCalc.Plan> _filledPlans = new();
+    string? _todoFocus;
+
+    /// <summary>엑셀형 한 줄 — 정원·현원(교대별, 오늘), 지금 부족, 월별 신규 입사·전환 건수, 기간 계획을 다 반영한 뒤 남는 부족(기간 중 가장 큰 달).</summary>
+    sealed record SheetRow(LaborRepository.PositionRow Pos, int[] Req, int[] Have, int ShortNow, int[] Hires, int[] Moves, int EndShort);
+    readonly Dictionary<string, SheetRow> _sheet = new(StringComparer.OrdinalIgnoreCase);
+
+    SheetRow SheetOf(LaborRepository.PositionRow p)
+    {
+        if (_sheet.TryGetValue(p.PositionID, out var s)) return s;
+        var req  = _shiftCols.Select(sh => StaffingPlanCalc.RequiredOn(_calcReqs, p.PositionID, sh, TodayD)).ToArray();
+        var have = _shiftCols.Select(sh => StaffingPlanCalc.PlannedOn(_filledPlans, p.PositionID, sh, TodayD)).ToArray();
+        var shortNow = req.Zip(have, (r, h) => Math.Max(0, r - h)).Sum();
+        var hires = _months.Select(m => _shiftCols.Sum(sh => Cell(p.PositionID, sh, m).NewHires)).ToArray();
+        var moves = _months.Select(m => _shiftCols.Sum(sh => Cell(p.PositionID, sh, m).TransfersIn)).ToArray();
+        var endShort = _months.Count == 0 ? 0 : _months.Max(m => _shiftCols.Sum(sh => Math.Max(0, -Cell(p.PositionID, sh, m).Gap)));
+        return _sheet[p.PositionID] = new(p, req, have, shortNow, hires, moves, endShort);
+    }
+
+    /// <summary>할 일 한 줄(포지션 × 교대) — 지금 부족, 입사 예정(미완료 계획), 계획을 다 넣어도 남는 부족과 처음 부족해지는 달.</summary>
+    sealed record TodoRow(LaborRepository.PositionRow Pos, string Shift, int Req, int Have, int ShortNow,
+                          List<LaborRepository.HirePlanRow> Coming, int Remain, DateOnly? FromMonth);
+    List<TodoRow>? _todo;
+
+    List<TodoRow> TodoRows()
+    {
+        if (_todo is not null) return _todo;
+        var list = new List<TodoRow>();
+        foreach (var p in _positions)
+            foreach (var sh in _shiftCols)
+            {
+                var req = StaffingPlanCalc.RequiredOn(_calcReqs, p.PositionID, sh, TodayD);
+                var have = StaffingPlanCalc.PlannedOn(_filledPlans, p.PositionID, sh, TodayD);
+                var gaps = _months.Select(m => (m, g: Math.Max(0, -Cell(p.PositionID, sh, m).Gap))).ToList();
+                var remain = gaps.Count == 0 ? 0 : gaps.Max(x => x.g);
+                if (Math.Max(0, req - have) == 0 && remain == 0) continue;
+                var coming = _plans.Where(x => Same(x.PositionID, p.PositionID) && Same(x.ShiftCode, sh) && Same(x.Status, StaffingPlanCalc.Planned) && x.PlannedDate <= To)
+                                   .OrderBy(x => x.PlannedDate).ToList();
+                list.Add(new(p, sh, req, have, Math.Max(0, req - have), coming, remain, remain > 0 ? gaps.First(x => x.g > 0).m : null));
+            }
+        return _todo = list.OrderByDescending(t => t.Remain).ThenByDescending(t => t.ShortNow).ThenBy(t => t.Pos.SortOrder).ToList();
+    }
+
+    void OpenTodo(string positionId) { _todoFocus = positionId; _tab = 1; }
+
+    string WhoName(LaborRepository.HirePlanRow r) => r.EmployeeName ?? (string.IsNullOrEmpty(r.CandidateName) ? L["MD.Staff.Unnamed"].Value : r.CandidateName!);
+    static string Num(int n) => n == 0 ? "" : n.ToString();
+    static string Plus(int n) => n == 0 ? "" : $"+{n}";
+    static string ShortCls(int n) => n > 0 ? "short" : "";
+    static string ShortText(int n) => n > 0 ? $"−{n}" : "";
+    // 월별 흐름 칸 — 부족 −n, 초과 +n, 맞으면 빈칸
+    static string GapText(StaffingPlanCalc.Cell c) => c.Gap < 0 ? $"−{-c.Gap}" : c.Gap > 0 ? $"+{c.Gap}" : "";
+
+    IEnumerable<Opt> ProcessOptions => _processes.Where(p => p.UseFlag && ShopProcesses.Contains(p.CodeValue, StringComparer.OrdinalIgnoreCase))
+        .Select(p => new Opt($"{p.CodeValue} · {MasterDataRepository.LocalName(p)}", p.CodeValue!));
+    IEnumerable<Opt> ShiftOptions => _shifts.Where(s => s.UseFlag).Select(s => new Opt($"{s.CodeValue} · {MasterDataRepository.LocalName(s)}", s.CodeValue!));
+    IEnumerable<Opt> PositionOptions => _allPositions.Where(p => p.ActiveFlag || Same(p.PositionID, _f.PositionID))
+        .Select(p => new Opt($"{p.PositionID} · {PosName(p)}", p.PositionID));
+    IEnumerable<WorkerOpt> WorkerOptions => _workers.Where(w => w.ActiveFlag || w.WorkerId == _f.WorkerID)
+        .Select(w => new WorkerOpt($"{w.EmployeeNo} · {w.EmployeeName}", w.WorkerId));
+    IEnumerable<Opt> StatusOptions => new[] { StaffingPlanCalc.Planned, StaffingPlanCalc.Filled, StaffingPlanCalc.Cancelled }
+        .Select(s => new Opt(StatusName(s), s));
+
+    string PosName(LaborRepository.PositionRow p) => MasterDataRepository.LocalName(p.PositionName, p.PositionNameEn);
+    string PosNameOf(string id) => _allPositions.FirstOrDefault(p => Same(p.PositionID, id)) is { } p ? PosName(p) : "";
+    string ProcessName(string code) => _processes.FirstOrDefault(p => Same(p.CodeValue, code)) is { } p ? MasterDataRepository.LocalName(p) : "";
+    string TypeName(string t) => Same(t, StaffingPlanCalc.Transfer) ? L["MD.Staff.Type.Transfer"] : L["MD.Staff.Type.Hire"];
+    static string ShiftText(LaborRepository.HirePlanRow r) => r.FromShiftCode is null ? r.ShiftCode : $"{r.FromShiftCode} → {r.ShiftCode}";
+    string StatusName(string s) => s.ToUpperInvariant() switch
+    {
+        StaffingPlanCalc.Filled => L["MD.Staff.Status.Filled"],
+        StaffingPlanCalc.Cancelled => L["MD.Staff.Status.Cancelled"],
+        _ => L["MD.Staff.Status.Planned"],
+    };
+    static string StatusPill(string s) => s.ToUpperInvariant() switch
+    {
+        StaffingPlanCalc.Filled => "ok", StaffingPlanCalc.Cancelled => "mute", _ => "warn",
+    };
+
+    RenderFragment PersonCell(LaborRepository.HirePlanRow r) => __builder =>
+    {
+        if (r.EmployeeNo is not null) { <span class="code">@r.EmployeeNo</span> @r.EmployeeName }
+        else if (!string.IsNullOrEmpty(r.CandidateName)) { <span>@r.CandidateName</span> <span class="dim">(@L["MD.Staff.Candidate"])</span> }
+        else { <span class="dim">@L["MD.Staff.Unnamed"]</span> }
+    };
+
+    // 칸 값은 한 번 렌더에 여러 번 쓰므로(칸·소계·요약·드로어) Reload 때 비운 캐시로 계산
+    StaffingPlanCalc.Cell Cell(string pos, string shift, DateOnly month)
+    {
+        var key = (pos.ToUpperInvariant(), shift, month);
+        if (!_cells.TryGetValue(key, out var c)) _cells[key] = c = StaffingPlanCalc.MonthCell(_calcReqs, _calcPlans, pos, shift, month);
+        return c;
+    }
+    static string CellClass(StaffingPlanCalc.Cell c) => c.Required == 0 && c.Planned == 0 ? "none" : c.Gap < 0 ? "short" : c.Gap > 0 ? "over" : "ok";
+    string CellTitle(StaffingPlanCalc.Cell c) => string.Format(L["MD.Staff.CellTitle"].Value, c.Required, c.Planned, c.NewHires, c.TransfersIn, c.TransfersOut);
+
+    DateOnly From => new((_fFrom ?? DateOnly.FromDateTime(DbClock.Today)).Year, (_fFrom ?? DateOnly.FromDateTime(DbClock.Today)).Month, 1);
+    DateOnly To => From.AddMonths(Math.Max(1, _fMonths)).AddDays(-1);
+    DateOnly SelMonth => _selMonth is { } m && _months.Contains(m) ? m : _months.FirstOrDefault(From);
+
+    // 부족만 — 지금 부족하거나 기간 안에 부족 칸이 하나라도 있는 포지션
+    List<LaborRepository.PositionRow> VisiblePositions() => !_shortOnly ? _positions
+        : _positions.Where(p => SheetOf(p).ShortNow > 0 || SheetOf(p).EndShort > 0).ToList();
+
+    void Toggle(string proc) { if (!_collapsed.Remove(proc)) _collapsed.Add(proc); }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthPrvd.GetAuthenticationStateAsync();
+        _actor = ActorCode.Of(auth.User, "system");
+        await PermSvc.EnsureAsync(AuthPrvd);
+        _canEdit = PermSvc.CanEdit(Href);
+        _fFrom = DateOnly.FromDateTime(DbClock.Today);
+        try { _processes = MD.ListCodeItems("PROCESS"); _shifts = MD.ListCodeItems("WORK_SHIFT"); } catch { }
+        Reload();
+    }
+
+    void Reload()
+    {
+        try
+        {
+            _allPositions = Labor.ListPositions();
+            _reqs = Labor.ListRequirements();
+            _plans = Labor.ListHirePlans(To);
+            if (_canEdit) _workers = WorkerRepo.ListAll();
+        }
+        catch (Exception ex) { ShowMsg(ex.Message, true); }
+
+        _positions = _allPositions.Where(p => p.ActiveFlag && (string.IsNullOrEmpty(_fProcess) || Same(p.ProcessCode, _fProcess)))
+            .OrderBy(p => Array.FindIndex(ShopProcesses, x => Same(x, p.ProcessCode)) is var i and >= 0 ? i : 99)
+            .ThenBy(p => p.SortOrder).ThenBy(p => p.PositionID).ToList();
+        var ids = _positions.Select(p => p.PositionID).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _calcReqs  = _reqs.Where(r => ids.Contains(r.PositionID)).Select(r => r.ToCalc()).ToList();
+        _calcPlans = _plans.Where(p => ids.Contains(p.PositionID)).Select(p => p.ToCalc()).ToList();
+        _cells.Clear(); _sheet.Clear(); _todo = null;
+        _filledPlans = _calcPlans.Where(p => Same(p.Status, StaffingPlanCalc.Filled)).ToList();
+        _months = StaffingPlanCalc.Months(From, _fMonths);
+        _shiftCols = StaffingPlanCalc.ShiftsInUse(_calcReqs, _calcPlans, From, To, _shifts.Select(s => s.CodeValue ?? "").ToList());
+        // 처음 열 때는 이번 달(기간 안이면) 기준
+        var thisMonth = new DateOnly(DbClock.Today.Year, DbClock.Today.Month, 1);
+        _selMonth ??= _months.Contains(thisMonth) ? thisMonth : null;
+        ApplyPlanFilter();
+        _kpiOpen = _planRows.Count(p => Same(p.Status, StaffingPlanCalc.Planned) && p.WorkerID is null);
+        if (_drawer is { } d && !ids.Contains(d.PositionID)) _drawer = null;
+    }
+
+    // 요약 = 선택한 월 1개(말일 기준) — 여러 달을 더하지 않는다(같은 사람이 달마다 다시 세어지므로)
+    Summary BuildSummary()
+    {
+        if (_months.Count == 0) return new(0, 0, 0, 0, new());
+        var m = SelMonth;
+        var cells = _positions.SelectMany(p => _shiftCols.Select(s => (p.ProcessCode, C: Cell(p.PositionID, s, m)))).ToList();
+        var byProc = cells.GroupBy(x => x.ProcessCode, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Sum(x => Math.Max(0, -x.C.Gap)), StringComparer.OrdinalIgnoreCase);
+        return new(cells.Sum(x => x.C.Required), cells.Sum(x => x.C.Planned), cells.Sum(x => Math.Max(0, -x.C.Gap)),
+                   cells.Sum(x => Math.Max(0, x.C.Gap)), byProc);
+    }
+
+    // 아래 목록 = 기간 안 계획(누적 계산에는 기간 앞 계획도 쓴다)
+    void ApplyPlanFilter() => _planRows = _plans
+        .Where(p => p.PlannedDate >= From && p.PlannedDate <= To)
+        .Where(p => string.IsNullOrEmpty(_fProcess) || _positions.Any(x => Same(x.PositionID, p.PositionID)))
+        .Where(p => string.IsNullOrEmpty(_fStatus) || Same(p.Status, _fStatus))
+        .ToList();
+
+    // 그 칸(포지션·교대·월)에 영향을 주는 그 달 계획 — 신규·전환 들어옴(ShiftCode) + 전환 나감(FromShiftCode)
+    List<LaborRepository.HirePlanRow> PlansOfCell(string pos, string? shift, DateOnly month) => _plans
+        .Where(p => Same(p.PositionID, pos) && p.PlannedDate.Year == month.Year && p.PlannedDate.Month == month.Month
+                    && (shift is null || Same(p.ShiftCode, shift) || Same(p.FromShiftCode, shift)))
+        .OrderBy(p => p.PlannedDate).ThenBy(p => p.PlanID).ToList();
+
+    // 그 달 말일에 유효한 필요 인원 이력 행
+    LaborRepository.RequirementRow? ReqSource(string pos, string shift, DateOnly month)
+    {
+        var end = month.AddMonths(1).AddDays(-1);
+        return _reqs.Where(r => Same(r.PositionID, pos) && Same(r.ShiftCode, shift) && r.EffectiveFrom <= end)
+            .OrderByDescending(r => r.EffectiveFrom).FirstOrDefault();
+    }
+
+    void OpenDrawer(LaborRepository.PositionRow pos, string? shift, DateOnly month)
+    {
+        _drawer = new(pos.PositionID, shift, month);
+        if (shift is not null) _selMonth = month;
+    }
+
+    void PlanRowRender(RowRenderEventArgs<LaborRepository.HirePlanRow> args)
+    {
+        if (_canEdit) args.Attributes["class"] = args.Attributes.TryGetValue("class", out var c) ? $"{c} ames-row-link" : "ames-row-link";
+    }
+
+    void OpenCreate(string? positionId, string? shift, DateOnly? month, int count)
+    {
+        if (!_canEdit) return;
+        // 칸에서 열면 그 포지션·교대, 날짜는 그 달 1일(이번 달이면 오늘), 인원은 부족분
+        var today = DateOnly.FromDateTime(DbClock.Today);
+        DateOnly? date = month is { } m ? (m.Year == today.Year && m.Month == today.Month ? today : m) : today;
+        _sel = null;
+        _f = new() { PositionID = positionId, ShiftCode = shift, PlannedDate = date, Count = Math.Clamp(count, 1, 100) };
+        _showDetail = false;
+        _modalErr = ""; _confirmDelete = false; _modal = "create";
+    }
+
+    void OnPlanClick(DataGridRowMouseEventArgs<LaborRepository.HirePlanRow> args)
+    {
+        if (args.Data is not null) OpenEdit(args.Data);
+    }
+
+    void OpenEdit(LaborRepository.HirePlanRow r)
+    {
+        if (!_canEdit) return;
+        _sel = r;
+        _f = new()
+        {
+            PlanType = r.PlanType, PositionID = r.PositionID, ShiftCode = r.ShiftCode, FromShiftCode = r.FromShiftCode,
+            PlannedDate = r.PlannedDate, CandidateName = r.CandidateName, WorkerID = r.WorkerID, Status = r.Status, Note = r.Note,
+        };
+        _showDetail = true;
+        _modalErr = ""; _confirmDelete = false; _modal = "edit";
+    }
+
+    void CloseModal() { _modal = ""; _sel = null; _modalErr = ""; _confirmDelete = false; }
+    void OnBgMouseDown() => _bgMouseDownOnSelf = true;
+    void OnBgClick() { if (_bgMouseDownOnSelf) CloseModal(); _bgMouseDownOnSelf = false; }
+
+    void SavePlan()
+    {
+        if (!_canEdit) return;
+        _modalErr = "";
+        if (string.IsNullOrEmpty(_f.PositionID)) { _modalErr = L["MD.Staff.Err.PositionRequired"]; return; }
+        if (string.IsNullOrEmpty(_f.ShiftCode))  { _modalErr = L["MD.Staff.Err.ShiftRequired"]; return; }
+        if (_f.PlannedDate is null)              { _modalErr = L["MD.Staff.Err.DateRequired"]; return; }
+        var transfer = _f.PlanType == StaffingPlanCalc.Transfer;
+        var err = StaffingPlanCalc.Validate(_f.PlanType, _f.ShiftCode, transfer ? _f.FromShiftCode : null, _f.Status, _f.WorkerID is not null);
+        if (err is not null) { _modalErr = L[err]; _showDetail = true; return; }
+        if (_modal == "create" && _f.WorkerID is not null && _f.Count != 1) { _modalErr = L["MD.Staff.Err.WorkerOneRow"]; return; }
+
+        var input = new LaborRepository.HirePlanInput(_f.PlanType, _f.PositionID, _f.ShiftCode, transfer ? _f.FromShiftCode : null,
+            _f.PlannedDate.Value, _f.CandidateName, _f.WorkerID, _f.Status, _f.Note);
+        _busy = true;
+        try
+        {
+            if (_modal == "create")
+            {
+                var ids = Labor.InsertHirePlans(input, _f.Count, _actor);
+                foreach (var id in ids) Audit.Created(Screen, "HR_HirePlan", id, input);
+                ShowMsg(string.Format(L["MD.Staff.Ok.Created"].Value, ids.Count), false);
+            }
+            else if (_sel is not null)
+            {
+                Labor.UpdateHirePlan(_sel.PlanID, input, _actor);
+                Audit.Updated(Screen, "HR_HirePlan", _sel.PlanID, _sel, input);
+                ShowMsg(L["MD.Staff.Ok.Updated"], false);
+            }
+            CloseModal(); Reload();
+        }
+        catch (Exception ex) { _modalErr = ex.Message.StartsWith("MD.Staff.") ? L[ex.Message] : ex.Message; }
+        finally { _busy = false; }
+    }
+
+    void DeletePlan()
+    {
+        if (!_canEdit || _sel is null) return;
+        _busy = true;
+        try
+        {
+            Labor.DeleteHirePlan(_sel.PlanID);
+            Audit.Deleted(Screen, "HR_HirePlan", _sel.PlanID, _sel);
+            CloseModal(); Reload();
+            ShowMsg(L["MD.Staff.Ok.Deleted"], false);
+        }
+        catch (Exception ex) { _modalErr = ex.Message; _confirmDelete = false; }
+        finally { _busy = false; }
+    }
+
+    void ShowMsg(string msg, bool isErr)
+    {
+        _msg = msg; _isErr = isErr;
+        _ = Task.Delay(4000).ContinueWith(_ => { _msg = ""; InvokeAsync(StateHasChanged); });
+    }
+
+    sealed class PlanForm
+    {
+        public string PlanType { get; set; } = StaffingPlanCalc.Hire;
+        public string? PositionID { get; set; }
+        public string? ShiftCode { get; set; }
+        public string? FromShiftCode { get; set; }
+        public DateOnly? PlannedDate { get; set; }
+        public int Count { get; set; } = 1;
+        public string? CandidateName { get; set; }
+        public int? WorkerID { get; set; }
+        public string Status { get; set; } = StaffingPlanCalc.Planned;
+        public string? Note { get; set; }
+    }
+}

@@ -33,6 +33,8 @@ internal static class PopServices
     public static PntLotRepository      PntLots           { get; private set; } = null!;
     public static ReworkRepository      Rework            { get; private set; } = null!;
     public static PalletStockRepository Pallets           { get; private set; } = null!;
+    /// <summary>인력 투입 체크(HR_Attendance)·포지션 — 11-30 2단계.</summary>
+    public static LaborRepository       Labor             { get; private set; } = null!;
 
     /// <summary>설정 PopTerminal:Db:ConnectTimeoutSeconds 가 있으면 접속문자열의 Connect Timeout 을 덮어쓴다.</summary>
     internal static string ConnectionStringWithTimeout(string connectionString, int timeoutSeconds)
@@ -70,5 +72,6 @@ internal static class PopServices
         PntLots           = new PntLotRepository    (ConnectionFactory);
         Rework            = new ReworkRepository    (ConnectionFactory);
         Pallets           = new PalletStockRepository(ConnectionFactory);
+        Labor             = new LaborRepository     (ConnectionFactory);
     }
 }

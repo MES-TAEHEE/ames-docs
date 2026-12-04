@@ -1,0 +1,603 @@
+@using AMES.Data.Repositories
+@using AMES.Data.Services
+@using AMES.Web.Services
+@using Microsoft.JSInterop
+@using Radzen
+@implements IAsyncDisposable
+
+@inject AuthenticationStateProvider AuthPrvd
+@inject PermissionService PermSvc
+@inject LaborRepository Labor
+@inject MasterDataRepository MD
+@inject IStringLocalizer<SharedResources> L
+@inject AMES.Web.Services.AuditLogger Audit
+@inject IJSRuntime JS
+
+@* MD-038 배치도 맵·교대 × 공정 표(12-02, docs/AMES_인력맵_활용방안.md) — 같은 데이터, Mode 로 표시만 다르다.
+   배치도가 정본(설비 → POP = 스테이션, 스테이션마다 여러 명). 오늘 필요 = MD-036 × 그 교대 WO 가동 라인(지원 포지션은 그대로).
+   규칙 정본 LaborFloorCalc. 확대·이동·영역 그리기는 FG-01 과 같은 wwwroot/js/fg-factory-map.js 를 쓴다(FG-01 코드는 건드리지 않음).
+   개인정보: 이름은 R = 이름 + 성 이니셜, E = 전체. 결근 사유 없음. 생산 투입 기록이며 급여·근태 기록이 아님을 상시 표시. *@
+
+<div class="lf-disclaimer">ⓘ @L["MD.Attend.Map.Disclaimer"]</div>
+
+@* ── 날짜·교대 ── *@
+<div class="lf-bar">
+    <RadzenButton Icon="chevron_left" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" Click="@(() => MoveDay(-1))" class="ames-rz-btn" title="@L["MD.Attend.Map.PrevDay"]" />
+    <RadzenDatePicker TValue="DateOnly" Value="@_day" ValueChanged="@(v => { _day = v; Reload(); })" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px;" />
+    <RadzenButton Icon="chevron_right" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" Click="@(() => MoveDay(1))" class="ames-rz-btn" title="@L["MD.Attend.Map.NextDay"]" />
+    <RadzenButton Text="@L["MD.Attend.Map.Today"]" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" Click="@GoNow" class="ames-rz-btn" />
+    @if (Mode == "map")
+    {
+        <RadzenSelectBar TValue="string" Value="@_shift" ValueChanged="@(v => { _shift = v; _selected = null; Recalc(); })" Size="ButtonSize.Small">
+            <Items>
+                @foreach (var s in _shiftCodes)
+                {
+                    <RadzenSelectBarItem Text="@($"{s}{(PhaseOf(s) == LaborFloorCalc.Phase.Running ? " ●" : "")}")" Value="@s" />
+                }
+            </Items>
+        </RadzenSelectBar>
+        <span class="lf-phase @PhaseOf(_shift).ToString().ToLowerInvariant()">@PhaseText(PhaseOf(_shift))</span>
+    }
+    <label class="lf-check" title="@L["MD.Attend.Map.IgnoreWoHint"]"><RadzenCheckBox TValue="bool" Value="@_ignoreWo" ValueChanged="@(v => { _ignoreWo = v; Recalc(); })" /> @L["MD.Attend.Map.IgnoreWo"]</label>
+    <span class="lf-gap"></span>
+    <span class="dim lf-upd">@L["MD.Attend.Map.Updated"] @_loadedAt.ToString("HH:mm:ss")@(IsToday ? " · ⟳30s" : "")</span>
+    <RadzenButton Icon="refresh" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" Click="@Reload" class="ames-rz-btn" title="@L["Btn.Refresh"]" />
+</div>
+
+@if (!string.IsNullOrEmpty(_err))
+{
+    <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@_err</RadzenAlert>
+}
+
+@if (Mode == "map")
+{
+    var tot = LaborFloorCalc.Sum(_cells.Values);
+    var phase = PhaseOf(_shift);
+    @* ── 요약 한 줄 ── *@
+    <div class="lf-strip">
+        <span class="lf-shift">@_day.ToString(DateFmt.Date) · @_shift</span>
+        <span>@L["MD.Attend.Map.Required"] <b>@tot.Required</b></span>
+        <span>@L["MD.Attend.Map.Staffed"] <b>@tot.Staffed</b></span>
+        @if (phase == LaborFloorCalc.Phase.Before)
+        {
+            <span class="dim">@L["MD.Attend.Map.BeforeNote"]</span>
+        }
+        else
+        {
+            <span class="lf-chip @(tot.Short > 0 ? "short" : "")">@L["MD.Attend.Map.Short"] <b>@(tot.Short > 0 ? $"▼{tot.Short}" : "0")</b>
+                @if (tot.Short > 0) { <small>(@string.Join(" · ", ShopProcesses.Select(p => (p, n: ProcSum(p).Short)).Where(x => x.n > 0).Select(x => $"{x.p} {x.n}")))</small> }
+            </span>
+            @if (tot.Over > 0) { <span class="lf-over">@L["MD.Attend.Map.Over"] <b>▲@tot.Over</b></span> }
+        }
+        @if (_idleLines > 0) { <span class="dim">@string.Format(L["MD.Attend.Map.IdleLines"].Value, _idleLines)</span> }
+    </div>
+
+    @* ── 지원 인력(스테이션 없는 공정 공통 포지션) ── *@
+    <div class="lf-support">
+        <span class="dim">@L["MD.Attend.Map.Support"]</span>
+        @foreach (var proc in ShopProcesses)
+        {
+            var sup = _positions.Where(p => Same(p.ProcessCode, proc) && string.IsNullOrEmpty(p.StationCode)).ToList();
+            if (sup.Count == 0) { continue; }
+            var c = LaborFloorCalc.Sum(sup.Select(p => _cells[p.PositionID]));
+            var key = "SUP:" + proc;
+            <button type="button" class="lf-sup @StatusCls(c, phase) @(_selected == key ? "on" : "")" @onclick="@(() => Select(key))">
+                @proc · @c.Staffed/@c.Required @Mark(c, phase)
+            </button>
+        }
+    </div>
+
+    <div class="lf-layout">
+        <section class="lf-map" @ref="_root">
+            <div class="lf-map-tools">
+                <RadzenButton Icon="remove" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" Click="@(() => Zoom(.8))" Disabled="@(!_mapReady)" class="ames-rz-btn" title="@L["FG.FactoryMap.ZoomOut"]" />
+                <RadzenButton Icon="add" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" Click="@(() => Zoom(1.25))" Disabled="@(!_mapReady)" class="ames-rz-btn" title="@L["FG.FactoryMap.ZoomIn"]" />
+                <RadzenButton Icon="fit_screen" Text="@L["FG.FactoryMap.Fit"]" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" Click="@Fit" Disabled="@(!_mapReady)" class="ames-rz-btn" />
+                <RadzenButton Icon="fullscreen" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" Click="@FullScreen" Disabled="@(!_mapReady)" class="ames-rz-btn" title="@L["FG.FactoryMap.FullScreen"]" />
+                <label class="lf-check"><RadzenCheckBox TValue="bool" @bind-Value="_sharp" /> @L["MD.Attend.Map.SharpDrawing"]</label>
+                @if (_canEdit)
+                {
+                    <RadzenButton Icon="@(_editing ? "done" : "edit_location_alt")" Text="@L[_editing ? "WH.LocMap.Btn.Done" : "MD.Attend.Map.EditZones"]" Size="ButtonSize.Small"
+                                  ButtonStyle="@(_editing ? ButtonStyle.Primary : ButtonStyle.Base)" Click="@ToggleEdit" Disabled="@(!_mapReady)" class="ames-rz-btn" />
+                }
+            </div>
+            @if (_editing)
+            {
+                <div class="lf-edit-hint">@L["MD.Attend.Map.DrawHint"]
+                    @if (UnmappedStations.Any()) { <span> · @L["MD.Attend.Map.Unmapped"]: @string.Join(", ", UnmappedStations.Select(s => s.StationCode))</span> }
+                </div>
+            }
+            <div class="lf-viewport @(_editing ? "is-editing" : "")" @ref="_viewport">
+                <div class="lf-canvas @(_sharp ? "sharp" : "")" @ref="_canvas">
+                    <img src="@ImageSrc" alt="@L["FG.FactoryMap.ImageAlt"]" draggable="false" />
+                    @foreach (var z in _zones)
+                    {
+                        var zone = z;
+                        var st = StationOf(zone.TargetKey);
+                        var c = StationCell(zone.TargetKey);
+                        var cls = st is null ? "unknown" : StatusCls(c, phase);
+                        <button type="button" @key="zone.ZoneID" class="lf-zone @cls @(_selected == zone.TargetKey ? "on" : "")"
+                                style="@($"left:{Pct(zone.X)}%;top:{Pct(zone.Y)}%;width:{Pct(zone.W)}%;height:{Pct(zone.H)}%;")"
+                                title="@ZoneTitle(zone, st, c)" @onclick="@(() => ZoneClick(zone))">
+                            <span class="lf-badge">
+                                <span class="nm">@(zone.Label ?? st?.StationName ?? zone.TargetKey)</span>
+                                @if (st is not null && !(c.Idle && c.Staffed == 0))
+                                {
+                                    <span class="n">@c.Staffed/@c.Required</span>
+                                    @Mark(c, phase)
+                                }
+                                else if (st is null) { <span class="n">?</span> }
+                                else { <span class="n idle">@L["MD.Attend.Map.NoWo"]</span> }
+                            </span>
+                        </button>
+                    }
+                    <div class="factory-map-draft" hidden></div>
+                </div>
+            </div>
+            <div class="lf-legend dim">@L["MD.Attend.Map.Legend"]</div>
+        </section>
+
+        @* ── 오른쪽: 부족순 목록 ↔ 선택 상세 ── *@
+        <aside class="lf-side">
+            @if (_selected is null)
+            {
+                <div class="lf-side-h">@L["MD.Attend.Map.ShortList"]</div>
+                var list = ShortList();
+                @if (phase == LaborFloorCalc.Phase.Before)
+                {
+                    <div class="dim lf-empty">@L["MD.Attend.Map.BeforeNote"]</div>
+                }
+                else if (list.Count == 0)
+                {
+                    <div class="dim lf-empty">@L["MD.Attend.Map.NoShort"]</div>
+                }
+                @foreach (var it in list)
+                {
+                    var item = it;
+                    <button type="button" class="lf-row @(item.Cell.Short > 0 ? "short" : "over")" @onclick="@(() => Select(item.Key))">
+                        <b>@(item.Cell.Short > 0 ? $"▼{item.Cell.Short}" : $"▲{item.Cell.Over}")</b>
+                        <span>@item.Label</span>
+                        <span class="dim">@item.Cell.Staffed/@item.Cell.Required</span>
+                        @if (!item.OnMap) { <small class="dim">@L["MD.Attend.Map.NotOnMap"]</small> }
+                    </button>
+                }
+            }
+            else
+            {
+                var detail = DetailPositions(_selected);
+                <div class="lf-side-h">
+                    <button type="button" class="lf-back" @onclick="@(() => _selected = null)">← @L["MD.Attend.Map.BackToList"]</button>
+                    <strong>@SelectedTitle()</strong>
+                </div>
+                var sc = LaborFloorCalc.Sum(detail.Select(p => _cells[p.PositionID]));
+                <div class="lf-detail-sum @StatusCls(sc, phase)">
+                    @L["MD.Attend.Map.Required"] <b>@sc.Required</b> · @L["MD.Attend.Map.Staffed"] <b>@sc.Staffed</b> @Mark(sc, phase)
+                </div>
+                @foreach (var p in detail)
+                {
+                    var c = _cells[p.PositionID];
+                    var people = _shiftRows.Where(r => Same(r.PositionID, p.PositionID) && (phase != LaborFloorCalc.Phase.Ended ? r.OutTS is null : true))
+                                           .GroupBy(r => r.WorkerID).Select(g => g.OrderByDescending(r => r.InTS).First()).OrderBy(r => r.InTS).ToList();
+                    <div class="lf-pos">
+                        <div class="lf-pos-h">
+                            <span><span class="code">@p.PositionID</span> @PosName(p)</span>
+                            <span class="@StatusCls(c, phase)">@c.Staffed/@c.Required @Mark(c, phase)</span>
+                        </div>
+                        @foreach (var r in people)
+                        {
+                            <div class="lf-person">● @Who(r) <span class="dim">@r.InTS.ToString("HH:mm")@(r.OutTS is { } o ? $"–{o:HH:mm}" : "")</span>
+                                @if (r.Source == LaborRepository.SourceLogin) { <small class="dim">@L["MD.Attend.Map.ByLogin"]</small> }
+                            </div>
+                        }
+                        @for (var i = people.Count; i < c.Required; i++)
+                        {
+                            <div class="lf-person empty">○ @L["MD.Attend.Map.Vacant"]</div>
+                        }
+                    </div>
+                }
+                var floaters = FloatersWorking();
+                @if (floaters.Count > 0)
+                {
+                    <div class="lf-side-sub">@L["MD.Attend.Map.FloatersNow"]</div>
+                    @foreach (var r in floaters) { <div class="lf-person">● @Who(r) <span class="dim">@r.PositionID</span></div> }
+                }
+            }
+        </aside>
+    </div>
+}
+else
+{
+    @* ── 교대 × 공정 표 — 행 = 공정 > 스테이션 > 포지션, 열 = 교대 ── *@
+    <div class="lf-table-wrap">
+        <table class="lf-table">
+            <thead>
+                <tr>
+                    <th class="pos">@L["MD.Attend.Map.Station"] / @L["MD.LaborPos.Col.Name"]</th>
+                    @foreach (var s in _shiftCodes)
+                    {
+                        <th>@s <small class="lf-phase @PhaseOf(s).ToString().ToLowerInvariant()">@PhaseText(PhaseOf(s))</small></th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var proc in ShopProcesses)
+                {
+                    var procPos = _positions.Where(p => Same(p.ProcessCode, proc)).ToList();
+                    if (procPos.Count == 0) { continue; }
+                    <tr class="proc">
+                        <td class="pos">@proc · @ProcessName(proc)</td>
+                        @foreach (var s in _shiftCodes) { <td>@TableCell(LaborFloorCalc.Sum(procPos.Select(p => AllCells[(p.PositionID, s)])), PhaseOf(s))</td> }
+                    </tr>
+                    @foreach (var grp in procPos.GroupBy(p => p.StationCode ?? ""))
+                    {
+                        var stCode = grp.Key;
+                        var st = StationOf(stCode);
+                        <tr class="st">
+                            <td class="pos">@(stCode == "" ? L["MD.Attend.Map.Support"].Value : $"{st?.StationName ?? stCode}")<span class="dim"> @(stCode == "" ? "" : stCode)</span></td>
+                            @foreach (var s in _shiftCodes) { <td>@TableCell(LaborFloorCalc.Sum(grp.Select(p => AllCells[(p.PositionID, s)])), PhaseOf(s))</td> }
+                        </tr>
+                        @foreach (var p in grp)
+                        {
+                            <tr>
+                                <td class="pos sub"><span class="code">@p.PositionID</span> @PosName(p)</td>
+                                @foreach (var s in _shiftCodes) { <td>@TableCell(AllCells[(p.PositionID, s)], PhaseOf(s))</td> }
+                            </tr>
+                        }
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="dim lf-legend">@L["MD.Attend.Map.TableLegend"]</div>
+}
+
+@* ── 영역 편집 팝업 ── *@
+@if (_zoneEdit is not null)
+{
+    <div class="ames-modal-bg">
+        <div class="ames-modal" style="width:min(480px,94vw);" @onclick:stopPropagation>
+            <div class="ames-modal-h">@L["MD.Attend.Map.ZoneTitle"]</div>
+            <RadzenLabel Text="@L["MD.Attend.Map.Station"]" Component="zst" />
+            <RadzenDropDown Name="zst" TValue="string" @bind-Value="_zoneEdit.StationCode" Data="@StationOptions" TextProperty="Text" ValueProperty="Value"
+                            AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Disabled="@(_zoneEdit.ZoneID is not null)"
+                            InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+            <RadzenLabel Text="@L["MD.Attend.Map.ZoneLabel"]" Component="zlb" />
+            <RadzenTextBox Name="zlb" @bind-Value="_zoneEdit.Label" MaxLength="40" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" Placeholder="@L["MD.Attend.Map.ZoneLabelPh"]" />
+            @if (!string.IsNullOrEmpty(_zoneErr)) { <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@_zoneErr</RadzenAlert> }
+            <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap=".5rem" class="ames-modal-footer">
+                @if (_zoneEdit.ZoneID is not null)
+                {
+                    <RadzenButton Text="@L["Btn.Delete"]" Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Click="@DeleteZone" class="ames-rz-btn" />
+                }
+                @if (_zoneEdit.HasRect)
+                {
+                    <RadzenButton Text="@L["Btn.Save"]" Icon="save" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="@SaveZone" class="ames-rz-btn" />
+                }
+                <RadzenButton Text="@L["Btn.Cancel"]" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click="@CloseZone" class="ames-rz-btn" />
+            </RadzenStack>
+            @if (_zoneEdit.ZoneID is not null)
+            {
+                <div class="dim" style="font-size:var(--ames-fs-hint);">@L["MD.Attend.Map.RedrawHint"]</div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>"map" = 배치도 맵, "table" = 교대 × 공정 표.</summary>
+    [Parameter] public string Mode { get; set; } = "map";
+
+    const string Screen = "MD-038", Href = "md/hr/attendance";
+    const string ImageKey = "eos-layout-10292026";
+    static string ImageSrc => $"images/factory/{ImageKey}.png";
+    static readonly string[] ShopProcesses = { "INJ", "IMG", "PNT" };
+
+    ElementReference _root, _viewport, _canvas;
+    IJSObjectReference? _module;
+    DotNetObjectReference<LaborFloor>? _ref;
+    PeriodicTimer? _timer;
+    CancellationTokenSource _cts = new();
+    bool _mapReady, _editing, _sharp, _canEdit, _ignoreWo, _jsInit;
+    string _actor = "system", _err = "", _zoneErr = "";
+    string? _selected;   // StationCode 또는 "SUP:공정"
+
+    DateOnly _day;
+    string _shift = "A";
+    TimeSpan _cutoff;
+    DateTime _loadedAt;
+    List<string> _shiftCodes = new();
+    List<MasterDataRepository.CodeItemRow> _shifts = new(), _processes = new();
+    List<LaborRepository.PositionRow> _positions = new();
+    List<StaffingPlanCalc.Requirement> _reqs = new();
+    List<LaborRepository.AttendanceRow> _dayRows = new(), _shiftRows = new();
+    List<LaborFloorCalc.Slot> _slots = new();
+    List<LaborRepository.StationRow> _stations = new();
+    List<LaborRepository.MapZoneRow> _zones = new();
+    Dictionary<string, LaborFloorCalc.Cell> _cells = new(StringComparer.OrdinalIgnoreCase);
+    Dictionary<(string, string), LaborFloorCalc.Cell>? _allCells;
+    int _idleLines;
+
+    sealed class ZoneForm { public int? ZoneID; public string? StationCode; public string? Label; public decimal X, Y, W, H; public bool HasRect; }
+    ZoneForm? _zoneEdit;
+    sealed record ShortItem(string Key, string Label, LaborFloorCalc.Cell Cell, bool OnMap);
+    record Opt(string Text, string Value);
+
+    static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    static string Pct(decimal v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    bool IsToday => _day == CurrentWorkDate();
+    string PosName(LaborRepository.PositionRow p) => MasterDataRepository.LocalName(p.PositionName, p.PositionNameEn);
+    string ProcessName(string code) => _processes.FirstOrDefault(p => Same(p.CodeValue, code)) is { } p ? MasterDataRepository.LocalName(p) : "";
+    LaborRepository.StationRow? StationOf(string? code) => _stations.FirstOrDefault(s => Same(s.StationCode, code));
+    IEnumerable<LaborRepository.StationRow> UnmappedStations => _stations.Where(s => !_zones.Any(z => Same(z.TargetKey, s.StationCode)));
+    IEnumerable<Opt> StationOptions => _stations.Select(s => new Opt($"{s.StationCode} · {MasterDataRepository.LocalName(s.StationName, s.StationNameEn)}{(_zones.Any(z => Same(z.TargetKey, s.StationCode)) ? " ✓" : "")}", s.StationCode));
+
+    string? WindowOf(string shift) => _shifts.FirstOrDefault(s => Same(s.CodeValue, shift)) is { } c ? (c.Attribute2 ?? c.Attribute1) : null;
+    LaborFloorCalc.Phase PhaseOf(string shift) => LaborFloorCalc.PhaseOf(LaborFloorCalc.ShiftSpan(_day, WindowOf(shift), _cutoff), DbClock.Now);
+    string PhaseText(LaborFloorCalc.Phase p) => p switch
+    {
+        LaborFloorCalc.Phase.Before => L["MD.Attend.Map.Phase.Before"],
+        LaborFloorCalc.Phase.Ended => L["MD.Attend.Map.Phase.Ended"],
+        _ => L["MD.Attend.Map.Phase.Running"],
+    };
+
+    DateOnly CurrentWorkDate() => DateOnly.FromDateTime(ProdCalendar.ProdDateOf(DbClock.Now, _cutoff));
+    string CurrentShift()
+    {
+        var win = _shifts.Where(s => s.UseFlag).Select(s => (s.CodeValue ?? "", (string?)s.Attribute1)).ToList();
+        return ProdCalendar.ShiftOf(DbClock.Now, win) ?? _shiftCodes.FirstOrDefault() ?? "A";
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthPrvd.GetAuthenticationStateAsync();
+        _actor = ActorCode.Of(auth.User, "system");
+        await PermSvc.EnsureAsync(AuthPrvd);
+        _canEdit = PermSvc.CanEdit(Href);
+        try
+        {
+            _shifts = MD.ListCodeItems("WORK_SHIFT");
+            _processes = MD.ListCodeItems("PROCESS");
+            _cutoff = Labor.ReadDayCutoff();
+        }
+        catch (Exception ex) { _err = ex.Message; }
+        _shiftCodes = _shifts.Where(s => s.UseFlag).OrderBy(s => s.SortOrder).Select(s => s.CodeValue ?? "").Where(s => s != "").ToList();
+        _day = CurrentWorkDate();
+        _shift = CurrentShift();
+        Reload();
+        _ = PollAsync();
+    }
+
+    async Task PollAsync()
+    {
+        _timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+        try
+        {
+            while (await _timer.WaitForNextTickAsync(_cts.Token))
+            {
+                if (!IsToday || _zoneEdit is not null) continue;
+                await InvokeAsync(() => { Reload(); StateHasChanged(); });
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    void MoveDay(int d) { _day = _day.AddDays(d); _selected = null; Reload(); }
+    void GoNow() { _day = CurrentWorkDate(); _shift = CurrentShift(); _selected = null; Reload(); }
+
+    void Reload()
+    {
+        _err = "";
+        try
+        {
+            Labor.CloseExpired();
+            _positions = Labor.ListPositions().Where(p => p.ActiveFlag && ShopProcesses.Contains(p.ProcessCode, StringComparer.OrdinalIgnoreCase))
+                .OrderBy(p => Array.IndexOf(ShopProcesses, p.ProcessCode.ToUpperInvariant())).ThenBy(p => p.StationCode ?? "~").ThenBy(p => p.SortOrder).ThenBy(p => p.PositionID).ToList();
+            _reqs = Labor.ListRequirements().Select(r => r.ToCalc()).ToList();
+            _dayRows = Labor.ListAttendance(_day, _day);
+            _slots = Labor.ListWoSlots(_day, _day.AddDays(1));
+            _stations = Labor.ListStations();
+            _zones = Labor.ListMapZones(LaborRepository.MapLayerLabor, ImageKey);
+        }
+        catch (Exception ex) { _err = ex.Message; }
+        _loadedAt = DbClock.Now;
+        Recalc();
+    }
+
+    LaborFloorCalc.Cell CellFor(LaborRepository.PositionRow p, string shift, IReadOnlyList<LaborFloorCalc.Att> rows, ISet<string> active)
+        => LaborFloorCalc.CellOf(new(p.PositionID, p.ProcessCode, p.LineID, p.StationCode),
+                                 StaffingPlanCalc.RequiredOn(_reqs, p.PositionID, shift, _day), rows, PhaseOf(shift), active, _ignoreWo);
+
+    void Recalc()
+    {
+        _allCells = null;
+        _shiftRows = _dayRows.Where(r => Same(r.ShiftCode, _shift)).ToList();
+        var rows = _shiftRows.Select(r => new LaborFloorCalc.Att(r.PositionID, r.WorkerID, r.OutTS is null)).ToList();
+        var active = LaborFloorCalc.ActiveLines(_slots, LaborFloorCalc.ShiftSpan(_day, WindowOf(_shift), _cutoff));
+        _cells = _positions.ToDictionary(p => p.PositionID, p => CellFor(p, _shift, rows, active), StringComparer.OrdinalIgnoreCase);
+        _idleLines = _positions.Where(p => _cells[p.PositionID].Idle && _cells[p.PositionID].BaseRequired > 0).Select(p => p.LineID).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+    }
+
+    // 표 — 모든 교대
+    Dictionary<(string, string), LaborFloorCalc.Cell> AllCells => _allCells ??= BuildAll();
+    Dictionary<(string, string), LaborFloorCalc.Cell> BuildAll()
+    {
+        var d = new Dictionary<(string, string), LaborFloorCalc.Cell>();
+        foreach (var s in _shiftCodes)
+        {
+            var rows = _dayRows.Where(r => Same(r.ShiftCode, s)).Select(r => new LaborFloorCalc.Att(r.PositionID, r.WorkerID, r.OutTS is null)).ToList();
+            var active = LaborFloorCalc.ActiveLines(_slots, LaborFloorCalc.ShiftSpan(_day, WindowOf(s), _cutoff));
+            foreach (var p in _positions) d[(p.PositionID, s)] = CellFor(p, s, rows, active);
+        }
+        return d;
+    }
+
+    LaborFloorCalc.Cell ProcSum(string proc) => LaborFloorCalc.Sum(_positions.Where(p => Same(p.ProcessCode, proc)).Select(p => _cells[p.PositionID]));
+    LaborFloorCalc.Cell StationCell(string station) => LaborFloorCalc.Sum(_positions.Where(p => Same(p.StationCode, station)).Select(p => _cells[p.PositionID]));
+
+    static string StatusCls(LaborFloorCalc.Cell c, LaborFloorCalc.Phase phase)
+        => c.Required == 0 && c.Staffed == 0 ? "idle"
+         : phase == LaborFloorCalc.Phase.Before ? "before"
+         : c.Short > 0 ? "short" : c.Over > 0 ? "over" : "ok";
+
+    RenderFragment Mark(LaborFloorCalc.Cell c, LaborFloorCalc.Phase phase) => __builder =>
+    {
+        if (phase == LaborFloorCalc.Phase.Before || (c.Required == 0 && c.Staffed == 0)) { }
+        else if (c.Short > 0) { <span class="m short">▼@c.Short</span> }
+        else if (c.Over > 0) { <span class="m over">▲@c.Over</span> }
+        else { <span class="m ok">✓</span> }
+    };
+
+    RenderFragment TableCell(LaborFloorCalc.Cell c, LaborFloorCalc.Phase phase) => __builder =>
+    {
+        if (c.Required == 0 && c.Staffed == 0) { <span class="dim">@(c.Idle && c.BaseRequired > 0 ? L["MD.Attend.Map.NoWo"].Value : "")</span> }
+        else { <span class="lf-tc @StatusCls(c, phase)">@c.Staffed/@c.Required @Mark(c, phase)</span> }
+    };
+
+    string ZoneTitle(LaborRepository.MapZoneRow z, LaborRepository.StationRow? st, LaborFloorCalc.Cell c)
+        => st is null ? string.Format(L["MD.Attend.Map.UnknownStation"].Value, z.TargetKey)
+         : $"{st.StationCode} · {MasterDataRepository.LocalName(st.StationName, st.StationNameEn)} — {L["MD.Attend.Map.Required"]} {c.Required} / {L["MD.Attend.Map.Staffed"]} {c.Staffed}"
+           + (c.Idle && c.BaseRequired > 0 ? $" ({L["MD.Attend.Map.NoWo"]})" : "");
+
+    List<ShortItem> ShortList()
+    {
+        var list = new List<ShortItem>();
+        foreach (var g in _positions.Where(p => !string.IsNullOrEmpty(p.StationCode)).GroupBy(p => p.StationCode!, StringComparer.OrdinalIgnoreCase))
+        {
+            var c = LaborFloorCalc.Sum(g.Select(p => _cells[p.PositionID]));
+            if (c.Short > 0 || c.Over > 0)
+                list.Add(new(g.Key, StationOf(g.Key) is { } st ? $"{MasterDataRepository.LocalName(st.StationName, st.StationNameEn)}" : g.Key, c, _zones.Any(z => Same(z.TargetKey, g.Key))));
+        }
+        foreach (var proc in ShopProcesses)
+        {
+            var c = LaborFloorCalc.Sum(_positions.Where(p => Same(p.ProcessCode, proc) && string.IsNullOrEmpty(p.StationCode)).Select(p => _cells[p.PositionID]));
+            if (c.Short > 0 || c.Over > 0) list.Add(new("SUP:" + proc, $"{proc} {L["MD.Attend.Map.Support"]}", c, true));
+        }
+        return list.OrderByDescending(x => x.Cell.Short).ThenByDescending(x => x.Cell.Over).ThenBy(x => x.Label).ToList();
+    }
+
+    List<LaborRepository.PositionRow> DetailPositions(string key)
+        => key.StartsWith("SUP:")
+            ? _positions.Where(p => Same(p.ProcessCode, key[4..]) && string.IsNullOrEmpty(p.StationCode)).ToList()
+            : _positions.Where(p => Same(p.StationCode, key)).ToList();
+
+    string SelectedTitle() => _selected is null ? ""
+        : _selected.StartsWith("SUP:") ? $"{_selected[4..]} · {L["MD.Attend.Map.Support"]}"
+        : StationOf(_selected) is { } st ? $"{st.StationCode} · {MasterDataRepository.LocalName(st.StationName, st.StationNameEn)}" : _selected;
+
+    // 그 공정 플로터 중 지금 투입 중인 사람(플로터 포지션 = 이름이 FLOAT 로 끝나는 지원 포지션)
+    List<LaborRepository.AttendanceRow> FloatersWorking()
+    {
+        var proc = _selected is null ? null : _selected.StartsWith("SUP:") ? _selected[4..] : StationOf(_selected)?.ProcessCode;
+        return _shiftRows.Where(r => r.OutTS is null && r.PositionID.EndsWith("FLOAT", StringComparison.OrdinalIgnoreCase)
+                                     && Same(_positions.FirstOrDefault(p => Same(p.PositionID, r.PositionID))?.ProcessCode, proc)).ToList();
+    }
+
+    // 이름 — E 권한자 전체, 그 밖에는 이름 + 성 이니셜(미국 현장 개인정보, 회의 결정)
+    string Who(LaborRepository.AttendanceRow r)
+    {
+        if (_canEdit) return $"{r.EmployeeName} ({r.EmployeeNo})";
+        var parts = (r.EmployeeName ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2 ? $"{parts[0]} {parts[^1][0]}." : r.EmployeeName ?? r.EmployeeNo;
+    }
+
+    void Select(string key) => _selected = _selected == key ? null : key;
+
+    void ZoneClick(LaborRepository.MapZoneRow z)
+    {
+        if (_editing)
+        {
+            _zoneErr = "";
+            _zoneEdit = new() { ZoneID = z.ZoneID, StationCode = z.TargetKey, Label = z.Label, X = z.X, Y = z.Y, W = z.W, H = z.H, HasRect = true };
+            _ = SyncJsAsync();
+            return;
+        }
+        Select(z.TargetKey);
+    }
+
+    // ── 맵 JS(FG-01 과 같은 모듈) ──
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Mode != "map") return;
+        if (!_jsInit)
+        {
+            _jsInit = true;
+            try
+            {
+                _ref = DotNetObjectReference.Create(this);
+                _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/fg-factory-map.js");
+                await _module.InvokeVoidAsync("initialize", _root, _viewport, _canvas, _ref);
+            }
+            catch (JSException) { _err = L["FG.FactoryMap.MapError"]; StateHasChanged(); }
+        }
+    }
+
+    Task SyncJsAsync() => _module is null ? Task.CompletedTask
+        : _module.InvokeVoidAsync("setState", _root, _editing && _zoneEdit is null, _zoneEdit is not null).AsTask();
+
+    [JSInvokable] public Task MapReady(bool ready) => InvokeAsync(() => { _mapReady = ready; if (!ready) _err = L["FG.FactoryMap.MapError"]; StateHasChanged(); });
+
+    [JSInvokable]
+    public Task RectangleDrawn(decimal x, decimal y, decimal width, decimal height) => InvokeAsync(async () =>
+    {
+        if (!_canEdit || !_editing) return;
+        _zoneErr = "";
+        _zoneEdit = new() { StationCode = UnmappedStations.FirstOrDefault()?.StationCode, X = x, Y = y, W = width, H = height, HasRect = true };
+        await SyncJsAsync();
+        StateHasChanged();
+    });
+
+    [JSInvokable] public Task CloseOverlay() => InvokeAsync(async () => { if (_zoneEdit is not null) { CloseZone(); await SyncJsAsync(); StateHasChanged(); } });
+
+    async Task ToggleEdit() { if (!_canEdit) return; _editing = !_editing; _selected = null; await SyncJsAsync(); }
+    async Task Zoom(double f) { if (_module is not null) await _module.InvokeVoidAsync("zoom", _root, f); }
+    async Task Fit() { if (_module is not null) await _module.InvokeVoidAsync("fit", _root); }
+    async Task FullScreen() { if (_module is not null) await _module.InvokeVoidAsync("fullScreen", _root); }
+
+    void CloseZone() { _zoneEdit = null; _zoneErr = ""; _ = SyncJsAsync(); }
+
+    void SaveZone()
+    {
+        if (!_canEdit || _zoneEdit is null) return;   // 저장 핸들러 첫 줄 권한 재확인
+        if (string.IsNullOrEmpty(_zoneEdit.StationCode)) { _zoneErr = L["MD.Attend.Map.Err.Station"]; return; }
+        try
+        {
+            var input = new LaborRepository.MapZoneInput(LaborRepository.MapLayerLabor, ImageKey, LaborRepository.MapTargetStation,
+                _zoneEdit.StationCode, _zoneEdit.Label, Math.Round(_zoneEdit.X, 4), Math.Round(_zoneEdit.Y, 4), Math.Round(_zoneEdit.W, 4), Math.Round(_zoneEdit.H, 4));
+            var existed = _zones.FirstOrDefault(z => Same(z.TargetKey, input.TargetKey));
+            var id = Labor.SaveMapZone(input, _actor);
+            if (existed is null) Audit.Created(Screen, "MD_MapZone", id, input);
+            else Audit.Updated(Screen, "MD_MapZone", id, existed, input);
+            _zones = Labor.ListMapZones(LaborRepository.MapLayerLabor, ImageKey);
+            CloseZone();
+        }
+        catch (Exception ex) { _zoneErr = ex.Message.StartsWith("MD.") ? L[ex.Message] : ex.Message; }
+    }
+
+    void DeleteZone()
+    {
+        if (!_canEdit || _zoneEdit?.ZoneID is not { } id) return;
+        try
+        {
+            var old = _zones.FirstOrDefault(z => z.ZoneID == id);
+            Labor.DeleteMapZone(id);
+            Audit.Deleted(Screen, "MD_MapZone", id, old);
+            _zones = Labor.ListMapZones(LaborRepository.MapLayerLabor, ImageKey);
+            if (_selected is not null && !_zones.Any(z => Same(z.TargetKey, _selected))) _selected = null;
+            CloseZone();
+        }
+        catch (Exception ex) { _zoneErr = ex.Message; }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _cts.Cancel();
+        _timer?.Dispose();
+        if (_module is not null)
+        {
+            try { await _module.InvokeVoidAsync("dispose", _root); await _module.DisposeAsync(); }
+            catch (JSDisconnectedException) { }
+            catch (JSException) { }
+        }
+        _ref?.Dispose();
+    }
+}

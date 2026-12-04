@@ -156,6 +156,8 @@
 
     private static void OnSigningOut(PopSessionDto session, string reason) => Task.Run(() =>
     {
+        // 직접 로그아웃 = 그 사람 투입 종료(12-02 사용자 결정, 유휴 만료는 아님) — 세션 닫기와 독립(자체 백그라운드·오프라인 큐)
+        AMES.Pop.Services.OfflineAttend.LogoutCheckOutInBackground(session, reason);
         if (session.SessionId < 0 || PopDb.IsOffline)
         {
             OfflineAuth.JournalSessionClose(session.SessionId, reason, session.EmployeeNo);

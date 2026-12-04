@@ -1,0 +1,116 @@
+/* MD-038 배치도 맵·교대 × 공정 표(12-02) — 색은 --ames-* 토큰(다크 기본 fallback 포함). 초록 없음:
+   부족 = 빨강 틴트 + 실선 + ▼n, 초과 = 앰버 테두리 + ▲n, 맞음 = 중립 실선, 회색 점선 = WO 없음·시작 전 */
+
+.lf-disclaimer { font-size: var(--ames-fs-hint); color: var(--ames-text-dim, var(--ames-tx-slate-400)); margin: 0 0 6px; }
+
+.lf-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.lf-gap { flex: 1; }
+.lf-upd { font-size: var(--ames-fs-hint); }
+.lf-check { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; font-size: 13px; }
+.lf-phase { font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--ames-border, var(--ames-bd-white-a12)); color: var(--ames-text-dim, var(--ames-tx-slate-400)); }
+.lf-phase.running { color: var(--ames-accent, var(--ames-tx-sky-400)); border-color: var(--ames-accent, var(--ames-tx-sky-400)); }
+
+.lf-strip { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 6px 10px; margin-bottom: 6px;
+            border: 1px solid var(--ames-border, var(--ames-bd-white-a12)); border-radius: 6px; background: var(--ames-surface, var(--ames-sf-0d1b2e)); }
+.lf-strip b { font-family: var(--ames-font-mono); margin-left: 2px; }
+.lf-shift { font-family: var(--ames-font-mono); font-weight: 700; color: var(--ames-accent, var(--ames-tx-sky-400)); }
+.lf-chip { border: 1px solid var(--ames-border, var(--ames-bd-white-a12)); border-radius: 12px; padding: 1px 10px; }
+.lf-chip.short { border-color: var(--ames-tx-red-400); color: var(--ames-tx-red-300); background: color-mix(in srgb, var(--ames-tx-red-400) 14%, transparent); }
+.lf-chip small { margin-left: 4px; opacity: .85; }
+.lf-over { color: var(--ames-tx-amber-400); }
+
+.lf-support { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; font-size: 13px; }
+.lf-sup { background: none; border: 1px dashed var(--ames-border, var(--ames-bd-white-a25)); border-radius: 12px; padding: 2px 10px; cursor: pointer;
+          color: var(--ames-text, var(--ames-tx-slate-200)); font-family: var(--ames-font-mono); }
+.lf-sup.short { border: 2px solid var(--ames-tx-red-400); background: color-mix(in srgb, var(--ames-tx-red-400) 14%, transparent); color: var(--ames-tx-red-300); }
+.lf-sup.over { border: 1px solid var(--ames-tx-amber-400); color: var(--ames-tx-amber-400); }
+.lf-sup.on { outline: 2px solid var(--ames-accent, var(--ames-tx-sky-400)); }
+
+/* 맵 + 오른쪽 패널 */
+.lf-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 10px; }
+@media (max-width: 1000px) { .lf-layout { grid-template-columns: minmax(0, 1fr); } }
+.lf-map { position: relative; min-width: 0; }
+.lf-map-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.lf-edit-hint { font-size: 12px; color: var(--ames-tx-amber-400); margin-bottom: 6px; }
+.lf-viewport { height: calc(100dvh - 330px); min-height: 460px; overflow: auto; border-radius: 6px; overscroll-behavior: contain; touch-action: none; cursor: grab;
+               background: var(--ames-sf-0d1a2e); border: 1px solid var(--ames-border, var(--ames-bd-white-a12)); }
+.lf-viewport.is-panning { cursor: grabbing; }
+.lf-viewport.is-editing .lf-canvas { cursor: crosshair; }
+.lf-canvas { position: relative; margin: 12px auto; width: 0; height: 0; user-select: none; }
+.lf-canvas img { display: block; width: 100%; height: 100%; pointer-events: none; max-width: none; opacity: .4; }
+.lf-canvas.sharp img { opacity: 1; }
+/* 다크(기본) — 흰 도면을 반전해 어두운 바탕에 옅은 선으로 */
+html:not([data-theme="light"]) .lf-canvas img { filter: invert(1) hue-rotate(180deg); opacity: .35; }
+html:not([data-theme="light"]) .lf-canvas.sharp img { opacity: .9; }
+html[data-theme="light"] .lf-canvas { background: #fff; }
+
+/* 맵 사각형(12-03 선명하게) — 모든 상태 2px + 옅은 채움 + 바탕색 1px 후광(도면 선과 분리). tx-* 토큰은 라이트 테마에서 진한 색으로 바뀐다.
+   맞음 = 밝은 slate 실선, 부족 = 빨강 실선 + 22% 틴트, 초과 = 앰버 실선, 회색 점선 = WO 없음·시작 전, 앰버 점선 = 판단 불가 */
+.lf-zone { position: absolute; padding: 0; margin: 0; min-width: 0; cursor: pointer; border-radius: 3px;
+           border: 2px solid var(--ames-tx-slate-300);
+           background: color-mix(in srgb, var(--ames-tx-slate-400) 10%, transparent);
+           box-shadow: 0 0 0 1px var(--ames-surface, var(--ames-sf-0d1a2e)); }
+.lf-zone.short { border: 2px solid var(--ames-tx-red-500); background: color-mix(in srgb, var(--ames-tx-red-400) 22%, transparent); }
+.lf-zone.over  { border: 2px solid var(--ames-tx-amber-400); background: color-mix(in srgb, var(--ames-tx-amber-400) 12%, transparent); }
+.lf-zone.idle, .lf-zone.before { border: 2px dashed var(--ames-tx-slate-400); background: color-mix(in srgb, var(--ames-tx-slate-500) 8%, transparent); }
+.lf-zone.unknown { border: 2px dashed var(--ames-tx-amber-400); background: color-mix(in srgb, var(--ames-tx-amber-400) 8%, transparent); }
+.lf-zone:hover, .lf-zone.on { outline: 2px solid var(--ames-accent, var(--ames-tx-sky-400)); outline-offset: 1px; z-index: 5; }
+/* 배지는 줌과 무관한 고정 크기(캔버스는 폭·높이로 커진다) */
+.lf-badge { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+            padding: 1px 6px; border-radius: 10px; font: 600 11px/1.4 var(--ames-font-mono); pointer-events: none;
+            background: var(--ames-surface, var(--ames-sf-0d1b2e)); color: var(--ames-text, var(--ames-tx-slate-200));
+            border: 1px solid var(--ames-bd-white-a45); box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.lf-badge .nm { font-family: inherit; opacity: .9; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+.lf-badge .n.idle { color: var(--ames-text-dim, var(--ames-tx-slate-400)); font-weight: 400; }
+.lf-zone.short .lf-badge { background: var(--ames-tx-red-500); color: #fff; border-color: var(--ames-tx-red-500); }
+.lf-zone.short .lf-badge .m.short { color: #fff; }
+
+.m { font-family: var(--ames-font-mono); font-weight: 700; }
+.m.short { color: var(--ames-tx-red-300); }
+.m.over { color: var(--ames-tx-amber-400); }
+.m.ok { color: var(--ames-text-dim, var(--ames-tx-slate-400)); font-weight: 400; }
+
+.factory-map-draft { position: absolute; border: 2px dashed #0b65bf; background: rgb(31 130 226 / 30%); pointer-events: none; z-index: 10; }
+.lf-map.factory-map-expanded { position: fixed; inset: 0; z-index: 1000; padding: 12px; background: var(--ames-sf-0d1a2e); overflow: auto; }
+.lf-map.factory-map-expanded .lf-viewport { height: calc(100dvh - 90px); }
+.lf-legend { font-size: var(--ames-fs-hint); padding-top: 6px; }
+
+.lf-side { border: 1px solid var(--ames-border, var(--ames-bd-white-a12)); border-radius: 6px; background: var(--ames-surface, var(--ames-sf-0d1b2e));
+           padding: 8px 10px; max-height: calc(100dvh - 290px); overflow-y: auto; }
+.lf-side-h { display: grid; gap: 4px; font-weight: 600; margin-bottom: 6px; }
+.lf-back { justify-self: start; background: none; border: none; padding: 0; color: var(--ames-accent, var(--ames-tx-sky-400)); cursor: pointer; font-weight: 400; }
+.lf-empty { padding: 8px 0; }
+.lf-row { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 6px; width: 100%; text-align: left; padding: 6px 4px; cursor: pointer;
+          background: none; border: none; border-bottom: 1px solid var(--ames-border-soft, var(--ames-bd-white-a06)); color: var(--ames-text, var(--ames-tx-slate-200)); }
+.lf-row:hover { background: color-mix(in srgb, var(--ames-accent, var(--ames-tx-sky-400)) 8%, transparent); }
+.lf-row b { font-family: var(--ames-font-mono); }
+.lf-row.short b { color: var(--ames-tx-red-300); }
+.lf-row.over b { color: var(--ames-tx-amber-400); }
+.lf-row small { grid-column: 2 / 4; }
+.lf-detail-sum { padding: 6px 8px; border-radius: 6px; margin-bottom: 8px; border: 1px solid var(--ames-border, var(--ames-bd-white-a12)); }
+.lf-detail-sum.short { border-color: var(--ames-tx-red-400); background: color-mix(in srgb, var(--ames-tx-red-400) 12%, transparent); }
+.lf-detail-sum b { font-family: var(--ames-font-mono); }
+.lf-pos { padding: 6px 0; border-bottom: 1px solid var(--ames-border-soft, var(--ames-bd-white-a06)); }
+.lf-pos-h { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; margin-bottom: 2px; }
+.lf-pos-h .short { color: var(--ames-tx-red-300); font-weight: 700; }
+.lf-person { font-size: 12.5px; padding: 1px 0 1px 8px; }
+.lf-person.empty { color: var(--ames-tx-red-300); }
+.lf-side-sub { font-weight: 600; margin: 10px 0 4px; }
+
+/* 교대 × 공정 표 */
+.lf-table-wrap { overflow: auto; max-height: calc(100dvh - 300px); border: 1px solid var(--ames-border, var(--ames-bd-white-a12)); border-radius: 6px; }
+.lf-table { border-collapse: separate; border-spacing: 0; min-width: 100%; font-size: 13px; }
+.lf-table th, .lf-table td { padding: 3px 10px; height: 25px; text-align: center; white-space: nowrap;
+                             border-bottom: 1px solid var(--ames-border, var(--ames-bd-white-a12)); border-right: 1px solid var(--ames-border-soft, var(--ames-bd-white-a08)); }
+.lf-table thead th { position: sticky; top: 0; z-index: 2; background: var(--ames-surface-3, var(--ames-sf-16243d)); border-bottom: 2px solid var(--ames-border, var(--ames-bd-white-a25)); }
+.lf-table .pos { text-align: left; position: sticky; left: 0; z-index: 1; background: var(--ames-surface, var(--ames-sf-0d1b2e)); min-width: 240px;
+                 border-right: 2px solid var(--ames-border, var(--ames-bd-white-a25)); }
+.lf-table thead th.pos { z-index: 3; }
+.lf-table .pos.sub { padding-left: 26px; }
+.lf-table tr.proc td { background: var(--ames-surface-3, var(--ames-sf-16243d)); font-weight: 700; border-top: 2px solid var(--ames-border, var(--ames-bd-white-a25)); }
+.lf-table tr.st td { font-weight: 600; }
+.lf-tc { font-family: var(--ames-font-mono); }
+.lf-tc.short { color: var(--ames-tx-red-300); font-weight: 700; }
+.lf-table td:has(.lf-tc.short) { background: color-mix(in srgb, var(--ames-tx-red-400) 14%, transparent); }
+.lf-tc.over { color: var(--ames-tx-amber-400); }
+.lf-tc.ok, .lf-tc.before { color: var(--ames-text-dim, var(--ames-tx-slate-400)); }

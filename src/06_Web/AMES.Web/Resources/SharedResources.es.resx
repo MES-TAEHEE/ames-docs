@@ -9523,11 +9523,11 @@
   <data name="Scm.Text.NoResults" xml:space="preserve">
     <value>Sin resultados.</value>
   </data>
-  <data name="Scm.Text.SearchVendorCodeName" xml:space="preserve">
-    <value>Buscar código o nombre de proveedor</value>
-  </data>
   <data name="Scm.Text.NoVendorsMatchSearch" xml:space="preserve">
     <value>Ningún proveedor coincide con la búsqueda.</value>
+  </data>
+  <data name="Scm.Text.SearchVendorCodeName" xml:space="preserve">
+    <value>Buscar código o nombre de proveedor</value>
   </data>
   <data name="Scm.Text.OrdersConfirmation" xml:space="preserve">
     <value>Pedidos</value>
@@ -14910,6 +14910,348 @@ Tardío = no enviado y con fecha vencida
   <data name="PP.Mrp.Po.Place" xml:space="preserve">
     <value>Pedir</value>
   </data>
+  <data name="MD.LaborPos.Title" xml:space="preserve">
+    <value>Maestro de Puestos de Personal</value>
+  </data>
+  <data name="MD.LaborPos.List" xml:space="preserve">
+    <value>Puestos</value>
+  </data>
+  <data name="MD.LaborPos.Col.Id" xml:space="preserve">
+    <value>ID de puesto</value>
+  </data>
+  <data name="MD.LaborPos.Col.Name" xml:space="preserve">
+    <value>Puesto</value>
+  </data>
+  <data name="MD.LaborPos.Col.NameEn" xml:space="preserve">
+    <value>Puesto (inglés)</value>
+  </data>
+  <data name="MD.LaborPos.Col.ReqToday" xml:space="preserve">
+    <value>Requerido hoy (por turno)</value>
+  </data>
+  <data name="MD.LaborPos.Col.Sort" xml:space="preserve">
+    <value>Orden</value>
+  </data>
+  <data name="MD.LaborPos.Leader" xml:space="preserve">
+    <value>Líder de equipo</value>
+  </data>
+  <data name="MD.LaborPos.Kpi.ReqToday" xml:space="preserve">
+    <value>Requerido hoy</value>
+  </data>
+  <data name="MD.LaborPos.Kpi.NoReq" xml:space="preserve">
+    <value>Sin requerimiento</value>
+  </data>
+  <data name="MD.LaborPos.Ph.Search" xml:space="preserve">
+    <value>ID o nombre del puesto</value>
+  </data>
+  <data name="MD.LaborPos.Ph.Id" xml:space="preserve">
+    <value>p. ej. IMG-CWRAP</value>
+  </data>
+  <data name="MD.LaborPos.Empty" xml:space="preserve">
+    <value>No hay puestos registrados</value>
+  </data>
+  <data name="MD.LaborPos.Hint" xml:space="preserve">
+    <value>Gestione los puestos de cada proceso y el personal requerido por turno. Con línea y estación, el escaneo del gafete en el POP fijo de ese lugar registra la entrada en este puesto. Haga clic en una fila para editarla.</value>
+  </data>
+  <data name="MD.LaborPos.Hint.Location" xml:space="preserve">
+    <value>Misma línea y estación que la ubicación fija del POP (PopTerminal:Location); varias personas pueden trabajar a la vez en una estación.</value>
+  </data>
+  <data name="MD.LaborPos.Req.Title" xml:space="preserve">
+    <value>Personal requerido por turno</value>
+  </data>
+  <data name="MD.LaborPos.Req.Hint" xml:space="preserve">
+    <value>Cada fila aplica desde su fecha hasta la siguiente. Agregue una fila al sumar máquina o turno (1-3 turnos); agregue 0 para terminar un turno. Para cambiar turno o fecha, elimine y vuelva a agregar.</value>
+  </data>
+  <data name="MD.LaborPos.Req.From" xml:space="preserve">
+    <value>Vigente desde</value>
+  </data>
+  <data name="MD.LaborPos.Req.Hc" xml:space="preserve">
+    <value>Personal</value>
+  </data>
+  <data name="MD.LaborPos.Req.Empty" xml:space="preserve">
+    <value>Sin historial de requerimiento</value>
+  </data>
+  <data name="MD.LaborPos.Msg.ConfirmDelete" xml:space="preserve">
+    <value>¿Eliminar este puesto y su historial de requerimiento?</value>
+  </data>
+  <data name="MD.LaborPos.Ok.Created" xml:space="preserve">
+    <value>Puesto {0} creado: agregue el personal requerido</value>
+  </data>
+  <data name="MD.LaborPos.Ok.Updated" xml:space="preserve">
+    <value>Puesto {0} actualizado</value>
+  </data>
+  <data name="MD.LaborPos.Ok.Deleted" xml:space="preserve">
+    <value>Puesto {0} eliminado</value>
+  </data>
+  <data name="MD.LaborPos.Err.IdRequired" xml:space="preserve">
+    <value>Ingrese el ID del puesto</value>
+  </data>
+  <data name="MD.LaborPos.Err.ProcessRequired" xml:space="preserve">
+    <value>Seleccione el proceso</value>
+  </data>
+  <data name="MD.LaborPos.Err.NameRequired" xml:space="preserve">
+    <value>Ingrese el nombre del puesto</value>
+  </data>
+  <data name="MD.LaborPos.Err.StationNeedsLine" xml:space="preserve">
+    <value>Seleccione una línea antes de la estación</value>
+  </data>
+  <data name="MD.LaborPos.Err.Duplicate" xml:space="preserve">
+    <value>El ID de puesto {0} ya existe</value>
+  </data>
+  <data name="MD.LaborPos.Err.InUse" xml:space="preserve">
+    <value>No se puede eliminar: lo usan {0} plan(es) y {1} registro(s) de asistencia; desactívelo</value>
+  </data>
+  <data name="MD.LaborPos.Err.ShiftRequired" xml:space="preserve">
+    <value>Seleccione el turno</value>
+  </data>
+  <data name="MD.LaborPos.Err.FromRequired" xml:space="preserve">
+    <value>Ingrese la fecha de vigencia</value>
+  </data>
+  <data name="MD.LaborPos.Err.ReqDuplicate" xml:space="preserve">
+    <value>Ya existe una fila para este turno y fecha; edítela</value>
+  </data>
+  <data name="MD.Staff.Title" xml:space="preserve">
+    <value>Plan de Dotación de Personal</value>
+  </data>
+  <data name="MD.Staff.Grid" xml:space="preserve">
+    <value>Plan mensual / requerido</value>
+  </data>
+  <data name="MD.Staff.Hint" xml:space="preserve">
+    <value>Celda = personal planificado / requerido a fin de mes (MD-036). Los planes son una persona por fila (contratación o cambio de turno). Haga clic en una celda para ver el cálculo y los planes del mes, y agregue un plan ahí. El resumen es del mes seleccionado — haga clic en el encabezado del mes para cambiarlo. Solo se muestran los turnos usados en el período.</value>
+  </data>
+  <data name="MD.Staff.Legend" xml:space="preserve">
+    <value>Celda = planificado − requerido a fin de mes · rojo −n = faltante · amarillo +n = exceso · vacío = completo · fila de proceso = faltante total (clic para contraer) · clic en una celda para ver el detalle</value>
+  </data>
+  <data name="MD.Staff.CellTitle" xml:space="preserve">
+    <value>Requerido {0} · Planificado {1} · Contrataciones del mes {2} · Entradas {3} · Salidas {4}</value>
+  </data>
+  <data name="MD.Staff.Kpi.Required" xml:space="preserve">
+    <value>Requerido</value>
+  </data>
+  <data name="MD.Staff.Kpi.Planned" xml:space="preserve">
+    <value>Planificado</value>
+  </data>
+  <data name="MD.Staff.Kpi.Short" xml:space="preserve">
+    <value>Faltante</value>
+  </data>
+  <data name="MD.Staff.Kpi.Unnamed" xml:space="preserve">
+    <value>Planes sin trabajador</value>
+  </data>
+  <data name="MD.Staff.Lbl.From" xml:space="preserve">
+    <value>Mes inicial</value>
+  </data>
+  <data name="MD.Staff.Lbl.Months" xml:space="preserve">
+    <value>Meses</value>
+  </data>
+  <data name="MD.Staff.Lbl.FromShift" xml:space="preserve">
+    <value>Turno de origen</value>
+  </data>
+  <data name="MD.Staff.Lbl.Count" xml:space="preserve">
+    <value>Personas</value>
+  </data>
+  <data name="MD.Staff.Lbl.Candidate" xml:space="preserve">
+    <value>Candidato</value>
+  </data>
+  <data name="MD.Staff.Lbl.Worker" xml:space="preserve">
+    <value>Trabajador (confirmado)</value>
+  </data>
+  <data name="MD.Staff.Btn.AddPlan" xml:space="preserve">
+    <value>Agregar plan</value>
+  </data>
+  <data name="MD.Staff.Plans" xml:space="preserve">
+    <value>Planes de contratación y cambio en el período</value>
+  </data>
+  <data name="MD.Staff.PlansEmpty" xml:space="preserve">
+    <value>No hay planes en el período</value>
+  </data>
+  <data name="MD.Staff.PlanModal" xml:space="preserve">
+    <value>Plan de contratación / cambio</value>
+  </data>
+  <data name="MD.Staff.Col.Date" xml:space="preserve">
+    <value>Fecha planificada</value>
+  </data>
+  <data name="MD.Staff.Col.Type" xml:space="preserve">
+    <value>Tipo</value>
+  </data>
+  <data name="MD.Staff.Col.Person" xml:space="preserve">
+    <value>Persona</value>
+  </data>
+  <data name="MD.Staff.Candidate" xml:space="preserve">
+    <value>candidato</value>
+  </data>
+  <data name="MD.Staff.Unnamed" xml:space="preserve">
+    <value>Sin definir</value>
+  </data>
+  <data name="MD.Staff.Type.Hire" xml:space="preserve">
+    <value>Contratación</value>
+  </data>
+  <data name="MD.Staff.Type.Transfer" xml:space="preserve">
+    <value>Cambio de turno</value>
+  </data>
+  <data name="MD.Staff.Status.Planned" xml:space="preserve">
+    <value>Planificado</value>
+  </data>
+  <data name="MD.Staff.Status.Filled" xml:space="preserve">
+    <value>Cubierto</value>
+  </data>
+  <data name="MD.Staff.Status.Cancelled" xml:space="preserve">
+    <value>Cancelado</value>
+  </data>
+  <data name="MD.Staff.Hint.Count" xml:space="preserve">
+    <value>Agrega varias personas a la vez (una fila por persona; complete nombres y trabajadores después).</value>
+  </data>
+  <data name="MD.Staff.Hint.Worker" xml:space="preserve">
+    <value>Cuando la persona ingrese y tenga número de empleado (gafete EOS), vincule al trabajador y cambie el estado a Cubierto.</value>
+  </data>
+  <data name="MD.Staff.Msg.ConfirmDelete" xml:space="preserve">
+    <value>¿Eliminar este plan?</value>
+  </data>
+  <data name="MD.Staff.Ok.Created" xml:space="preserve">
+    <value>{0} plan(es) agregado(s)</value>
+  </data>
+  <data name="MD.Staff.Ok.Updated" xml:space="preserve">
+    <value>Plan actualizado</value>
+  </data>
+  <data name="MD.Staff.Ok.Deleted" xml:space="preserve">
+    <value>Plan eliminado</value>
+  </data>
+  <data name="MD.Staff.NoPositions" xml:space="preserve">
+    <value>No hay puestos activos: regístrelos primero en MD-036</value>
+  </data>
+  <data name="MD.Staff.NoShifts" xml:space="preserve">
+    <value>Ningún turno tiene requerimiento o plan en el período: agréguelos en MD-036 o agregue un plan</value>
+  </data>
+  <data name="MD.Staff.Err.PositionRequired" xml:space="preserve">
+    <value>Seleccione el puesto</value>
+  </data>
+  <data name="MD.Staff.Err.ShiftRequired" xml:space="preserve">
+    <value>Seleccione el turno</value>
+  </data>
+  <data name="MD.Staff.Err.DateRequired" xml:space="preserve">
+    <value>Ingrese la fecha planificada</value>
+  </data>
+  <data name="MD.Staff.Err.Type" xml:space="preserve">
+    <value>Tipo no válido</value>
+  </data>
+  <data name="MD.Staff.Err.FromShift" xml:space="preserve">
+    <value>Seleccione el turno de origen</value>
+  </data>
+  <data name="MD.Staff.Err.SameShift" xml:space="preserve">
+    <value>El turno de origen y destino es el mismo</value>
+  </data>
+  <data name="MD.Staff.Err.Status" xml:space="preserve">
+    <value>Estado no válido</value>
+  </data>
+  <data name="MD.Staff.Err.FilledNeedsWorker" xml:space="preserve">
+    <value>Vincule un trabajador para marcarlo como Cubierto</value>
+  </data>
+  <data name="MD.Staff.Err.WorkerOneRow" xml:space="preserve">
+    <value>Use 1 persona al vincular un trabajador</value>
+  </data>
+  <data name="MD.Attend.Title" xml:space="preserve">
+    <value>Asistencia de Personal</value>
+  </data>
+  <data name="MD.Attend.Summary" xml:space="preserve">
+    <value>Requerido / asistido por puesto y turno</value>
+  </data>
+  <data name="MD.Attend.SummaryEmpty" xml:space="preserve">
+    <value>Sin requerimiento ni asistencia este día</value>
+  </data>
+  <data name="MD.Attend.List" xml:space="preserve">
+    <value>Registros de asistencia</value>
+  </data>
+  <data name="MD.Attend.Empty" xml:space="preserve">
+    <value>No hay registros de asistencia</value>
+  </data>
+  <data name="MD.Attend.Hint" xml:space="preserve">
+    <value>Los registros se crean cuando cada trabajador escanea su gafete en el POP (entrada, salida, cambio). Los registros sin salida se cierran al final del turno y se marcan como Cierre automático; revíselos. La fecha y el turno siguen la hora de entrada.</value>
+  </data>
+  <data name="MD.Attend.Lbl.WorkDate" xml:space="preserve">
+    <value>Fecha de trabajo</value>
+  </data>
+  <data name="MD.Attend.Lbl.Break" xml:space="preserve">
+    <value>Descanso (min)</value>
+  </data>
+  <data name="MD.Attend.Btn.Add" xml:space="preserve">
+    <value>Agregar manualmente</value>
+  </data>
+  <data name="MD.Attend.Kpi.People" xml:space="preserve">
+    <value>Personas</value>
+  </data>
+  <data name="MD.Attend.Kpi.Now" xml:space="preserve">
+    <value>Trabajando ahora</value>
+  </data>
+  <data name="MD.Attend.Kpi.Hours" xml:space="preserve">
+    <value>Horas-hombre</value>
+  </data>
+  <data name="MD.Attend.Kpi.AutoClosed" xml:space="preserve">
+    <value>Cierre automático (revisar)</value>
+  </data>
+  <data name="MD.Attend.Col.Worker" xml:space="preserve">
+    <value>Trabajador</value>
+  </data>
+  <data name="MD.Attend.Col.In" xml:space="preserve">
+    <value>Entrada</value>
+  </data>
+  <data name="MD.Attend.Col.Out" xml:space="preserve">
+    <value>Salida</value>
+  </data>
+  <data name="MD.Attend.Col.Hours" xml:space="preserve">
+    <value>Horas</value>
+  </data>
+  <data name="MD.Attend.Col.Source" xml:space="preserve">
+    <value>Origen</value>
+  </data>
+  <data name="MD.Attend.Col.Required" xml:space="preserve">
+    <value>Requerido</value>
+  </data>
+  <data name="MD.Attend.Col.Attended" xml:space="preserve">
+    <value>Asistió</value>
+  </data>
+  <data name="MD.Attend.Col.Now" xml:space="preserve">
+    <value>Ahora</value>
+  </data>
+  <data name="MD.Attend.Working" xml:space="preserve">
+    <value>Trabajando</value>
+  </data>
+  <data name="MD.Attend.AutoClosed" xml:space="preserve">
+    <value>Cierre automático</value>
+  </data>
+  <data name="MD.Attend.AutoClosedHint" xml:space="preserve">
+    <value>Sin salida: cerrado al final del turno. Corríjalo a la hora real.</value>
+  </data>
+  <data name="MD.Attend.Src.Web" xml:space="preserve">
+    <value>Web</value>
+  </data>
+  <data name="MD.Attend.Hint.OutEmpty" xml:space="preserve">
+    <value>Vacío mientras trabaja</value>
+  </data>
+  <data name="MD.Attend.Msg.ConfirmDelete" xml:space="preserve">
+    <value>¿Eliminar este registro de asistencia?</value>
+  </data>
+  <data name="MD.Attend.Ok.Created" xml:space="preserve">
+    <value>Asistencia agregada</value>
+  </data>
+  <data name="MD.Attend.Ok.Updated" xml:space="preserve">
+    <value>Asistencia actualizada</value>
+  </data>
+  <data name="MD.Attend.Ok.Deleted" xml:space="preserve">
+    <value>Asistencia eliminada</value>
+  </data>
+  <data name="MD.Attend.Err.WorkerRequired" xml:space="preserve">
+    <value>Seleccione el trabajador</value>
+  </data>
+  <data name="MD.Attend.Err.InRequired" xml:space="preserve">
+    <value>Ingrese la hora de entrada</value>
+  </data>
+  <data name="MD.Attend.Err.OutBeforeIn" xml:space="preserve">
+    <value>La salida debe ser posterior a la entrada</value>
+  </data>
+  <data name="MD.Attend.Err.Break" xml:space="preserve">
+    <value>Minutos de descanso no válidos</value>
+  </data>
+  <data name="MD.Attend.Err.Overlap" xml:space="preserve">
+    <value>Se superpone con otro registro del mismo trabajador</value>
+  </data>
   <data name="PP.Mrp.Po.VendorFilter" xml:space="preserve">
     <value>Filtro de proveedor</value>
   </data>
@@ -15123,6 +15465,63 @@ Tardío = no enviado y con fecha vencida
   <data name="SCM.Plan.MinimumPrompt" xml:space="preserve">
     <value>Los artículos por debajo de la cantidad mínima no se pueden pedir. Súbalos al mínimo o cancele.</value>
   </data>
+  <data name="MD.Staff.Kpi.Over" xml:space="preserve">
+    <value>Exceso</value>
+  </data>
+  <data name="MD.Staff.MonthsN" xml:space="preserve">
+    <value>{0} meses</value>
+  </data>
+  <data name="MD.Staff.ShortOnly" xml:space="preserve">
+    <value>Solo faltantes</value>
+  </data>
+  <data name="MD.Staff.NoShort" xml:space="preserve">
+    <value>No hay puestos con faltantes en este período</value>
+  </data>
+  <data name="MD.Staff.ClickMonth" xml:space="preserve">
+    <value>Haga clic en un mes para resumirlo</value>
+  </data>
+  <data name="MD.Staff.Tab.Grid" xml:space="preserve">
+    <value>③ Flujo mensual</value>
+  </data>
+  <data name="MD.Staff.Tab.Plans" xml:space="preserve">
+    <value>Planes de contratación y cambio</value>
+  </data>
+  <data name="MD.Staff.Detail" xml:space="preserve">
+    <value>Detalles (candidato, trabajador, estado, nota)</value>
+  </data>
+  <data name="MD.Staff.Drawer.Gap" xml:space="preserve">
+    <value>Diferencia</value>
+  </data>
+  <data name="MD.Staff.Drawer.Prev" xml:space="preserve">
+    <value>Planificado al cierre del mes anterior</value>
+  </data>
+  <data name="MD.Staff.Drawer.NewHires" xml:space="preserve">
+    <value>Contrataciones</value>
+  </data>
+  <data name="MD.Staff.Drawer.TransIn" xml:space="preserve">
+    <value>Cambios de turno entrantes</value>
+  </data>
+  <data name="MD.Staff.Drawer.TransOut" xml:space="preserve">
+    <value>Cambios de turno salientes</value>
+  </data>
+  <data name="MD.Staff.Drawer.MonthEnd" xml:space="preserve">
+    <value>Planificado a fin de mes</value>
+  </data>
+  <data name="MD.Staff.Drawer.ReqFrom" xml:space="preserve">
+    <value>Requerido (vigente desde)</value>
+  </data>
+  <data name="MD.Staff.Drawer.Plans" xml:space="preserve">
+    <value>Planes de este mes</value>
+  </data>
+  <data name="MD.Staff.Drawer.NoPlans" xml:space="preserve">
+    <value>No hay planes este mes</value>
+  </data>
+  <data name="MD.Staff.Drawer.AddHere" xml:space="preserve">
+    <value>Agregar plan aquí</value>
+  </data>
+  <data name="MD.Staff.Drawer.FillShort" xml:space="preserve">
+    <value>Planificar {0} contrataciones</value>
+  </data>
   <data name="MD.Items.Hint.SapLocked" xml:space="preserve">
     <value>Artículo recibido de SAP: los campos enviados por SAP (nombre, tipo, categoría, inyección, ruta, niveles de stock, costo unitario, cantidad por pallet, tipo de aprovisionamiento, activo) solo se pueden cambiar en SAP, y el artículo no se puede eliminar.</value>
   </data>
@@ -15252,6 +15651,555 @@ Tardío = no enviado y con fecha vencida
   <data name="WH.InboundTracking.Unavailable" xml:space="preserve"><value>No se puede cargar el seguimiento. Actualice e inténtelo de nuevo.</value></data>
   <data name="WH.InboundTracking.NoPending" xml:space="preserve"><value>No hay entregas pendientes de recepción.</value></data>
   <data name="WH.InboundTracking.NoMatchingPending" xml:space="preserve"><value>No hay entregas pendientes de recepción que coincidan con los filtros.</value></data>
+  <data name="MD.Staff.Tab.Sheet" xml:space="preserve">
+    <value>① Vista de hoja</value>
+  </data>
+  <data name="MD.Staff.Tab.Todo" xml:space="preserve">
+    <value>② Lista de tareas</value>
+  </data>
+  <data name="MD.Staff.Sheet.Req" xml:space="preserve">
+    <value>Requerido</value>
+  </data>
+  <data name="MD.Staff.Sheet.Have" xml:space="preserve">
+    <value>Trabajando</value>
+  </data>
+  <data name="MD.Staff.Sheet.Sum" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="MD.Staff.Sheet.ShortNow" xml:space="preserve">
+    <value>Faltante</value>
+  </data>
+  <data name="MD.Staff.Sheet.Arrivals" xml:space="preserve">
+    <value>Plan</value>
+  </data>
+  <data name="MD.Staff.Sheet.EndShort" xml:space="preserve">
+    <value>Faltante</value>
+  </data>
+  <data name="MD.Staff.Sheet.Legend" xml:space="preserve">
+    <value>Requerido = personal necesario hoy (MD-036) · Trabajando = contrataciones completadas hasta hoy · primer Faltante = requerido − trabajando (rojo −n, clic en la celda para planificar) · Plan +n = contrataciones del mes, ⇄n = cambios de turno (clic para ver nombres) · último Faltante = lo que falta aun con todos los planes del período (clic para la lista de tareas)</value>
+  </data>
+  <data name="MD.Staff.Todo.Summary" xml:space="preserve">
+    <value>{0} puestos · {1} personas aún sin plan / {2} puestos cubiertos por contrataciones planificadas</value>
+  </data>
+  <data name="MD.Staff.Todo.Req" xml:space="preserve">
+    <value>Requerido</value>
+  </data>
+  <data name="MD.Staff.Todo.Have" xml:space="preserve">
+    <value>Trabajando</value>
+  </data>
+  <data name="MD.Staff.Todo.Coming" xml:space="preserve">
+    <value>Próximos (clic para editar)</value>
+  </data>
+  <data name="MD.Staff.Todo.Remain" xml:space="preserve">
+    <value>Aún faltante</value>
+  </data>
+  <data name="MD.Staff.Todo.FromMonth" xml:space="preserve">
+    <value>desde {0}</value>
+  </data>
+  <data name="MD.Staff.Todo.Action" xml:space="preserve">
+    <value>Acción</value>
+  </data>
+  <data name="MD.Staff.Todo.Covered" xml:space="preserve">
+    <value>Cubierto por contrataciones</value>
+  </data>
+  <data name="MD.Staff.Todo.Legend" xml:space="preserve">
+    <value>Solo se listan los puestos × turno con faltante hoy o en el período. Agregue planes desde arriba (rojo). Las filas atenuadas ya están cubiertas.</value>
+  </data>
+  <data name="MD.Staff.Drawer.AllShifts" xml:space="preserve">
+    <value>Todos los turnos</value>
+  </data>
+  <data name="MD.Attend.Tab.Map" xml:space="preserve">
+    <value>① Mapa de planta</value>
+  </data>
+  <data name="MD.Attend.Tab.Table" xml:space="preserve">
+    <value>② Tabla turno × proceso</value>
+  </data>
+  <data name="MD.Attend.Tab.Classic" xml:space="preserve">
+    <value>③ Clásico (resumen y registros)</value>
+  </data>
+  <data name="MD.Attend.Src.Login" xml:space="preserve">
+    <value>Inicio POP</value>
+  </data>
+  <data name="MD.Attend.Map.Disclaimer" xml:space="preserve">
+    <value>Registro de dotación de producción — no es nómina ni control de asistencia</value>
+  </data>
+  <data name="MD.Attend.Map.PrevDay" xml:space="preserve">
+    <value>Día anterior</value>
+  </data>
+  <data name="MD.Attend.Map.NextDay" xml:space="preserve">
+    <value>Día siguiente</value>
+  </data>
+  <data name="MD.Attend.Map.Today" xml:space="preserve">
+    <value>Ahora</value>
+  </data>
+  <data name="MD.Attend.Map.IgnoreWo" xml:space="preserve">
+    <value>Ignorar OT (ver plantilla completa)</value>
+  </data>
+  <data name="MD.Attend.Map.IgnoreWoHint" xml:space="preserve">
+    <value>Por defecto solo las líneas con OT en el turno requieren personal. Actívelo para usar la plantilla de MD-036 sin importar las OT (para revisar).</value>
+  </data>
+  <data name="MD.Attend.Map.Updated" xml:space="preserve">
+    <value>Actualizado</value>
+  </data>
+  <data name="MD.Attend.Map.Required" xml:space="preserve">
+    <value>Requerido</value>
+  </data>
+  <data name="MD.Attend.Map.Staffed" xml:space="preserve">
+    <value>Asignado</value>
+  </data>
+  <data name="MD.Attend.Map.Short" xml:space="preserve">
+    <value>Faltante</value>
+  </data>
+  <data name="MD.Attend.Map.Over" xml:space="preserve">
+    <value>Exceso</value>
+  </data>
+  <data name="MD.Attend.Map.IdleLines" xml:space="preserve">
+    <value>{0} líneas sin OT (requieren 0)</value>
+  </data>
+  <data name="MD.Attend.Map.BeforeNote" xml:space="preserve">
+    <value>El turno aún no inicia — no se cuenta como faltante</value>
+  </data>
+  <data name="MD.Attend.Map.Support" xml:space="preserve">
+    <value>Apoyo</value>
+  </data>
+  <data name="MD.Attend.Map.SharpDrawing" xml:space="preserve">
+    <value>Plano nítido</value>
+  </data>
+  <data name="MD.Attend.Map.EditZones" xml:space="preserve">
+    <value>Editar zonas</value>
+  </data>
+  <data name="MD.Attend.Map.DrawHint" xml:space="preserve">
+    <value>Dibuje un rectángulo en el plano y vincúlelo a una estación (POP). Haga clic en una zona para renombrarla o borrarla; dibujar la misma estación otra vez la mueve.</value>
+  </data>
+  <data name="MD.Attend.Map.Unmapped" xml:space="preserve">
+    <value>Estaciones sin zona</value>
+  </data>
+  <data name="MD.Attend.Map.NoWo" xml:space="preserve">
+    <value>Sin OT</value>
+  </data>
+  <data name="MD.Attend.Map.Legend" xml:space="preserve">
+    <value>Rojo ▼n = faltante · amarillo ▲n = exceso · línea continua ✓ = completo · gris punteado = sin OT o sin iniciar · números = asignado/requerido · clic en una zona para ver personas y vacantes</value>
+  </data>
+  <data name="MD.Attend.Map.ShortList" xml:space="preserve">
+    <value>Faltante / exceso (mayor primero)</value>
+  </data>
+  <data name="MD.Attend.Map.NoShort" xml:space="preserve">
+    <value>Sin faltantes</value>
+  </data>
+  <data name="MD.Attend.Map.NotOnMap" xml:space="preserve">
+    <value>Sin zona — dibújela en Editar zonas</value>
+  </data>
+  <data name="MD.Attend.Map.BackToList" xml:space="preserve">
+    <value>Lista</value>
+  </data>
+  <data name="MD.Attend.Map.ByLogin" xml:space="preserve">
+    <value>inicio</value>
+  </data>
+  <data name="MD.Attend.Map.Vacant" xml:space="preserve">
+    <value>Vacante</value>
+  </data>
+  <data name="MD.Attend.Map.FloatersNow" xml:space="preserve">
+    <value>Flotantes trabajando ahora</value>
+  </data>
+  <data name="MD.Attend.Map.Station" xml:space="preserve">
+    <value>Estación (POP)</value>
+  </data>
+  <data name="MD.Attend.Map.TableLegend" xml:space="preserve">
+    <value>Celda = asignado/requerido · rojo ▼n = faltante · amarillo ▲n = exceso · ✓ = completo · Sin OT = sin orden en ese turno, requiere 0 · turno en curso = personas trabajando ahora, turno terminado = todos los que trabajaron</value>
+  </data>
+  <data name="MD.Attend.Map.Phase.Before" xml:space="preserve">
+    <value>Sin iniciar</value>
+  </data>
+  <data name="MD.Attend.Map.Phase.Running" xml:space="preserve">
+    <value>En curso</value>
+  </data>
+  <data name="MD.Attend.Map.Phase.Ended" xml:space="preserve">
+    <value>Terminado</value>
+  </data>
+  <data name="MD.Attend.Map.UnknownStation" xml:space="preserve">
+    <value>La estación {0} no existe en el maestro</value>
+  </data>
+  <data name="MD.Attend.Map.ZoneTitle" xml:space="preserve">
+    <value>Zona del plano</value>
+  </data>
+  <data name="MD.Attend.Map.ZoneLabel" xml:space="preserve">
+    <value>Nombre visible</value>
+  </data>
+  <data name="MD.Attend.Map.ZoneLabelPh" xml:space="preserve">
+    <value>Vacío = nombre de la estación</value>
+  </data>
+  <data name="MD.Attend.Map.RedrawHint" xml:space="preserve">
+    <value>Para moverla, cierre y dibuje un nuevo rectángulo para la misma estación.</value>
+  </data>
+  <data name="MD.Attend.Map.Err.Station" xml:space="preserve">
+    <value>Elija una estación</value>
+  </data>
+  <data name="MD.Attend.Map.Err.Rect" xml:space="preserve">
+    <value>Dibuje un rectángulo dentro del plano</value>
+  </data>
+  <data name="MD.LineUph.Title" xml:space="preserve">
+    <value>Productividad de Línea (UPH)</value>
+  </data>
+  <data name="MD.LineUph.Note" xml:space="preserve">
+    <value>UPH (trabajo) = buenas ÷ horas trabajadas · UPH (operación) = buenas ÷ (trabajo − falla, paro, cambio de molde) · Estable = tras un cambio de personal, UPH (operación) ≥ n% de la referencia (percentil 80 de la UPH (operación) diaria del periodo) durante m días seguidos</value>
+  </data>
+  <data name="MD.LineUph.Lbl.Line" xml:space="preserve">
+    <value>Línea</value>
+  </data>
+  <data name="MD.LineUph.Lbl.From" xml:space="preserve">
+    <value>Desde (día laboral)</value>
+  </data>
+  <data name="MD.LineUph.Lbl.To" xml:space="preserve">
+    <value>Hasta (día laboral)</value>
+  </data>
+  <data name="MD.LineUph.Lbl.Period" xml:space="preserve">
+    <value>Periodo</value>
+  </data>
+  <data name="MD.LineUph.Lbl.Grain" xml:space="preserve">
+    <value>Unidad</value>
+  </data>
+  <data name="MD.LineUph.Lbl.Shift" xml:space="preserve">
+    <value>Turno</value>
+  </data>
+  <data name="MD.LineUph.Lbl.StablePct" xml:space="preserve">
+    <value>% estable</value>
+  </data>
+  <data name="MD.LineUph.Lbl.StableDays" xml:space="preserve">
+    <value>Días seguidos</value>
+  </data>
+  <data name="MD.LineUph.StableHint" xml:space="preserve">
+    <value>Desde el día en que cambia el personal, la línea es estable a partir del primero de N días seguidos con UPH (operación) de al menos este % de la referencia (percentil 80 de la UPH (operación) diaria).</value>
+  </data>
+  <data name="MD.LineUph.Quick.Today" xml:space="preserve">
+    <value>Hoy</value>
+  </data>
+  <data name="MD.LineUph.Quick.D7" xml:space="preserve">
+    <value>Últimos 7 días</value>
+  </data>
+  <data name="MD.LineUph.Quick.D30" xml:space="preserve">
+    <value>Últimos 30 días</value>
+  </data>
+  <data name="MD.LineUph.Quick.D90" xml:space="preserve">
+    <value>Últimos 90 días</value>
+  </data>
+  <data name="MD.LineUph.Quick.Month" xml:space="preserve">
+    <value>Este mes</value>
+  </data>
+  <data name="MD.LineUph.Quick.Year" xml:space="preserve">
+    <value>Este año</value>
+  </data>
+  <data name="MD.LineUph.Grain.Hour" xml:space="preserve">
+    <value>Hora</value>
+  </data>
+  <data name="MD.LineUph.Grain.Shift" xml:space="preserve">
+    <value>Turno</value>
+  </data>
+  <data name="MD.LineUph.Grain.Day" xml:space="preserve">
+    <value>Día</value>
+  </data>
+  <data name="MD.LineUph.Grain.Week" xml:space="preserve">
+    <value>Semana</value>
+  </data>
+  <data name="MD.LineUph.Grain.Month" xml:space="preserve">
+    <value>Mes</value>
+  </data>
+  <data name="MD.LineUph.Grain.Year" xml:space="preserve">
+    <value>Año</value>
+  </data>
+  <data name="MD.LineUph.Btn.Export" xml:space="preserve">
+    <value>Excel</value>
+  </data>
+  <data name="MD.LineUph.Loaded" xml:space="preserve">
+    <value>Consultado</value>
+  </data>
+  <data name="MD.LineUph.Empty" xml:space="preserve">
+    <value>No hay registros de producción ni de personal en el periodo</value>
+  </data>
+  <data name="MD.LineUph.Run" xml:space="preserve">
+    <value>operación</value>
+  </data>
+  <data name="MD.LineUph.Work" xml:space="preserve">
+    <value>trabajo</value>
+  </data>
+  <data name="MD.LineUph.Now.Title" xml:space="preserve">
+    <value>Ahora</value>
+  </data>
+  <data name="MD.LineUph.Now.Shift" xml:space="preserve">
+    <value>Turno</value>
+  </data>
+  <data name="MD.LineUph.Now.OffShift" xml:space="preserve">
+    <value>Fuera de turno — se muestra el último turno</value>
+  </data>
+  <data name="MD.LineUph.Now.UphShift" xml:space="preserve">
+    <value>UPH del turno actual</value>
+  </data>
+  <data name="MD.LineUph.Now.Heads" xml:space="preserve">
+    <value>Personal ahora</value>
+  </data>
+  <data name="MD.LineUph.Now.LastHour" xml:space="preserve">
+    <value>Última hora completa</value>
+  </data>
+  <data name="MD.LineUph.Now.VsStd" xml:space="preserve">
+    <value>vs UPH estándar (operación)</value>
+  </data>
+  <data name="MD.LineUph.Now.VsStable" xml:space="preserve">
+    <value>vs UPH estable (operación)</value>
+  </data>
+  <data name="MD.LineUph.Now.Roster" xml:space="preserve">
+    <value>Personal en la línea ahora</value>
+  </data>
+  <data name="MD.LineUph.Now.NoRoster" xml:space="preserve">
+    <value>Nadie registrado ahora</value>
+  </data>
+  <data name="MD.LineUph.NoStation" xml:space="preserve">
+    <value>Sin estación</value>
+  </data>
+  <data name="MD.LineUph.Kpi.Total" xml:space="preserve">
+    <value>UPH total</value>
+  </data>
+  <data name="MD.LineUph.Kpi.Stable" xml:space="preserve">
+    <value>UPH del periodo estable</value>
+  </data>
+  <data name="MD.LineUph.Kpi.Std" xml:space="preserve">
+    <value>UPH estándar</value>
+  </data>
+  <data name="MD.LineUph.Kpi.Ref" xml:space="preserve">
+    <value>Referencia (P80)</value>
+  </data>
+  <data name="MD.LineUph.Kpi.Line" xml:space="preserve">
+    <value>Línea de estabilidad</value>
+  </data>
+  <data name="MD.LineUph.Kpi.Fastest" xml:space="preserve">
+    <value>Más rápido</value>
+  </data>
+  <data name="MD.LineUph.Kpi.Slowest" xml:space="preserve">
+    <value>Más lento</value>
+  </data>
+  <data name="MD.LineUph.Kpi.Mold" xml:space="preserve">
+    <value>Cambios de molde</value>
+  </data>
+  <data name="MD.LineUph.GoRow" xml:space="preserve">
+    <value>Clic para ir a la fila en la tabla</value>
+  </data>
+  <data name="MD.LineUph.DaysUnit" xml:space="preserve">
+    <value> días</value>
+  </data>
+  <data name="MD.LineUph.MinUnit" xml:space="preserve">
+    <value> min</value>
+  </data>
+  <data name="MD.LineUph.Avg" xml:space="preserve">
+    <value>prom.</value>
+  </data>
+  <data name="MD.LineUph.Chart.Title" xml:space="preserve">
+    <value>Tendencia de UPH</value>
+  </data>
+  <data name="MD.LineUph.HeadsAxis" xml:space="preserve">
+    <value>Personal</value>
+  </data>
+  <data name="MD.LineUph.Ramp" xml:space="preserve">
+    <value>En estabilización</value>
+  </data>
+  <data name="MD.LineUph.Ramping" xml:space="preserve">
+    <value>En estabilización</value>
+  </data>
+  <data name="MD.LineUph.Tab.Period" xml:space="preserve">
+    <value>Por periodo</value>
+  </data>
+  <data name="MD.LineUph.Tab.Changes" xml:space="preserve">
+    <value>Cambios de personal y estabilización</value>
+  </data>
+  <data name="MD.LineUph.Tab.Events" xml:space="preserve">
+    <value>Eventos</value>
+  </data>
+  <data name="MD.LineUph.Tab.Roster" xml:space="preserve">
+    <value>Lista de personal</value>
+  </data>
+  <data name="MD.LineUph.Col.Bucket" xml:space="preserve">
+    <value>Periodo</value>
+  </data>
+  <data name="MD.LineUph.Col.WorkDate" xml:space="preserve">
+    <value>Día laboral</value>
+  </data>
+  <data name="MD.LineUph.Col.Shift" xml:space="preserve">
+    <value>Turno</value>
+  </data>
+  <data name="MD.LineUph.Col.AvgHeads" xml:space="preserve">
+    <value>Personal prom.</value>
+  </data>
+  <data name="MD.LineUph.Col.Workers" xml:space="preserve">
+    <value>Operadores</value>
+  </data>
+  <data name="MD.LineUph.Col.Good" xml:space="preserve">
+    <value>Buenas</value>
+  </data>
+  <data name="MD.LineUph.Col.Defect" xml:space="preserve">
+    <value>Defectos</value>
+  </data>
+  <data name="MD.LineUph.Col.DefectRate" xml:space="preserve">
+    <value>Tasa de defectos</value>
+  </data>
+  <data name="MD.LineUph.Col.WorkMin" xml:space="preserve">
+    <value>Min trabajados</value>
+  </data>
+  <data name="MD.LineUph.Col.StopMin" xml:space="preserve">
+    <value>Min de paro</value>
+  </data>
+  <data name="MD.LineUph.Col.RunMin" xml:space="preserve">
+    <value>Min en operación</value>
+  </data>
+  <data name="MD.LineUph.Col.UphWork" xml:space="preserve">
+    <value>UPH (trabajo)</value>
+  </data>
+  <data name="MD.LineUph.Col.UphRun" xml:space="preserve">
+    <value>UPH (operación)</value>
+  </data>
+  <data name="MD.LineUph.Col.PerHead" xml:space="preserve">
+    <value>UPH por persona</value>
+  </data>
+  <data name="MD.LineUph.Col.Stable" xml:space="preserve">
+    <value>Días estables</value>
+  </data>
+  <data name="MD.LineUph.Col.Date" xml:space="preserve">
+    <value>Fecha</value>
+  </data>
+  <data name="MD.LineUph.Col.Heads" xml:space="preserve">
+    <value>Personal antes → después</value>
+  </data>
+  <data name="MD.LineUph.Col.In" xml:space="preserve">
+    <value>Entraron</value>
+  </data>
+  <data name="MD.LineUph.Col.Out" xml:space="preserve">
+    <value>Salieron</value>
+  </data>
+  <data name="MD.LineUph.Col.StableFrom" xml:space="preserve">
+    <value>Estable desde</value>
+  </data>
+  <data name="MD.LineUph.Col.DaysToStable" xml:space="preserve">
+    <value>Días laborales hasta estable</value>
+  </data>
+  <data name="MD.LineUph.Col.UphBefore" xml:space="preserve">
+    <value>UPH antes</value>
+  </data>
+  <data name="MD.LineUph.Col.UphRamp" xml:space="preserve">
+    <value>UPH en estabilización</value>
+  </data>
+  <data name="MD.LineUph.Col.UphAfter" xml:space="preserve">
+    <value>UPH tras estabilizar</value>
+  </data>
+  <data name="MD.LineUph.Col.At" xml:space="preserve">
+    <value>Hora</value>
+  </data>
+  <data name="MD.LineUph.Col.Kind" xml:space="preserve">
+    <value>Tipo</value>
+  </data>
+  <data name="MD.LineUph.Col.Minutes" xml:space="preserve">
+    <value>Min</value>
+  </data>
+  <data name="MD.LineUph.Col.Qty" xml:space="preserve">
+    <value>Cant.</value>
+  </data>
+  <data name="MD.LineUph.Col.Text" xml:space="preserve">
+    <value>Detalle</value>
+  </data>
+  <data name="MD.LineUph.Col.Station" xml:space="preserve">
+    <value>Estación</value>
+  </data>
+  <data name="MD.LineUph.Col.Position" xml:space="preserve">
+    <value>Posición</value>
+  </data>
+  <data name="MD.LineUph.Col.Worker" xml:space="preserve">
+    <value>Operador</value>
+  </data>
+  <data name="MD.LineUph.Col.InTs" xml:space="preserve">
+    <value>Entrada</value>
+  </data>
+  <data name="MD.LineUph.Col.OutTs" xml:space="preserve">
+    <value>Salida</value>
+  </data>
+  <data name="MD.LineUph.Kind.IN" xml:space="preserve">
+    <value>Entrada</value>
+  </data>
+  <data name="MD.LineUph.Kind.OUT" xml:space="preserve">
+    <value>Salida</value>
+  </data>
+  <data name="MD.LineUph.Kind.FAIL" xml:space="preserve">
+    <value>Falla</value>
+  </data>
+  <data name="MD.LineUph.Kind.DOWN" xml:space="preserve">
+    <value>Paro</value>
+  </data>
+  <data name="MD.LineUph.Kind.MOLD" xml:space="preserve">
+    <value>Cambio de molde</value>
+  </data>
+  <data name="MD.LineUph.Kind.DEFECT" xml:space="preserve">
+    <value>Defecto</value>
+  </data>
+  <data name="MD.LineUph.Total" xml:space="preserve">
+    <value>Total</value>
+  </data>
+  <data name="MD.LineUph.Fast" xml:space="preserve">
+    <value>Más rápido</value>
+  </data>
+  <data name="MD.LineUph.Slow" xml:space="preserve">
+    <value>Más lento</value>
+  </data>
+  <data name="MD.LineUph.TableHint" xml:space="preserve">
+    <value>Verde = más rápido · rojo = más lento (UPH (operación) entre periodos con trabajo suficiente) · amarillo = incluye días en estabilización · en unidad día/turno haga clic en una fila para ver la lista de ese día</value>
+  </data>
+  <data name="MD.LineUph.ChangesHint" xml:space="preserve">
+    <value>Una fila por cada día en que el personal (quienes trabajaron ese día) difiere del día laboral anterior · días hasta estable = días laborales desde el cambio hasta estabilizar</value>
+  </data>
+  <data name="MD.LineUph.NoChanges" xml:space="preserve">
+    <value>Sin cambios de personal en el periodo</value>
+  </data>
+  <data name="MD.LineUph.AllDates" xml:space="preserve">
+    <value>Todas las fechas</value>
+  </data>
+  <data name="MD.LineUph.RosterCount" xml:space="preserve">
+    <value>{0} filas · {1} personas</value>
+  </data>
+  <data name="MD.LineUph.Working" xml:space="preserve">
+    <value>Trabajando</value>
+  </data>
+  <data name="MD.LineUph.Xl.Summary" xml:space="preserve">
+    <value>Resumen</value>
+  </data>
+  <data name="MD.LineUph.Xl.Item" xml:space="preserve">
+    <value>Concepto</value>
+  </data>
+  <data name="MD.LineUph.Xl.Value" xml:space="preserve">
+    <value>Valor</value>
+  </data>
+  <data name="MD.LineUph.Xl.MoldFirst" xml:space="preserve">
+    <value>Primer cambio de molde (min)</value>
+  </data>
+  <data name="MD.LineUph.Xl.MoldLast" xml:space="preserve">
+    <value>Último cambio de molde (min)</value>
+  </data>
+  <data name="MD.LineUph.Xl.MoldAvg" xml:space="preserve">
+    <value>Cambio de molde prom. (min)</value>
+  </data>
+  <data name="MD.LineUph.Xl.StableDayCount" xml:space="preserve">
+    <value>Días laborales estables</value>
+  </data>
+  <data name="MD.LineUph.Xl.StableDays" xml:space="preserve">
+    <value>Días estables</value>
+  </data>
+  <data name="MD.LineUph.Xl.Days" xml:space="preserve">
+    <value>Días laborales</value>
+  </data>
+  <data name="MD.LineUph.Xl.Mark" xml:space="preserve">
+    <value>Marca</value>
+  </data>
+  <data name="MD.LineUph.Xl.HeadsBefore" xml:space="preserve">
+    <value>Personal antes</value>
+  </data>
+  <data name="MD.LineUph.Xl.HeadsAfter" xml:space="preserve">
+    <value>Personal después</value>
+  </data>
+  <data name="MD.LineUph.Xl.PositionName" xml:space="preserve">
+    <value>Nombre de posición</value>
+  </data>
   <data name="My.Settings.Title" xml:space="preserve">
     <value>Mi configuración</value>
   </data>

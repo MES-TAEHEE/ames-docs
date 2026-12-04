@@ -9523,11 +9523,11 @@
   <data name="Scm.Text.NoResults" xml:space="preserve">
     <value>조회 결과가 없습니다.</value>
   </data>
-  <data name="Scm.Text.SearchVendorCodeName" xml:space="preserve">
-    <value>업체 코드·이름 검색</value>
-  </data>
   <data name="Scm.Text.NoVendorsMatchSearch" xml:space="preserve">
     <value>검색어에 맞는 업체가 없습니다.</value>
+  </data>
+  <data name="Scm.Text.SearchVendorCodeName" xml:space="preserve">
+    <value>업체 코드·이름 검색</value>
   </data>
   <data name="Scm.Text.OrdersConfirmation" xml:space="preserve">
     <value>발주 조회</value>
@@ -14911,6 +14911,348 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="PP.Mrp.Po.Place" xml:space="preserve">
     <value>발주</value>
   </data>
+  <data name="MD.LaborPos.Title" xml:space="preserve">
+    <value>인력 포지션 관리</value>
+  </data>
+  <data name="MD.LaborPos.List" xml:space="preserve">
+    <value>포지션 목록</value>
+  </data>
+  <data name="MD.LaborPos.Col.Id" xml:space="preserve">
+    <value>포지션 ID</value>
+  </data>
+  <data name="MD.LaborPos.Col.Name" xml:space="preserve">
+    <value>포지션</value>
+  </data>
+  <data name="MD.LaborPos.Col.NameEn" xml:space="preserve">
+    <value>포지션(영문)</value>
+  </data>
+  <data name="MD.LaborPos.Col.ReqToday" xml:space="preserve">
+    <value>오늘 필요 인원(교대별)</value>
+  </data>
+  <data name="MD.LaborPos.Col.Sort" xml:space="preserve">
+    <value>정렬</value>
+  </data>
+  <data name="MD.LaborPos.Leader" xml:space="preserve">
+    <value>팀리더</value>
+  </data>
+  <data name="MD.LaborPos.Kpi.ReqToday" xml:space="preserve">
+    <value>오늘 필요 인원</value>
+  </data>
+  <data name="MD.LaborPos.Kpi.NoReq" xml:space="preserve">
+    <value>필요 인원 미등록</value>
+  </data>
+  <data name="MD.LaborPos.Ph.Search" xml:space="preserve">
+    <value>포지션 ID·이름</value>
+  </data>
+  <data name="MD.LaborPos.Ph.Id" xml:space="preserve">
+    <value>예) IMG-CWRAP</value>
+  </data>
+  <data name="MD.LaborPos.Empty" xml:space="preserve">
+    <value>등록된 포지션이 없습니다</value>
+  </data>
+  <data name="MD.LaborPos.Hint" xml:space="preserve">
+    <value>공정 안의 직무(포지션)와 교대별 필요 인원을 관리합니다. 라인·스테이션을 넣으면 그 자리에 고정된 POP 에서 배지를 찍을 때 이 포지션으로 투입됩니다. 행을 누르면 수정·필요 인원 이력을 엽니다.</value>
+  </data>
+  <data name="MD.LaborPos.Hint.Location" xml:space="preserve">
+    <value>POP 고정 위치(설정 PopTerminal:Location)와 같은 라인·스테이션 — 스테이션 하나에 여러 명이 동시에 투입됩니다.</value>
+  </data>
+  <data name="MD.LaborPos.Req.Title" xml:space="preserve">
+    <value>교대별 필요 인원 이력</value>
+  </data>
+  <data name="MD.LaborPos.Req.Hint" xml:space="preserve">
+    <value>적용일부터 다음 행 전날까지 유효합니다. 호기 증설·교대 추가(1~3교대) 때 새 행을 넣고, 교대 운영을 끝내면 0 행을 넣습니다. 교대·적용일을 바꾸려면 지우고 다시 넣습니다.</value>
+  </data>
+  <data name="MD.LaborPos.Req.From" xml:space="preserve">
+    <value>적용일</value>
+  </data>
+  <data name="MD.LaborPos.Req.Hc" xml:space="preserve">
+    <value>필요 인원</value>
+  </data>
+  <data name="MD.LaborPos.Req.Empty" xml:space="preserve">
+    <value>필요 인원 이력이 없습니다</value>
+  </data>
+  <data name="MD.LaborPos.Msg.ConfirmDelete" xml:space="preserve">
+    <value>이 포지션과 필요 인원 이력을 삭제할까요?</value>
+  </data>
+  <data name="MD.LaborPos.Ok.Created" xml:space="preserve">
+    <value>포지션 {0} 을(를) 등록했습니다 — 필요 인원을 넣어 주세요</value>
+  </data>
+  <data name="MD.LaborPos.Ok.Updated" xml:space="preserve">
+    <value>포지션 {0} 을(를) 수정했습니다</value>
+  </data>
+  <data name="MD.LaborPos.Ok.Deleted" xml:space="preserve">
+    <value>포지션 {0} 을(를) 삭제했습니다</value>
+  </data>
+  <data name="MD.LaborPos.Err.IdRequired" xml:space="preserve">
+    <value>포지션 ID 를 입력하세요</value>
+  </data>
+  <data name="MD.LaborPos.Err.ProcessRequired" xml:space="preserve">
+    <value>공정을 선택하세요</value>
+  </data>
+  <data name="MD.LaborPos.Err.NameRequired" xml:space="preserve">
+    <value>포지션 이름을 입력하세요</value>
+  </data>
+  <data name="MD.LaborPos.Err.StationNeedsLine" xml:space="preserve">
+    <value>스테이션을 넣으려면 라인을 먼저 선택하세요</value>
+  </data>
+  <data name="MD.LaborPos.Err.Duplicate" xml:space="preserve">
+    <value>포지션 ID {0} 이(가) 이미 있습니다</value>
+  </data>
+  <data name="MD.LaborPos.Err.InUse" xml:space="preserve">
+    <value>계획 {0}건·투입 기록 {1}건이 있어 삭제할 수 없습니다 — 사용 안 함으로 바꾸세요</value>
+  </data>
+  <data name="MD.LaborPos.Err.ShiftRequired" xml:space="preserve">
+    <value>교대를 선택하세요</value>
+  </data>
+  <data name="MD.LaborPos.Err.FromRequired" xml:space="preserve">
+    <value>적용일을 입력하세요</value>
+  </data>
+  <data name="MD.LaborPos.Err.ReqDuplicate" xml:space="preserve">
+    <value>같은 교대·적용일 행이 이미 있습니다 — 그 행을 수정하세요</value>
+  </data>
+  <data name="MD.Staff.Title" xml:space="preserve">
+    <value>인력 운영계획</value>
+  </data>
+  <data name="MD.Staff.Grid" xml:space="preserve">
+    <value>월별 계획 / 필요 인원</value>
+  </data>
+  <data name="MD.Staff.Hint" xml:space="preserve">
+    <value>칸 = 그 달 말일 기준 계획 인원/필요 인원(MD-036). 계획은 채용(신규)·교대 전환 1명 단위입니다. 칸을 누르면 오른쪽에 계산 근거와 그 달 계획이 나오고 거기서 계획을 추가합니다. 위 요약은 선택한 월 1개 기준이며 월 머리글을 눌러 바꿉니다. 교대 열은 기간 안에 쓰인 교대만 나옵니다.</value>
+  </data>
+  <data name="MD.Staff.Legend" xml:space="preserve">
+    <value>칸 = 그 달 말일 기준 계획 − 필요 · 빨강 −n = 부족 · 노랑 +n = 초과 · 빈칸 = 맞음 · 공정 줄 = 부족 합계(누르면 접기) · 칸을 누르면 계산 근거</value>
+  </data>
+  <data name="MD.Staff.CellTitle" xml:space="preserve">
+    <value>필요 {0} · 계획 {1} · 이달 신규 {2} · 전환 들어옴 {3} · 나감 {4}</value>
+  </data>
+  <data name="MD.Staff.Kpi.Required" xml:space="preserve">
+    <value>필요</value>
+  </data>
+  <data name="MD.Staff.Kpi.Planned" xml:space="preserve">
+    <value>계획</value>
+  </data>
+  <data name="MD.Staff.Kpi.Short" xml:space="preserve">
+    <value>부족</value>
+  </data>
+  <data name="MD.Staff.Kpi.Unnamed" xml:space="preserve">
+    <value>작업자 미정 계획</value>
+  </data>
+  <data name="MD.Staff.Lbl.From" xml:space="preserve">
+    <value>시작 월</value>
+  </data>
+  <data name="MD.Staff.Lbl.Months" xml:space="preserve">
+    <value>개월</value>
+  </data>
+  <data name="MD.Staff.Lbl.FromShift" xml:space="preserve">
+    <value>전환 전 교대</value>
+  </data>
+  <data name="MD.Staff.Lbl.Count" xml:space="preserve">
+    <value>인원</value>
+  </data>
+  <data name="MD.Staff.Lbl.Candidate" xml:space="preserve">
+    <value>채용 예정자</value>
+  </data>
+  <data name="MD.Staff.Lbl.Worker" xml:space="preserve">
+    <value>작업자(확정)</value>
+  </data>
+  <data name="MD.Staff.Btn.AddPlan" xml:space="preserve">
+    <value>계획 추가</value>
+  </data>
+  <data name="MD.Staff.Plans" xml:space="preserve">
+    <value>기간 안 채용·전환 계획</value>
+  </data>
+  <data name="MD.Staff.PlansEmpty" xml:space="preserve">
+    <value>기간 안 계획이 없습니다</value>
+  </data>
+  <data name="MD.Staff.PlanModal" xml:space="preserve">
+    <value>채용·전환 계획</value>
+  </data>
+  <data name="MD.Staff.Col.Date" xml:space="preserve">
+    <value>투입 예정일</value>
+  </data>
+  <data name="MD.Staff.Col.Type" xml:space="preserve">
+    <value>구분</value>
+  </data>
+  <data name="MD.Staff.Col.Person" xml:space="preserve">
+    <value>사람</value>
+  </data>
+  <data name="MD.Staff.Candidate" xml:space="preserve">
+    <value>예정자</value>
+  </data>
+  <data name="MD.Staff.Unnamed" xml:space="preserve">
+    <value>미정</value>
+  </data>
+  <data name="MD.Staff.Type.Hire" xml:space="preserve">
+    <value>신규 채용</value>
+  </data>
+  <data name="MD.Staff.Type.Transfer" xml:space="preserve">
+    <value>교대 전환</value>
+  </data>
+  <data name="MD.Staff.Status.Planned" xml:space="preserve">
+    <value>예정</value>
+  </data>
+  <data name="MD.Staff.Status.Filled" xml:space="preserve">
+    <value>확정</value>
+  </data>
+  <data name="MD.Staff.Status.Cancelled" xml:space="preserve">
+    <value>취소</value>
+  </data>
+  <data name="MD.Staff.Hint.Count" xml:space="preserve">
+    <value>같은 내용으로 여러 명을 한 번에 넣습니다(1명 = 1행, 나중에 사람별로 이름·작업자를 채웁니다).</value>
+  </data>
+  <data name="MD.Staff.Hint.Worker" xml:space="preserve">
+    <value>입사해 사번(EOS 배지)이 생기면 작업자를 연결하고 상태를 확정으로 바꿉니다.</value>
+  </data>
+  <data name="MD.Staff.Msg.ConfirmDelete" xml:space="preserve">
+    <value>이 계획을 삭제할까요?</value>
+  </data>
+  <data name="MD.Staff.Ok.Created" xml:space="preserve">
+    <value>계획 {0}건을 추가했습니다</value>
+  </data>
+  <data name="MD.Staff.Ok.Updated" xml:space="preserve">
+    <value>계획을 수정했습니다</value>
+  </data>
+  <data name="MD.Staff.Ok.Deleted" xml:space="preserve">
+    <value>계획을 삭제했습니다</value>
+  </data>
+  <data name="MD.Staff.NoPositions" xml:space="preserve">
+    <value>활성 포지션이 없습니다 — MD-036 에서 먼저 등록하세요</value>
+  </data>
+  <data name="MD.Staff.NoShifts" xml:space="preserve">
+    <value>기간 안에 필요 인원·계획이 있는 교대가 없습니다 — MD-036 에서 필요 인원을 넣거나 계획을 추가하세요</value>
+  </data>
+  <data name="MD.Staff.Err.PositionRequired" xml:space="preserve">
+    <value>포지션을 선택하세요</value>
+  </data>
+  <data name="MD.Staff.Err.ShiftRequired" xml:space="preserve">
+    <value>교대를 선택하세요</value>
+  </data>
+  <data name="MD.Staff.Err.DateRequired" xml:space="preserve">
+    <value>투입 예정일을 입력하세요</value>
+  </data>
+  <data name="MD.Staff.Err.Type" xml:space="preserve">
+    <value>구분이 올바르지 않습니다</value>
+  </data>
+  <data name="MD.Staff.Err.FromShift" xml:space="preserve">
+    <value>전환 전 교대를 선택하세요</value>
+  </data>
+  <data name="MD.Staff.Err.SameShift" xml:space="preserve">
+    <value>전환 전·후 교대가 같습니다</value>
+  </data>
+  <data name="MD.Staff.Err.Status" xml:space="preserve">
+    <value>상태가 올바르지 않습니다</value>
+  </data>
+  <data name="MD.Staff.Err.FilledNeedsWorker" xml:space="preserve">
+    <value>확정하려면 작업자를 연결하세요</value>
+  </data>
+  <data name="MD.Staff.Err.WorkerOneRow" xml:space="preserve">
+    <value>작업자를 연결할 때는 인원을 1로 하세요</value>
+  </data>
+  <data name="MD.Attend.Title" xml:space="preserve">
+    <value>인력 투입 현황</value>
+  </data>
+  <data name="MD.Attend.Summary" xml:space="preserve">
+    <value>포지션·교대별 필요 / 투입</value>
+  </data>
+  <data name="MD.Attend.SummaryEmpty" xml:space="preserve">
+    <value>이 날 필요 인원·투입 기록이 없습니다</value>
+  </data>
+  <data name="MD.Attend.List" xml:space="preserve">
+    <value>투입 기록</value>
+  </data>
+  <data name="MD.Attend.Empty" xml:space="preserve">
+    <value>투입 기록이 없습니다</value>
+  </data>
+  <data name="MD.Attend.Hint" xml:space="preserve">
+    <value>작업자가 각자 POP 에서 배지를 찍으면 자동으로 기록됩니다(체크인·체크아웃·이동). 체크아웃을 빠뜨린 기록은 교대 끝에 자동 마감되어 「자동 마감」으로 표시되니 확인해 고쳐 주세요. 근무일·교대는 체크인 시각으로 정합니다.</value>
+  </data>
+  <data name="MD.Attend.Lbl.WorkDate" xml:space="preserve">
+    <value>근무일</value>
+  </data>
+  <data name="MD.Attend.Lbl.Break" xml:space="preserve">
+    <value>휴게(분)</value>
+  </data>
+  <data name="MD.Attend.Btn.Add" xml:space="preserve">
+    <value>수기 추가</value>
+  </data>
+  <data name="MD.Attend.Kpi.People" xml:space="preserve">
+    <value>투입 인원</value>
+  </data>
+  <data name="MD.Attend.Kpi.Now" xml:space="preserve">
+    <value>지금 투입 중</value>
+  </data>
+  <data name="MD.Attend.Kpi.Hours" xml:space="preserve">
+    <value>투입 시간(인시)</value>
+  </data>
+  <data name="MD.Attend.Kpi.AutoClosed" xml:space="preserve">
+    <value>자동 마감(확인 필요)</value>
+  </data>
+  <data name="MD.Attend.Col.Worker" xml:space="preserve">
+    <value>작업자</value>
+  </data>
+  <data name="MD.Attend.Col.In" xml:space="preserve">
+    <value>체크인</value>
+  </data>
+  <data name="MD.Attend.Col.Out" xml:space="preserve">
+    <value>체크아웃</value>
+  </data>
+  <data name="MD.Attend.Col.Hours" xml:space="preserve">
+    <value>시간</value>
+  </data>
+  <data name="MD.Attend.Col.Source" xml:space="preserve">
+    <value>입력</value>
+  </data>
+  <data name="MD.Attend.Col.Required" xml:space="preserve">
+    <value>필요</value>
+  </data>
+  <data name="MD.Attend.Col.Attended" xml:space="preserve">
+    <value>투입</value>
+  </data>
+  <data name="MD.Attend.Col.Now" xml:space="preserve">
+    <value>지금</value>
+  </data>
+  <data name="MD.Attend.Working" xml:space="preserve">
+    <value>작업 중</value>
+  </data>
+  <data name="MD.Attend.AutoClosed" xml:space="preserve">
+    <value>자동 마감</value>
+  </data>
+  <data name="MD.Attend.AutoClosedHint" xml:space="preserve">
+    <value>체크아웃을 빠뜨려 교대 끝 시각으로 닫았습니다 — 실제 시각으로 고쳐 주세요</value>
+  </data>
+  <data name="MD.Attend.Src.Web" xml:space="preserve">
+    <value>웹</value>
+  </data>
+  <data name="MD.Attend.Hint.OutEmpty" xml:space="preserve">
+    <value>비우면 작업 중</value>
+  </data>
+  <data name="MD.Attend.Msg.ConfirmDelete" xml:space="preserve">
+    <value>이 투입 기록을 삭제할까요?</value>
+  </data>
+  <data name="MD.Attend.Ok.Created" xml:space="preserve">
+    <value>투입 기록을 추가했습니다</value>
+  </data>
+  <data name="MD.Attend.Ok.Updated" xml:space="preserve">
+    <value>투입 기록을 수정했습니다</value>
+  </data>
+  <data name="MD.Attend.Ok.Deleted" xml:space="preserve">
+    <value>투입 기록을 삭제했습니다</value>
+  </data>
+  <data name="MD.Attend.Err.WorkerRequired" xml:space="preserve">
+    <value>작업자를 선택하세요</value>
+  </data>
+  <data name="MD.Attend.Err.InRequired" xml:space="preserve">
+    <value>체크인 시각을 입력하세요</value>
+  </data>
+  <data name="MD.Attend.Err.OutBeforeIn" xml:space="preserve">
+    <value>체크아웃은 체크인보다 뒤여야 합니다</value>
+  </data>
+  <data name="MD.Attend.Err.Break" xml:space="preserve">
+    <value>휴게 시간이 올바르지 않습니다</value>
+  </data>
+  <data name="MD.Attend.Err.Overlap" xml:space="preserve">
+    <value>같은 작업자의 다른 투입 기록과 시간이 겹칩니다</value>
+  </data>
   <data name="PP.Mrp.Po.VendorFilter" xml:space="preserve">
     <value>공급사 필터</value>
   </data>
@@ -15123,6 +15465,63 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.Plan.MinimumPrompt" xml:space="preserve">
     <value>최소 주문수량보다 적은 품목은 발주할 수 없습니다. 최소 주문수량으로 바꿔 진행하거나 취소하세요.</value>
   </data>
+  <data name="MD.Staff.Kpi.Over" xml:space="preserve">
+    <value>초과</value>
+  </data>
+  <data name="MD.Staff.MonthsN" xml:space="preserve">
+    <value>{0}개월</value>
+  </data>
+  <data name="MD.Staff.ShortOnly" xml:space="preserve">
+    <value>부족만</value>
+  </data>
+  <data name="MD.Staff.NoShort" xml:space="preserve">
+    <value>이 기간에 부족한 포지션이 없습니다</value>
+  </data>
+  <data name="MD.Staff.ClickMonth" xml:space="preserve">
+    <value>월 머리글을 누르면 그 달 기준으로 요약합니다</value>
+  </data>
+  <data name="MD.Staff.Tab.Grid" xml:space="preserve">
+    <value>③ 월별 흐름</value>
+  </data>
+  <data name="MD.Staff.Tab.Plans" xml:space="preserve">
+    <value>채용·전환 계획</value>
+  </data>
+  <data name="MD.Staff.Detail" xml:space="preserve">
+    <value>상세(후보 이름·작업자·상태·메모)</value>
+  </data>
+  <data name="MD.Staff.Drawer.Gap" xml:space="preserve">
+    <value>차이</value>
+  </data>
+  <data name="MD.Staff.Drawer.Prev" xml:space="preserve">
+    <value>전월 말 계획</value>
+  </data>
+  <data name="MD.Staff.Drawer.NewHires" xml:space="preserve">
+    <value>신규 채용</value>
+  </data>
+  <data name="MD.Staff.Drawer.TransIn" xml:space="preserve">
+    <value>교대 전환 들어옴</value>
+  </data>
+  <data name="MD.Staff.Drawer.TransOut" xml:space="preserve">
+    <value>교대 전환 나감</value>
+  </data>
+  <data name="MD.Staff.Drawer.MonthEnd" xml:space="preserve">
+    <value>월말 계획</value>
+  </data>
+  <data name="MD.Staff.Drawer.ReqFrom" xml:space="preserve">
+    <value>필요 인원(적용일)</value>
+  </data>
+  <data name="MD.Staff.Drawer.Plans" xml:space="preserve">
+    <value>이 달 계획</value>
+  </data>
+  <data name="MD.Staff.Drawer.NoPlans" xml:space="preserve">
+    <value>이 달 계획이 없습니다</value>
+  </data>
+  <data name="MD.Staff.Drawer.AddHere" xml:space="preserve">
+    <value>이 칸에 계획 추가</value>
+  </data>
+  <data name="MD.Staff.Drawer.FillShort" xml:space="preserve">
+    <value>부족 {0}명 채용 계획</value>
+  </data>
   <data name="MD.Items.Hint.SapLocked" xml:space="preserve">
     <value>SAP 에서 받은 품목입니다 — SAP 가 보내는 칸(품명·유형·분류·사출·라우팅·재고 기준·단가·적입수량·조달형태·사용)은 SAP 에서만 바꿀 수 있고, 삭제할 수 없습니다.</value>
   </data>
@@ -15252,6 +15651,555 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="WH.InboundTracking.Unavailable" xml:space="preserve"><value>입고 추적을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.</value></data>
   <data name="WH.InboundTracking.NoPending" xml:space="preserve"><value>미입고 상태인 납품서가 없습니다.</value></data>
   <data name="WH.InboundTracking.NoMatchingPending" xml:space="preserve"><value>현재 조회 조건에 해당하는 미입고 납품서가 없습니다.</value></data>
+  <data name="MD.Staff.Tab.Sheet" xml:space="preserve">
+    <value>① 엑셀형 한 장</value>
+  </data>
+  <data name="MD.Staff.Tab.Todo" xml:space="preserve">
+    <value>② 할 일 목록</value>
+  </data>
+  <data name="MD.Staff.Sheet.Req" xml:space="preserve">
+    <value>정원</value>
+  </data>
+  <data name="MD.Staff.Sheet.Have" xml:space="preserve">
+    <value>작업인원</value>
+  </data>
+  <data name="MD.Staff.Sheet.Sum" xml:space="preserve">
+    <value>계</value>
+  </data>
+  <data name="MD.Staff.Sheet.ShortNow" xml:space="preserve">
+    <value>부족</value>
+  </data>
+  <data name="MD.Staff.Sheet.Arrivals" xml:space="preserve">
+    <value>계획</value>
+  </data>
+  <data name="MD.Staff.Sheet.EndShort" xml:space="preserve">
+    <value>부족</value>
+  </data>
+  <data name="MD.Staff.Sheet.Legend" xml:space="preserve">
+    <value>정원 = 오늘 필요 인원(MD-036) · 작업인원 = 오늘까지 입사 완료(충원) 인원 · 첫 부족 = 정원 − 작업인원(빨강 −n, 작업인원 칸을 누르면 채용 계획) · 계획 +n = 그 달 신규 입사, ⇄n = 교대 전환(누르면 명단) · 끝 부족 = 기간 안 계획을 다 반영해도 모자라는 인원(누르면 할 일 목록)</value>
+  </data>
+  <data name="MD.Staff.Todo.Summary" xml:space="preserve">
+    <value>채용 계획을 더 세워야 할 자리 {0}곳 · {1}명 / 입사 예정으로 채워지는 자리 {2}곳</value>
+  </data>
+  <data name="MD.Staff.Todo.Req" xml:space="preserve">
+    <value>정원</value>
+  </data>
+  <data name="MD.Staff.Todo.Have" xml:space="preserve">
+    <value>작업인원</value>
+  </data>
+  <data name="MD.Staff.Todo.Coming" xml:space="preserve">
+    <value>입사 예정(누르면 수정)</value>
+  </data>
+  <data name="MD.Staff.Todo.Remain" xml:space="preserve">
+    <value>계획 넣어도 부족</value>
+  </data>
+  <data name="MD.Staff.Todo.FromMonth" xml:space="preserve">
+    <value>{0}부터</value>
+  </data>
+  <data name="MD.Staff.Todo.Action" xml:space="preserve">
+    <value>할 일</value>
+  </data>
+  <data name="MD.Staff.Todo.Covered" xml:space="preserve">
+    <value>입사 예정으로 채워짐</value>
+  </data>
+  <data name="MD.Staff.Todo.Legend" xml:space="preserve">
+    <value>포지션 × 교대 중 지금 부족하거나 기간 안에 부족해지는 자리만 나옵니다. 위쪽(빨강)부터 채용 계획을 넣으면 됩니다. 아래쪽(흐림)은 이미 입사 예정자로 채워지는 자리입니다.</value>
+  </data>
+  <data name="MD.Staff.Drawer.AllShifts" xml:space="preserve">
+    <value>전 교대</value>
+  </data>
+  <data name="MD.Attend.Tab.Map" xml:space="preserve">
+    <value>① 배치도 맵</value>
+  </data>
+  <data name="MD.Attend.Tab.Table" xml:space="preserve">
+    <value>② 교대 × 공정 표</value>
+  </data>
+  <data name="MD.Attend.Tab.Classic" xml:space="preserve">
+    <value>③ 기존 화면(현황·기록)</value>
+  </data>
+  <data name="MD.Attend.Src.Login" xml:space="preserve">
+    <value>POP 로그인</value>
+  </data>
+  <data name="MD.Attend.Map.Disclaimer" xml:space="preserve">
+    <value>생산 투입 기록 — 급여·근태 기록이 아닙니다 / Production staffing record — not payroll or timekeeping</value>
+  </data>
+  <data name="MD.Attend.Map.PrevDay" xml:space="preserve">
+    <value>전날</value>
+  </data>
+  <data name="MD.Attend.Map.NextDay" xml:space="preserve">
+    <value>다음 날</value>
+  </data>
+  <data name="MD.Attend.Map.Today" xml:space="preserve">
+    <value>지금</value>
+  </data>
+  <data name="MD.Attend.Map.IgnoreWo" xml:space="preserve">
+    <value>WO 무시(정원으로 보기)</value>
+  </data>
+  <data name="MD.Attend.Map.IgnoreWoHint" xml:space="preserve">
+    <value>기본은 그 교대에 WO 가 있는 라인만 필요 인원으로 칩니다. 켜면 WO 와 무관하게 MD-036 필요 인원을 그대로 씁니다(확인용).</value>
+  </data>
+  <data name="MD.Attend.Map.Updated" xml:space="preserve">
+    <value>갱신</value>
+  </data>
+  <data name="MD.Attend.Map.Required" xml:space="preserve">
+    <value>필요</value>
+  </data>
+  <data name="MD.Attend.Map.Staffed" xml:space="preserve">
+    <value>투입</value>
+  </data>
+  <data name="MD.Attend.Map.Short" xml:space="preserve">
+    <value>부족</value>
+  </data>
+  <data name="MD.Attend.Map.Over" xml:space="preserve">
+    <value>초과</value>
+  </data>
+  <data name="MD.Attend.Map.IdleLines" xml:space="preserve">
+    <value>WO 없는 라인 {0}개(필요 0)</value>
+  </data>
+  <data name="MD.Attend.Map.BeforeNote" xml:space="preserve">
+    <value>아직 시작 전인 교대 — 부족으로 세지 않습니다</value>
+  </data>
+  <data name="MD.Attend.Map.Support" xml:space="preserve">
+    <value>지원</value>
+  </data>
+  <data name="MD.Attend.Map.SharpDrawing" xml:space="preserve">
+    <value>도면 선명</value>
+  </data>
+  <data name="MD.Attend.Map.EditZones" xml:space="preserve">
+    <value>영역 편집</value>
+  </data>
+  <data name="MD.Attend.Map.DrawHint" xml:space="preserve">
+    <value>도면 위에 사각형을 그려 스테이션(POP)과 연결합니다. 영역을 누르면 이름 변경·삭제, 같은 스테이션을 다시 그리면 위치를 옮깁니다.</value>
+  </data>
+  <data name="MD.Attend.Map.Unmapped" xml:space="preserve">
+    <value>맵에 없는 스테이션</value>
+  </data>
+  <data name="MD.Attend.Map.NoWo" xml:space="preserve">
+    <value>WO 없음</value>
+  </data>
+  <data name="MD.Attend.Map.Legend" xml:space="preserve">
+    <value>빨강 ▼n = 부족 · 노랑 ▲n = 초과 · 실선 ✓ = 맞음 · 회색 점선 = WO 없음·시작 전 · 숫자 = 투입/필요 · 영역을 누르면 오른쪽에 사람과 빈자리</value>
+  </data>
+  <data name="MD.Attend.Map.ShortList" xml:space="preserve">
+    <value>부족·초과 (큰 순)</value>
+  </data>
+  <data name="MD.Attend.Map.NoShort" xml:space="preserve">
+    <value>부족한 곳이 없습니다</value>
+  </data>
+  <data name="MD.Attend.Map.NotOnMap" xml:space="preserve">
+    <value>맵 영역 없음 — 영역 편집에서 그리세요</value>
+  </data>
+  <data name="MD.Attend.Map.BackToList" xml:space="preserve">
+    <value>목록</value>
+  </data>
+  <data name="MD.Attend.Map.ByLogin" xml:space="preserve">
+    <value>로그인</value>
+  </data>
+  <data name="MD.Attend.Map.Vacant" xml:space="preserve">
+    <value>빈자리</value>
+  </data>
+  <data name="MD.Attend.Map.FloatersNow" xml:space="preserve">
+    <value>지금 투입 중인 플로터</value>
+  </data>
+  <data name="MD.Attend.Map.Station" xml:space="preserve">
+    <value>스테이션(POP)</value>
+  </data>
+  <data name="MD.Attend.Map.TableLegend" xml:space="preserve">
+    <value>칸 = 투입/필요 · 빨강 ▼n = 부족 · 노랑 ▲n = 초과 · ✓ = 맞음 · WO 없음 = 그 교대에 WO 가 없어 필요 0 · 진행 중 교대는 지금 투입 중인 사람, 끝난 교대는 그 교대에 투입된 사람 수</value>
+  </data>
+  <data name="MD.Attend.Map.Phase.Before" xml:space="preserve">
+    <value>시작 전</value>
+  </data>
+  <data name="MD.Attend.Map.Phase.Running" xml:space="preserve">
+    <value>진행 중</value>
+  </data>
+  <data name="MD.Attend.Map.Phase.Ended" xml:space="preserve">
+    <value>끝남</value>
+  </data>
+  <data name="MD.Attend.Map.UnknownStation" xml:space="preserve">
+    <value>스테이션 {0} 이(가) 마스터에 없습니다</value>
+  </data>
+  <data name="MD.Attend.Map.ZoneTitle" xml:space="preserve">
+    <value>배치도 영역</value>
+  </data>
+  <data name="MD.Attend.Map.ZoneLabel" xml:space="preserve">
+    <value>표시 이름</value>
+  </data>
+  <data name="MD.Attend.Map.ZoneLabelPh" xml:space="preserve">
+    <value>비우면 스테이션 이름</value>
+  </data>
+  <data name="MD.Attend.Map.RedrawHint" xml:space="preserve">
+    <value>위치를 옮기려면 닫고 같은 스테이션으로 새 사각형을 그리세요.</value>
+  </data>
+  <data name="MD.Attend.Map.Err.Station" xml:space="preserve">
+    <value>스테이션을 고르세요</value>
+  </data>
+  <data name="MD.Attend.Map.Err.Rect" xml:space="preserve">
+    <value>도면 안에 사각형을 그리세요</value>
+  </data>
+  <data name="MD.LineUph.Title" xml:space="preserve">
+    <value>라인 생산성(UPH) 분석</value>
+  </data>
+  <data name="MD.LineUph.Note" xml:space="preserve">
+    <value>UPH(근무) = 양품 ÷ 근무시간 · UPH(가동) = 양품 ÷ (근무 − 고장·비가동·몰드 교체) · 안정 = 인원 변동 뒤 기준(기간 일별 UPH(가동) 80 백분위)의 n% 이상이 m일 연속</value>
+  </data>
+  <data name="MD.LineUph.Lbl.Line" xml:space="preserve">
+    <value>라인</value>
+  </data>
+  <data name="MD.LineUph.Lbl.From" xml:space="preserve">
+    <value>시작 근무일</value>
+  </data>
+  <data name="MD.LineUph.Lbl.To" xml:space="preserve">
+    <value>끝 근무일</value>
+  </data>
+  <data name="MD.LineUph.Lbl.Period" xml:space="preserve">
+    <value>기간</value>
+  </data>
+  <data name="MD.LineUph.Lbl.Grain" xml:space="preserve">
+    <value>단위</value>
+  </data>
+  <data name="MD.LineUph.Lbl.Shift" xml:space="preserve">
+    <value>교대</value>
+  </data>
+  <data name="MD.LineUph.Lbl.StablePct" xml:space="preserve">
+    <value>안정 기준 %</value>
+  </data>
+  <data name="MD.LineUph.Lbl.StableDays" xml:space="preserve">
+    <value>연속 일수</value>
+  </data>
+  <data name="MD.LineUph.StableHint" xml:space="preserve">
+    <value>인원 구성이 바뀐 날부터 UPH(가동)이 기준(기간 일별 UPH(가동)의 80 백분위)의 이 % 이상인 날이 이 일수만큼 연속되면 그 첫날부터 안정으로 봅니다.</value>
+  </data>
+  <data name="MD.LineUph.Quick.Today" xml:space="preserve">
+    <value>오늘</value>
+  </data>
+  <data name="MD.LineUph.Quick.D7" xml:space="preserve">
+    <value>최근 7일</value>
+  </data>
+  <data name="MD.LineUph.Quick.D30" xml:space="preserve">
+    <value>최근 30일</value>
+  </data>
+  <data name="MD.LineUph.Quick.D90" xml:space="preserve">
+    <value>최근 90일</value>
+  </data>
+  <data name="MD.LineUph.Quick.Month" xml:space="preserve">
+    <value>이번 달</value>
+  </data>
+  <data name="MD.LineUph.Quick.Year" xml:space="preserve">
+    <value>올해</value>
+  </data>
+  <data name="MD.LineUph.Grain.Hour" xml:space="preserve">
+    <value>시간</value>
+  </data>
+  <data name="MD.LineUph.Grain.Shift" xml:space="preserve">
+    <value>교대</value>
+  </data>
+  <data name="MD.LineUph.Grain.Day" xml:space="preserve">
+    <value>일</value>
+  </data>
+  <data name="MD.LineUph.Grain.Week" xml:space="preserve">
+    <value>주</value>
+  </data>
+  <data name="MD.LineUph.Grain.Month" xml:space="preserve">
+    <value>월</value>
+  </data>
+  <data name="MD.LineUph.Grain.Year" xml:space="preserve">
+    <value>년</value>
+  </data>
+  <data name="MD.LineUph.Btn.Export" xml:space="preserve">
+    <value>엑셀</value>
+  </data>
+  <data name="MD.LineUph.Loaded" xml:space="preserve">
+    <value>조회</value>
+  </data>
+  <data name="MD.LineUph.Empty" xml:space="preserve">
+    <value>기간 안에 실적·투입 기록이 없습니다</value>
+  </data>
+  <data name="MD.LineUph.Run" xml:space="preserve">
+    <value>가동</value>
+  </data>
+  <data name="MD.LineUph.Work" xml:space="preserve">
+    <value>근무</value>
+  </data>
+  <data name="MD.LineUph.Now.Title" xml:space="preserve">
+    <value>지금</value>
+  </data>
+  <data name="MD.LineUph.Now.Shift" xml:space="preserve">
+    <value>교대</value>
+  </data>
+  <data name="MD.LineUph.Now.OffShift" xml:space="preserve">
+    <value>교대 시간 밖 — 가장 최근 교대를 보여 줍니다</value>
+  </data>
+  <data name="MD.LineUph.Now.UphShift" xml:space="preserve">
+    <value>지금 교대 UPH</value>
+  </data>
+  <data name="MD.LineUph.Now.Heads" xml:space="preserve">
+    <value>지금 투입 인원</value>
+  </data>
+  <data name="MD.LineUph.Now.LastHour" xml:space="preserve">
+    <value>직전 1시간</value>
+  </data>
+  <data name="MD.LineUph.Now.VsStd" xml:space="preserve">
+    <value>기준 UPH 대비(가동)</value>
+  </data>
+  <data name="MD.LineUph.Now.VsStable" xml:space="preserve">
+    <value>안정 구간 대비(가동)</value>
+  </data>
+  <data name="MD.LineUph.Now.Roster" xml:space="preserve">
+    <value>지금 투입 명단</value>
+  </data>
+  <data name="MD.LineUph.Now.NoRoster" xml:space="preserve">
+    <value>지금 투입된 사람이 없습니다</value>
+  </data>
+  <data name="MD.LineUph.NoStation" xml:space="preserve">
+    <value>스테이션 없음</value>
+  </data>
+  <data name="MD.LineUph.Kpi.Total" xml:space="preserve">
+    <value>전체 UPH</value>
+  </data>
+  <data name="MD.LineUph.Kpi.Stable" xml:space="preserve">
+    <value>안정 구간 UPH</value>
+  </data>
+  <data name="MD.LineUph.Kpi.Std" xml:space="preserve">
+    <value>기준 UPH</value>
+  </data>
+  <data name="MD.LineUph.Kpi.Ref" xml:space="preserve">
+    <value>안정 기준(80백분위)</value>
+  </data>
+  <data name="MD.LineUph.Kpi.Line" xml:space="preserve">
+    <value>안정 판정선</value>
+  </data>
+  <data name="MD.LineUph.Kpi.Fastest" xml:space="preserve">
+    <value>가장 빠른 칸</value>
+  </data>
+  <data name="MD.LineUph.Kpi.Slowest" xml:space="preserve">
+    <value>가장 느린 칸</value>
+  </data>
+  <data name="MD.LineUph.Kpi.Mold" xml:space="preserve">
+    <value>몰드 교체</value>
+  </data>
+  <data name="MD.LineUph.GoRow" xml:space="preserve">
+    <value>누르면 표에서 그 행으로 갑니다</value>
+  </data>
+  <data name="MD.LineUph.DaysUnit" xml:space="preserve">
+    <value>일</value>
+  </data>
+  <data name="MD.LineUph.MinUnit" xml:space="preserve">
+    <value>분</value>
+  </data>
+  <data name="MD.LineUph.Avg" xml:space="preserve">
+    <value>평균</value>
+  </data>
+  <data name="MD.LineUph.Chart.Title" xml:space="preserve">
+    <value>UPH 추이</value>
+  </data>
+  <data name="MD.LineUph.HeadsAxis" xml:space="preserve">
+    <value>인원</value>
+  </data>
+  <data name="MD.LineUph.Ramp" xml:space="preserve">
+    <value>안정화 중</value>
+  </data>
+  <data name="MD.LineUph.Ramping" xml:space="preserve">
+    <value>안정화 중</value>
+  </data>
+  <data name="MD.LineUph.Tab.Period" xml:space="preserve">
+    <value>기간별</value>
+  </data>
+  <data name="MD.LineUph.Tab.Changes" xml:space="preserve">
+    <value>인원 변동·안정화</value>
+  </data>
+  <data name="MD.LineUph.Tab.Events" xml:space="preserve">
+    <value>이벤트</value>
+  </data>
+  <data name="MD.LineUph.Tab.Roster" xml:space="preserve">
+    <value>투입 명단</value>
+  </data>
+  <data name="MD.LineUph.Col.Bucket" xml:space="preserve">
+    <value>칸</value>
+  </data>
+  <data name="MD.LineUph.Col.WorkDate" xml:space="preserve">
+    <value>근무일</value>
+  </data>
+  <data name="MD.LineUph.Col.Shift" xml:space="preserve">
+    <value>교대</value>
+  </data>
+  <data name="MD.LineUph.Col.AvgHeads" xml:space="preserve">
+    <value>평균 인원</value>
+  </data>
+  <data name="MD.LineUph.Col.Workers" xml:space="preserve">
+    <value>작업자</value>
+  </data>
+  <data name="MD.LineUph.Col.Good" xml:space="preserve">
+    <value>양품</value>
+  </data>
+  <data name="MD.LineUph.Col.Defect" xml:space="preserve">
+    <value>불량</value>
+  </data>
+  <data name="MD.LineUph.Col.DefectRate" xml:space="preserve">
+    <value>불량률</value>
+  </data>
+  <data name="MD.LineUph.Col.WorkMin" xml:space="preserve">
+    <value>근무 분</value>
+  </data>
+  <data name="MD.LineUph.Col.StopMin" xml:space="preserve">
+    <value>정지 분</value>
+  </data>
+  <data name="MD.LineUph.Col.RunMin" xml:space="preserve">
+    <value>가동 분</value>
+  </data>
+  <data name="MD.LineUph.Col.UphWork" xml:space="preserve">
+    <value>UPH(근무)</value>
+  </data>
+  <data name="MD.LineUph.Col.UphRun" xml:space="preserve">
+    <value>UPH(가동)</value>
+  </data>
+  <data name="MD.LineUph.Col.PerHead" xml:space="preserve">
+    <value>1인당 UPH</value>
+  </data>
+  <data name="MD.LineUph.Col.Stable" xml:space="preserve">
+    <value>안정 일/일</value>
+  </data>
+  <data name="MD.LineUph.Col.Date" xml:space="preserve">
+    <value>날짜</value>
+  </data>
+  <data name="MD.LineUph.Col.Heads" xml:space="preserve">
+    <value>인원 전 → 후</value>
+  </data>
+  <data name="MD.LineUph.Col.In" xml:space="preserve">
+    <value>들어온 사람</value>
+  </data>
+  <data name="MD.LineUph.Col.Out" xml:space="preserve">
+    <value>나간 사람</value>
+  </data>
+  <data name="MD.LineUph.Col.StableFrom" xml:space="preserve">
+    <value>안정 시작일</value>
+  </data>
+  <data name="MD.LineUph.Col.DaysToStable" xml:space="preserve">
+    <value>걸린 근무일</value>
+  </data>
+  <data name="MD.LineUph.Col.UphBefore" xml:space="preserve">
+    <value>UPH 변동 전</value>
+  </data>
+  <data name="MD.LineUph.Col.UphRamp" xml:space="preserve">
+    <value>UPH 안정화 중</value>
+  </data>
+  <data name="MD.LineUph.Col.UphAfter" xml:space="preserve">
+    <value>UPH 안정 후</value>
+  </data>
+  <data name="MD.LineUph.Col.At" xml:space="preserve">
+    <value>시각</value>
+  </data>
+  <data name="MD.LineUph.Col.Kind" xml:space="preserve">
+    <value>종류</value>
+  </data>
+  <data name="MD.LineUph.Col.Minutes" xml:space="preserve">
+    <value>분</value>
+  </data>
+  <data name="MD.LineUph.Col.Qty" xml:space="preserve">
+    <value>수량</value>
+  </data>
+  <data name="MD.LineUph.Col.Text" xml:space="preserve">
+    <value>내용</value>
+  </data>
+  <data name="MD.LineUph.Col.Station" xml:space="preserve">
+    <value>스테이션</value>
+  </data>
+  <data name="MD.LineUph.Col.Position" xml:space="preserve">
+    <value>포지션</value>
+  </data>
+  <data name="MD.LineUph.Col.Worker" xml:space="preserve">
+    <value>작업자</value>
+  </data>
+  <data name="MD.LineUph.Col.InTs" xml:space="preserve">
+    <value>투입</value>
+  </data>
+  <data name="MD.LineUph.Col.OutTs" xml:space="preserve">
+    <value>퇴근</value>
+  </data>
+  <data name="MD.LineUph.Kind.IN" xml:space="preserve">
+    <value>투입</value>
+  </data>
+  <data name="MD.LineUph.Kind.OUT" xml:space="preserve">
+    <value>이탈</value>
+  </data>
+  <data name="MD.LineUph.Kind.FAIL" xml:space="preserve">
+    <value>고장</value>
+  </data>
+  <data name="MD.LineUph.Kind.DOWN" xml:space="preserve">
+    <value>비가동</value>
+  </data>
+  <data name="MD.LineUph.Kind.MOLD" xml:space="preserve">
+    <value>몰드 교체</value>
+  </data>
+  <data name="MD.LineUph.Kind.DEFECT" xml:space="preserve">
+    <value>불량</value>
+  </data>
+  <data name="MD.LineUph.Total" xml:space="preserve">
+    <value>합계</value>
+  </data>
+  <data name="MD.LineUph.Fast" xml:space="preserve">
+    <value>최고</value>
+  </data>
+  <data name="MD.LineUph.Slow" xml:space="preserve">
+    <value>최저</value>
+  </data>
+  <data name="MD.LineUph.TableHint" xml:space="preserve">
+    <value>초록 = 가장 빠른 칸 · 빨강 = 가장 느린 칸(근무 충분한 칸 중 UPH(가동)) · 노란 바탕 = 안정화 중인 날 포함 · 일·교대 단위에서 행을 누르면 그 날짜의 투입 명단으로 갑니다</value>
+  </data>
+  <data name="MD.LineUph.ChangesHint" xml:space="preserve">
+    <value>인원 구성(그날 투입된 사람)이 전날과 달라진 날마다 한 줄 · 걸린 근무일 = 변동일부터 안정 시작일 전까지의 근무일 수</value>
+  </data>
+  <data name="MD.LineUph.NoChanges" xml:space="preserve">
+    <value>기간 안에 인원 변동이 없습니다</value>
+  </data>
+  <data name="MD.LineUph.AllDates" xml:space="preserve">
+    <value>전체 날짜</value>
+  </data>
+  <data name="MD.LineUph.RosterCount" xml:space="preserve">
+    <value>{0}건 · {1}명</value>
+  </data>
+  <data name="MD.LineUph.Working" xml:space="preserve">
+    <value>근무 중</value>
+  </data>
+  <data name="MD.LineUph.Xl.Summary" xml:space="preserve">
+    <value>요약</value>
+  </data>
+  <data name="MD.LineUph.Xl.Item" xml:space="preserve">
+    <value>항목</value>
+  </data>
+  <data name="MD.LineUph.Xl.Value" xml:space="preserve">
+    <value>값</value>
+  </data>
+  <data name="MD.LineUph.Xl.MoldFirst" xml:space="preserve">
+    <value>몰드 교체 첫 회(분)</value>
+  </data>
+  <data name="MD.LineUph.Xl.MoldLast" xml:space="preserve">
+    <value>몰드 교체 마지막(분)</value>
+  </data>
+  <data name="MD.LineUph.Xl.MoldAvg" xml:space="preserve">
+    <value>몰드 교체 평균(분)</value>
+  </data>
+  <data name="MD.LineUph.Xl.StableDayCount" xml:space="preserve">
+    <value>안정 근무일 수</value>
+  </data>
+  <data name="MD.LineUph.Xl.StableDays" xml:space="preserve">
+    <value>안정 일</value>
+  </data>
+  <data name="MD.LineUph.Xl.Days" xml:space="preserve">
+    <value>근무일</value>
+  </data>
+  <data name="MD.LineUph.Xl.Mark" xml:space="preserve">
+    <value>표시</value>
+  </data>
+  <data name="MD.LineUph.Xl.HeadsBefore" xml:space="preserve">
+    <value>인원 전</value>
+  </data>
+  <data name="MD.LineUph.Xl.HeadsAfter" xml:space="preserve">
+    <value>인원 후</value>
+  </data>
+  <data name="MD.LineUph.Xl.PositionName" xml:space="preserve">
+    <value>포지션 이름</value>
+  </data>
   <data name="My.Settings.Title" xml:space="preserve">
     <value>개인 설정</value>
   </data>

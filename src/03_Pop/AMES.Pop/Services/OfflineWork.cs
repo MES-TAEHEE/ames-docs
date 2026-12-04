@@ -1128,6 +1128,7 @@ internal static class OfflineWork
             case OfflineAndon.Process:  return OfflineAndon.Apply(op);
             case OfflineRework.Process: return OfflineRework.Apply(op, session);
             case OfflineQc.Process:     return OfflineQc.Apply(op);
+            case OfflineAttend.Process: return OfflineAttend.Apply(op);   // 투입 체크(11-30) — 세션과 무관
         }
         switch (op.Process, op.Kind)
         {
