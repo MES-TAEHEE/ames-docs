@@ -66,10 +66,9 @@ public sealed class MenuCatalog
         // -- FG --
         new("fg", "fg/inventory",       "FG-01", "완반제품 재고조회", "FG Inventory Search"),
         new("fg", "fg/lot-tracking",    "FG-02", "완반제품 LOT 추적", "FG Lot Tracking"),
-        new("fg", "fg/shipping-orders",  "FG-03", "출하 오더 / 계획", "Shipment Orders / Plan"),
-        new("fg", "fg/shipments",        "FG-04", "출하 목록", "Shipments"),
-        new("fg", "fg/customer-returns", "FG-05", "고객사 리턴", "Customer Returns"),
-        new("fg", "fg/history",          "FG-06", "이력", "History"),
+        new("fg", "fg/shipping-orders",  "FG-03", "출하", "Shipments"),
+        new("fg", "fg/customer-returns", "FG-04", "고객사 리턴", "Customer Returns"),
+        new("fg", "fg/history",          "FG-05", "이력", "History"),
 
         // ── PP ──
         new("pp", "pp/forecast",         "PP-001", "수요 예측",        "Forecast"),
@@ -193,10 +192,9 @@ public sealed class MenuCatalog
         "sys/label-printers" => "SYS-012",
         "wh/lot-tracking" => "WH-02",
         "fg/inventory" => "FG-01",
-        "fg/shipping-orders" or "fg/shipment-plan" => "FG-03",
-        "fg/shipments" => "FG-04",
-        "fg/customer-returns" => "FG-05",
-        "fg/history" => "FG-06",
+        "fg/shipping-orders" or "fg/shipment-plan" or "fg/shipments" => "FG-03",
+        "fg/customer-returns" => "FG-04",
+        "fg/history" => "FG-05",
         "fg/lot-tracking" => "FG-02",
         "portal/orders" or "portal/due-orders" => "PORTAL-001",
         "portal/deliveries" => "PORTAL-002",
@@ -229,6 +227,7 @@ public sealed class MenuCatalog
             || path.Equals("wh/picking-requests", StringComparison.OrdinalIgnoreCase)
             || path.Equals("fg/location-map", StringComparison.OrdinalIgnoreCase)
             || path.Equals("fg/locations", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("fg/shipments", StringComparison.OrdinalIgnoreCase)
             || path.Equals("rpt/report-builder", StringComparison.OrdinalIgnoreCase)
             || path.Equals("portal/shipment-plan", StringComparison.OrdinalIgnoreCase);
     }
@@ -263,13 +262,29 @@ public sealed class MenuCatalog
                 .Where(s => s.IsVisible && !string.IsNullOrEmpty(s.ProcessCode) && !string.IsNullOrEmpty(s.HRef))
                 .Where(s => !IsRemovedMenu(s.HRef!))
                 .OrderBy(s => s.SortOrder ?? 999).ThenBy(s => s.ScreenCode)
-                .Select(s => new Item(
-                    s.ProcessCode!.ToLowerInvariant(),
-                    CanonicalPath(s.HRef!),
-                    DisplayCode(s.HRef!) ?? s.LidLabel ?? s.ScreenCode,
-                    CanonicalPath(s.HRef!) == "rpt/dashboard" ? "대시보드" : s.HRef!.TrimStart('/') == "portal/orders" ? "발주 조회" : s.ScreenName,
-                    CanonicalPath(s.HRef!) == "rpt/dashboard" ? "Dashboard" : s.HRef!.TrimStart('/') == "portal/orders" ? "Orders" : s.ScreenNameEn ?? s.ScreenName,
-                    s.SubProcessCode))
+                .Select(s =>
+                {
+                    var href = CanonicalPath(s.HRef!);
+                    return new Item(
+                        s.ProcessCode!.ToLowerInvariant(),
+                        href,
+                        DisplayCode(s.HRef!) ?? s.LidLabel ?? s.ScreenCode,
+                        href switch
+                        {
+                            "rpt/dashboard" => "대시보드",
+                            "portal/orders" => "발주 조회",
+                            "fg/shipping-orders" => "출하",
+                            _ => s.ScreenName
+                        },
+                        href switch
+                        {
+                            "rpt/dashboard" => "Dashboard",
+                            "portal/orders" => "Orders",
+                            "fg/shipping-orders" => "Shipments",
+                            _ => s.ScreenNameEn ?? s.ScreenName
+                        },
+                        s.SubProcessCode);
+                })
                 .OrderBy(item => item.Href == "rpt/dashboard" ? 0 : 1)
                 .ToList();
 
@@ -374,6 +389,7 @@ public sealed class MenuCatalog
         ["wh/lot-tracking"] = "Rastreo de lotes de almacén",
         ["fg/lot-tracking"] = "Rastreo de lotes de productos terminados",
         ["fg/customer-returns"] = "Devoluciones de Clientes",
+        ["fg/shipping-orders"] = "Envíos",
         ["fg/shipment-plan"] = "Plan de Envíos",
         ["fg/shipments"] = "Embarques",
         ["fg/history"] = "Historial",

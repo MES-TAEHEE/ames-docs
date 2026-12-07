@@ -77,20 +77,25 @@ public sealed class InventoryLotViewTests
         var workspace = Read("src/06_Web/AMES.Web/Components/Pages/Fg/ShipmentManagement.razor");
         Assert.Contains("@page \"/fg/shipping-orders\"", workspace);
         Assert.Contains("@page \"/fg/shipment-plan\"", workspace);
+        Assert.Contains("@page \"/fg/shipments\"", workspace);
         Assert.Contains("Permissions.IsVisible(\"fg/shipping-orders\")", workspace);
         Assert.Contains("Permissions.IsVisible(\"fg/shipment-plan\")", workspace);
+        Assert.Contains("Permissions.IsVisible(\"fg/shipments\")", workspace);
         Assert.Contains("@if (_showOrders)", workspace);
         Assert.Contains("@if (_showPlan)", workspace);
+        Assert.Contains("@if (_showShipments)", workspace);
         Assert.Contains("<ShippingOrders Embedded=\"true\"", workspace);
         Assert.Contains("<ShipmentPlan Embedded=\"true\"", workspace);
+        Assert.Contains("<Shipments />", workspace);
         var inventory = Read("src/06_Web/AMES.Web/Components/Shared/InventoryLookup.razor");
         Assert.Contains("Click=\"ToggleStockView\"", inventory);
         Assert.Contains("@(_stockView ? StockGrid : LotGrid)", inventory);
         Assert.Contains("<FactoryLayoutMap />", inventory);
         Assert.Contains("IsFinishedGoods => FinishedGoodsOnly", inventory);
         var catalog = Read("src/06_Web/AMES.Web/Services/MenuCatalog.cs");
-        foreach(var (route,code) in new[]{("fg/inventory","FG-01"),("fg/shipments","FG-04"),("fg/customer-returns","FG-05")})
+        foreach(var (route,code) in new[]{("fg/inventory","FG-01"),("fg/customer-returns","FG-04"),("fg/history","FG-05")})
             Assert.Contains($"\"{route}\" => \"{code}\"", catalog);
+        Assert.Contains("\"fg/shipping-orders\" or \"fg/shipment-plan\" or \"fg/shipments\" => \"FG-03\"", catalog);
         Assert.DoesNotContain("path.Equals(\"fg/inventory\"", catalog);
     }
 

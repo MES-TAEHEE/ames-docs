@@ -230,7 +230,7 @@ public sealed class PermissionService
         if (path == PdaBuildDownload.ManagementPath)
             return IsVisible(PdaBuildDownload.ManagementPath);
         if (path == "fg/shipping-orders")
-            return IsVisible("fg/shipping-orders") || IsVisible("fg/shipment-plan");
+            return IsVisible("fg/shipping-orders") || IsVisible("fg/shipment-plan") || IsVisible("fg/shipments");
         var href = _screenHrefs.FirstOrDefault(h => path == h || path.StartsWith(h + "/", StringComparison.Ordinal));
         return href is null || IsVisible(href);
     }
