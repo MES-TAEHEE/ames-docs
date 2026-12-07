@@ -15579,6 +15579,13 @@ Tardío = no enviado y con fecha vencida
   <data name="SCM.DeliveryProgress.ReceivedDate" xml:space="preserve"><value>Fecha de recepción</value></data>
   <data name="SCM.DeliveryProgress.ReceivedTime" xml:space="preserve"><value>Hora de recepción</value></data>
   <data name="SCM.DeliveryProgress.SelectRow" xml:space="preserve"><value>Seleccione una fila de entrega para ver los artículos recibidos.</value></data>
+  <data name="SCM.DeliveryProgress.SapSend" xml:space="preserve"><value>Enviar a SAP</value></data>
+  <data name="SCM.DeliveryProgress.SapSendHint" xml:space="preserve"><value>Envía ahora a SAP las recepciones de este albarán, sin esperar 10 minutos.</value></data>
+  <data name="SCM.DeliveryProgress.SapSendOk" xml:space="preserve"><value>En cola para SAP ({0}). Se enviará en un minuto.</value></data>
+  <data name="SCM.DeliveryProgress.SapSendNone" xml:space="preserve"><value>Nada nuevo que enviar: ya enviado, o no es una recepción de un pedido de SAP.</value></data>
+  <data name="SCM.DeliveryProgress.SapSendOff" xml:space="preserve"><value>El envío de recepciones a SAP está desactivado (falta SAP_IF_GRPO_FROM).</value></data>
+  <data name="SCM.DeliveryProgress.SapSendFail" xml:space="preserve"><value>No se pudo poner en cola para SAP. Reintente o contacte al administrador.</value></data>
+  <data name="SCM.DeliveryProgress.SapSendDenied" xml:space="preserve"><value>Se requiere permiso de aprobación.</value></data>
   <data name="SCM.DeliveryProgress.ResizePanels" xml:space="preserve"><value>Ajustar el ancho de la lista y el detalle de recepción</value></data>
   <data name="Portal.Create.Err.KgQuantity" xml:space="preserve"><value>Ingrese una cantidad en kg con hasta {0} decimales.</value></data>
   <data name="LotTracking.WhTitle" xml:space="preserve"><value>Rastreo de lotes de almacén</value></data>

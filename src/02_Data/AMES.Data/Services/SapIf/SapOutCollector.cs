@@ -209,7 +209,30 @@ public sealed class SapOutCollector(AmesConnectionFactory f, SapIfLogRepository 
     private sealed record Rcv(long TxId, string Group, decimal Qty, DateTime At, bool Cancelled, int IdleSec,
         int DocEntry, int LineNum, string ItemNo, string VendorId, string PoNumber, string? NoteNo);
 
-    private int CollectPoReceipts(SqlConnection conn, Guid runId, string woWhs, List<string> errors, CancellationToken ct)
+    /// <summary>수동 전송 결과 — Code: OK(대기열에 넣음) · NONE(새로 보낼 입고 없음) · OFF(SAP_IF_GRPO_FROM 없음) · ERROR(Detail 에 사유).</summary>
+    public sealed record ManualQueueResult(string Code, int Queued, string? Detail = null);
+
+    /// <summary>SCM-002 「SAP 처리」 — 한 납품서의 입고분을 10분 대기 없이 지금 아웃박스에 넣는다(12-07).
+    /// 수집 규칙(SAP PO 만, 시작일·80일, 이미 보낸 수량 제외)은 자동 수집과 같고, 같은 키는 한 번만 들어가므로 여러 번 눌러도 중복되지 않는다.</summary>
+    public ManualQueueResult QueueNoteReceipt(string noteNumber)
+    {
+        try
+        {
+            using var conn = f.OpenConnection();
+            if (ReadConfig(conn, PoReceiptFromKey) is null) return new("OFF", 0);
+            var whs = ReadConfig(conn, SapOutHooks.WhsConfigKey) ?? SapOutHooks.DefaultWhsCode;
+            var errors = new List<string>();
+            var n = CollectPoReceipts(conn, Guid.NewGuid(), whs, errors, CancellationToken.None, noteNumber);
+            if (errors.Count > 0) return new("ERROR", n, SapIfRules.Truncate(string.Join(" | ", errors), 500));
+            return new(n > 0 ? "OK" : "NONE", n);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return new("ERROR", 0, SapIfRules.Truncate(SapIfRules.ErrorMessage(ex), 500));
+        }
+    }
+
+    private int CollectPoReceipts(SqlConnection conn, Guid runId, string woWhs, List<string> errors, CancellationToken ct, string? onlyNote = null)
     {
         var fromText = ReadConfig(conn, PoReceiptFromKey);
         if (fromText is null) return 0;
@@ -244,10 +267,14 @@ public sealed class SapOutCollector(AmesConnectionFactory f, SapIfLogRepository 
             WHERE  t.ReasonCode = 'INBOUND_RECEIVE' AND t.SourceType IN ('SCM_DeliveryLine', 'LOT')
               AND  t.TransactionTime >= @From
               AND  p.B1DocEntry IS NOT NULL AND p.B1LineNum IS NOT NULL
+              AND  (@Note IS NULL OR dl.DeliveryID IN (SELECT x.DeliveryID FROM dbo.SCM_DeliveryNoteDelivery x
+                                                        JOIN dbo.SCM_DeliveryNote xn ON xn.NoteID = x.NoteID
+                                                        WHERE xn.NoteNumber = @Note))
             ORDER  BY t.TransactionID;
             """, conn) { CommandTimeout = 30 })
         {
             cmd.Parameters.Add("@From", SqlDbType.DateTime2).Value = from;
+            cmd.Parameters.Add("@Note", SqlDbType.VarChar, 40).Value = (object?)onlyNote ?? DBNull.Value;
             using var r = cmd.ExecuteReader();
             while (r.Read())
                 rows.Add(new Rcv(Convert.ToInt64(r["TransactionID"]), (string)r["Grp"], Convert.ToDecimal(r["QtyChange"]), (DateTime)r["At"],
@@ -262,7 +289,8 @@ public sealed class SapOutCollector(AmesConnectionFactory f, SapIfLogRepository 
             ct.ThrowIfCancellationRequested();
             try
             {
-                if (g.Min(x => x.IdleSec) < waitMin * 60 || g.Min(x => x.At) < oldest) continue;
+                // 수동(onlyNote)은 대기 시간 없이 — 사람이 지금 보내라고 한 것
+                if ((onlyNote is null && g.Min(x => x.IdleSec) < waitMin * 60) || g.Min(x => x.At) < oldest) continue;
                 n += EnqueuePoReceipt(conn, runId, g.Key, g.ToList(), whs);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

@@ -15579,6 +15579,13 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.DeliveryProgress.ReceivedDate" xml:space="preserve"><value>Received Date</value></data>
   <data name="SCM.DeliveryProgress.ReceivedTime" xml:space="preserve"><value>Received Time</value></data>
   <data name="SCM.DeliveryProgress.SelectRow" xml:space="preserve"><value>Select a delivery row to view its unit item receipts.</value></data>
+  <data name="SCM.DeliveryProgress.SapSend" xml:space="preserve"><value>Send to SAP</value></data>
+  <data name="SCM.DeliveryProgress.SapSendHint" xml:space="preserve"><value>Send this delivery note's receipts to SAP now, without the 10-minute wait.</value></data>
+  <data name="SCM.DeliveryProgress.SapSendOk" xml:space="preserve"><value>Queued for SAP ({0}). It will be sent within a minute.</value></data>
+  <data name="SCM.DeliveryProgress.SapSendNone" xml:space="preserve"><value>Nothing new to send — already sent, or not a receipt against an SAP purchase order.</value></data>
+  <data name="SCM.DeliveryProgress.SapSendOff" xml:space="preserve"><value>SAP receipt sending is off (SAP_IF_GRPO_FROM is not set).</value></data>
+  <data name="SCM.DeliveryProgress.SapSendFail" xml:space="preserve"><value>Could not queue the receipt for SAP. Try again or contact an administrator.</value></data>
+  <data name="SCM.DeliveryProgress.SapSendDenied" xml:space="preserve"><value>Approval permission is required.</value></data>
   <data name="SCM.DeliveryProgress.ResizePanels" xml:space="preserve"><value>Resize delivery list and receipt details</value></data>
   <data name="Portal.Create.Err.KgQuantity" xml:space="preserve"><value>Enter a kg quantity with up to {0} decimal places.</value></data>
   <data name="LotTracking.WhTitle" xml:space="preserve"><value>Warehouse LOT Tracking</value></data>

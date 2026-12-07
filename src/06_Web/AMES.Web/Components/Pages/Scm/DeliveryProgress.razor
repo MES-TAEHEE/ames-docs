@@ -11,6 +11,8 @@
 @inject IStringLocalizer<SharedResources> L
 @inject ILogger<DeliveryProgress> Logger
 @inject IJSRuntime JS
+@inject AMES.Data.Connection.AmesConnectionFactory Factory
+@inject AuditLogger Audit
 @implements IAsyncDisposable
 
 <PageTitle>SCM-002 @L["SCM.DeliveryProgress.Title"] · AMES</PageTitle>
@@ -22,6 +24,7 @@
     <div class="ames-kpi bad"><div class="ames-kpi-l">@L["SCM.DeliveryProgress.Overdue"]</div><div class="ames-kpi-v">@_rows.Count(d=>!d.Cancelled && !d.Complete && d.DeliveryDate.Date<DbClock.Today)</div></div>
 </div>
 @if(_error.Length>0){<RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@_error</RadzenAlert>}
+@if(_info.Length>0){<RadzenAlert AlertStyle="AlertStyle.Success" Variant="Variant.Flat">@_info</RadzenAlert>}
 <div @ref="_root" class="ames-card scm-delivery-progress">
     <div class="ames-card-h master-list-toolbar">
         <span>▼ @L["SCM.DeliveryProgress.Title"] · @_filtered.Count @L["Lbl.Items"]</span>
@@ -67,7 +70,16 @@
             <section class="delivery-progress-pane delivery-progress-receipts" aria-label='@L["SCM.DeliveryProgress.ReceiptDetails"]'>
                 <div class="ames-card-h delivery-detail-heading">
                     <span>@L["SCM.DeliveryProgress.ReceiptDetails"]</span>
-                    @if(_selected is {} heading){<span class="pill @Badge(heading.Status)">@heading.ReceivedItems / @heading.UnitItems</span>}
+                    @if(_selected is {} heading)
+                    {
+                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                            @if(_canSap && heading.Line.Received>0 && heading.Status!="Cancelled")
+                            {
+                                <RadzenButton Text='@L["SCM.DeliveryProgress.SapSend"]' Icon="cloud_upload" Click="SendToSap" IsBusy="_sapBusy" Disabled="_sapBusy" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Primary" class="ames-rz-btn" title='@L["SCM.DeliveryProgress.SapSendHint"]' />
+                            }
+                            <span class="pill @Badge(heading.Status)">@heading.ReceivedItems / @heading.UnitItems</span>
+                        </RadzenStack>
+                    }
                 </div>
                 @if(_selected is {} selected)
                 {
@@ -148,13 +160,15 @@
     {if(args.Data is {} row)args.Attributes["class"]=DeliveryProgressRows.RowClass(row.Status);}
     DateTime? _from=DbClock.Today.AddDays(-1),_to=DbClock.Today.AddDays(1);
     string _search="",_error="",_status="",_supplier="";
-    bool _busy,_allowed;
+    bool _busy,_allowed,_canSap,_sapBusy;
+    string _info="";
     readonly CancellationTokenSource _stop=new();
     Task? _refresh;
     protected override async Task OnInitializedAsync()
     {
         await Permissions.EnsureAsync(Authentication);
         _allowed=Permissions.IsVisible("scm/delivery-progress");
+        _canSap=Permissions.CanApprove("scm/delivery-progress");   // 승인(A) 권한자만 SAP 처리 버튼을 본다
         if(_allowed)await Reload();
     }
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -194,6 +208,35 @@
         }
         catch(Exception ex){Logger.LogError(ex,"Delivery progress load failed");if(request==_reloadRequest)_error=L["SCM.DeliveryProgress.LoadError"];}
         finally{if(request==_reloadRequest)_busy=false;}
+    }
+    /// <summary>선택한 납품서의 입고분을 10분 대기 없이 SAP 전송 대기열에 넣는다 — 실제 전송은 API 의 SAPOUT 작업이 1분 안에 한다.</summary>
+    async Task SendToSap()
+    {
+        if(_selected is not {} row||_sapBusy)return;
+        // 저장·삭제 핸들러처럼 첫 줄에서 권한을 다시 확인한다
+        await Permissions.EnsureAsync(Authentication);
+        if(!Permissions.CanApprove("scm/delivery-progress")){_info="";_error=L["SCM.DeliveryProgress.SapSendDenied"];return;}
+        _sapBusy=true;_info="";_error="";
+        try
+        {
+            var number=row.Note.Number;
+            var collector=new AMES.Data.Services.SapIf.SapOutCollector(Factory,new AMES.Data.Repositories.SapIfLogRepository(Factory));
+            var result=await Task.Run(()=>collector.QueueNoteReceipt(number));
+            switch(result.Code)
+            {
+                case "OK":
+                    _info=string.Format(L["SCM.DeliveryProgress.SapSendOk"].Value,result.Queued);
+                    Audit.Log("SCM-002","SAP_SEND","SCM_DeliveryNote",number,null,new{result.Queued},note:$"SAP 입고 전송 대기열 {result.Queued}건 — {number}");
+                    break;
+                case "NONE":_info=L["SCM.DeliveryProgress.SapSendNone"];break;
+                case "OFF":_error=L["SCM.DeliveryProgress.SapSendOff"];break;
+                default:
+                    Logger.LogWarning("SAP receipt queue failed for {Note}: {Detail}",number,result.Detail);
+                    _error=L["SCM.DeliveryProgress.SapSendFail"];break;
+            }
+        }
+        catch(Exception ex){Logger.LogError(ex,"SAP receipt queue failed");_error=L["SCM.DeliveryProgress.SapSendFail"];}
+        finally{_sapBusy=false;}
     }
     static string Badge(string status)=>status=="Cancelled"?"bad":status=="Received"?"ok":status=="PartiallyReceived"?"warn":"info";
     string Status(string status)=>status switch{"PartiallyReceived"=>L["Scm.Text.PartiallyReceived"],"Received"=>L["Scm.Text.Received"],"Cancelled"=>L["Scm.Text.Cancelled.7cc538"],_=>L["Scm.Text.Shipped.b0d543"]};
