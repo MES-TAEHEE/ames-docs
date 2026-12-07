@@ -209,13 +209,21 @@
                 RowClick="e=>ClickOrderRow(e.Data)" RowRender="RowLinkOrder" EmptyText="@Empty" PageSizeChanged="s=>_pageRows=s" Style="@($"--ames-page-rows:{_pageRows};--scm-order-min-width:{(ShowOrderProgress?1545:1445)}px;"+(IsInternalOrder?"height:100%;min-height:0;":""))" Class='@($"ames-rz-grid scm-order-items-grid{(IsInternalOrder?"":" ames-grid-fixed")}")'>
                 <Columns>
                         <RadzenDataGridColumn TItem="OrderItemRow" Visible="@(IsPortal && _choosingCreationPo)" OrderIndex="0" Frozen="true" FrozenPosition="FrozenColumnPosition.Left" Width="55px" MinWidth="55px" Sortable="false" Filterable="false">
-                            <Template Context="row"><div @onclick:stopPropagation="true"><RadzenCheckBox @key="row.Line.PoID" TValue="bool" Value="@_creationPos.Contains(row.Line.PoID)" Change="value=>ToggleCreationPo(row,value)" Disabled="@(!CanDeliverLine(row))" aria-label='@(L["Scm.Text.Select"]+" "+row.Number+" "+row.Line.Item)' /></div></Template>
+                            <Template Context="row"><div @onclick:stopPropagation="true"><RadzenCheckBox @key="row.Line.PoID" TValue="bool" Value="@_creationPos.Contains(row.Line.PoID)" Change="value=>ToggleCreationPo(row,value)" Disabled="@(!CanSelectDeliveryLine(row))" aria-label='@(L["Scm.Text.Select"]+" "+row.Number+" "+row.Line.Item)' /></div></Template>
                         </RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="OrderItemRow" Title='@L["Col.RowNo"]' Width='@(IsPortal ? "60px" : "50px")' Sortable="false"><Template Context="r">@GridRowNo.Of(_orderGrid,r)</Template></RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="OrderItemRow" Property="Number" Title='@L["SCM.Preview.Col.PoNo"]' Width='@(IsPortal ? "175px" : "150px")' />
                     <RadzenDataGridColumn TItem="OrderItemRow" Property="Line.Id" Title='@L["Col.No"]' Width='@(IsPortal ? "65px" : "55px")' />
                     @if (!IsPortal) { <RadzenDataGridColumn TItem="OrderItemRow" Property="Order.VendorName" Title='@L["Scm.Text.Supplier"]' Width="140px" MinWidth="130px"><Template Context="r">@r.Order.Vendor<div class="dim">@VendorName(r.Order.Vendor)</div></Template></RadzenDataGridColumn> }
-                    <RadzenDataGridColumn TItem="OrderItemRow" Property="Line.Item" Title='@L["Col.ItemNo"]' Width='@(IsPortal ? "190px" : "160px")' />
+                    <RadzenDataGridColumn TItem="OrderItemRow" Property="Line.Item" Title='@L["Col.ItemNo"]' Width='@(IsPortal ? "190px" : "160px")'>
+                        <Template Context="r">
+                            @r.Line.Item
+                            @if (IsInternalOrder && !r.Line.SupplierItemLinked)
+                            {
+                                <div><span class="pill bad">@L["SCM.Order.SupplierItemNotLinked"]</span></div>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="OrderItemRow" Property="Line.Name" Title='@L["Col.ItemName"]' Width='@(IsPortal ? null : "200px")' MinWidth='@(IsPortal ? "240px" : "180px")'><Template Context="r"><span class="scm-order-description" title="@r.Line.Name">@r.Line.Name</span></Template></RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="OrderItemRow" Property="Line.Unit" Title='@L["Col.Unit"]' Width='@(IsPortal ? "85px" : "70px")'><Template Context="r">@UomFmt.Sym(r.Line.Unit)</Template></RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="OrderItemRow" Property="Line.Quantity" Title='@L["Scm.Text.Ordered"]' Width='@(IsPortal ? "125px" : "100px")' TextAlign="TextAlign.Right"><Template Context="r">@QuantityText(r.Line.Quantity,r.Line.Unit,3)</Template></RadzenDataGridColumn>
@@ -405,7 +413,17 @@
                         <tbody>
                         @foreach (var line in _selected.Lines)
                         {
-                            <tr><td class="code">@line.Item@if(line.DataIssue is not null){<div class="scm-data-issue">@line.DataIssue</div>}</td><td>@line.Name</td><td class="scm-unit">@UomFmt.Sym(line.Unit)</td><td class="num">@QuantityText(line.Quantity, line.Unit, 2)</td><td class="num">@QuantityText(Store.Delivered(_selected, line), line.Unit, 2)</td><td class="num">@QuantityText(Store.Remaining(_selected, line), line.Unit, 2)</td>@if(ShowOrderProgress){<td class="num">@QtyFormat.Text(line.ShippedQuantity,line.Unit)</td>}@if(Mode!="Progress"){<td class="num">@line.Price.ToString("#,##0.00##")</td><td class="num">@line.Amount.ToString("N2")</td>}</tr>
+                            <tr>
+                                <td class="code">
+                                    @line.Item
+                                    @if (IsInternalOrder && !line.SupplierItemLinked)
+                                    {
+                                        <div><span class="pill bad">@L["SCM.Order.SupplierItemNotLinked"]</span></div>
+                                    }
+                                    @if(line.DataIssue is not null){<div class="scm-data-issue">@line.DataIssue</div>}
+                                </td>
+                                <td>@line.Name</td><td class="scm-unit">@UomFmt.Sym(line.Unit)</td><td class="num">@QuantityText(line.Quantity, line.Unit, 2)</td><td class="num">@QuantityText(Store.Delivered(_selected, line), line.Unit, 2)</td><td class="num">@QuantityText(Store.Remaining(_selected, line), line.Unit, 2)</td>@if(ShowOrderProgress){<td class="num">@QtyFormat.Text(line.ShippedQuantity,line.Unit)</td>}@if(Mode!="Progress"){<td class="num">@line.Price.ToString("#,##0.00##")</td><td class="num">@line.Amount.ToString("N2")</td>}
+                            </tr>
                         }
                         </tbody>
                     </table>
@@ -440,6 +458,11 @@
                 @if (!string.IsNullOrEmpty(_message)) { <RadzenAlert AlertStyle="AlertStyle.Info" Variant="Variant.Flat" AllowClose="false">@_message</RadzenAlert> }
 
                 <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.5rem" class="ames-modal-footer">
+                    @if (UnlinkedOrderItems(_selected).Length > 0)
+                    {
+                        <RadzenButton Text='@L["SCM.Order.LinkNow"]' ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                            Click="ShowExistingOrderLinkOptions" Disabled="_orderBusy" class="ames-rz-btn" />
+                    }
                     @if (!IsPortal && Mode == "Orders" && CanEdit && _selected.Status == "Draft")
                     {
                         <RadzenButton Text='@L["Btn.Edit"]' Icon="edit" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click="EditOrder" Disabled="@(_orderBusy || _selected.DataIssue is not null)" class="ames-rz-btn" />
@@ -572,7 +595,7 @@
                                 <td class="dim">@(_edit.Lines.IndexOf(line) + 1)</td>
                                 <td>
                                     <RadzenDropDown TValue="string" @bind-Value="line.Item" @bind-Value:after="() => SelectMaterial(line)"
-                                        Data="@MaterialOptions" TextProperty="Text" ValueProperty="Value" AllowFiltering="true" Disabled="@(_materials.Count == 0)"
+                                        Data="@_materialOptions" TextProperty="Text" ValueProperty="Value" AllowFiltering="true" AllowVirtualization="true" Disabled="@(_materials.Count == 0)"
                                         FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" AllowClear="true"
                                         Placeholder='@L["SCM.Preview.Ph.ItemSearch"]'
                                         InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
@@ -796,7 +819,7 @@
     ScmPreviewStore.Delivery? _delivery;
     List<MasterDataRepository.ItemRow> _materials = new();
     public record MaterialOption(string Value, string Text);
-    IEnumerable<MaterialOption> MaterialOptions => _materials.Select(x => new MaterialOption(x.ItemNo, $"{x.ItemNo} · {x.ItemName}"));
+    List<MaterialOption> _materialOptions = [];
     bool CanEdit => !IsPortal && Permissions.CanEdit(Href);
     bool IsInternalOrder => !IsPortal && Mode is "Orders" or "Progress";
     bool ShowOrderProgress => Mode=="Progress" || IsInternalOrder;
@@ -836,8 +859,8 @@
     readonly HashSet<int> _creationPos=[];
     IReadOnlySet<int> _creationAllowedPoIds=new HashSet<int>();
     IReadOnlyList<string> _creationAllowedOrders=[];
-    static bool CanDeliverLine(OrderItemRow row)=>row.Order.Status is "Published" or "Confirmed"
-        && row.Line.PoID>0 && row.Line.ItemExists && row.Line.ItemActive && row.Line.AvailableDelivery>0;
+    static bool CanSelectDeliveryLine(OrderItemRow row)=>row.Order.Status is "Published" or "Confirmed"
+        && row.Line.PoID>0 && row.Line.AvailableDelivery>0;
     void OpenCaseSelection()
     {
         if(!_choosingCreationPo)
@@ -847,7 +870,7 @@
             return;
         }
         var selected=_dbOrders.SelectMany(o=>o.Lines.Select(l=>new OrderItemRow(o,l)))
-            .Where(r=>_creationPos.Contains(r.Line.PoID) && CanDeliverLine(r)).ToList();
+            .Where(r=>_creationPos.Contains(r.Line.PoID) && CanSelectDeliveryLine(r)).ToList();
         _creationAllowedPoIds=selected.Select(r=>r.Line.PoID).ToHashSet();
         _creationAllowedOrders=selected.Select(r=>r.Number).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if(_creationAllowedOrders.Count==0)
@@ -860,13 +883,40 @@
     void ToggleCreationPo(OrderItemRow row,bool selected)
     {
         if(!selected){_creationPos.Remove(row.Line.PoID);return;}
-        if(CanDeliverLine(row) && _creationPos.Count<100)_creationPos.Add(row.Line.PoID);
+        if(CanSelectDeliveryLine(row) && _creationPos.Count<100)_creationPos.Add(row.Line.PoID);
     }
-    void ClickOrderRow(OrderItemRow? row)
+    async Task ClickOrderRow(OrderItemRow? row)
     {
-        if(row is null)return;
-        if(IsPortal && _choosingCreationPo)ToggleCreationPo(row,!_creationPos.Contains(row.Line.PoID));
-        else Select(row.Order);
+        if (row is null || _orderBusy) return;
+        if (IsPortal && _choosingCreationPo)
+        {
+            ToggleCreationPo(row,!_creationPos.Contains(row.Line.PoID));
+            return;
+        }
+        Select(row.Order);
+        await ShowExistingOrderLinkOptions();
+    }
+
+    string[] UnlinkedOrderItems(ScmPreviewStore.Order order)
+        => IsInternalOrder && order.DataIssue is null && order.Status is ("Draft" or "Published" or "Confirmed")
+            ? order.Lines.Where(line=>!line.SupplierItemLinked && line.AvailableDelivery>0)
+                .Select(line=>line.Item).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
+            : [];
+
+    async Task ShowExistingOrderLinkOptions()
+    {
+        if (_orderBusy || _selected is not { } order) return;
+        var items = UnlinkedOrderItems(order);
+        if (items.Length == 0) return;
+
+        _orderBusy = true;
+        try
+        {
+            if (await PurchaseSupplierLinkDialog.OpenAsync(Dialog,L["SCM.Order.LinkTitle"],order.Vendor,VendorLabel(order.Vendor),items,Href)
+                && await ReloadOrdersAsync(order.Number))
+                Notifications.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Detail = L["Scm.Text.VendorMappingsSaved"] });
+        }
+        finally { _orderBusy = false; }
     }
     void CancelPoSelection(){_choosingCreationPo=false;_creationPos.Clear();}
     async Task RefreshCreation() => await ReloadOrdersAsync();
@@ -1037,30 +1087,9 @@
         var original=Store.Deliveries.FirstOrDefault(x=>x.Number==d.Number && x.PoID==d.PoID);
         return line is null ? 0 : Math.Max(0, line.Quantity-line.Received-line.PendingDelivery+(original is { Status: not "Cancelled" } ? original.Quantity-original.Received : 0));
     }
-    bool LoadMaterials(string vendorId)
-    {
-        _materials.Clear();
-        if (string.IsNullOrWhiteSpace(vendorId))
-        {
-            _error = L["Scm.Text.SelectAVendorFirst"];
-            return true;
-        }
-        try
-        {
-            var itemNos = Scm.ListItemVendors().Where(x => x.VendorID == vendorId && x.VendorActive)
-                .Select(x => x.ItemNo).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            _materials = MasterData.ListItems(itemType: "MATERIAL").Where(x => x.ActiveFlag && itemNos.Contains(x.ItemNo) && MasterDataRepository.IsQuantityUnit(x.DefaultUOM)).ToList();
-            _error = _materials.Count == 0 ? L["Scm.Text.NoMATERIALItemsLinkedToThisVendorAddMappings"] : "";
-            return true;
-        }
-        catch (Exception ex)
-        {
-            _materials.Clear();
-            Logger.LogError(ex, "Failed to load SCM MATERIAL items");
-            _error = L["Scm.Text.UnableToLoadItemsPleaseRetry"];
-            return false;
-        }
-    }
+    HashSet<string> LinkedMaterials(string vendor)
+        => Scm.ListItemVendors().Where(x => x.VendorActive && string.Equals(x.VendorID, vendor, StringComparison.OrdinalIgnoreCase))
+            .Select(x => x.ItemNo).ToHashSet(StringComparer.OrdinalIgnoreCase);
     List<MasterDataRepository.VendorRow> _vendors = new();
     string VendorLabel(string vendorId)
     {
@@ -1116,8 +1145,6 @@
     bool ValidateMaterial(ScmPreviewStore.Order order)
     {
         if (string.IsNullOrWhiteSpace(order.Vendor)) { _error = L["Scm.Text.SelectAVendorFirst"]; return false; }
-        if (!LoadMaterials(order.Vendor)) return false;
-        if (!LoadVendors()) return false;
         if (!_vendors.Any(v => v.VendorID == order.Vendor && v.ActiveFlag))
         {
             _error = L["Scm.Text.SelectAnActiveVendor"];
@@ -1144,7 +1171,7 @@
         return true;
     }
     void NewOrder() { if (!CanEdit || IsPortal || _orderBusy) return; _selected=null;_purchasePlanOpened=true;_showPurchasePlan=true; }
-    async Task ManualOrder() { if (!CanEdit || IsPortal || _orderBusy) return; _showPurchasePlan=false;_edit = new() { Vendor = "" }; _materials.Clear(); _error=L["Scm.Text.SelectAVendorFirst"]; await Task.Run(LoadVendors); }
+    async Task ManualOrder() { if (!CanEdit || IsPortal || _orderBusy) return; _showPurchasePlan=false;_edit = new() { Vendor = "" }; _materials.Clear(); _materialOptions.Clear(); _error=L["Scm.Text.SelectAVendorFirst"]; await Task.Run(LoadVendors); }
     async Task EditOrder() { if (!CanEdit || IsPortal || _selected?.Status != "Draft" || _selected.DataIssue is not null || _orderBusy) return; _edit = _selected.Copy(); _error=""; await LoadEditorMaterials(); }
     async Task ChangeVendor()
     {
@@ -1160,16 +1187,21 @@
         _materialLoading=true;
         try
         {
-            var items=await Task.Run(()=>
+            var data=await Task.Run(()=>
             {
-                var linked=Scm.ListItemVendors().Where(x=>x.VendorID==vendor && x.VendorActive).Select(x=>x.ItemNo).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                return MasterData.ListItems(itemType:"MATERIAL").Where(x=>x.ActiveFlag && linked.Contains(x.ItemNo) && MasterDataRepository.IsQuantityUnit(x.DefaultUOM)).ToList();
+                var linked = LinkedMaterials(vendor);
+                var items = MasterData.ListItems(itemType:"MATERIAL")
+                    .Where(x=>x.ActiveFlag && MasterDataRepository.IsQuantityUnit(x.DefaultUOM))
+                    .OrderByDescending(x=>linked.Contains(x.ItemNo)).ThenBy(x=>x.ItemNo).ToList();
+                return (Items: items, Linked: linked);
             });
             if(revision!=_materialRevision || _edit!=editor || editor.Vendor!=vendor)return;
-            _materials=items;
-            _error=items.Count==0 ? L["Scm.Text.NoMATERIALItemsLinkedToThisVendorAddMappings"] : "";
+            _materials=data.Items;
+            _materialOptions=_materials.Select(item=>new MaterialOption(item.ItemNo,
+                data.Linked.Contains(item.ItemNo) ? $"{item.ItemNo} · {item.ItemName}" : $"{item.ItemNo} · {item.ItemName} ({L["SCM.Order.NotLinked"]})")).ToList();
+            _error="";
         }
-        catch(Exception ex){if(revision==_materialRevision && _edit==editor){_materials.Clear();_error=L["Scm.Text.UnableToLoadItemsPleaseRetry"];}Logger.LogError(ex,"SCM item lookup failed");}
+        catch(Exception ex){if(revision==_materialRevision && _edit==editor){_materials.Clear();_materialOptions.Clear();_error=L["Scm.Text.UnableToLoadItemsPleaseRetry"];}Logger.LogError(ex,"SCM item lookup failed");}
         finally{if(revision==_materialRevision)_materialLoading=false;}
     }
     void SelectDeliveryLine()
@@ -1194,13 +1226,23 @@
     async Task SaveOrderCore()
     {
         if (!await Permissions.RecheckEditAsync(Authentication,Href) || IsPortal || _edit is null) return;
-        if (!await Task.Run(()=>ValidateMaterial(_edit))) return;
+        _error = "";
         if (string.IsNullOrWhiteSpace(_edit.Destination) || _edit.Due.Date < _edit.Ordered.Date)
         { _error = L["Scm.Text.CheckItemDestinationQuantityPriceAndDueDate"]; return; }
         string number;
         var previous = _selected?.Copy();
         try
         {
+            var linked = await Task.Run(()=>LinkedMaterials(_edit.Vendor));
+            var unlinked = _edit.Lines.Select(line=>line.Item)
+                .Where(item=>!string.IsNullOrWhiteSpace(item) && !linked.Contains(item))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            if (_vendors.Any(v=>v.ActiveFlag && v.VendorID==_edit.Vendor) && unlinked.Length>0)
+            {
+                await ResolveUnlinkedItems(_edit.Vendor, unlinked);
+                return;
+            }
+            if (!ValidateMaterial(_edit)) return;
             var isNew = string.IsNullOrEmpty(_edit.Number);
             var draft=ToDatabase(_edit); var versions=new Dictionary<int,string>(_edit.Versions);
             var warnings=await Task.Run(()=>Scm.GetPurchaseMinimumWarnings(draft.Lines));
@@ -1224,6 +1266,11 @@
             else Audit.Updated(ScreenCode, "WH_PurchaseOrder", number, previous, ToDatabase(_edit));
         }
         catch (ScmRepository.PurchaseMinimumException){_error=L["SCM.Plan.SettingsChanged"];return;}
+        catch (ScmRepository.PurchaseSupplierItemsException ex)
+        {
+            await ResolveUnlinkedItems(ex.Vendor, ex.Items);
+            return;
+        }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Purchase order save failed");
@@ -1232,6 +1279,12 @@
         }
         _edit = null;
         await ShowIssuedOrder(number);
+    }
+    async Task ResolveUnlinkedItems(string vendor, IReadOnlyList<string> items)
+    {
+        if (!await PurchaseSupplierLinkDialog.OpenAsync(Dialog, L["SCM.Order.LinkTitle"], vendor, VendorLabel(vendor), items, Href)) return;
+        await LoadEditorMaterials();
+        Notifications.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Detail = L["SCM.Order.LinkedRetry"] });
     }
     async Task ChangeStatus(string status)
     {
@@ -1278,7 +1331,7 @@
             if(f==1)continue;
             var oper=IsPortal?QtyFormat.Unit(line.Item,line.Unit):UomFmt.OperUnit(line.Item,line.Unit);
             if(string.Equals(line.MasterUnit,line.Unit,StringComparison.OrdinalIgnoreCase))line.MasterUnit=oper;
-            line.Unit=oper;line.Quantity*=f;line.Price/=f;line.Received*=f;line.DeliveryReceived*=f;
+            line.Unit=oper;line.Quantity*=f;line.Price/=f;line.Received*=f;
             line.ShippedQuantity*=f;line.RegisteredDelivery*=f;line.PendingDelivery*=f;line.PreparedQuantity*=f;
         }
         foreach(var d in Store.Deliveries)
@@ -1305,7 +1358,7 @@
                 Number=o.Number,Vendor=o.Vendor,VendorName=o.VendorName,CreatedBy=o.CreatedBy,SupplierConfirmedAt=o.SupplierConfirmedAt,SupplierConfirmedBy=o.SupplierConfirmedBy,Ordered=o.Ordered,Due=o.Due,Destination=o.Destination,Currency=o.Currency,Persistent=true,DataIssue=o.DataIssue,
                 Status=o.Status switch { "Open" => "Published", "Partial" => "Confirmed", "Complete" or "Received" => "Closed", "Draft" => "Draft", "Cancelled" => "Cancelled", _ => o.Status },
                 Versions=o.Lines.ToDictionary(l => l.PoID,l => l.Version),
-                Lines=o.Lines.Where(l=>!(IsPortal && Mode=="Due") || l.ItemExists && MasterDataRepository.IsQuantityUnit(l.Unit)).Select(l => new ScmPreviewStore.OrderLine {PoID=l.PoID,Id=l.Id,Item=l.Item,Name=l.Name,Unit=l.Unit,Quantity=l.Quantity,Price=l.Price,Received=l.Received,ItemExists=l.ItemExists,ItemActive=l.ItemActive,MasterUnit=l.MasterUnit,DeliveryReceived=l.DeliveryReceived}).ToList()
+                Lines=o.Lines.Where(l=>!(IsPortal && Mode=="Due") || l.ItemExists && MasterDataRepository.IsQuantityUnit(l.Unit)).Select(l => new ScmPreviewStore.OrderLine {PoID=l.PoID,Id=l.Id,Item=l.Item,Name=l.Name,Unit=l.Unit,Quantity=l.Quantity,Price=l.Price,Received=l.Received,ItemExists=l.ItemExists,ItemActive=l.ItemActive,MasterUnit=l.MasterUnit,SupplierItemLinked=l.SupplierItemLinked}).ToList()
             }).Where(o=>!(IsPortal && Mode=="Due") || o.Lines.Count>0).ToList();
             foreach(var order in _dbOrders)if(!string.IsNullOrWhiteSpace(order.CreatedBy))_creators.Add(order.CreatedBy);
             var deliveries = data.Deliveries;

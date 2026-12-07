@@ -7,10 +7,17 @@ public sealed partial class ScmRepository
 {
     public record PurchaseLine(int Id, string Item, string Name, string Unit, decimal Quantity,
         decimal Price, decimal Received, int PoID = 0, string Version = "", bool ItemExists = true,
-        bool ItemActive = true, string? MasterUnit = null, decimal? DeliveryReceived = null);
+        bool ItemActive = true, string? MasterUnit = null, bool SupplierItemLinked = true);
     public record PurchaseOrder(string Number, string Vendor, DateTime Ordered, DateTime Due,
         string Destination, string Status, string Currency, List<PurchaseLine> Lines, string VendorName = "",
         DateTime? SupplierConfirmedAt = null, string? SupplierConfirmedBy = null, string CreatedBy = "", string? DataIssue = null);
+
+    public sealed class PurchaseSupplierItemsException(string vendor, IReadOnlyList<string> items)
+        : InvalidOperationException($"Supplier {vendor} cannot order these items: {string.Join(", ", items)}.")
+    {
+        public string Vendor { get; } = vendor;
+        public IReadOnlyList<string> Items { get; } = items;
+    }
 
     public static string PortalOrderStatus(bool cancelled, IEnumerable<(decimal Ordered, decimal Shipped, decimal Received)> lines)
     {
@@ -55,12 +62,12 @@ public sealed partial class ScmRepository
                    p.OrderQty,p.UnitPrice,p.ReceivedQty,p.OrderDate,p.DueDate,p.Status,
                    p.Currency,p.DeliveryDestination,p.ScmRowVersion,v.VendorName,p.SupplierConfirmedAt,p.SupplierConfirmedBy,
                    CAST(CASE WHEN i.ItemNo IS NULL THEN 0 ELSE 1 END AS bit),p.CreatedBy,
-                   ISNULL(i.ActiveFlag,1),i.DefaultUOM,COALESCE(receipts.Qty,0)
+                   ISNULL(i.ActiveFlag,1),i.DefaultUOM,
+                   CAST(CASE WHEN EXISTS (SELECT 1 FROM dbo.SCM_ItemVendor m
+                        WHERE m.ItemNo=p.ItemNo AND m.VendorID=p.VendorID AND m.ActiveFlag=1)
+                        THEN 1 ELSE 0 END AS bit)
             FROM dbo.WH_PurchaseOrder p LEFT JOIN dbo.MD_Item i ON i.ItemNo=p.ItemNo
             LEFT JOIN dbo.MD_Vendor v ON v.VendorID=p.VendorID
-            LEFT JOIN (SELECT l.PoID,SUM(l.ReceivedQty) Qty FROM dbo.SCM_DeliveryLine l
-                JOIN dbo.SCM_Delivery d ON d.DeliveryID=l.DeliveryID WHERE d.Status<>'Cancelled'
-                GROUP BY l.PoID) receipts ON receipts.PoID=p.PoID
             WHERE NULLIF(p.PoNumber,'') IS NOT NULL
               AND (@Vendor='' OR EXISTS(SELECT 1 FROM dbo.WH_PurchaseOrder q WHERE q.PoNumber=p.PoNumber AND q.VendorID=@Vendor))
               AND (@Creator='' OR EXISTS(SELECT 1 FROM dbo.WH_PurchaseOrder q WHERE q.PoNumber=p.PoNumber AND q.CreatedBy=@Creator))
@@ -124,7 +131,7 @@ public sealed partial class ScmRepository
             if (order.Status != S(12)) orders[number] = order = order with { Status = "Partial" };
             if (r.IsDBNull(17)) orders[number] = order = order with { SupplierConfirmedAt = null, SupplierConfirmedBy = null };
             order.Lines.Add(new(r.IsDBNull(2) ? r.GetInt32(0) : r.GetInt32(2), S(4), S(5), S(6),
-                D(7), D(8), D(9), r.GetInt32(0), Convert.ToHexString((byte[])r[15]),r.GetBoolean(19),r.GetBoolean(21),S(22),D(23)));
+                D(7), D(8), D(9), r.GetInt32(0), Convert.ToHexString((byte[])r[15]),r.GetBoolean(19),r.GetBoolean(21),S(22),r.GetBoolean(23)));
         }
         return orders.Values.ToList();
     }
@@ -284,19 +291,27 @@ public sealed partial class ScmRepository
 
     static void ValidateOrderMasters(SqlConnection conn, SqlTransaction tx, PurchaseOrder order)
     {
+        var unavailable = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        bool unitMismatch = false;
         foreach(var line in order.Lines)
         {
             using var cmd = new SqlCommand("""
-                SELECT COUNT(*) FROM dbo.SCM_ItemVendor m WITH (HOLDLOCK)
+                SELECT CASE WHEN COUNT(*) <> 1 THEN -1
+                            WHEN MAX(CASE WHEN ISNULL(i.DefaultUOM,'')=@Unit THEN 1 ELSE 0 END)=1 THEN 1
+                            ELSE 0 END
+                FROM dbo.SCM_ItemVendor m WITH (HOLDLOCK)
                 JOIN dbo.MD_Item i WITH (HOLDLOCK) ON i.ItemNo=m.ItemNo
                 JOIN dbo.MD_Vendor v WITH (HOLDLOCK) ON v.VendorID=m.VendorID
                 WHERE m.VendorID=@Vendor AND m.ItemNo=@Item AND m.ActiveFlag=1
-                  AND i.ItemType='MATERIAL' AND ISNULL(i.ActiveFlag,1)=1 AND ISNULL(v.ActiveFlag,1)=1
-                  AND ISNULL(i.DefaultUOM,'')=@Unit;
+                  AND i.ItemType='MATERIAL' AND ISNULL(i.ActiveFlag,1)=1 AND ISNULL(v.ActiveFlag,1)=1;
                 """,conn,tx);
             Filter(cmd,("@Vendor", "SCM_ItemVendor.VendorID",order.Vendor),("@Item", "SCM_ItemVendor.ItemNo",line.Item),("@Unit", "MD_Item.DefaultUOM",line.Unit));
-            if ((int)cmd.ExecuteScalar()! != 1) throw new InvalidOperationException("Vendor/item mapping or unit changed. Reload before saving.");
+            var result = (int)cmd.ExecuteScalar()!;
+            if (result == -1) unavailable.Add(line.Item);
+            if (result == 0) unitMismatch = true;
         }
+        if (unavailable.Count > 0) throw new PurchaseSupplierItemsException(order.Vendor, unavailable.Order(StringComparer.OrdinalIgnoreCase).ToArray());
+        if (unitMismatch) throw new InvalidOperationException("Vendor/item mapping or unit changed. Reload before saving.");
     }
 
     // SCM 공용 — 저장하는 명령은 Add(컬럼에 맞지 않는 값은 저장 전에 거부, ColumnParams.Add), 조회만 하는 명령은 Filter

@@ -1,0 +1,100 @@
+@using AMES.Data.Services
+@inject DialogService Dialog
+@inject ScmRepository Scm
+@inject MasterDataRepository MasterData
+@inject PermissionService Permissions
+@inject AuthenticationStateProvider Authentication
+@inject AuditLogger Audit
+@inject IStringLocalizer<SharedResources> L
+@inject ILogger<PurchaseSupplierLinkDialog> Logger
+
+<p>@L["SCM.Order.LinkPrompt", SupplierLabel]</p>
+<div style="max-height:40vh;overflow:auto">
+    <ul>
+        @foreach (var item in Items)
+        {
+            <li>@item</li>
+        }
+    </ul>
+</div>
+@if (!string.IsNullOrEmpty(_message))
+{
+    <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat">@_message</RadzenAlert>
+}
+<RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Wrap="FlexWrap.Wrap" Gap="0.5rem" class="ames-modal-footer">
+    <RadzenButton Text='@L["SCM.Order.LinkNow"]' Click="Link" Disabled="@(!_canLink || _busy)" IsBusy="_busy" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" class="ames-rz-btn" />
+    <RadzenButton Text='@L["Btn.Cancel"]' Click="()=>Dialog.Close(false)" Disabled="_busy" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
+</RadzenStack>
+
+@code {
+    const string PurchaseItemsHref = "scm/purchase-items";
+
+    [Parameter, EditorRequired] public string Supplier { get; set; } = "";
+    [Parameter, EditorRequired] public string SupplierLabel { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<string> Items { get; set; } = [];
+    [Parameter, EditorRequired] public string OrderHref { get; set; } = "";
+
+    bool _canLink, _busy;
+    string _message = "";
+
+    public static async Task<bool> OpenAsync(DialogService dialog, string title, string supplier,
+        string supplierLabel, IReadOnlyList<string> items, string orderHref)
+        => await dialog.OpenAsync<PurchaseSupplierLinkDialog>(title, new()
+        {
+            [nameof(Supplier)] = supplier, [nameof(SupplierLabel)] = supplierLabel,
+            [nameof(Items)] = items, [nameof(OrderHref)] = orderHref
+        }, new DialogOptions { Width = "min(550px,95vw)", ShowClose = false, CloseDialogOnEsc = false, CloseDialogOnOverlayClick = false }) is true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Permissions.CanEdit(PurchaseItemsHref) || !Permissions.CanEdit(OrderHref))
+        {
+            _message = L["SCM.PurchaseItems.Err.NoPermission"];
+            return;
+        }
+
+        try
+        {
+            var eligible = await Task.Run(() => MasterData.ListItems(itemType: "MATERIAL")
+                .Where(item => item.ActiveFlag && MasterDataRepository.IsQuantityUnit(item.DefaultUOM))
+                .Select(item => item.ItemNo).ToHashSet(StringComparer.OrdinalIgnoreCase));
+            _canLink = Items.Count > 0 && Items.All(eligible.Contains);
+            if (!_canLink) _message = L["SCM.Order.LinkIneligible"];
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Purchase item link eligibility check failed for {Supplier}", Supplier);
+            _message = L["Scm.Text.UnableToLoadItemsPleaseRetry"];
+        }
+    }
+
+    async Task Link()
+    {
+        if (!_canLink || _busy) return;
+        _busy = true;
+        _message = "";
+        try
+        {
+            if (!await Permissions.RecheckEditAsync(Authentication, PurchaseItemsHref) ||
+                !await Permissions.RecheckEditAsync(Authentication, OrderHref))
+            {
+                _canLink = false;
+                _message = L["SCM.PurchaseItems.Err.NoPermission"];
+                return;
+            }
+
+            var actor = ActorCode.Of((await Authentication.GetAuthenticationStateAsync()).User);
+            var changed = await Task.Run(() => Scm.LinkVendorItems(Supplier, Items, actor));
+            foreach (var item in changed)
+                Audit.Log("SCM-004", "LINK", "SCM_ItemVendor", item, null,
+                    new { ItemNo = item, VendorID = Supplier, ActiveFlag = true });
+            Dialog.Close(true);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Purchase item link failed for {Supplier}", Supplier);
+            _message = L["Scm.Text.UnableToLinkCheckTheMATERIALItemAndActive"];
+        }
+        finally { _busy = false; }
+    }
+}
