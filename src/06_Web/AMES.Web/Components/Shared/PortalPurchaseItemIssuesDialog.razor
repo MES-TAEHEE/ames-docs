@@ -1,0 +1,22 @@
+@inject DialogService Dialog
+@inject IStringLocalizer<SharedResources> L
+
+<p>@L["Portal.Create.SupplierItemsUnavailable"]</p>
+<RadzenDataGrid TItem="IssueRow" Data="@Items" AllowColumnResize="true" Class="ames-rz-grid" Style="max-height:50vh;overflow:auto">
+    <Columns>
+        <RadzenDataGridColumn TItem="IssueRow" Property="@nameof(IssueRow.Order)" Title='@L["SCM.Preview.Col.PoNo"]' Width="140px" />
+        <RadzenDataGridColumn TItem="IssueRow" Property="@nameof(IssueRow.Line)" Title='@L["Col.Line"]' Width="75px" />
+        <RadzenDataGridColumn TItem="IssueRow" Property="@nameof(IssueRow.Item)" Title='@L["Col.ItemNo"]' Width="150px" />
+        <RadzenDataGridColumn TItem="IssueRow" Property="@nameof(IssueRow.Name)" Title='@L["Col.ItemName"]' />
+        <RadzenDataGridColumn TItem="IssueRow" Property="@nameof(IssueRow.Reason)" Title='@L["Col.Status"]' />
+    </Columns>
+</RadzenDataGrid>
+<RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Wrap="FlexWrap.Wrap" Gap="0.5rem" class="ames-modal-footer">
+    <RadzenButton Text='@L["Btn.Close"]' Click="()=>Dialog.Close()" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
+</RadzenStack>
+
+@code {
+    public sealed record IssueRow(string Order, int? Line, string Item, string Name, string Reason);
+
+    [Parameter] public IReadOnlyList<IssueRow> Items { get; set; } = [];
+}

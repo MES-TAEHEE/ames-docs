@@ -16821,4 +16821,31 @@ Late = not shipped and past the requested date
   <data name="SYS.PdaBuild.InvalidVersion" xml:space="preserve">
     <value>Select an EOS PDA release APK with version 1.0.0 or later.</value>
   </data>
+  <data name="SCM.Order.LinkTitle" xml:space="preserve">
+    <value>Unlinked supplier items</value>
+  </data>
+  <data name="SCM.Order.LinkPrompt" xml:space="preserve">
+    <value>Some items in this order are not linked to {0}. Link the items below to this supplier now?</value>
+  </data>
+  <data name="SCM.Order.LinkNow" xml:space="preserve">
+    <value>Link now</value>
+  </data>
+  <data name="SCM.Order.SupplierItemNotLinked" xml:space="preserve">
+    <value>Supplier not linked</value>
+  </data>
+  <data name="SCM.Order.NotLinked" xml:space="preserve">
+    <value>Not linked</value>
+  </data>
+  <data name="SCM.Order.LinkIneligible" xml:space="preserve">
+    <value>Only active materials with a valid unit can be linked. Review the listed items and try again.</value>
+  </data>
+  <data name="SCM.Order.LinkedRetry" xml:space="preserve">
+    <value>Items linked. Review the order and submit it again.</value>
+  </data>
+  <data name="SCM.Order.SupplierItemsUnavailable" xml:space="preserve">
+    <value>Supplier {0} is not linked to these purchase items: {1}.</value>
+  </data>
+  <data name="Portal.Create.SupplierItemsUnavailable" xml:space="preserve">
+    <value>Some selected items are unavailable for this supplier. Ask the purchaser to reissue the PO with valid supplier items.</value>
+  </data>
 </root>

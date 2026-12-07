@@ -16821,4 +16821,31 @@ Tardío = no enviado y con fecha vencida
   <data name="SYS.PdaBuild.InvalidVersion" xml:space="preserve">
     <value>Seleccione un APK de EOS PDA con versión 1.0.0 o posterior.</value>
   </data>
+  <data name="SCM.Order.LinkTitle" xml:space="preserve">
+    <value>Artículos sin vínculo con el proveedor</value>
+  </data>
+  <data name="SCM.Order.LinkPrompt" xml:space="preserve">
+    <value>Algunos artículos de este pedido no están vinculados a {0}. ¿Desea vincular ahora los artículos de la lista a este proveedor?</value>
+  </data>
+  <data name="SCM.Order.LinkNow" xml:space="preserve">
+    <value>Vincular ahora</value>
+  </data>
+  <data name="SCM.Order.SupplierItemNotLinked" xml:space="preserve">
+    <value>Proveedor sin vínculo</value>
+  </data>
+  <data name="SCM.Order.NotLinked" xml:space="preserve">
+    <value>Sin vínculo</value>
+  </data>
+  <data name="SCM.Order.LinkIneligible" xml:space="preserve">
+    <value>Solo se pueden vincular materiales activos con una unidad válida. Revise los artículos de la lista.</value>
+  </data>
+  <data name="SCM.Order.LinkedRetry" xml:space="preserve">
+    <value>Artículos vinculados. Revise el pedido y vuelva a enviarlo.</value>
+  </data>
+  <data name="SCM.Order.SupplierItemsUnavailable" xml:space="preserve">
+    <value>El proveedor {0} no está vinculado a estos artículos de compra: {1}.</value>
+  </data>
+  <data name="Portal.Create.SupplierItemsUnavailable" xml:space="preserve">
+    <value>Algunos artículos seleccionados no están disponibles para este proveedor. Solicite al comprador que vuelva a emitir la orden con artículos válidos del proveedor.</value>
+  </data>
 </root>

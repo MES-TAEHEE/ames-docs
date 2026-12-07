@@ -9,6 +9,7 @@
 @inject AuthenticationStateProvider Authentication
 @inject AuditLogger Audit
 @inject DialogService Dialog
+@inject NotificationService Notifications
 @inject UomFormat UomFmt
 @inject IStringLocalizer<SharedResources> L
 @inject ILogger<PurchasePlanEditor> Logger
@@ -586,6 +587,12 @@
             if(!_disposed){ResetDraft();await Load();}
         }
         catch(ScmRepository.PurchaseMinimumException){_error=L["SCM.Plan.SettingsChanged"];}
+        catch(ScmRepository.PurchaseSupplierItemsException ex)
+        {
+            var supplier = _vendors.FirstOrDefault(v=>v.VendorID==ex.Vendor)?.VendorName ?? ex.Vendor;
+            if (await PurchaseSupplierLinkDialog.OpenAsync(Dialog, L["SCM.Order.LinkTitle"], ex.Vendor, supplier, ex.Items, AccessHref))
+                Notifications.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Detail = L["SCM.Order.LinkedRetry"] });
+        }
         catch(Exception ex){Logger.LogError(ex,"Supply-plan purchase order save failed");_error=L["Scm.Text.SaveFailedCheckQuantityPricePrecisionDestinationMappingsAnd"];}
         finally{_busy=false;}
     }

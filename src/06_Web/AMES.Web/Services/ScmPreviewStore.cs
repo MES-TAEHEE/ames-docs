@@ -23,6 +23,7 @@ public sealed class ScmPreviewStore
         public DateTime? ReceivedAt { get; set; }
         public bool ItemExists { get; set; } = true;
         public bool ItemActive { get; set; } = true;
+        public bool SupplierItemLinked { get; set; } = true;
         public string? MasterUnit { get; set; }
         /// <summary>DB(PO) 단위 — 내부 SCM 은 운영용 UOM 으로 바꿔 보이므로(11-30) 저장할 때 이 단위로 되돌린다. 빈 값이면 Unit 그대로.</summary>
         public string BaseUnit { get; set; } = "";
