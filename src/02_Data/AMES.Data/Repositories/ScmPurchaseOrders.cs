@@ -7,7 +7,7 @@ public sealed partial class ScmRepository
 {
     public record PurchaseLine(int Id, string Item, string Name, string Unit, decimal Quantity,
         decimal Price, decimal Received, int PoID = 0, string Version = "", bool ItemExists = true,
-        bool ItemActive = true, string? MasterUnit = null, decimal? DeliveryReceived = null);
+        bool ItemActive = true, string? MasterUnit = null);
     public record PurchaseOrder(string Number, string Vendor, DateTime Ordered, DateTime Due,
         string Destination, string Status, string Currency, List<PurchaseLine> Lines, string VendorName = "",
         DateTime? SupplierConfirmedAt = null, string? SupplierConfirmedBy = null, string CreatedBy = "", string? DataIssue = null);
@@ -55,12 +55,9 @@ public sealed partial class ScmRepository
                    p.OrderQty,p.UnitPrice,p.ReceivedQty,p.OrderDate,p.DueDate,p.Status,
                    p.Currency,p.DeliveryDestination,p.ScmRowVersion,v.VendorName,p.SupplierConfirmedAt,p.SupplierConfirmedBy,
                    CAST(CASE WHEN i.ItemNo IS NULL THEN 0 ELSE 1 END AS bit),p.CreatedBy,
-                   ISNULL(i.ActiveFlag,1),i.DefaultUOM,COALESCE(receipts.Qty,0)
+                   ISNULL(i.ActiveFlag,1),i.DefaultUOM
             FROM dbo.WH_PurchaseOrder p LEFT JOIN dbo.MD_Item i ON i.ItemNo=p.ItemNo
             LEFT JOIN dbo.MD_Vendor v ON v.VendorID=p.VendorID
-            LEFT JOIN (SELECT l.PoID,SUM(l.ReceivedQty) Qty FROM dbo.SCM_DeliveryLine l
-                JOIN dbo.SCM_Delivery d ON d.DeliveryID=l.DeliveryID WHERE d.Status<>'Cancelled'
-                GROUP BY l.PoID) receipts ON receipts.PoID=p.PoID
             WHERE NULLIF(p.PoNumber,'') IS NOT NULL
               AND (@Vendor='' OR EXISTS(SELECT 1 FROM dbo.WH_PurchaseOrder q WHERE q.PoNumber=p.PoNumber AND q.VendorID=@Vendor))
               AND (@Creator='' OR EXISTS(SELECT 1 FROM dbo.WH_PurchaseOrder q WHERE q.PoNumber=p.PoNumber AND q.CreatedBy=@Creator))
@@ -124,7 +121,7 @@ public sealed partial class ScmRepository
             if (order.Status != S(12)) orders[number] = order = order with { Status = "Partial" };
             if (r.IsDBNull(17)) orders[number] = order = order with { SupplierConfirmedAt = null, SupplierConfirmedBy = null };
             order.Lines.Add(new(r.IsDBNull(2) ? r.GetInt32(0) : r.GetInt32(2), S(4), S(5), S(6),
-                D(7), D(8), D(9), r.GetInt32(0), Convert.ToHexString((byte[])r[15]),r.GetBoolean(19),r.GetBoolean(21),S(22),D(23)));
+                D(7), D(8), D(9), r.GetInt32(0), Convert.ToHexString((byte[])r[15]),r.GetBoolean(19),r.GetBoolean(21),S(22)));
         }
         return orders.Values.ToList();
     }

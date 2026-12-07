@@ -1278,7 +1278,7 @@
             if(f==1)continue;
             var oper=IsPortal?QtyFormat.Unit(line.Item,line.Unit):UomFmt.OperUnit(line.Item,line.Unit);
             if(string.Equals(line.MasterUnit,line.Unit,StringComparison.OrdinalIgnoreCase))line.MasterUnit=oper;
-            line.Unit=oper;line.Quantity*=f;line.Price/=f;line.Received*=f;line.DeliveryReceived*=f;
+            line.Unit=oper;line.Quantity*=f;line.Price/=f;line.Received*=f;
             line.ShippedQuantity*=f;line.RegisteredDelivery*=f;line.PendingDelivery*=f;line.PreparedQuantity*=f;
         }
         foreach(var d in Store.Deliveries)
@@ -1305,7 +1305,7 @@
                 Number=o.Number,Vendor=o.Vendor,VendorName=o.VendorName,CreatedBy=o.CreatedBy,SupplierConfirmedAt=o.SupplierConfirmedAt,SupplierConfirmedBy=o.SupplierConfirmedBy,Ordered=o.Ordered,Due=o.Due,Destination=o.Destination,Currency=o.Currency,Persistent=true,DataIssue=o.DataIssue,
                 Status=o.Status switch { "Open" => "Published", "Partial" => "Confirmed", "Complete" or "Received" => "Closed", "Draft" => "Draft", "Cancelled" => "Cancelled", _ => o.Status },
                 Versions=o.Lines.ToDictionary(l => l.PoID,l => l.Version),
-                Lines=o.Lines.Where(l=>!(IsPortal && Mode=="Due") || l.ItemExists && MasterDataRepository.IsQuantityUnit(l.Unit)).Select(l => new ScmPreviewStore.OrderLine {PoID=l.PoID,Id=l.Id,Item=l.Item,Name=l.Name,Unit=l.Unit,Quantity=l.Quantity,Price=l.Price,Received=l.Received,ItemExists=l.ItemExists,ItemActive=l.ItemActive,MasterUnit=l.MasterUnit,DeliveryReceived=l.DeliveryReceived}).ToList()
+                Lines=o.Lines.Where(l=>!(IsPortal && Mode=="Due") || l.ItemExists && MasterDataRepository.IsQuantityUnit(l.Unit)).Select(l => new ScmPreviewStore.OrderLine {PoID=l.PoID,Id=l.Id,Item=l.Item,Name=l.Name,Unit=l.Unit,Quantity=l.Quantity,Price=l.Price,Received=l.Received,ItemExists=l.ItemExists,ItemActive=l.ItemActive,MasterUnit=l.MasterUnit}).ToList()
             }).Where(o=>!(IsPortal && Mode=="Due") || o.Lines.Count>0).ToList();
             foreach(var order in _dbOrders)if(!string.IsNullOrWhiteSpace(order.CreatedBy))_creators.Add(order.CreatedBy);
             var deliveries = data.Deliveries;

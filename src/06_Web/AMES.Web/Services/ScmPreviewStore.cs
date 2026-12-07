@@ -24,15 +24,13 @@ public sealed class ScmPreviewStore
         public bool ItemExists { get; set; } = true;
         public bool ItemActive { get; set; } = true;
         public string? MasterUnit { get; set; }
-        public decimal? DeliveryReceived { get; set; }
         /// <summary>DB(PO) 단위 — 내부 SCM 은 운영용 UOM 으로 바꿔 보이므로(11-30) 저장할 때 이 단위로 되돌린다. 빈 값이면 Unit 그대로.</summary>
         public string BaseUnit { get; set; } = "";
         /// <summary>보이는 수량 = DB 수량 × 이 값(같은 단위면 1).</summary>
         public decimal OperFactor { get; set; } = 1;
         public string? DataIssue => !ItemExists ? "Item Master missing" : !ItemActive ? "Inactive item"
             : MasterUnit is not null && !string.Equals(Unit, MasterUnit, StringComparison.OrdinalIgnoreCase) ? $"Unit mismatch: {Unit} / {MasterUnit}"
-            : Received > Quantity ? "Received exceeds order" : Received < 0 ? "Negative receipt quantity"
-            : DeliveryReceived.HasValue && DeliveryReceived.Value != Received ? "PO and delivery receipt totals differ (check legacy receipts)" : null;
+            : Received > Quantity ? "Received exceeds order" : Received < 0 ? "Negative receipt quantity" : null;
         public decimal Amount => Quantity * Price;
         public OrderLine Copy() => (OrderLine)MemberwiseClone();
     }
