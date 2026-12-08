@@ -16864,4 +16864,17 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="WH.InboundReceive.Capacity" xml:space="preserve"><value>The selected location has insufficient capacity.</value></data>
   <data name="WH.InboundReceive.Unavailable" xml:space="preserve"><value>Unable to process the warehouse receipt. Refresh and retry.</value></data>
   <data name="WH.InboundReceive.Saved" xml:space="preserve"><value>Received {0} unit item(s) for {1}.</value></data>
+  <data name="WH.LocalLabel.Title" xml:space="preserve"><value>Local Label Print</value></data>
+  <data name="WH.LocalLabel.Create" xml:space="preserve"><value>Create Label</value></data>
+  <data name="WH.LocalLabel.Sending" xml:space="preserve"><value>Sending label to Phomemo…</value></data>
+  <data name="WH.LocalLabel.Sent" xml:space="preserve"><value>Label sent to Phomemo.</value></data>
+  <data name="WH.LocalLabel.Unsupported" xml:space="preserve"><value>Pair Phomemo in Windows, then open this page in Chrome or Edge over HTTPS or localhost.</value></data>
+  <data name="WH.LocalLabel.PrinterError" xml:space="preserve"><value>Printing failed. Check the printer before retrying.</value></data>
+  <data name="WH.LocalLabel.LoadFailed" xml:space="preserve"><value>Could not load parts or vendors. Refresh and try again.</value></data>
+  <data name="WH.LocalLabel.QuantityPrecision" xml:space="preserve"><value>Enter a quantity with up to three decimal places.</value></data>
+  <data name="WH.LocalLabel.PartNo" xml:space="preserve"><value>Part No</value></data>
+  <data name="WH.LocalLabel.Bluetooth" xml:space="preserve"><value>Bluetooth</value></data>
+  <data name="WH.LocalLabel.Draft" xml:space="preserve"><value>Create the label to generate its QR code.</value></data>
+  <data name="WH.LocalLabel.IssueFailed" xml:space="preserve"><value>Could not generate a label number. Try again.</value></data>
+  <data name="WH.LocalLabel.WaitingForPrinter" xml:space="preserve"><value>Waiting for the printer…</value></data>
 </root>

@@ -60,7 +60,8 @@ public sealed class MenuCatalog
         new("wh", "wh/lot-tracking",    "WH-02", "창고 LOT 추적", "Warehouse LOT Tracking"),
         new("wh", "wh/picking-orders",   "WH-03", "피킹 오더", "Picking Orders"),
         new("wh", "wh/inbound-tracking", "WH-04", "입고 추적", "Inbound Tracking"),
-        new("wh", "wh/log-history",      "WH-05", "이력", "History"),
+        new("wh", "wh/local-label-print","WH-05", "로컬 라벨 인쇄", "Local Label Print"),
+        new("wh", "wh/log-history",      "WH-06", "이력", "History"),
         new("wh", "wh/location-map",    "WH-003", "로케이션 맵", "Location Map"),
 
         // -- FG --
@@ -187,7 +188,8 @@ public sealed class MenuCatalog
         "wh/inventory" => "WH-01",
         "wh/picking-orders" => "WH-03",
         "wh/inbound-tracking" => "WH-04",
-        "wh/log-history" => "WH-05",
+        "wh/local-label-print" => "WH-05",
+        "wh/log-history" => "WH-06",
         PdaBuildDownload.ManagementPath => "SYS-011",
         "sys/label-printers" => "SYS-012",
         "wh/lot-tracking" => "WH-02",
@@ -385,6 +387,7 @@ public sealed class MenuCatalog
         ["wh/picking-orders"] = "Órdenes de Picking",
         ["wh/picking-requests"] = "Solicitud de picking",
         ["wh/log-history"] = "Historial",
+        ["wh/local-label-print"] = "Impresión de etiquetas locales",
         ["wh/inbound-tracking"] = "Seguimiento de recepciones",
         ["wh/lot-tracking"] = "Rastreo de lotes de almacén",
         ["fg/lot-tracking"] = "Rastreo de lotes de productos terminados",

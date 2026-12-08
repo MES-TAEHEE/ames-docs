@@ -16864,4 +16864,17 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="WH.InboundReceive.Capacity" xml:space="preserve"><value>선택한 위치의 적재 용량이 부족합니다.</value></data>
   <data name="WH.InboundReceive.Unavailable" xml:space="preserve"><value>입고 처리 화면을 사용할 수 없습니다. 새로고침 후 다시 시도해 주세요.</value></data>
   <data name="WH.InboundReceive.Saved" xml:space="preserve"><value>납품서 {1}의 Unit Item {0}건을 입고했습니다.</value></data>
+  <data name="WH.LocalLabel.Title" xml:space="preserve"><value>로컬 라벨 인쇄</value></data>
+  <data name="WH.LocalLabel.Create" xml:space="preserve"><value>라벨 생성</value></data>
+  <data name="WH.LocalLabel.Sending" xml:space="preserve"><value>Phomemo에 라벨 전송 중…</value></data>
+  <data name="WH.LocalLabel.Sent" xml:space="preserve"><value>Phomemo에 라벨을 보냈습니다.</value></data>
+  <data name="WH.LocalLabel.Unsupported" xml:space="preserve"><value>Windows에서 Phomemo를 페어링한 뒤 Chrome 또는 Edge에서 HTTPS나 localhost로 열어 주세요.</value></data>
+  <data name="WH.LocalLabel.PrinterError" xml:space="preserve"><value>인쇄에 실패했습니다. 다시 시도하기 전에 프린터를 확인해 주세요.</value></data>
+  <data name="WH.LocalLabel.LoadFailed" xml:space="preserve"><value>품목 또는 벤더 목록을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.</value></data>
+  <data name="WH.LocalLabel.QuantityPrecision" xml:space="preserve"><value>수량은 소수점 셋째 자리까지 입력해 주세요.</value></data>
+  <data name="WH.LocalLabel.PartNo" xml:space="preserve"><value>품번</value></data>
+  <data name="WH.LocalLabel.Bluetooth" xml:space="preserve"><value>블루투스</value></data>
+  <data name="WH.LocalLabel.Draft" xml:space="preserve"><value>라벨을 생성하면 QR이 표시됩니다.</value></data>
+  <data name="WH.LocalLabel.IssueFailed" xml:space="preserve"><value>라벨 번호를 발급하지 못했습니다. 다시 시도해 주세요.</value></data>
+  <data name="WH.LocalLabel.WaitingForPrinter" xml:space="preserve"><value>프린터 응답 대기 중…</value></data>
 </root>

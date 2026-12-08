@@ -16864,4 +16864,17 @@ Tardío = no enviado y con fecha vencida
   <data name="WH.InboundReceive.Capacity" xml:space="preserve"><value>La ubicación seleccionada no tiene capacidad suficiente.</value></data>
   <data name="WH.InboundReceive.Unavailable" xml:space="preserve"><value>No se pudo procesar la recepción. Actualice e inténtelo de nuevo.</value></data>
   <data name="WH.InboundReceive.Saved" xml:space="preserve"><value>Se recibieron {0} artículos de unidad para {1}.</value></data>
+  <data name="WH.LocalLabel.Title" xml:space="preserve"><value>Impresión de etiquetas locales</value></data>
+  <data name="WH.LocalLabel.Create" xml:space="preserve"><value>Crear etiqueta</value></data>
+  <data name="WH.LocalLabel.Sending" xml:space="preserve"><value>Enviando etiqueta a Phomemo…</value></data>
+  <data name="WH.LocalLabel.Sent" xml:space="preserve"><value>Etiqueta enviada a Phomemo.</value></data>
+  <data name="WH.LocalLabel.Unsupported" xml:space="preserve"><value>Empareje Phomemo en Windows y abra esta página en Chrome o Edge por HTTPS o localhost.</value></data>
+  <data name="WH.LocalLabel.PrinterError" xml:space="preserve"><value>No se pudo imprimir. Revise la impresora antes de volver a intentarlo.</value></data>
+  <data name="WH.LocalLabel.LoadFailed" xml:space="preserve"><value>No se pudieron cargar las piezas o los proveedores. Actualice e inténtelo de nuevo.</value></data>
+  <data name="WH.LocalLabel.QuantityPrecision" xml:space="preserve"><value>Introduzca una cantidad con hasta tres decimales.</value></data>
+  <data name="WH.LocalLabel.PartNo" xml:space="preserve"><value>N.º de pieza</value></data>
+  <data name="WH.LocalLabel.Bluetooth" xml:space="preserve"><value>Bluetooth</value></data>
+  <data name="WH.LocalLabel.Draft" xml:space="preserve"><value>Cree la etiqueta para generar su código QR.</value></data>
+  <data name="WH.LocalLabel.IssueFailed" xml:space="preserve"><value>No se pudo generar el número de etiqueta. Inténtelo de nuevo.</value></data>
+  <data name="WH.LocalLabel.WaitingForPrinter" xml:space="preserve"><value>Esperando respuesta de la impresora…</value></data>
 </root>
