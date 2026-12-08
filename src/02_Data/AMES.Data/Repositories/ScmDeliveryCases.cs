@@ -397,15 +397,28 @@ public sealed partial class ScmRepository
     public int ReceiveDeliveryNote(string number,string mode,string actor,IReadOnlyCollection<string>? scannedBoxes = null,bool confirmUnscanned = false)
         => ReceiveInboundDocument(number,mode,actor,scannedBoxes,true,confirmUnscanned);
 
-    private int ReceiveInboundDocument(string number,string mode,string actor,IReadOnlyCollection<string>? scannedBoxes,bool isNote,bool confirmUnscanned)
+    private int ReceiveInboundDocument(string number,string mode,string actor,IReadOnlyCollection<string>? scannedBoxes,bool isNote,
+        bool confirmUnscanned,string location="",bool isUnitItem=false)
     {
         if(mode is not ("LOCAL" or "CKD"))throw new ArgumentException("Invalid receive type.");
         if(string.IsNullOrWhiteSpace(number) || number.Length>50)throw new ArgumentException("Scan a valid document barcode.");
         using var c=factory.OpenConnection();using var tx=c.BeginTransaction();
         using var select=new SqlCommand("""
+            SET QUOTED_IDENTIFIER ON;
+            SET ANSI_NULLS ON;
             SET XACT_ABORT ON;
             DECLARE @Boxes TABLE(BoxID bigint PRIMARY KEY);
-            IF @IsNote=1
+            IF @IsUnitItem=1
+            BEGIN
+                INSERT @Boxes
+                SELECT b.BoxID FROM dbo.SCM_DeliveryBox b
+                JOIN dbo.SCM_DeliveryLine l ON l.DeliveryLineID=b.DeliveryLineID
+                JOIN dbo.SCM_Delivery d WITH(UPDLOCK,HOLDLOCK) ON d.DeliveryID=l.DeliveryID
+                WHERE b.BoxNumber=@N AND b.ActiveFlag=1 AND d.Status IN('Shipped','Received')
+                  AND EXISTS(SELECT 1 FROM dbo.SCM_DeliveryNoteDelivery x WHERE x.DeliveryID=d.DeliveryID);
+                IF NOT EXISTS(SELECT 1 FROM @Boxes) THROW 51442,'Only active unit items from shipped delivery notes can be received.',1;
+            END
+            ELSE IF @IsNote=1
             BEGIN
                 IF NOT EXISTS(SELECT 1 FROM dbo.SCM_DeliveryNote WITH(UPDLOCK,HOLDLOCK) WHERE NoteNumber=@N)
                     THROW 51440,'Delivery Note barcode was not found.',1;
@@ -444,8 +457,9 @@ public sealed partial class ScmRepository
                     OR t.ReasonCode='INBOUND_CANCEL') ORDER BY t.TransactionID DESC),0)=0
             ORDER BY b.BoxID;
             """,c,tx);
-        Filter(select,("@N", isNote ? "SCM_DeliveryNote.NoteNumber" : "SCM_DeliveryBox.CaseNo",number));
+        Filter(select,("@N", isNote ? "SCM_DeliveryNote.NoteNumber" : isUnitItem ? "SCM_DeliveryBox.BoxNumber" : "SCM_DeliveryBox.CaseNo",number));
         select.Parameters.Add("@IsNote",System.Data.SqlDbType.Bit).Value=isNote;
+        select.Parameters.Add("@IsUnitItem",System.Data.SqlDbType.Bit).Value=isUnitItem;
         var boxes=new List<string>();
         var skipped = 0;
         var scanned = new HashSet<string>(scannedBoxes ?? [], StringComparer.OrdinalIgnoreCase);
@@ -470,7 +484,7 @@ public sealed partial class ScmRepository
             using var receive=new SqlCommand(PdaWarehouseSql.InboundReceive,c,tx){CommandTimeout=60};
             receive.Parameters.Add("@ReceiveMode",SqlDbType.VarChar,20).Value=mode;
             receive.Parameters.Add("@LotBarcode",SqlDbType.NVarChar,80).Value=barcode;
-            receive.Parameters.Add("@LocationId",SqlDbType.VarChar,20).Value="";
+            receive.Parameters.Add("@LocationId",SqlDbType.VarChar,50).Value=location;
             receive.Parameters.Add("@UserId",SqlDbType.VarChar,20).Value=actor;
             receive.Parameters.Add("@SimulateFailure",SqlDbType.Bit).Value=false;
             receive.ExecuteNonQuery();LinkReceivedCase(c,tx,barcode);

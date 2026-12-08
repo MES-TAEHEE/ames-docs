@@ -16848,4 +16848,20 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="Portal.Create.SupplierItemsUnavailable" xml:space="preserve">
     <value>Some selected items are unavailable for this supplier. Ask the purchaser to reissue the PO with valid supplier items.</value>
   </data>
+  <data name="WH.InboundReceive.Title" xml:space="preserve"><value>Receive</value></data>
+  <data name="WH.InboundReceive.Barcode" xml:space="preserve"><value>Delivery Note / Unit Item Barcode</value></data>
+  <data name="WH.InboundReceive.AddScan" xml:space="preserve"><value>Mark scanned</value></data>
+  <data name="WH.InboundReceive.ScanRequired" xml:space="preserve"><value>Scan required</value></data>
+  <data name="WH.InboundReceive.Scanned" xml:space="preserve"><value>Scanned</value></data>
+  <data name="WH.InboundReceive.WaitingForScan" xml:space="preserve"><value>Waiting for {0} individual scans</value></data>
+  <data name="WH.InboundReceive.NoLocation" xml:space="preserve"><value>Unassigned (optional)</value></data>
+  <data name="WH.InboundReceive.ReceiveToLocation" xml:space="preserve"><value>Receive and set location</value></data>
+  <data name="WH.InboundReceive.NotFound" xml:space="preserve"><value>Scan a Unit Item or Delivery Note barcode from a shipped delivery.</value></data>
+  <data name="WH.InboundReceive.WrongItem" xml:space="preserve"><value>This Unit Item is not on the selected Delivery Note.</value></data>
+  <data name="WH.InboundReceive.AlreadyReceived" xml:space="preserve"><value>This Unit Item has already been received. Refresh the scan to review its status.</value></data>
+  <data name="WH.InboundReceive.Changed" xml:space="preserve"><value>The delivery or receipt balance changed. Scan again and review the pending items.</value></data>
+  <data name="WH.InboundReceive.InvalidLocation" xml:space="preserve"><value>Select an active detail location that can store warehouse materials.</value></data>
+  <data name="WH.InboundReceive.Capacity" xml:space="preserve"><value>The selected location has insufficient capacity.</value></data>
+  <data name="WH.InboundReceive.Unavailable" xml:space="preserve"><value>Unable to process the warehouse receipt. Refresh and retry.</value></data>
+  <data name="WH.InboundReceive.Saved" xml:space="preserve"><value>Received {0} unit item(s) for {1}.</value></data>
 </root>

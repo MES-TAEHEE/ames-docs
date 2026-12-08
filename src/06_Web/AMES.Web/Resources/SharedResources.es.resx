@@ -16848,4 +16848,20 @@ Tardío = no enviado y con fecha vencida
   <data name="Portal.Create.SupplierItemsUnavailable" xml:space="preserve">
     <value>Algunos artículos seleccionados no están disponibles para este proveedor. Solicite al comprador que vuelva a emitir la orden con artículos válidos del proveedor.</value>
   </data>
+  <data name="WH.InboundReceive.Title" xml:space="preserve"><value>Recibir</value></data>
+  <data name="WH.InboundReceive.Barcode" xml:space="preserve"><value>Código de nota de entrega / artículo de unidad</value></data>
+  <data name="WH.InboundReceive.AddScan" xml:space="preserve"><value>Marcar como escaneado</value></data>
+  <data name="WH.InboundReceive.ScanRequired" xml:space="preserve"><value>Requiere escaneo</value></data>
+  <data name="WH.InboundReceive.Scanned" xml:space="preserve"><value>Escaneado</value></data>
+  <data name="WH.InboundReceive.WaitingForScan" xml:space="preserve"><value>Pendientes de escaneo individual: {0}</value></data>
+  <data name="WH.InboundReceive.NoLocation" xml:space="preserve"><value>Sin asignar (opcional)</value></data>
+  <data name="WH.InboundReceive.ReceiveToLocation" xml:space="preserve"><value>Recibir y asignar ubicación</value></data>
+  <data name="WH.InboundReceive.NotFound" xml:space="preserve"><value>Escanee una nota de entrega enviada o uno de sus artículos de unidad.</value></data>
+  <data name="WH.InboundReceive.WrongItem" xml:space="preserve"><value>Este artículo de unidad no está en la nota de entrega seleccionada.</value></data>
+  <data name="WH.InboundReceive.AlreadyReceived" xml:space="preserve"><value>Este artículo de unidad ya se recibió. Vuelva a escanearlo para revisar su estado.</value></data>
+  <data name="WH.InboundReceive.Changed" xml:space="preserve"><value>La entrega o el saldo de recepción cambió. Escanee de nuevo y revise los artículos pendientes.</value></data>
+  <data name="WH.InboundReceive.InvalidLocation" xml:space="preserve"><value>Seleccione una ubicación de detalle activa que pueda almacenar materiales.</value></data>
+  <data name="WH.InboundReceive.Capacity" xml:space="preserve"><value>La ubicación seleccionada no tiene capacidad suficiente.</value></data>
+  <data name="WH.InboundReceive.Unavailable" xml:space="preserve"><value>No se pudo procesar la recepción. Actualice e inténtelo de nuevo.</value></data>
+  <data name="WH.InboundReceive.Saved" xml:space="preserve"><value>Se recibieron {0} artículos de unidad para {1}.</value></data>
 </root>

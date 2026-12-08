@@ -585,7 +585,24 @@ public sealed class ScmDeliveryCaseTests
             Assert.Throws<InvalidOperationException>(()=>repo.ReceiveDeliveryNote(looseNote.Number,"LOCAL","case-user"));
             Assert.Equal(receiptCountBefore,Count("SELECT COUNT(*) FROM WH_InventoryTransaction"));
             Assert.Throws<InvalidOperationException>(()=>repo.ReceiveDeliveryNote(looseNote.Number,"LOCAL","case-user",confirmUnscanned:true));
-            Assert.Equal(1,repo.ReceiveDeliveryNote(looseNote.Number,"LOCAL","case-user",[looseLabels[0].Number],confirmUnscanned:true));
+            var noteScan = Assert.IsType<ScmRepository.WarehouseReceipt>(repo.FindWarehouseReceipt(looseNote.Number));
+            Assert.True(noteScan.IsDeliveryNote);
+            Assert.Equal(looseLabels.Length, noteScan.Items.Count);
+            Assert.All(noteScan.Items, item=>Assert.True(item.ScanRequired && !item.Received));
+            var unitScan = Assert.IsType<ScmRepository.WarehouseReceipt>(repo.FindWarehouseReceipt(looseLabels[0].Number));
+            Assert.False(unitScan.IsDeliveryNote);
+            Assert.Equal(looseNote.Number,unitScan.NoteNumber);
+            Assert.Equal(looseLabels[0].Number,Assert.Single(unitScan.Items).Barcode);
+            Assert.Null(repo.FindWarehouseReceipt("INVALID-UNIT-ITEM"));
+            Sql("INSERT MD_Location(LocationID,ActiveFlag,LocationType,Capacity,AreaCode) VALUES('WEB-RECEIVE',1,'STORAGE',20,'WH'),('WEB-SMALL',1,'STORAGE',4,'WH');");
+            var scanCodes = looseLabels.Select(label=>label.Number).ToArray();
+            Assert.Equal(51419,Assert.Throws<SqlException>(()
+                =>repo.ReceiveWarehouseDelivery(looseNote.Number,true,"case-user",scanCodes,"WEB-SMALL")).Number);
+            Assert.Equal(receiptCountBefore,Count("SELECT COUNT(*) FROM WH_InventoryTransaction"));
+            Assert.Equal(1,repo.ReceiveWarehouseDelivery(unitScan.Barcode,false,"case-user",[],"WEB-RECEIVE"));
+            var stored = Assert.Single(repo.FindWarehouseReceipt(unitScan.Barcode)!.Items);
+            Assert.True(stored.Received);
+            Assert.Equal("WEB-RECEIVE",stored.Location);
             var partial=Assert.Single(repo.ListInboundTracking());
             Assert.True(partial.NeedsReceipt);
             Assert.Equal("Partial",partial.TrackingStatus);
@@ -593,7 +610,8 @@ public sealed class ScmDeliveryCaseTests
             Assert.Equal(looseLabels.Length-1,partial.Lines.SelectMany(l=>l.Items).Count(b=>!b.Received));
             Assert.Throws<SqlException>(()=>repo.SaveInboundTracking(looseNote.Number,"confirm-user",partial.ReceiptVersion));
 
-            Assert.Equal(looseLabels.Length-1,repo.ReceiveDeliveryNote(looseNote.Number,"LOCAL","case-user",looseLabels.Select(b=>b.Number).ToArray()));
+            Assert.Equal(looseLabels.Length-1,repo.ReceiveWarehouseDelivery(looseNote.Number,true,"case-user",scanCodes,"WEB-RECEIVE"));
+            Assert.All(repo.FindWarehouseReceipt(looseNote.Number)!.Items,item=>Assert.Equal("WEB-RECEIVE",item.Location));
             Assert.Equal(5,Count("SELECT ReceivedQty FROM WH_PurchaseOrder WHERE PoID=7"));
             var ready=Assert.Single(repo.ListInboundTracking());
             Assert.True(ready.CanConfirmReceipt);
