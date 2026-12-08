@@ -11,7 +11,11 @@ public sealed class MainForm : Form
 {
     private static readonly ConcurrentQueue<string> _logQueue = new();
     public static void EnqueueLog(string msg)
-        => _logQueue.Enqueue($"{DateTime.Now:HH:mm:ss.fff} {msg}");
+    {
+        var now = DateTime.Now;
+        _logQueue.Enqueue($"{now:HH:mm:ss.fff} {msg}");
+        FileLog.Default.Write(msg, now);
+    }
 
     private readonly List<PollerRunner> _runners;
     private readonly DataGridView _grid;
@@ -123,7 +127,7 @@ public sealed class MainForm : Form
                 var s = runner.Poller.Status;
                 var row = _grid.Rows[i];
                 row.Cells["Machine"].Value    = s.MachineConnected ? "Connected" : runner.IsRunning ? "Disconnected" : "Stopped";
-                row.Cells["Robot"].Value      = s.RobotConnected   ? "Connected" : runner.IsRunning ? "Disconnected" : "Stopped";
+                row.Cells["Robot"].Value      = !s.RobotEnabled ? "Not used" : s.RobotConnected   ? "Connected" : runner.IsRunning ? "Disconnected" : "Stopped";
                 row.Cells["Shot"].Value       = s.ShotCount?.ToString() ?? "-";
                 row.Cells["Mold"].Value       = s.MoldRaw;
                 row.Cells["LotLh"].Value      = s.LotLh ?? "-";

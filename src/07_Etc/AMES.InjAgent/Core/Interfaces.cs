@@ -7,8 +7,8 @@ public interface IInjectionMachine
 {
     bool Connected { get; }
     bool EnsureConnected();
-    long   ReadShotCount();          // 주소 5000, LONG
-    string ReadMoldCode();           // 주소 5330, ASCII 6워드
+    long   ReadShotCount();          // 기본 주소 5000, LONG (설비별 설정 ModbusMap)
+    string ReadMoldCode();           // 기본 주소 5330, ASCII 6워드
     long   ReadLong(int address);    // 사출조건 LONG
     float  ReadFloat(int address);   // 사출조건 FLOAT
 

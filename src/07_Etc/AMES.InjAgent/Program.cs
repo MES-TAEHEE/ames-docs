@@ -63,8 +63,8 @@ internal static class Program
 
         var pollers = cfg.Machines.Select(m => new MachinePoller(
             m,
-            new ModbusMachineClient(m.ModbusIp, m.ModbusPort),
-            new FEnetClient(m.FenetIp, m.FenetPort),
+            new ModbusMachineClient(m.ModbusIp, m.ModbusPort, m.Map),
+            m.RobotEnabled ? new FEnetClient(m.FenetIp, m.FenetPort) : new NoRobotLink(),
             store, MainForm.EnqueueLog)).ToList();
 
         // 5초마다: 밀린 샷을 DB 에 넣고 번호 구간을 채운다. 폴러와 같은 잠금을 쓰므로 여기서 DB 가 멈춰도 폴러는 큐로 간다.

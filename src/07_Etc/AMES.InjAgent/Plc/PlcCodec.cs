@@ -1,36 +1,47 @@
 namespace AMES.InjAgent.Plc;
 
 /// <summary>
-/// LS산전 사출기 Modbus 레지스터 디코더.
-/// 원본 Ax.Injection_Agent(Main.cs ReadLongInt/ReadFloat/ReadAscii)와
-/// PLC_Simulator(core/encoders.py)가 합의한 워드 페어-스왑 규칙 기준:
+/// 사출기 Modbus 레지스터 디코더.
+/// 기본 규칙은 원본 Ax.Injection_Agent(Main.cs ReadLongInt/ReadFloat/ReadAscii)와
+/// PLC_Simulator(core/encoders.py)가 합의한 워드 페어-스왑 규칙:
 /// NModbus 가 돌려주는 ushort[] 에서는 "레지스터 0 = 최하위 워드"가 된다.
+/// 12-04 부터 워드·바이트 순서를 <see cref="ModbusMap"/> 설정으로 바꿀 수 있다(highFirst = 일반 Modbus 관례).
 /// </summary>
 public static class PlcCodec
 {
-    public static long ToInt64(ReadOnlySpan<ushort> regs)
+    /// <summary>LONG — 4워드(64비트) 또는 2워드(32비트, 부호 있음).</summary>
+    public static long ToInt64(ReadOnlySpan<ushort> regs, bool highFirst = false)
     {
-        if (regs.Length < 4) throw new ArgumentException("LONG needs 4 registers", nameof(regs));
-        return regs[0]
-             | (long)regs[1] << 16
-             | (long)regs[2] << 32
-             | (long)regs[3] << 48;
+        if (regs.Length == 2)
+        {
+            uint u = highFirst ? (uint)regs[0] << 16 | regs[1] : regs[0] | (uint)regs[1] << 16;
+            return unchecked((int)u);
+        }
+        if (regs.Length < 4) throw new ArgumentException("LONG needs 2 or 4 registers", nameof(regs));
+        ulong v = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            int shift = highFirst ? (3 - i) * 16 : i * 16;
+            v |= (ulong)regs[i] << shift;
+        }
+        return unchecked((long)v);
     }
 
-    public static float ToFloat(ReadOnlySpan<ushort> regs)
+    public static float ToFloat(ReadOnlySpan<ushort> regs, bool highFirst = false)
     {
         if (regs.Length < 2) throw new ArgumentException("FLOAT needs 2 registers", nameof(regs));
-        uint bits = regs[0] | (uint)regs[1] << 16;
+        uint bits = highFirst ? (uint)regs[0] << 16 | regs[1] : regs[0] | (uint)regs[1] << 16;
         return BitConverter.UInt32BitsToSingle(bits);
     }
 
-    public static string ToAscii(ReadOnlySpan<ushort> regs)
+    public static string ToAscii(ReadOnlySpan<ushort> regs, bool highFirst = false)
     {
         var chars = new char[regs.Length * 2];
         for (int i = 0; i < regs.Length; i++)
         {
-            chars[i * 2]     = (char)(regs[i] & 0xFF);
-            chars[i * 2 + 1] = (char)(regs[i] >> 8);
+            char lo = (char)(regs[i] & 0xFF), hi = (char)(regs[i] >> 8);
+            chars[i * 2]     = highFirst ? hi : lo;
+            chars[i * 2 + 1] = highFirst ? lo : hi;
         }
         return new string(chars).TrimEnd('\0');
     }

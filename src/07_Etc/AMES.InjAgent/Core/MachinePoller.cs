@@ -6,7 +6,7 @@ namespace AMES.InjAgent.Core;
 public sealed record MachineStatus(
     string EquipId, bool MachineConnected, bool RobotConnected,
     long? ShotCount, string MoldRaw, string? LotLh, string? LotRh, string LastInspection,
-    int MissingLots = 0, int RobotWriteFailures = 0);
+    int MissingLots = 0, int RobotWriteFailures = 0, bool RobotEnabled = true);
 
 /// <summary>
 /// 사출기 1호기 폴링 파이프라인. 원본 Main.cs tmrRunModbus 의
@@ -59,8 +59,9 @@ public sealed class MachinePoller : IDisposable
         try
         {
             bool machineOk = _machine.EnsureConnected();
-            bool robotOk   = _robot.EnsureConnected() && _robot.RefreshBlock();
-            if (!robotOk) NoteRobotLinkLost();
+            // 로봇을 쓰지 않는 설비는 "끊김" 이 아니다 — 판정 미수신 경고·차단 대상에서 뺀다.
+            bool robotOk   = _cfg.RobotEnabled && _robot.EnsureConnected() && _robot.RefreshBlock();
+            if (_cfg.RobotEnabled && !robotOk) NoteRobotLinkLost();
             if (!machineOk) return;
 
             long shot; string moldRaw;
@@ -193,7 +194,7 @@ public sealed class MachinePoller : IDisposable
             _cfg.EquipId, _machine.Connected, _robot.Connected,
             _lastShotCount, _moldRaw,
             _slots[0]?.LotCode, _slots[1]?.LotCode,
-            $"{_inspectionText[0]} / {_inspectionText[1]}", _missingLots, _robotWriteFailures);
+            $"{_inspectionText[0]} / {_inspectionText[1]}", _missingLots, _robotWriteFailures, _cfg.RobotEnabled);
 
     void HandleShot(long shot, string moldRaw, bool robotOk)
     {
@@ -235,7 +236,7 @@ public sealed class MachinePoller : IDisposable
         }
 
         if (robotOk) ResendToRobot();
-        else NoteRobotLinkLost();                           // 로봇이 끊긴 채 샷 — 이 LOT 들은 판정 클리어를 못 볼 수 있다
+        else if (_cfg.RobotEnabled) NoteRobotLinkLost();    // 로봇이 끊긴 채 샷 — 이 LOT 들은 판정 클리어를 못 볼 수 있다
     }
 
     /// <summary>한 샷분 캐비티 LOT 을 만든다. 마지막 샷의 결과만 슬롯에 남아 로봇 송신에 쓰인다.</summary>

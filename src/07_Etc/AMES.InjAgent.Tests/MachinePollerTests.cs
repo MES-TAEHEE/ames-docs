@@ -597,4 +597,26 @@ public class MachinePollerTests
         Assert.Empty(s.Unverified);                      // 클리어 뒤 판정은 이 LOT 것 — 그대로 저장
         Assert.Equal(2, s.Inspections.Count);
     }
+
+    // ── 로봇 통신을 쓰지 않는 설비 (12-04) ──
+
+    [Fact]
+    public void Robot_disabled_machine_creates_lots_without_robot_traffic_or_warnings()
+    {
+        var m = new FakeMachine();
+        var r = new FakeRobot();
+        var s = new FakeStore();
+        var log = new List<string>();
+        var cfg = new MachineConfig { EquipId = "INJ-01-01-1800", LineId = "LINE-INJ-01", ModbusIp = "x", RobotEnabled = false };
+        var poller = new MachinePoller(cfg, m, new NoRobotLink(), s, log.Add);
+
+        poller.PollOnce();          // 기준선
+        m.ShotCount++; poller.PollOnce();
+        m.ShotCount++; poller.PollOnce();
+
+        Assert.Equal(4, s.Created.Count);
+        Assert.Empty(s.Unverified);
+        Assert.DoesNotContain(log, l => l.Contains("WARNING"));
+        Assert.False(poller.Status.RobotEnabled);
+    }
 }

@@ -1,3 +1,4 @@
+using AMES.InjAgent.Plc;
 using Microsoft.Extensions.Configuration;
 
 namespace AMES.InjAgent.Core;
@@ -10,6 +11,10 @@ public sealed class MachineConfig
     public int    ModbusPort { get; set; } = 502;
     public string FenetIp    { get; set; } = string.Empty;
     public int    FenetPort  { get; set; } = 2004;
+    /// <summary>false = 취출 로봇 통신 없이 사출기만 읽는다(LOT 은 만들고 로봇 송신·검사 판정 없음). FenetIp 불필요.</summary>
+    public bool   RobotEnabled { get; set; } = true;
+    /// <summary>사출기 Modbus 주소·형식 — 설정에 없으면 기본 맵.</summary>
+    public ModbusMap Map     { get; set; } = ModbusMap.Default;
 }
 
 /// <summary>appsettings.json 1회 로드 (Pop AppConfig 와 같은 패턴).</summary>
@@ -34,18 +39,74 @@ public sealed class AgentConfig
         Machines = new List<MachineConfig>();
         foreach (var m in root.GetSection("Agent:Machines").GetChildren())
         {
+            bool robot = ParseBool(m, "RobotEnabled", true);
             Machines.Add(new MachineConfig
             {
                 EquipId    = m["EquipId"]  ?? throw new InvalidOperationException("Machines[].EquipId missing"),
                 LineId     = m["LineId"]   ?? throw new InvalidOperationException("Machines[].LineId missing"),
                 ModbusIp   = m["ModbusIp"] ?? throw new InvalidOperationException("Machines[].ModbusIp missing"),
                 ModbusPort = int.TryParse(m["ModbusPort"], out var mp) ? mp : 502,
-                FenetIp    = m["FenetIp"]  ?? throw new InvalidOperationException("Machines[].FenetIp missing"),
+                FenetIp    = m["FenetIp"]  ?? (robot ? throw new InvalidOperationException("Machines[].FenetIp missing") : string.Empty),
                 FenetPort  = int.TryParse(m["FenetPort"], out var fp) ? fp : 2004,
+                RobotEnabled = robot,
+                Map        = ParseMap(m),
             });
         }
         if (Machines.Count == 0)
             throw new InvalidOperationException("Agent:Machines is empty in appsettings.json");
+    }
+
+    /// <summary>
+    /// 설비 항목의 Modbus 맵. 없는 값은 기본값, 잘못 쓴 값은 시작 때 오류 —
+    /// 조용히 기본값으로 읽으면 엉뚱한 주소로 LOT 을 만들 수 있다.
+    /// </summary>
+    public static ModbusMap ParseMap(IConfigurationSection m)
+    {
+        // 프로필(MapProfile)을 바탕으로 두고, 설정에 적은 항목만 덮어쓴다.
+        var profileName = m["MapProfile"];
+        var d = string.IsNullOrWhiteSpace(profileName) ? ModbusMap.Default
+              : ModbusMap.Profile(profileName) ?? throw new InvalidOperationException($"Machines[].MapProfile unknown: '{profileName}' (Default, HicomGamma)");
+        ushort Num(string key, ushort fallback)
+        {
+            var v = m[key];
+            if (string.IsNullOrWhiteSpace(v)) return fallback;
+            return ushort.TryParse(v, out var n) ? n
+                 : throw new InvalidOperationException($"Machines[].{key} is not a number: '{v}'");
+        }
+
+        var unit      = Num("UnitId", d.UnitId);
+        var moldWords = Num("MoldWords", d.MoldWords);
+        var longWords = Num("LongWords", d.LongWords);
+        if (unit > 255) throw new InvalidOperationException($"Machines[].UnitId must be 0-255: {unit}");
+        if (moldWords is < 1 or > 60) throw new InvalidOperationException($"Machines[].MoldWords must be 1-60: {moldWords}");
+        if (longWords is not (2 or 4)) throw new InvalidOperationException($"Machines[].LongWords must be 2 or 4: {longWords}");
+
+        int interval = int.TryParse(m["RequestIntervalMs"], out var ri) ? ri
+                     : string.IsNullOrWhiteSpace(m["RequestIntervalMs"]) ? d.RequestIntervalMs
+                     : throw new InvalidOperationException($"Machines[].RequestIntervalMs is not a number: '{m["RequestIntervalMs"]}'");
+        if (interval is < 0 or > 10000) throw new InvalidOperationException($"Machines[].RequestIntervalMs must be 0-10000: {interval}");
+
+        return new ModbusMap
+        {
+            UnitId        = (byte)unit,
+            RequestIntervalMs = interval,
+            MoldLengthAddress = string.IsNullOrWhiteSpace(m["MoldLengthAddress"]) ? d.MoldLengthAddress : Num("MoldLengthAddress", 0),
+            InputRegister = ParseBool(m, "InputRegister", d.InputRegister),
+            ShotAddress   = Num("ShotAddress", d.ShotAddress),
+            MoldAddress   = Num("MoldAddress", d.MoldAddress),
+            MoldWords     = moldWords,
+            LongWords     = longWords,
+            WordHighFirst = ParseBool(m, "WordHighFirst", d.WordHighFirst),
+            ByteHighFirst = ParseBool(m, "ByteHighFirst", d.ByteHighFirst),
+        };
+    }
+
+    private static bool ParseBool(IConfigurationSection m, string key, bool fallback)
+    {
+        var v = m[key];
+        if (string.IsNullOrWhiteSpace(v)) return fallback;
+        return bool.TryParse(v, out var b) ? b
+             : throw new InvalidOperationException($"Machines[].{key} must be true or false: '{v}'");
     }
 
     private static AgentConfig Load()
