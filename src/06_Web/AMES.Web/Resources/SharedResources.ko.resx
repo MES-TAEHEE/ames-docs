@@ -14273,6 +14273,24 @@
   <data name="PP.SupplyPlanImport.Ok.Reverted" xml:space="preserve">
     <value>{0}건의 확정을 취소했습니다(Open).</value>
   </data>
+  <data name="PP.SupplyPlanImport.Fld.ShowCancelled" xml:space="preserve">
+    <value>취소 건 보기</value>
+  </data>
+  <data name="PP.SupplyPlanImport.Btn.Restore" xml:space="preserve">
+    <value>취소 복구</value>
+  </data>
+  <data name="PP.SupplyPlanImport.Restore.Title" xml:space="preserve">
+    <value>취소 복구</value>
+  </data>
+  <data name="PP.SupplyPlanImport.Restore.Confirm" xml:space="preserve">
+    <value>취소된 수주를 Open 으로 되돌립니다. 이후 다시 확정해야 합니다. 계속할까요?</value>
+  </data>
+  <data name="PP.SupplyPlanImport.Ok.Restored" xml:space="preserve">
+    <value>수주를 Open 으로 되돌렸습니다.</value>
+  </data>
+  <data name="PP.SupplyPlanImport.Err.RestoreNone" xml:space="preserve">
+    <value>되돌릴 수 없습니다(미등록 품번이거나 이미 상태가 바뀜).</value>
+  </data>
   <data name="PP.SupplyPlanImport.Err.PartialRevert" xml:space="preserve">
     <value>{1}건 중 {0}건만 취소했습니다. 나머지는 WO 가 있거나 상태가 바뀌었습니다.</value>
   </data>
@@ -16829,5 +16847,32 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   </data>
   <data name="Copy.PeekHint" xml:space="preserve">
     <value>Ctrl+클릭: BOM 미리보기</value>
+  </data>
+  <data name="SCM.Order.LinkTitle" xml:space="preserve">
+    <value>미연결 발주 품목</value>
+  </data>
+  <data name="SCM.Order.LinkPrompt" xml:space="preserve">
+    <value>공급사 {0}에 등록되지 않은 품목이 있습니다. 아래 품목을 이 공급사에 바로 연결하시겠습니까?</value>
+  </data>
+  <data name="SCM.Order.LinkNow" xml:space="preserve">
+    <value>바로 연결</value>
+  </data>
+  <data name="SCM.Order.SupplierItemNotLinked" xml:space="preserve">
+    <value>공급사 미연결</value>
+  </data>
+  <data name="SCM.Order.NotLinked" xml:space="preserve">
+    <value>미연결</value>
+  </data>
+  <data name="SCM.Order.LinkIneligible" xml:space="preserve">
+    <value>유효한 단위가 설정된 활성 자재만 연결할 수 있습니다. 목록의 품목을 확인해 주세요.</value>
+  </data>
+  <data name="SCM.Order.LinkedRetry" xml:space="preserve">
+    <value>품목을 연결했습니다. 발주 내용을 확인한 뒤 다시 발주해 주세요.</value>
+  </data>
+  <data name="SCM.Order.SupplierItemsUnavailable" xml:space="preserve">
+    <value>공급사 {0}의 발주 품목으로 등록되지 않은 품목입니다. {1}</value>
+  </data>
+  <data name="Portal.Create.SupplierItemsUnavailable" xml:space="preserve">
+    <value>선택한 품목 중 이 공급사에 등록되지 않았거나 사용할 수 없는 품목이 있습니다. 구매 담당자에게 아래 품목을 확인하고 발주서를 다시 발행해 달라고 요청해 주세요.</value>
   </data>
 </root>

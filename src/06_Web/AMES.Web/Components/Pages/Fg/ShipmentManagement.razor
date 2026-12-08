@@ -1,5 +1,6 @@
 @page "/fg/shipping-orders"
 @page "/fg/shipment-plan"
+@page "/fg/shipments"
 @rendermode AmesRender.Server
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @inject PermissionService Permissions
@@ -7,12 +8,12 @@
 @inject NavigationManager Nav
 @inject IStringLocalizer<SharedResources> L
 
-<PageTitle>FG-03 @L["FG.ShipmentManagement.Title"] · AMES</PageTitle>
-<AmesPageHeader Code="FG-03" TitleKey="FG.ShipmentManagement.Title" />
+<PageTitle>FG-03 @L["FG.Shipments.Title"] · AMES</PageTitle>
+<AmesPageHeader Code="FG-03" TitleKey="FG.Shipments.Title" />
 
 @if (_ready)
 {
-    <AmesTabs @key="_openPlan" InitialIndex="@(_openPlan && _showOrders && _showPlan ? 1 : 0)">
+    <AmesTabs @key="(_initialIndex, _showOrders, _showPlan, _showShipments)" InitialIndex="@_initialIndex">
         @if (_showOrders)
         {
             <AmesTab Title='@L["FG.ShipOrders.Title"]'><ShippingOrders Embedded="true" /></AmesTab>
@@ -21,18 +22,37 @@
         {
             <AmesTab Title='@L["FG.ShipPlan.Title"]'><ShipmentPlan Embedded="true" /></AmesTab>
         }
+        @if (_showShipments)
+        {
+            <AmesTab Title='@L["FG.Shipments.Title"]'><Shipments /></AmesTab>
+        }
     </AmesTabs>
 }
 
 @code {
-    private bool _ready, _showOrders, _showPlan, _openPlan;
+    private bool _ready, _showOrders, _showPlan, _showShipments;
+    private int _initialIndex;
+
     protected override async Task OnParametersSetAsync()
     {
         await Permissions.EnsureAsync(Auth);
         _showOrders = Permissions.IsVisible("fg/shipping-orders");
         _showPlan = Permissions.IsVisible("fg/shipment-plan");
-        if (!_showOrders && !_showPlan) { Nav.NavigateTo("/unauthorized", replace: true); return; }
-        _openPlan = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0].Trim('/').Equals("fg/shipment-plan", StringComparison.OrdinalIgnoreCase);
+        _showShipments = Permissions.IsVisible("fg/shipments");
+        if (!_showOrders && !_showPlan && !_showShipments)
+        {
+            Nav.NavigateTo("/unauthorized", replace: true);
+            return;
+        }
+
+        var path = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/').ToLowerInvariant();
+        var ordersIndexOffset = _showOrders ? 1 : 0;
+        _initialIndex = path switch
+        {
+            "fg/shipment-plan" when _showPlan => ordersIndexOffset,
+            "fg/shipments" when _showShipments => ordersIndexOffset + (_showPlan ? 1 : 0),
+            _ => 0
+        };
         _ready = true;
     }
 }

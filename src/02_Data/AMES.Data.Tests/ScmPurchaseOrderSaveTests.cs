@@ -32,7 +32,8 @@ public sealed class ScmPurchaseOrderSaveTests
                 CREATE TABLE SCM_PurchaseOrderSequence(NumberDate date PRIMARY KEY,LastNumber int);
                 CREATE TABLE MD_Item(ItemNo varchar(20) PRIMARY KEY,ItemName nvarchar(200),ItemType varchar(20),DefaultUOM varchar(20),ActiveFlag bit);
                 CREATE TABLE MD_Vendor(VendorID varchar(20) PRIMARY KEY,ActiveFlag bit);
-                CREATE TABLE SCM_ItemVendor(VendorID varchar(20),ItemNo varchar(20),ActiveFlag bit);
+                CREATE TABLE SCM_ItemVendor(VendorID varchar(20),ItemNo varchar(20),ActiveFlag bit DEFAULT 1,
+                    CreatedBy varchar(20),ModifiedBy varchar(20),ModifiedTS datetime2,PRIMARY KEY(ItemNo,VendorID));
                 CREATE TABLE WH_PurchaseOrder(PoID int IDENTITY PRIMARY KEY,PoNumber varchar(30),PoLineNo int,VendorID varchar(20),ItemNo varchar(20),OrderQty decimal(18,3),ReceivedQty decimal(18,3),
                     UnitCode varchar(20),UnitPrice decimal(18,4),Currency varchar(3),OrderDate date,DueDate date,Status varchar(20),DeliveryDestination nvarchar(200),CreatedBy varchar(20),CreatedTS datetime2,
                     ModifiedBy varchar(20),ModifiedTS datetime2,ScmRowVersion rowversion);
@@ -40,13 +41,29 @@ public sealed class ScmPurchaseOrderSaveTests
                 CREATE TABLE SCM_DeliveryBox(BoxNumber varchar(64),DeliveryLineID int);
                 CREATE TABLE SCM_DeliveryLine(DeliveryLineID int,PoID int);
                 CREATE TABLE SCM_Delivery(PoNumber varchar(30),Status varchar(20));
-                INSERT MD_Item VALUES('PART-1','Part one','MATERIAL','EA',1),('PART-2','Part two','MATERIAL','EA',1);
-                INSERT MD_Vendor VALUES('V1',1);
-                INSERT SCM_ItemVendor VALUES('V1','PART-1',1),('V1','PART-2',1);
+                INSERT MD_Item VALUES('PART-1','Part one','MATERIAL','EA',1),('PART-2','Part two','MATERIAL','EA',1),
+                    ('PART-3','Part three','MATERIAL','EA',1),('PART-4','Part four','MATERIAL','EA',1);
+                INSERT MD_Vendor VALUES('V1',1),('V2',1);
+                INSERT SCM_ItemVendor(VendorID,ItemNo,ActiveFlag) VALUES('V1','PART-1',1),('V1','PART-2',1),('V2','PART-3',1),('V1','PART-4',0);
                 """);
             var repository=new ScmRepository(factory);
             var order=new ScmRepository.PurchaseOrder("","V1",DateTime.Today,DateTime.Today.AddDays(1),"EOS","Draft","USD",
                 [new(1,"PART-1","Part one","EA",10,2,0),new(2,"PART-2","Part two","EA",20,3,0)]);
+            var mixed = order with { Lines = [order.Lines[0], order.Lines[1] with { Item = "PART-3" },
+                order.Lines[1] with { Id = 3, Item = "PART-4" }] };
+            var invalidSupplier = Assert.Throws<ScmRepository.PurchaseSupplierItemsException>(
+                () => repository.SavePurchaseOrder(mixed, new Dictionary<int,string>(), "tester"));
+            Assert.Equal("V1", invalidSupplier.Vendor);
+            Assert.Equal(["PART-3", "PART-4"], invalidSupplier.Items);
+            Assert.Equal(0, Count("SELECT COUNT(*) FROM WH_PurchaseOrder"));
+            Assert.Throws<SqlException>(() => repository.LinkVendorItems("V1", ["PART-3", "UNKNOWN"], "tester"));
+            Assert.Equal(0, Count("SELECT COUNT(*) FROM SCM_ItemVendor WHERE VendorID='V1' AND ItemNo IN ('PART-3','PART-4') AND ActiveFlag=1"));
+            Assert.Equal(["PART-3", "PART-4"], repository.LinkVendorItems("V1", invalidSupplier.Items, "tester"));
+            Assert.Empty(repository.LinkVendorItems("V1", invalidSupplier.Items, "tester"));
+            Assert.Equal(1, Count("SELECT COUNT(*) FROM SCM_ItemVendor WHERE VendorID='V2' AND ItemNo='PART-3' AND ActiveFlag=1"));
+            Assert.Equal(0, Count("SELECT COUNT(*) FROM WH_PurchaseOrder"));
+            var mixedNumber=repository.SavePurchaseOrder(mixed,new Dictionary<int,string>(),"tester");
+            Assert.Equal(3,Count($"SELECT COUNT(*) FROM WH_PurchaseOrder WHERE PoNumber='{mixedNumber}' AND Status='Open'"));
             var number=repository.SavePurchaseOrder(order,new Dictionary<int,string>(),"tester");
             Assert.Equal(2,Count($"SELECT COUNT(*) FROM WH_PurchaseOrder WHERE PoNumber='{number}' AND Status='Open'"));
             var saved=order with {Number=number};
@@ -56,7 +73,7 @@ public sealed class ScmPurchaseOrderSaveTests
             Sql($"UPDATE WH_PurchaseOrder SET ModifiedBy='other' WHERE PoNumber='{number}';");
             Assert.Throws<InvalidOperationException>(()=>repository.SavePurchaseOrder(saved,stale,"tester"));
             var invalid=saved with {Lines=[saved.Lines[0] with {Quantity=30},saved.Lines[1] with {Item="UNKNOWN"}]};
-            Assert.Throws<InvalidOperationException>(()=>repository.SavePurchaseOrder(invalid,Versions(number),"tester"));
+            Assert.Throws<ScmRepository.PurchaseSupplierItemsException>(()=>repository.SavePurchaseOrder(invalid,Versions(number),"tester"));
             Assert.Equal(2,Count($"SELECT COUNT(*) FROM WH_PurchaseOrder WHERE PoNumber='{number}' AND Status='Draft'"));
             Assert.Equal(10,Count($"SELECT OrderQty FROM WH_PurchaseOrder WHERE PoNumber='{number}' AND PoLineNo=1"));
             repository.SavePurchaseOrder(saved,Versions(number),"tester");

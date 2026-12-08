@@ -14,7 +14,10 @@ public sealed partial class ScmRepository
         public bool ReadyToReceive => (Status is "Shipped" or "Received") && !string.IsNullOrWhiteSpace(NoteNumber);
     }
     public record CasePart(int PoID, string Item, string Name, string Unit, decimal PackingQty, decimal Available, string Issue="",
-        decimal Ordered=0, decimal Received=0, decimal PendingDelivery=0, decimal Prepared=0);
+        decimal Ordered=0, decimal Received=0, decimal PendingDelivery=0, decimal Prepared=0, int? PoLineNo=null)
+    {
+        public bool HasSupplierItemIssue => Issue is "Item master missing" or "Item inactive" or "Vendor mapping missing" or "Vendor mapping inactive";
+    }
     public record CaseBoxInput(int PoID, decimal Quantity);
     public record CaseDraftInput(IReadOnlyList<string> Orders, IReadOnlyList<CaseBoxInput> Boxes);
     public record LooseItemInput(string Order, int PoID, decimal Quantity, bool IsPart);
@@ -40,9 +43,9 @@ public sealed partial class ScmRepository
                    CASE WHEN i.ItemNo IS NULL THEN 'Item master missing' WHEN ISNULL(i.ActiveFlag,1)=0 THEN 'Item inactive'
                         WHEN m.ActiveFlag=0 THEN 'Vendor mapping inactive'
                         WHEN m.ItemNo IS NULL THEN 'Vendor mapping missing' WHEN COALESCE(m.PackingQty,0)<=0 THEN 'Packing quantity missing' ELSE '' END,
-                   COALESCE(p.OrderQty,0),COALESCE(p.ReceivedQty,0),pending.Qty,prepared.Qty
+                   COALESCE(p.OrderQty,0),COALESCE(p.ReceivedQty,0),pending.Qty,prepared.Qty,p.PoLineNo
             FROM dbo.WH_PurchaseOrder p
-            JOIN dbo.MD_Item i ON i.ItemNo=p.ItemNo
+            LEFT JOIN dbo.MD_Item i ON i.ItemNo=p.ItemNo
             LEFT JOIN dbo.SCM_ItemVendor m ON m.ItemNo=p.ItemNo AND m.VendorID=p.VendorID
             OUTER APPLY(SELECT COALESCE(SUM(l.Quantity-l.ReceivedQty),0) Qty FROM dbo.SCM_DeliveryLine l
                 JOIN dbo.SCM_Delivery d ON d.DeliveryID=l.DeliveryID WHERE l.PoID=p.PoID AND d.Status<>'Cancelled') pending
@@ -60,7 +63,7 @@ public sealed partial class ScmRepository
         using var r = cmd.ExecuteReader();
         var rows = new List<CasePart>();
         while (r.Read()) rows.Add(new(r.GetInt32(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetDecimal(4), Math.Max(0,r.GetDecimal(5)),r.GetString(6),
-            r.GetDecimal(7),r.GetDecimal(8),r.GetDecimal(9),r.GetDecimal(10)));
+            r.GetDecimal(7),r.GetDecimal(8),r.GetDecimal(9),r.GetDecimal(10),r.IsDBNull(11)?null:r.GetInt32(11)));
         return rows;
     }
 

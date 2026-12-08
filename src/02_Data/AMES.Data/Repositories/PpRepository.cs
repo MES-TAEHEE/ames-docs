@@ -1839,6 +1839,27 @@ public sealed partial class PpRepository
         return cmd.ExecuteNonQuery();
     }
 
+    /// <summary>
+    /// 취소 복구(PP-002) — Cancelled 수주를 Open 으로 되돌린다(재확정은 사용자가 따로). 잘못 취소된 건·재업로드해도 상태가 유지되는 건을 살리는 길.
+    /// 품목 마스터에 없는 품번은 되돌리지 않는다. 변경 행수 반환.
+    /// </summary>
+    public int RestoreCustomerOrder(int soId, string actor)
+    {
+        const string sql = """
+            UPDATE dbo.PP_CustomerOrder
+            SET    Status     = 'Open',
+                   ModifiedTS = SYSDATETIME(),
+                   ModifiedBy = @Actor
+            WHERE  SoID = @SoID AND Status = 'Cancelled'
+              AND  EXISTS (SELECT 1 FROM dbo.MD_Item i WHERE i.ItemNo = dbo.PP_CustomerOrder.ItemNo);
+            """;
+        using var conn = _f.OpenConnection();
+        using var cmd  = new SqlCommand(sql, conn);
+        cmd.Parameters.Add("@SoID",  SqlDbType.Int).Value = soId;
+        cmd.Parameters.Add("@Actor", SqlDbType.VarChar, 20).Value = actor;
+        return cmd.ExecuteNonQuery();
+    }
+
     // ── PP-002 수주 자동 확정 (SYS_Config PP_SO_AUTO_CONFIRM, 규칙 정본 SoAutoConfirm) ──
 
     /// <summary>자동 확정이 켜져 있는가. 행이 없거나 비활성이면 false(마이그레이션 전 DB 는 종전 동작).</summary>
