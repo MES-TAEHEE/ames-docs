@@ -78,7 +78,7 @@
     </div>
 
     <RadzenDataGrid TItem="MasterDataRepository.RoutingStepRow" Data="_steps" AllowPaging="false"
-                    RowRender="RowRender" RowSelect="OnRowSelect" EmptyText="@L["MD.Routing.NoSteps"]" Class="ames-rz-grid">
+                    RowRender="RowRender" RowDoubleClick="@(a => { if (a.Data is { } r) OnRowSelect(r); })" EmptyText="@L["MD.Routing.NoSteps"]" Class="ames-rz-grid">
             <Columns>
                 <RadzenDataGridColumn TItem="MasterDataRepository.RoutingStepRow" Property="RoutingType" Title="@L["Col.Routing"]" Width="90px" MinWidth="90px" TextAlign="TextAlign.Center">
                     <Template Context="s"><span class="pill @Ui.RoutingClass(s.RoutingType)">@s.RoutingType</span></Template>

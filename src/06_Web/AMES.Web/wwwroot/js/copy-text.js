@@ -88,8 +88,7 @@
         if (it) {
             const v = (it.getAttribute('data-item') || '').trim();
             if (!v) return;
-            e.preventDefault();
-            e.stopPropagation();
+            if (!it.hasAttribute('data-copy-pass')) { e.preventDefault(); e.stopPropagation(); }   // data-copy-pass: 복사하면서 행 선택 등 원래 클릭도 그대로
             const peek = window.amesItemPeek && window.amesItemPeek.has && window.amesItemPeek.has();
             done(e, v, peek);
             return;
@@ -100,8 +99,7 @@
         if (cp) {
             const v = ((cp.getAttribute('data-copy') || cp.textContent) || '').replace(/\s+/g, ' ').trim();
             if (!v) return;
-            e.preventDefault();
-            e.stopPropagation();
+            if (!cp.hasAttribute('data-copy-pass')) { e.preventDefault(); e.stopPropagation(); }
             done(e, v, false);
             return;
         }

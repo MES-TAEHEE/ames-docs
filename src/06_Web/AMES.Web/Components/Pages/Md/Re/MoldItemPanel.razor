@@ -68,7 +68,7 @@
                 </div>
                 <div style="flex:1;min-height:0;overflow:hidden;">
                     <RadzenDataGrid @ref="_noGrid" TItem="MasterDataRepository.MoldItemRow" Data="_items" AllowPaging="true" PageSize="25" PagerHorizontalAlign="HorizontalAlign.Center"
-                                    ShowPagingSummary="@_showPagerSummary" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" PageSizeOptions="@_pageSizeOptions" RowRender="ItemRowRender" RowSelect="OpenEdit" EmptyText="@L["MD.MoldItem.Empty"]" Class="ames-rz-grid ames-grid-fill">
+                                    ShowPagingSummary="@_showPagerSummary" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" PageSizeOptions="@_pageSizeOptions" RowRender="ItemRowRender" RowDoubleClick="@(a => { if (a.Data is { } r) OpenEdit(r); })" EmptyText="@L["MD.MoldItem.Empty"]" Class="ames-rz-grid ames-grid-fill">
                         <Columns>
                             @* 행 번호 — 정렬·페이지를 반영한 화면상의 순번 *@
                             <RadzenDataGridColumn TItem="MasterDataRepository.MoldItemRow" Title="@L["Col.RowNo"]" Width="60px" MinWidth="60px" TextAlign="TextAlign.Center" Sortable="false" Filterable="false">

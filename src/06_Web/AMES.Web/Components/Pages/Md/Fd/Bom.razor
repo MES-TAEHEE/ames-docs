@@ -80,18 +80,18 @@
                         <RadzenDataGridColumn TItem="MasterDataRepository.BomVersionRow" Property="RootItemNo" Title="@L["Col.RootItemNo"]">
                             <Template Context="v">
                                 <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                                    <span style="font-weight:700;font-size:.9em;">@v.RootItemNo</span>
+                                    <span style="font-weight:700;font-size:.9em;" data-item="@v.RootItemNo" data-copy-pass>@v.RootItemNo</span>
                                     @if (!string.IsNullOrEmpty(v.VersionNo))
                                     {
                                         <span class="dim" style="font-size:.8em;font-weight:400;margin-left:5px;">@v.VersionNo</span>
                                     }
                                     @if (!string.IsNullOrEmpty(v.RootItemName))
                                     {
-                                        <span class="dim" style="font-size:.78em;margin-left:5px;">@v.RootItemName</span>
+                                        <span class="dim" style="font-size:.78em;margin-left:5px;" data-copy="@v.RootItemName" data-copy-pass>@v.RootItemName</span>
                                     }
                                 </div>
                                 <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                                    <span class="code dim" style="font-size:.72em;">@v.VersionID</span>
+                                    <span class="code dim" style="font-size:.72em;" data-copy="@v.VersionID" data-copy-pass>@v.VersionID</span>
                                     @if (v.EffFrom.HasValue || v.EffTo.HasValue)
                                     {
                                         <span class="dim" style="font-size:.72em;margin-left:8px;">📅 @Period(v.EffFrom, v.EffTo)</span>
@@ -148,7 +148,7 @@
 
                         <div style="min-width:0;flex:1;">
                             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                                <span style="font-weight:700;font-size:.95em;">@_selVer.RootItemNo</span>
+                                <span style="font-weight:700;font-size:.95em;" data-item="@_selVer.RootItemNo">@_selVer.RootItemNo</span>
                                 @if (!string.IsNullOrEmpty(_selVer.RootItemName))
                                 {
                                     <span class="dim" style="font-size:.85em;">@_selVer.RootItemName</span>
@@ -1113,13 +1113,13 @@
     @<div style="flex:1;min-height:0;overflow:hidden;">
         @* 라인 클릭 = 수정 모달 — 초안이면서 수정 권한이 있을 때만 *@
         <RadzenDataGrid @ref="_lineGrid" Page="OnLinePage" TItem="MasterDataRepository.BomRow" Data="_displayLines" AllowPaging="true" PageSize="25" PagerHorizontalAlign="HorizontalAlign.Center"
-                        ShowPagingSummary="@_showPagerSummary" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" PageSizeOptions="@_pageSizeOptions" RowRender="@(args => LineRowRender(args, editable))" RowSelect="@(l => { if (editable && !_explodedIds.Contains(l.BOMID) && !_upperIds.Contains(l.BOMID)) OpenLineEdit(l); })" EmptyText="@(emptyText ?? L["MD.Bom.NoLines"].Value)" Class="ames-rz-grid ames-grid-fill">
+                        ShowPagingSummary="@_showPagerSummary" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" PageSizeOptions="@_pageSizeOptions" RowRender="@(args => LineRowRender(args, editable))" RowDoubleClick="@(a => { if (a.Data is { } l && editable && !_explodedIds.Contains(l.BOMID) && !_upperIds.Contains(l.BOMID)) OpenLineEdit(l); })" EmptyText="@(emptyText ?? L["MD.Bom.NoLines"].Value)" Class="ames-rz-grid ames-grid-fill">
             <Columns>
                 <RadzenDataGridColumn TItem="MasterDataRepository.BomRow" Property="BOMLevel" Title="@L["Col.Level"]" TextAlign="TextAlign.Center" Width="50px" MinWidth="50px">
                     <Template Context="line"><span class="dim">@(line.BOMLevel ?? 0)</span></Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="MasterDataRepository.BomRow" Property="ParentItemNo" Title="@L["Col.ParentItem"]" TextAlign="TextAlign.Center" Width="190px" MinWidth="190px">
-                    <Template Context="line"><div class="code dim" style="font-size:.82em;max-width:174px;overflow:hidden;text-overflow:ellipsis;margin:0 auto;" title="@line.ParentItemNo">@line.ParentItemNo</div></Template>
+                    <Template Context="line"><div class="code dim" style="font-size:.82em;max-width:174px;overflow:hidden;text-overflow:ellipsis;margin:0 auto;" title="@line.ParentItemNo" data-item="@line.ParentItemNo">@line.ParentItemNo</div></Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="MasterDataRepository.BomRow" Property="CompItemNo" Title="@L["Col.ComponentItem"]" Width="420px" MinWidth="420px">
                     <Template Context="line">
@@ -1127,8 +1127,8 @@
                             @{ int indent = (line.BOMLevel ?? 0) * 16; }
                             @if (indent > 0) { <span style="display:inline-block;width:@(indent)px;"></span> }
                             @if ((line.BOMLevel ?? 0) > 0) { <span class="dim" style="font-size:.78em;">└ </span> }
-                            <span class="code" style="color:var(--ames-tx-blue-300);font-weight:700;">@line.CompItemNo</span>
-                            @if (!string.IsNullOrEmpty(line.CompItemName)) { <span class="dim" style="font-size:.8em;margin-left:5px;">@line.CompItemName</span> }
+                            <span class="code" style="color:var(--ames-tx-blue-300);font-weight:700;" data-item="@line.CompItemNo">@line.CompItemNo</span>
+                            @if (!string.IsNullOrEmpty(line.CompItemName)) { <span class="dim" style="font-size:.8em;margin-left:5px;" data-copy="@line.CompItemName">@line.CompItemName</span> }
                         </div>
                     </Template>
                 </RadzenDataGridColumn>

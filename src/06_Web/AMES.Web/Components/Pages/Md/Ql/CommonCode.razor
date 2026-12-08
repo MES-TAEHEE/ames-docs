@@ -116,7 +116,7 @@
                 </div>
                 <div style="flex:1;min-height:0;overflow:auto;">
                 <RadzenDataGrid TItem="MasterDataRepository.CodeItemRow" Data="_items" AllowPaging="false" EmptyText="@L["Grid.Empty"].Value"
-                                RowRender="ItemRowRender" RowSelect="OpenItemEdit" Class="ames-rz-grid">
+                                RowRender="ItemRowRender" RowDoubleClick="@(a => { if (a.Data is { } r) OpenItemEdit(r); })" Class="ames-rz-grid">
                     <Columns>
                         <RadzenDataGridColumn Property="SortOrder" Title='@L["Col.Seq"]' Width="60px" MinWidth="60px" TextAlign="TextAlign.Right">
                             <Template Context="i">@i.SortOrder</Template>

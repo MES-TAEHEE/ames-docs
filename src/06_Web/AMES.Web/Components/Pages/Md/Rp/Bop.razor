@@ -143,7 +143,7 @@
                 @* ─── 공정 단계 그리드 ─── *@
                 <div style="flex:1;min-height:0;overflow:hidden;">
                     @* 페이저 없음 — 단계·상하위 행이 많으면 카드 높이 안에서 본문만 스크롤 *@
-                    <RadzenDataGrid @ref="_stepGrid" TItem="MasterDataRepository.BopRow" Data="_displaySteps" AllowPaging="false" RowRender="StepRowRender" RowSelect="OnStepRowSelect" EmptyText="@L["MD.Bop.NoSteps"]" Class="ames-rz-grid ames-grid-fill">
+                    <RadzenDataGrid @ref="_stepGrid" TItem="MasterDataRepository.BopRow" Data="_displaySteps" AllowPaging="false" RowRender="StepRowRender" RowDoubleClick="@(a => { if (a.Data is { } r) OnStepRowSelect(r); })" EmptyText="@L["MD.Bop.NoSteps"]" Class="ames-rz-grid ames-grid-fill">
                         <Columns>
                             @* 행 번호 — 정렬·페이지를 반영한 화면상의 순번 *@
                             <RadzenDataGridColumn TItem="MasterDataRepository.BopRow" Title="@L["Col.RowNo"]" Width="60px" MinWidth="60px" TextAlign="TextAlign.Center" Sortable="false" Filterable="false">
