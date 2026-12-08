@@ -14272,6 +14272,24 @@
   <data name="PP.SupplyPlanImport.Ok.Reverted" xml:space="preserve">
     <value>{0} orden(es) revertida(s) a Open.</value>
   </data>
+  <data name="PP.SupplyPlanImport.Fld.ShowCancelled" xml:space="preserve">
+    <value>Mostrar canceladas</value>
+  </data>
+  <data name="PP.SupplyPlanImport.Btn.Restore" xml:space="preserve">
+    <value>Restaurar</value>
+  </data>
+  <data name="PP.SupplyPlanImport.Restore.Title" xml:space="preserve">
+    <value>Restaurar orden cancelada</value>
+  </data>
+  <data name="PP.SupplyPlanImport.Restore.Confirm" xml:space="preserve">
+    <value>¿Restaurar la orden cancelada a Open? Después hay que confirmarla de nuevo.</value>
+  </data>
+  <data name="PP.SupplyPlanImport.Ok.Restored" xml:space="preserve">
+    <value>Orden restaurada a Open.</value>
+  </data>
+  <data name="PP.SupplyPlanImport.Err.RestoreNone" xml:space="preserve">
+    <value>No se restauró (artículo no registrado o estado ya cambiado).</value>
+  </data>
   <data name="PP.SupplyPlanImport.Err.PartialRevert" xml:space="preserve">
     <value>Revertidas {0} de {1}. Las demás tienen orden de trabajo o cambiaron de estado.</value>
   </data>
