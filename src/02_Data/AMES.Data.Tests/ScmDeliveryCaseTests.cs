@@ -68,7 +68,7 @@ public sealed class ScmDeliveryCaseTests
                 CREATE TABLE MD_Item(ItemNo varchar(20) PRIMARY KEY,ItemName nvarchar(200),ItemType varchar(20),DefaultUOM varchar(20),ActiveFlag bit);
                 CREATE TABLE tbl_Lot(LotID int IDENTITY PRIMARY KEY,LotCode nvarchar(50),ItemNo varchar(20),
                     RemainingQty decimal(18,3),BatchSize decimal(18,3),ProducedAt datetime2,
-                    CurrentLocationID varchar(50),ModifiedBy varchar(20),ModifiedTS datetime2,WoID int,ProcessCode varchar(20));
+                    CurrentLocationID varchar(50),InventoryStatus varchar(20),ModifiedBy varchar(20),ModifiedTS datetime2,WoID int,ProcessCode varchar(20));
                 CREATE TABLE SCM_ItemVendor(ItemNo varchar(20),VendorID varchar(20),PackingQty decimal(18,3),ActiveFlag bit,
                     CreatedBy varchar(20),CreatedTS datetime2 DEFAULT SYSDATETIME(),ModifiedBy varchar(20),ModifiedTS datetime2,PRIMARY KEY(ItemNo,VendorID));
                 CREATE TABLE SCM_PortalVendorUser(UserID nvarchar(450),VendorID varchar(20),ActiveFlag bit,LockedFlag bit);
@@ -95,6 +95,8 @@ public sealed class ScmDeliveryCaseTests
                 CREATE TABLE SCM_BoxNumberSequence(VendorID varchar(20),NumberDate date,LastNumber int,PRIMARY KEY(VendorID,NumberDate));
                 CREATE TABLE MD_Location(LocationID varchar(50),ActiveFlag bit,LocationType varchar(20),Capacity decimal(18,3),AreaCode varchar(20),LocationLevel tinyint DEFAULT 2,LineID varchar(30));
                 CREATE TABLE MD_Line(LineID varchar(30),LotPrefix varchar(20));
+                CREATE TABLE FG_CustomerReturn(LotNo nvarchar(50),Status varchar(20));
+                CREATE TABLE WH_PickSlip(PickSlipID int,ReqLocation varchar(20),CreatedBy varchar(20));
                 CREATE TABLE MD_CodeItem(GroupCode varchar(30),CodeValue varchar(30),UseFlag bit);
                 INSERT MD_CodeItem VALUES('INV_ADJUST_REASON','COUNT_DIFF',1);
                 CREATE TABLE WH_Inventory(LotNo nvarchar(50) PRIMARY KEY,UnitType varchar(10),ParentLotNo nvarchar(50),PalletNo varchar(50),PartNo varchar(50),PartName nvarchar(200),
@@ -557,6 +559,7 @@ public sealed class ScmDeliveryCaseTests
             Assert.Equal(1,Count("SELECT COUNT(*) FROM SYS_RolePermission WHERE ScreenCode='WH-RECEIPT' AND PermissionLevel='REX'"));
             Assert.Equal(1,Count("SELECT COUNT(*) FROM SYS_RolePermission WHERE ScreenCode='WH-RECEIPT' AND PermissionLevel='R_X'"));
             Assert.Empty(repo.ListInboundTracking());
+            Assert.Contains(repo.ListWarehouseReceiptNotes(), note => note.Number == looseNote.Number && note.ReceivedItems == 0);
             var receiptCountBefore=Count("SELECT COUNT(*) FROM WH_InventoryTransaction");
             var preview=repo.CheckInboundArrival(looseNote.Number);
             Assert.Equal(looseNote.Number,preview.Number);
@@ -595,11 +598,10 @@ public sealed class ScmDeliveryCaseTests
             Assert.Equal(looseLabels[0].Number,Assert.Single(unitScan.Items).Barcode);
             Assert.Null(repo.FindWarehouseReceipt("INVALID-UNIT-ITEM"));
             Sql("INSERT MD_Location(LocationID,ActiveFlag,LocationType,Capacity,AreaCode) VALUES('WEB-RECEIVE',1,'STORAGE',20,'WH'),('WEB-SMALL',1,'STORAGE',4,'WH');");
-            var scanCodes = looseLabels.Select(label=>label.Number).ToArray();
             Assert.Equal(51419,Assert.Throws<SqlException>(()
-                =>repo.ReceiveWarehouseDelivery(looseNote.Number,true,"case-user",scanCodes,"WEB-SMALL")).Number);
+                =>repo.ReceiveWarehouseDelivery(looseNote.Number,true,"case-user","WEB-SMALL")).Number);
             Assert.Equal(receiptCountBefore,Count("SELECT COUNT(*) FROM WH_InventoryTransaction"));
-            Assert.Equal(1,repo.ReceiveWarehouseDelivery(unitScan.Barcode,false,"case-user",[],"WEB-RECEIVE"));
+            Assert.Equal(1,repo.ReceiveWarehouseDelivery(unitScan.Barcode,false,"case-user","WEB-RECEIVE"));
             var stored = Assert.Single(repo.FindWarehouseReceipt(unitScan.Barcode)!.Items);
             Assert.True(stored.Received);
             Assert.Equal("WEB-RECEIVE",stored.Location);
@@ -610,7 +612,16 @@ public sealed class ScmDeliveryCaseTests
             Assert.Equal(looseLabels.Length-1,partial.Lines.SelectMany(l=>l.Items).Count(b=>!b.Received));
             Assert.Throws<SqlException>(()=>repo.SaveInboundTracking(looseNote.Number,"confirm-user",partial.ReceiptVersion));
 
-            Assert.Equal(looseLabels.Length-1,repo.ReceiveWarehouseDelivery(looseNote.Number,true,"case-user",scanCodes,"WEB-RECEIVE"));
+            Assert.Equal(looseLabels.Length-1,repo.ReceiveWarehouseDelivery(looseNote.Number,true,"case-user",null));
+            var unassigned = repo.FindWarehouseReceipt(looseNote.Number)!.Items.Where(item=>item.NeedsLocation)
+                .Select(item=>item.Barcode).ToArray();
+            Assert.Equal(looseLabels.Length-1,unassigned.Length);
+            var receiptNote = Assert.Single(repo.ListWarehouseReceiptNotes(),note=>note.Number == looseNote.Number);
+            Assert.Equal(looseLabels.Length,receiptNote.ReceivedItems);
+            Assert.Equal(unassigned.Length,receiptNote.UnassignedItems);
+            Assert.Equal(unassigned.Length,repo.AssignWarehouseReceiptLocation(looseNote.Number,unassigned,"WEB-RECEIVE","case-user"));
+            Assert.Throws<InvalidOperationException>(()=>repo.AssignWarehouseReceiptLocation(looseNote.Number,unassigned,"WEB-SMALL","case-user"));
+            Assert.Equal(0,Assert.Single(repo.ListWarehouseReceiptNotes(),note=>note.Number == looseNote.Number).UnassignedItems);
             Assert.All(repo.FindWarehouseReceipt(looseNote.Number)!.Items,item=>Assert.Equal("WEB-RECEIVE",item.Location));
             Assert.Equal(5,Count("SELECT ReceivedQty FROM WH_PurchaseOrder WHERE PoID=7"));
             var ready=Assert.Single(repo.ListInboundTracking());
@@ -623,7 +634,7 @@ public sealed class ScmDeliveryCaseTests
             Assert.Equal("confirm-user",confirmed.ConfirmedBy);
             Assert.Equal("Confirmed",confirmed.TrackingStatus);
             Assert.Throws<InvalidOperationException>(()=>repo.ReceiveDeliveryNote(looseNote.Number,"LOCAL","case-user",looseLabels.Select(b=>b.Number).ToArray()));
-            Assert.Equal(receiptCountBefore+looseLabels.Length,Count("SELECT COUNT(*) FROM WH_InventoryTransaction"));
+            Assert.Equal(receiptCountBefore+looseLabels.Length+unassigned.Length,Count("SELECT COUNT(*) FROM WH_InventoryTransaction"));
             using(var connection=factory.OpenConnection())
             using(var cancel=new SqlCommand(PdaWarehouseSql.InboundCancel,connection))
             {

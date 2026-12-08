@@ -16946,4 +16946,8 @@ Tardío = no enviado y con fecha vencida
   <data name="WH.LocalLabel.Draft" xml:space="preserve"><value>Cree la etiqueta para generar su código QR.</value></data>
   <data name="WH.LocalLabel.IssueFailed" xml:space="preserve"><value>No se pudo generar el número de etiqueta. Inténtelo de nuevo.</value></data>
   <data name="WH.LocalLabel.WaitingForPrinter" xml:space="preserve"><value>Esperando respuesta de la impresora…</value></data>
+  <data name="WH.InboundReceive.ShippedNotes" xml:space="preserve"><value>Notas de entrega enviadas</value></data>
+  <data name="WH.InboundReceive.PendingLocation" xml:space="preserve"><value>Ubicación pendiente</value></data>
+  <data name="WH.InboundReceive.SetLocation" xml:space="preserve"><value>Asignar ubicación</value></data>
+  <data name="WH.InboundReceive.LocationSaved" xml:space="preserve"><value>Se asignó la ubicación de {0} artículos de unidad en {1}.</value></data>
 </root>

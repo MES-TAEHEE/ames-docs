@@ -636,9 +636,9 @@ html[data-theme="light"] :is(html[data-home="glass"][data-home-fin="glass"], .hs
 :is(html[data-home="glass"], .hs-pv[data-hs="glass"]) .ames-kpi-l { font: 600 calc(12px + var(--ames-fs-bump))/1.2 "AMES Inter", "Inter", var(--ames-font-sans); letter-spacing: .01em; text-transform: none; color: rgba(235,235,245,.62); }
 :is(html[data-home="glass"], .hs-pv[data-hs="glass"]) .ames-kpi-v { font-family: "AMES Inter", "Inter", var(--ames-font-sans); font-weight: 700; letter-spacing: -.02em; color: #f5f5f7; }
 :is(html[data-home="glass"], .hs-pv[data-hs="glass"]) .ames-kpi-s { font-family: "AMES Inter", "Inter", var(--ames-font-sans); font-size: 12px; color: rgba(235,235,245,.42); }
-html[data-theme="light"] :is(html[data-home="glass"], .hs-pv[data-hs="glass"]) .ames-kpi-l { color: var(--ames-text-dim); }
-html[data-theme="light"] :is(html[data-home="glass"], .hs-pv[data-hs="glass"]) .ames-kpi-v { color: var(--ames-text); }
-html[data-theme="light"] :is(html[data-home="glass"], .hs-pv[data-hs="glass"]) .ames-kpi-s { color: var(--ames-text-dim); }
+:is(html[data-theme="light"][data-home="glass"], html[data-theme="light"] .hs-pv[data-hs="glass"]) .ames-kpi-l,
+:is(html[data-theme="light"][data-home="glass"], html[data-theme="light"] .hs-pv[data-hs="glass"]) .ames-kpi-s { color: var(--ames-text-dim); }
+:is(html[data-theme="light"][data-home="glass"], html[data-theme="light"] .hs-pv[data-hs="glass"]) .ames-kpi-v { color: var(--ames-text); }
 
 /* ── 타이포 — 상태 색이 좌상단에서 옅게 번지는 카드, 상태 점 + 큰 굵은 숫자 ── */
 :is(html[data-home="type"], .hs-pv[data-hs="type"]) .ames-kpi {
@@ -656,9 +656,9 @@ html[data-theme="light"] :is(html[data-home="type"], .hs-pv[data-hs="type"]) .am
 :is(html[data-home="type"], .hs-pv[data-hs="type"]) .ames-kpi-l { padding-left: 15px; font: 500 calc(12.5px + var(--ames-fs-bump))/1.2 "AMES Inter", "Inter", var(--ames-font-sans); letter-spacing: -.005em; text-transform: none; color: rgba(235,240,247,.55); }
 :is(html[data-home="type"], .hs-pv[data-hs="type"]) .ames-kpi-v { font-family: "AMES Inter", "Inter", var(--ames-font-sans); font-weight: 800; letter-spacing: -.045em; color: #f5f7fa; }
 :is(html[data-home="type"], .hs-pv[data-hs="type"]) .ames-kpi-s { font-family: "AMES Inter", "Inter", var(--ames-font-sans); font-size: 12px; color: rgba(235,240,247,.42); }
-html[data-theme="light"] :is(html[data-home="type"], .hs-pv[data-hs="type"]) .ames-kpi-l { color: var(--ames-text-dim); }
-html[data-theme="light"] :is(html[data-home="type"], .hs-pv[data-hs="type"]) .ames-kpi-v { color: var(--ames-text); }
-html[data-theme="light"] :is(html[data-home="type"], .hs-pv[data-hs="type"]) .ames-kpi-s { color: var(--ames-text-dim); }
+:is(html[data-theme="light"][data-home="type"], html[data-theme="light"] .hs-pv[data-hs="type"]) .ames-kpi-l,
+:is(html[data-theme="light"][data-home="type"], html[data-theme="light"] .hs-pv[data-hs="type"]) .ames-kpi-s { color: var(--ames-text-dim); }
+:is(html[data-theme="light"][data-home="type"], html[data-theme="light"] .hs-pv[data-hs="type"]) .ames-kpi-v { color: var(--ames-text); }
 
 /* ── 디오라마 — 알루미늄 계기판: 금속 판 + 상태 램프 막대, 산업용 고정폭 머리글 ── */
 :is(html[data-home="diorama"], .hs-pv[data-hs="diorama"]) .ames-kpi {
@@ -669,8 +669,8 @@ html[data-theme="light"] :is(html[data-home="type"], .hs-pv[data-hs="type"]) .am
 html[data-theme="light"] :is(html[data-home="diorama"], .hs-pv[data-hs="diorama"]) .ames-kpi { border-color: rgba(60,70,90,.18); background: linear-gradient(180deg, #ffffff, #eceff3); box-shadow: inset 0 1px 0 #fff, 0 1px 1px rgba(40,50,70,.14); }
 :is(html[data-home="diorama"], .hs-pv[data-hs="diorama"]) .ames-kpi::before { left: 6px; top: 9px; bottom: 9px; height: auto; width: 3px; border-radius: 2px; box-shadow: 0 0 6px color-mix(in srgb, var(--k) 55%, transparent); }
 :is(html[data-home="diorama"], .hs-pv[data-hs="diorama"]) .ames-kpi-l { color: #b9d3f5; }
-html[data-theme="light"] :is(html[data-home="diorama"], .hs-pv[data-hs="diorama"]) .ames-kpi-l { color: #1d4ed8; }
-html[data-theme="light"] :is(html[data-home="diorama"], .hs-pv[data-hs="diorama"]) .ames-kpi-v { color: #1f2633; }
+:is(html[data-theme="light"][data-home="diorama"], html[data-theme="light"] .hs-pv[data-hs="diorama"]) .ames-kpi-l { color: #1d4ed8; }
+:is(html[data-theme="light"][data-home="diorama"], html[data-theme="light"] .hs-pv[data-hs="diorama"]) .ames-kpi-v { color: #1f2633; }
 
 /* ── 스튜디오·소프트 — 솟은 부드러운 카드, 상태는 아래쪽 눌린 홈 안의 막대 ── */
 :is(html[data-home="studio"], html[data-home="soft"], .hs-pv[data-hs="studio"], .hs-pv[data-hs="soft"]) .ames-kpi {
@@ -689,10 +689,10 @@ html[data-theme="light"] :is(html[data-home="studio"], html[data-home="soft"], .
 :is(html[data-home="soft"], .hs-pv[data-hs="soft"]) .ames-kpi-l { color: #a6b1c6; text-transform: none; letter-spacing: .01em; font-size: calc(12.5px + var(--ames-fs-bump)); }
 :is(html[data-home="studio"], html[data-home="soft"], .hs-pv[data-hs="studio"], .hs-pv[data-hs="soft"]) .ames-kpi-v { font-family: "AMES Inter", "Inter", var(--ames-font-sans); font-weight: 700; letter-spacing: -.02em; color: #e8edf6; }
 :is(html[data-home="studio"], html[data-home="soft"], .hs-pv[data-hs="studio"], .hs-pv[data-hs="soft"]) .ames-kpi-s { font-family: "AMES Inter", "Inter", var(--ames-font-sans); font-size: 12px; color: #7d89a1; }
-html[data-theme="light"] :is(html[data-home="studio"], .hs-pv[data-hs="studio"]) .ames-kpi-l { color: var(--ames-accent); }
-html[data-theme="light"] :is(html[data-home="soft"], .hs-pv[data-hs="soft"]) .ames-kpi-l { color: var(--ames-text-dim); }
-html[data-theme="light"] :is(html[data-home="studio"], html[data-home="soft"], .hs-pv[data-hs="studio"], .hs-pv[data-hs="soft"]) .ames-kpi-v { color: var(--ames-text); }
-html[data-theme="light"] :is(html[data-home="studio"], html[data-home="soft"], .hs-pv[data-hs="studio"], .hs-pv[data-hs="soft"]) .ames-kpi-s { color: #756b58; }
+:is(html[data-theme="light"][data-home="studio"], html[data-theme="light"] .hs-pv[data-hs="studio"]) .ames-kpi-l { color: var(--ames-accent); }
+:is(html[data-theme="light"][data-home="soft"], html[data-theme="light"] .hs-pv[data-hs="soft"]) .ames-kpi-l { color: var(--ames-text-dim); }
+:is(html[data-theme="light"]:is([data-home="studio"], [data-home="soft"]), html[data-theme="light"] .hs-pv:is([data-hs="studio"], [data-hs="soft"])) .ames-kpi-v { color: var(--ames-text); }
+:is(html[data-theme="light"]:is([data-home="studio"], [data-home="soft"]), html[data-theme="light"] .hs-pv:is([data-hs="studio"], [data-hs="soft"])) .ames-kpi-s { color: var(--ames-text-dim); }
 
 /* 숫자 크기는 가장 약한 무게로 — 컴팩트 KPI·화면별 CSS·인라인 크기가 그대로 이긴다 */
 :where(html[data-home="glass"], .hs-pv[data-hs="glass"]) .ames-kpi-v { font-size: 24px; }
