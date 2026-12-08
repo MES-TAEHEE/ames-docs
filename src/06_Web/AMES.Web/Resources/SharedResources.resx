@@ -16877,4 +16877,8 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="WH.LocalLabel.Draft" xml:space="preserve"><value>Create the label to generate its QR code.</value></data>
   <data name="WH.LocalLabel.IssueFailed" xml:space="preserve"><value>Could not generate a label number. Try again.</value></data>
   <data name="WH.LocalLabel.WaitingForPrinter" xml:space="preserve"><value>Waiting for the printer…</value></data>
+  <data name="WH.InboundReceive.ShippedNotes" xml:space="preserve"><value>Shipped delivery notes</value></data>
+  <data name="WH.InboundReceive.PendingLocation" xml:space="preserve"><value>Location pending</value></data>
+  <data name="WH.InboundReceive.SetLocation" xml:space="preserve"><value>Set Location</value></data>
+  <data name="WH.InboundReceive.LocationSaved" xml:space="preserve"><value>Set location for {0} unit item(s) on {1}.</value></data>
 </root>
