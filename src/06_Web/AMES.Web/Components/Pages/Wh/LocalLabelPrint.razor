@@ -136,7 +136,8 @@
 
     private async Task Create()
     {
-        if (_issuing || !CanCreate || _quantity is not { } quantity) return;
+        if (_issuing || !CanCreate || _quantity is not { } quantity || Part is not { } part
+            || Vendor is not { } vendor || part.DefaultUOM is not { } stockUnit) return;
         if (decimal.Round(quantity, 3) != quantity)
         {
             _error = "WH.LocalLabel.QuantityPrecision";
@@ -148,7 +149,13 @@
         _error = null;
         try
         {
-            var number = await Warehouse.ReserveLocalLabelNumberAsync();
+            var stockQty = quantity / Uom.OperFactor(part.ItemNo, stockUnit);
+            if (stockQty <= 0 || decimal.Round(stockQty, 6) != stockQty)
+            {
+                _error = "WH.LocalLabel.QuantityPrecision";
+                return;
+            }
+            var number = await Warehouse.IssueLocalLabelAsync(part.ItemNo, vendor.VendorID, quantity, Unit, stockQty, stockUnit);
             if (fields == (_partNo, _vendorId, _quantity))
                 _issued = number;
         }

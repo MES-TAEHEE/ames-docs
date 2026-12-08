@@ -1,0 +1,18 @@
+SET XACT_ABORT ON;
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
+BEGIN TRANSACTION;
+
+IF OBJECT_ID('dbo.WH_LocalLabel','U') IS NULL
+    CREATE TABLE dbo.WH_LocalLabel(
+        Barcode nvarchar(50) COLLATE DATABASE_DEFAULT NOT NULL CONSTRAINT PK_WH_LocalLabel PRIMARY KEY,
+        ItemNo varchar(20) COLLATE DATABASE_DEFAULT NOT NULL,
+        VendorID varchar(20) COLLATE DATABASE_DEFAULT NOT NULL,
+        Quantity decimal(21,6) NOT NULL CHECK (Quantity > 0),
+        UnitCode varchar(10) COLLATE DATABASE_DEFAULT NOT NULL,
+        StockQty decimal(21,6) NOT NULL CHECK (StockQty > 0),
+        StockUnitCode varchar(10) COLLATE DATABASE_DEFAULT NOT NULL,
+        IssuedOn date NOT NULL
+    );
+
+COMMIT TRANSACTION;
