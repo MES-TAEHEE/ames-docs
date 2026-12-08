@@ -1,0 +1,50 @@
+@namespace AMES.Labels
+@using Radzen
+@using Radzen.Blazor
+
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 640 560"
+     style="display:block" role="img" aria-label="@(Barcode ?? DraftText)"
+     fill="#000" font-family="Arial, sans-serif">
+    <rect width="640" height="560" fill="#fff" />
+    <path d="M24 26H616V550H24Z M24 88H616 M24 150H616 M24 212H616 M24 274H616 M142 26V274 M341 212V274 M405 212V274"
+          stroke="#000" fill="none" stroke-width="2" />
+    <g font-size="22">
+        <text x="38" y="65">Type</text>
+        <text x="38" y="127">Vendor</text>
+        <text x="38" y="189">Part No</text>
+        <text x="38" y="251">Date</text>
+        <text x="354" y="251">Qty</text>
+    </g>
+    <g font-size="27" font-weight="700">
+        <text x="158" y="65">Local</text>
+        <text x="158" y="127" textLength="@Fit(Vendor, 27, 442)" lengthAdjust="spacingAndGlyphs">@Vendor</text>
+        <text x="158" y="189" textLength="@Fit(PartNo, 27, 442)" lengthAdjust="spacingAndGlyphs">@PartNo</text>
+        <text x="158" y="251">@PrintedAt.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture)</text>
+        <text x="419" y="251" textLength="@Fit(Quantity, 10, 181)" lengthAdjust="spacingAndGlyphs">@Quantity</text>
+    </g>
+    @if (Barcode is { Length: > 0 })
+    {
+        <g>
+            <svg x="209" y="285" width="222" height="222">
+                <RadzenQRCode Value="@Barcode" Size="100%" Foreground="#000000" Background="#ffffff" Ecc="RadzenQREcc.Low" />
+            </svg>
+            <text x="320" y="535" text-anchor="middle" font-size="22" font-weight="700">@Barcode</text>
+        </g>
+    }
+    else
+    {
+        <g>
+            <text x="320" y="417" text-anchor="middle" font-size="21">@DraftText</text>
+        </g>
+    }
+</svg>
+
+@code {
+    [Parameter] public string? Barcode { get; set; }
+    [Parameter] public string DraftText { get; set; } = "";
+    [Parameter, EditorRequired] public string PartNo { get; set; } = "";
+    [Parameter, EditorRequired] public string Vendor { get; set; } = "";
+    [Parameter, EditorRequired] public string Quantity { get; set; } = "";
+    [Parameter] public DateTime PrintedAt { get; set; }
+    private static int? Fit(string value, int limit, int width) => value.Length > limit ? width : null;
+}

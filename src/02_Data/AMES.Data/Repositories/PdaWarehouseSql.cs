@@ -211,90 +211,7 @@ public static class PdaWarehouseSql
         END;
         """;
 
-    public const string InboundScan = """
-        SET QUOTED_IDENTIFIER ON;
-        SET ANSI_NULLS ON;
-        BEGIN
-            SET NOCOUNT ON;
-            DECLARE @Mode nvarchar(10) = UPPER(LTRIM(RTRIM(ISNULL(@ReceiveMode, N''))));
-            DECLARE @Barcode nvarchar(50) = LTRIM(RTRIM(ISNULL(@LotBarcode, N'')));
-
-            IF @Mode NOT IN (N'LOCAL', N'CKD') THROW 51400, 'Receive mode must be LOCAL or CKD.', 1;
-            IF @Barcode = N'' THROW 51401, 'Barcode is required.', 1;
-
-            IF EXISTS (SELECT 1 FROM dbo.SCM_DeliveryBox WHERE BoxNumber = @Barcode AND ActiveFlag = 1)
-            BEGIN
-                IF NOT EXISTS
-                (
-                    SELECT 1 FROM dbo.SCM_DeliveryBox B
-                    JOIN dbo.SCM_DeliveryLine DL ON DL.DeliveryLineID = B.DeliveryLineID
-                    JOIN dbo.SCM_Delivery D ON D.DeliveryID = DL.DeliveryID
-                    WHERE B.BoxNumber = @Barcode AND B.ActiveFlag = 1
-                      AND D.Status IN ('Shipped', 'Received')
-                )
-                    THROW 51404, 'Only boxes from a shipped delivery note can be received.', 1;
-
-                SELECT TOP (1)
-                    @Mode AS RECEIVE_TYPE, CASE WHEN W.LotNo IS NULL THEN N'Y' ELSE N'N' END AS YN,
-                    COALESCE(NULLIF(DL.VendorLotNo, N''), B.BoxNumber) AS LOTNO,
-                    B.BoxNumber AS BARCODE, N'dbo.SCM_DeliveryBox' AS SOURCE_TABLE,
-                    N.NoteNumber AS NOTENO, CAST(NULL AS nvarchar(50)) AS CASE_BARCODE,
-                    CAST(NULL AS nvarchar(50)) AS CASE_NO, PO.PoNumber AS INVOICE_NO,
-                    CAST(NULL AS nvarchar(50)) AS CONTAINER_NO,
-                    B.ItemNo AS PARTNO, B.ItemName AS PARTNM,
-                    COALESCE(W.Qty, B.Quantity) AS QTY, B.UnitCode AS UNIT,
-                    PO.PoNumber AS PONO, PO.PoLineNo AS PONO_SEQ,
-                    D.VendorID AS VENDCD, COALESCE(V.VendorName, D.VendorID) AS VENDNM,
-                    DL.ProductionDate AS PROD_DATE, D.DeliveryDate AS DELI_DATE,
-                    D.DeliveryDate AS ARRIV_DATE, D.ShipDate AS SHIP_DATE,
-                    CAST(NULL AS date) AS PACK_DATE, W.LocationNo AS RECEIVED_LOCATION,
-                    CASE WHEN W.LotNo IS NULL THEN N'Open' ELSE N'Received' END AS RECEIVED_STATUS
-                FROM dbo.SCM_DeliveryBox B
-                JOIN dbo.SCM_DeliveryLine DL ON DL.DeliveryLineID = B.DeliveryLineID
-                JOIN dbo.SCM_Delivery D ON D.DeliveryID = DL.DeliveryID
-                JOIN dbo.SCM_DeliveryNoteDelivery ND ON ND.DeliveryID = D.DeliveryID
-                JOIN dbo.SCM_DeliveryNote N ON N.NoteID = ND.NoteID
-                LEFT JOIN dbo.WH_PurchaseOrder PO ON PO.PoID = DL.PoID
-                LEFT JOIN dbo.MD_Vendor V ON V.VendorID = D.VendorID
-                LEFT JOIN dbo.WH_Inventory W ON W.LotNo = B.BoxNumber AND W.Qty > 0
-                WHERE B.BoxNumber = @Barcode AND B.ActiveFlag = 1
-                ORDER BY N.NoteID DESC;
-                RETURN;
-            END;
-
-            IF NOT EXISTS (SELECT 1 FROM dbo.tbl_Lot WHERE LotCode COLLATE DATABASE_DEFAULT = @Barcode)
-                THROW 51402, 'Barcode was not found in inbound source tables.', 1;
-
-            SELECT TOP (1)
-                @Mode AS RECEIVE_TYPE, CASE WHEN W.LotNo IS NULL THEN N'Y' ELSE N'N' END AS YN,
-                L.LotCode AS LOTNO, L.LotCode AS BARCODE, N'dbo.tbl_Lot' AS SOURCE_TABLE,
-                PO.PoNumber AS NOTENO, CAST(NULL AS nvarchar(50)) AS CASE_BARCODE,
-                CAST(NULL AS nvarchar(50)) AS CASE_NO, PO.PoNumber AS INVOICE_NO,
-                CAST(NULL AS nvarchar(50)) AS CONTAINER_NO,
-                L.ItemNo AS PARTNO, I.ItemName AS PARTNM,
-                COALESCE(W.Qty, NULLIF(L.RemainingQty, 0), NULLIF(L.BatchSize, 0), PO.OrderQty, 0) AS QTY,
-                COALESCE(PO.UnitCode, I.DefaultUOM, 'EA') AS UNIT,
-                PO.PoNumber AS PONO, PO.PoLineNo AS PONO_SEQ,
-                PO.VendorID AS VENDCD, COALESCE(V.VendorName, PO.VendorID) AS VENDNM,
-                CONVERT(date, L.ProducedAt) AS PROD_DATE, PO.DueDate AS DELI_DATE,
-                PO.DueDate AS ARRIV_DATE, CAST(NULL AS date) AS SHIP_DATE,
-                CAST(NULL AS date) AS PACK_DATE, W.LocationNo AS RECEIVED_LOCATION,
-                CASE WHEN W.LotNo IS NULL THEN N'Open' ELSE N'Received' END AS RECEIVED_STATUS
-            FROM dbo.tbl_Lot L
-            LEFT JOIN dbo.MD_Item I ON I.ItemNo COLLATE DATABASE_DEFAULT = L.ItemNo COLLATE DATABASE_DEFAULT
-            OUTER APPLY
-            (
-                SELECT TOP (1) P.* FROM dbo.WH_PurchaseOrder P
-                WHERE P.ItemNo COLLATE DATABASE_DEFAULT = L.ItemNo COLLATE DATABASE_DEFAULT
-                ORDER BY CASE WHEN COALESCE(P.OrderQty,0) > COALESCE(P.ReceivedQty,0) THEN 0 ELSE 1 END,
-                         P.DueDate, P.PoID
-            ) PO
-            LEFT JOIN dbo.MD_Vendor V ON V.VendorID = PO.VendorID
-            LEFT JOIN dbo.WH_Inventory W ON W.LotNo COLLATE DATABASE_DEFAULT = L.LotCode COLLATE DATABASE_DEFAULT AND W.Qty > 0
-            WHERE L.LotCode COLLATE DATABASE_DEFAULT = @Barcode
-            ORDER BY L.LotID DESC;
-        END;
-        """;
+    public const string InboundScan = InboundScanResult;
 
     public const string Inventory = """
         SET QUOTED_IDENTIFIER ON;
@@ -699,6 +616,44 @@ public static class PdaWarehouseSql
                 THROW 51418, 'Location is blocked for inbound.', 1;
             IF EXISTS(SELECT 1 FROM dbo.MD_Location WHERE LocationID=@Location AND UPPER(LocationType)='FG')
                 THROW 51429,'Only ASSY finished goods can be assigned an FG location. Scan a warehouse or production-line location for SUB or MATERIAL stock.',1;
+
+            IF @Barcode LIKE N'UIT-LOCAL-%'
+            BEGIN
+                IF @Mode <> N'LOCAL' THROW 51414, 'Local labels must be received in Local mode.', 1;
+
+                DECLARE @LocalPart varchar(20), @LocalName nvarchar(200), @LocalStockQty decimal(21,6);
+                SELECT @LocalPart=l.ItemNo, @LocalName=i.ItemName, @LocalStockQty=l.StockQty
+                FROM dbo.WH_LocalLabel l
+                JOIN dbo.MD_Item i ON i.ItemNo=l.ItemNo AND i.DefaultUOM=l.StockUnitCode
+                WHERE l.Barcode=@Barcode AND COALESCE(i.ActiveFlag,1)=1 AND COALESCE(i.ItemType,'')<>'ASSY';
+                IF @LocalPart IS NULL
+                    THROW 51414, 'Local label is unavailable. Verify the part and reissue the label if needed.', 1;
+                IF EXISTS(SELECT 1 FROM dbo.MD_Location WHERE LocationID=@Location AND AreaCode='FG_AREA')
+                    THROW 51429, 'Scan a warehouse or production-line location for material stock.', 1;
+                IF EXISTS(SELECT 1 FROM dbo.WH_Inventory WITH(UPDLOCK,HOLDLOCK) WHERE LotNo=@Barcode)
+                   OR EXISTS(SELECT 1 FROM (
+                        SELECT TOP(1) TransactionType,ReasonCode,SourceType
+                        FROM dbo.WH_InventoryTransaction WITH(UPDLOCK,HOLDLOCK)
+                        WHERE LotNo=@Barcode AND (TransactionType='IN' OR ReasonCode='INBOUND_CANCEL')
+                        ORDER BY TransactionID DESC
+                   ) lastReceipt WHERE lastReceipt.TransactionType='IN' OR COALESCE(lastReceipt.SourceType,'')<>'WH_LocalLabel')
+                    THROW 51416, 'This barcode has already been received. Check its transaction history.', 1;
+                IF EXISTS(SELECT 1 FROM dbo.MD_Location L WITH(UPDLOCK,HOLDLOCK)
+                    WHERE L.LocationID=@Location AND L.Capacity>0 AND
+                        (SELECT COALESCE(SUM(W.Qty),0) FROM dbo.WH_Inventory W WITH(UPDLOCK,HOLDLOCK)
+                         WHERE W.LocationNo=L.LocationID COLLATE DATABASE_DEFAULT)+@LocalStockQty>L.Capacity)
+                    THROW 51419,'Location capacity would be exceeded.',1;
+
+                INSERT dbo.WH_Inventory(LotNo,UnitType,PartNo,PartName,LocationNo,Qty,ReceivedAt,CreatedAt,UpdatedAt)
+                VALUES(@Barcode,'BOX',@LocalPart,@LocalName,@Location,@LocalStockQty,SYSDATETIME(),SYSDATETIME(),SYSDATETIME());
+                INSERT dbo.WH_InventoryTransaction(TransactionType,PartNo,LocationNo,LotNo,QtyBefore,QtyChange,QtyAfter,
+                    ReasonCode,SourceType,OperatorID,Note,CreatedBy,CreatedTS)
+                VALUES('IN',@LocalPart,@Location,@Barcode,0,@LocalStockQty,@LocalStockQty,
+                    'INBOUND_RECEIVE','WH_LocalLabel',@User,'Local label receipt',LEFT(@User,20),SYSDATETIME());
+                IF @SimulateFailure=1 THROW 51518,'Simulated receive API failure. Database transaction was rolled back.',1;
+                COMMIT TRANSACTION;
+                GOTO PdaInboundResult;
+            END;
 
             IF EXISTS
                (
@@ -1124,6 +1079,7 @@ public static class PdaWarehouseSql
             END;
 
 
+            DECLARE @ReceiptSource varchar(20)=CASE WHEN @Barcode LIKE N'UIT-LOCAL-%' THEN 'WH_LocalLabel' ELSE 'LOT' END;
             DECLARE @PartNo varchar(20),@Location varchar(50),@Invoice varchar(20),@Po int,
                 @ReceiptID bigint,@ReceiptQty decimal(21,6),@ReceiptPart varchar(20),@ExpectedQty decimal(21,6);
             BEGIN TRANSACTION;
@@ -1132,7 +1088,7 @@ public static class PdaWarehouseSql
             IF @PartNo IS NULL THROW 51433,'LOT is not received yet.',1;
             SELECT TOP(1) @ReceiptID=TransactionID,@Po=SourceID,@ReceiptQty=QtyChange,@ReceiptPart=PartNo
             FROM dbo.WH_InventoryTransaction WITH(UPDLOCK,HOLDLOCK)
-            WHERE LotNo=@Barcode AND TransactionType='IN' AND SourceType='LOT' AND ReasonCode='INBOUND_RECEIVE'
+            WHERE LotNo=@Barcode AND TransactionType='IN' AND SourceType=@ReceiptSource AND ReasonCode='INBOUND_RECEIVE'
             ORDER BY TransactionID DESC;
             IF @ReceiptID IS NULL OR @ReceiptQty IS NULL OR @ReceiptQty<=0 OR @ReceiptPart IS NULL OR @ReceiptPart<>@PartNo
                 THROW 51434,'The original LOT receipt could not be verified. Cancellation was not saved.',1;
@@ -1151,14 +1107,16 @@ public static class PdaWarehouseSql
             DELETE dbo.WH_Inventory WHERE LotNo=@Barcode;
             INSERT dbo.WH_InventoryTransaction(TransactionType,PartNo,LocationNo,LotNo,QtyBefore,QtyChange,QtyAfter,
                 ReasonCode,SourceType,SourceID,OperatorID,Note,CreatedBy,CreatedTS)
-                VALUES('OUT',@PartNo,@Location,@Barcode,@Qty,-@Qty,0,'INBOUND_CANCEL','LOT',@Po,@User,
-                    CONCAT('Inbound receipt cancelled; PO receipt reversed: ',@ReceiptQty),LEFT(@User,20),SYSDATETIME());
+                VALUES('OUT',@PartNo,@Location,@Barcode,@Qty,-@Qty,0,'INBOUND_CANCEL',@ReceiptSource,@Po,@User,
+                    CASE WHEN @ReceiptSource='WH_LocalLabel' THEN 'Local label receipt cancelled'
+                         ELSE CONCAT('Inbound receipt cancelled; PO receipt reversed: ',@ReceiptQty) END,
+                    LEFT(@User,20),SYSDATETIME());
             IF @Po IS NOT NULL UPDATE dbo.WH_PurchaseOrder SET
                 ReceivedQty=ReceivedQty-@ReceiptQty,
                 Status=CASE WHEN Status IN('Cancelled','Canceled') THEN Status
                     WHEN ReceivedQty-@ReceiptQty>=OrderQty THEN 'Complete' ELSE 'Open' END,
                 ModifiedBy=LEFT(@User,20),ModifiedTS=SYSDATETIME() WHERE PoID=@Po;
-            UPDATE dbo.tbl_Lot SET CurrentLocationID=NULL,ModifiedBy=LEFT(@User,20),ModifiedTS=SYSDATETIME()
+            IF @ReceiptSource='LOT' UPDATE dbo.tbl_Lot SET CurrentLocationID=NULL,ModifiedBy=LEFT(@User,20),ModifiedTS=SYSDATETIME()
                 WHERE LotCode COLLATE DATABASE_DEFAULT=@Barcode;
             COMMIT TRANSACTION;
 
@@ -1272,6 +1230,31 @@ public static class PdaWarehouseSql
 
             IF @ResultMode NOT IN (N'LOCAL', N'CKD') THROW 51400, 'Receive mode must be LOCAL or CKD.', 1;
             IF @ResultBarcode = N'' THROW 51401, 'Barcode is required.', 1;
+
+            IF @ResultBarcode LIKE N'UIT-LOCAL-%'
+            BEGIN
+                IF @ResultMode <> N'LOCAL' THROW 51404, 'Local labels must be received in Local mode.', 1;
+                IF NOT EXISTS (SELECT 1 FROM dbo.WH_LocalLabel WHERE Barcode=@ResultBarcode)
+                    THROW 51404, 'This local label has no stored item details. Reissue it in Local Label Print.', 1;
+
+                SELECT N'LOCAL' AS RECEIVE_TYPE, CASE WHEN W.LotNo IS NOT NULL OR receipt.TransactionType='IN' THEN N'N' ELSE N'Y' END AS YN,
+                    l.Barcode AS LOTNO,l.Barcode AS BARCODE,N'dbo.WH_LocalLabel' AS SOURCE_TABLE,
+                    NULL AS NOTENO,NULL AS CASE_BARCODE,NULL AS CASE_NO,NULL AS INVOICE_NO,NULL AS CONTAINER_NO,
+                    l.ItemNo AS PARTNO,COALESCE(i.ItemName,l.ItemNo) AS PARTNM,l.Quantity AS QTY,l.UnitCode AS UNIT,
+                    NULL AS PONO,NULL AS PONO_SEQ,l.VendorID AS VENDCD,COALESCE(v.VendorName,l.VendorID) AS VENDNM,
+                    NULL AS PROD_DATE,NULL AS DELI_DATE,NULL AS ARRIV_DATE,NULL AS SHIP_DATE,l.IssuedOn AS PACK_DATE,
+                    W.LocationNo AS RECEIVED_LOCATION,
+                    CASE WHEN W.LotNo IS NOT NULL OR receipt.TransactionType='IN' THEN N'Received' ELSE N'Open' END AS RECEIVED_STATUS
+                FROM dbo.WH_LocalLabel l
+                LEFT JOIN dbo.MD_Item i ON i.ItemNo=l.ItemNo
+                LEFT JOIN dbo.MD_Vendor v ON v.VendorID=l.VendorID
+                LEFT JOIN dbo.WH_Inventory W ON W.LotNo=l.Barcode
+                OUTER APPLY(SELECT TOP(1) T.TransactionType FROM dbo.WH_InventoryTransaction T
+                    WHERE T.LotNo=l.Barcode AND (T.TransactionType='IN' OR T.ReasonCode='INBOUND_CANCEL')
+                    ORDER BY T.TransactionID DESC) receipt
+                WHERE l.Barcode=@ResultBarcode;
+                RETURN;
+            END;
 
             IF EXISTS (SELECT 1 FROM dbo.SCM_DeliveryBox WHERE BoxNumber = @ResultBarcode AND ActiveFlag = 1)
             BEGIN

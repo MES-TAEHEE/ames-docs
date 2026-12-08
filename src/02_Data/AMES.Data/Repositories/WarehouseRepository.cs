@@ -217,7 +217,11 @@ public sealed partial class WarehouseRepository
         string? Customer = null,
         string? Unit = null,
         string? PalletNo = null,
-        string? PartName = null)
+        string? PartName = null,
+        string? ReasonCode = null,
+        string? Note = null,
+        decimal? QtyBefore = null,
+        decimal? QtyAfter = null)
     {
         public string EventKey => HistoryKey ?? $"TX:{OperationLogId}";
         public string RowKey => HasShipmentDetails && (PalletNo is not null || PartNo is not null)

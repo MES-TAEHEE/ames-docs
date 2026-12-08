@@ -104,7 +104,9 @@ public static class PdaFinishedGoodsSql
         END;
         """;
 
-    public const string AdjustSave = """
+    public const string AdjustSave = AdjustSaveTransaction + "\n" + AdjustScanResult;
+
+    internal const string AdjustSaveTransaction = """
         SET QUOTED_IDENTIFIER ON;
         SET ANSI_NULLS ON;
         BEGIN
@@ -148,9 +150,6 @@ public static class PdaFinishedGoodsSql
                 (SYSDATETIME(),'ADJ',@ItemNo,@Location,@Scan,@Before,@DeltaQty,@After,
                  @Reason,'FG_ADJUST',@User,@Note,LEFT(@User,20),SYSDATETIME());
             COMMIT TRANSACTION;
-        """ + AdjustScanResult + """
-        SET QUOTED_IDENTIFIER ON;
-        SET ANSI_NULLS ON;
         END;
         """;
 

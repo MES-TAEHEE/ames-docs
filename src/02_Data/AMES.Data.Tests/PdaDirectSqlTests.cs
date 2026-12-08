@@ -110,7 +110,8 @@ public class PdaDirectSqlTests
         var sql=PdaWarehouseSql.InboundCancel;
         Assert.Contains("@ReceiptQty=QtyChange",sql);
         Assert.Contains("ReceivedQty=ReceivedQty-@ReceiptQty",sql);
-        Assert.Contains("@Qty,-@Qty,0,'INBOUND_CANCEL','LOT'",sql);
+        Assert.Contains("THEN 'WH_LocalLabel' ELSE 'LOT' END",sql);
+        Assert.Contains("@Qty,-@Qty,0,'INBOUND_CANCEL',@ReceiptSource",sql);
         Assert.Contains("TransactionID>@ReceiptID",sql);
         Assert.Contains("QtyChange<>0 AND COALESCE(TransactionType,'')<>'ADJ'",sql);
         Assert.Contains("IF @ExpectedQty<>@Qty",sql);

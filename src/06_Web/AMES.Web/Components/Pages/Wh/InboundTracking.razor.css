@@ -28,3 +28,10 @@
 }
 .receipt-empty-full { min-height: clamp(220px, 42vh, 420px); }
 .receipt-empty ::deep .rzi { color: var(--ames-tx-green-400); font-size: 1.75rem; }
+
+html[data-theme="light"] .inbound-workspace ::deep :is(.receipt-filter, .receipt-facts, .rz-label, .rz-cell-data, .rz-dropdown-label, .ames-rz-input, .ames-rz-input input) {
+    color: var(--ames-text);
+}
+html[data-theme="light"] .inbound-workspace ::deep :is(.ames-rz-input, .ames-rz-input input)::placeholder {
+    color: var(--ames-text-dim);
+}
