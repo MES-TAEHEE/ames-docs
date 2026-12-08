@@ -63,6 +63,10 @@ public sealed class ScmDeliveryCaseTests
             var root=new DirectoryInfo(AppContext.BaseDirectory);
             while(root is not null&&!File.Exists(Path.Combine(root.FullName,"dist","migrate_scm_delivery_cases.sql")))root=root.Parent;
             Assert.NotNull(root);
+            Sql(File.ReadAllText(Path.Combine(root.FullName,"dist","migrate_wh_local_label_receipt.sql")));
+            Sql("""
+                CREATE TABLE WH_LocalLabelNumberSequence(NumberDate date PRIMARY KEY,LastNumber int NOT NULL);
+                """);
             Sql("""
                 CREATE TABLE MD_Vendor(VendorID varchar(20) PRIMARY KEY,VendorName nvarchar(100),ActiveFlag bit);
                 CREATE TABLE MD_Item(ItemNo varchar(20) PRIMARY KEY,ItemName nvarchar(200),ItemType varchar(20),DefaultUOM varchar(20),ActiveFlag bit);
@@ -753,12 +757,12 @@ public sealed class ScmDeliveryCaseTests
                 VALUES(90,'PO-LOT',1,'PART-LOT','EA',0,100,'Open');
                 INSERT tbl_Lot(LotCode,ItemNo,RemainingQty,BatchSize) VALUES('NORMAL-LOT','PART-LOT',30,30);
                 """);
-            void LotCommand(string sql, bool receive=false)
+            void LotCommand(string sql, bool receive=false, string barcode="NORMAL-LOT")
             {
                 using var c=factory.OpenConnection();
                 using var cmd=new SqlCommand(sql,c);
                 cmd.Parameters.Add("@ReceiveMode",SqlDbType.NVarChar,10).Value="LOCAL";
-                cmd.Parameters.Add("@LotBarcode",SqlDbType.NVarChar,50).Value="NORMAL-LOT";
+                cmd.Parameters.Add("@LotBarcode",SqlDbType.NVarChar,50).Value=barcode;
                 cmd.Parameters.Add("@UserId",SqlDbType.VarChar,20).Value="tester";
                 if(receive)
                 {
@@ -785,6 +789,26 @@ public sealed class ScmDeliveryCaseTests
             Assert.Throws<SqlException>(()=>LotCommand(PdaWarehouseSql.InboundCancel));
             Assert.Equal(30,Count("SELECT ReceivedQty FROM WH_PurchaseOrder WHERE PoID=90"));
             Assert.Equal(29,Count("SELECT Qty FROM WH_Inventory WHERE LotNo='NORMAL-LOT'"));
+
+            Sql("INSERT MD_Item(ItemNo,ItemName,ItemType,DefaultUOM,ActiveFlag) VALUES('PART-LOCAL','Local resin','MATERIAL','G',1);");
+            var issued = await new WarehouseRepository(factory).IssueLocalLabelAsync("PART-LOCAL","V1",120m,"KG",120000m,"G");
+            Assert.Matches(@"^UIT-LOCAL-\d{8}-\d{4}$",issued.Barcode);
+            using (var c = factory.OpenConnection())
+            using (var scan = new SqlCommand(PdaWarehouseSql.InboundScan,c))
+            {
+                scan.Parameters.Add("@ReceiveMode",SqlDbType.NVarChar,10).Value = "LOCAL";
+                scan.Parameters.Add("@LotBarcode",SqlDbType.NVarChar,50).Value = issued.Barcode;
+                using var reader = scan.ExecuteReader();
+                Assert.True(reader.Read());
+                Assert.Equal(("Y",120m,"KG"),(reader["YN"],reader["QTY"],reader["UNIT"]));
+            }
+            LotCommand(PdaWarehouseSql.InboundReceive,true,issued.Barcode);
+            Assert.Equal(120000,Count("SELECT Qty FROM WH_Inventory WHERE PartNo='PART-LOCAL'"));
+            Assert.Equal(51416,Assert.Throws<SqlException>(()=>LotCommand(PdaWarehouseSql.InboundReceive,true,issued.Barcode)).Number);
+            LotCommand(PdaWarehouseSql.InboundCancel,barcode:issued.Barcode);
+            Assert.Equal(0,Count("SELECT COUNT(*) FROM WH_Inventory WHERE PartNo='PART-LOCAL'"));
+            LotCommand(PdaWarehouseSql.InboundReceive,true,issued.Barcode);
+            Assert.Equal(120000,Count("SELECT Qty FROM WH_Inventory WHERE PartNo='PART-LOCAL'"));
 
             // Empty pallet recovery records an asset event, without changing product inventory.
             Sql("""

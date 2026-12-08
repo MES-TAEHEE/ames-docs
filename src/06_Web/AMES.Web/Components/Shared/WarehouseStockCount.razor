@@ -28,32 +28,9 @@
                                   ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
                 </RadzenStack>
             </div>
-            @if (_message.Length > 0)
+            @if (_editRow is null && _message.Length > 0)
             {
                 <RadzenAlert AlertStyle="@(_error ? AlertStyle.Danger : AlertStyle.Success)" Variant="Variant.Flat">@_message</RadzenAlert>
-            }
-            @if (_editRow is {} edit)
-            {
-                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.End" Wrap="FlexWrap.Wrap"
-                             Gap=".5rem" class="stock-count-editor">
-                    <strong class="code">@edit.LotNo</strong>
-                    <RadzenStack Gap=".2rem">
-                        <RadzenLabel Component="CountReason" Text='@L["Col.Reason"]' />
-                        <RadzenDropDown Name="CountReason" TValue="string" @bind-Value="_reason" Data="_reasons"
-                                        TextProperty="Text" ValueProperty="Code" Disabled="_busy"
-                                        InputSize="InputSize.Small" class="ames-rz-input" />
-                    </RadzenStack>
-                    <RadzenStack Gap=".2rem">
-                        <RadzenLabel Component="CountNote" Text='@L["Col.Note"]' />
-                        <RadzenTextArea Name="CountNote" @bind-Value="_note" Rows="1" MaxLength="500"
-                                        Disabled="_busy" class="ames-rz-input" />
-                    </RadzenStack>
-                    <RadzenButton Text='@L["Btn.Cancel"]' Click="CancelEdit" Disabled="_busy"
-                                  ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
-                    <RadzenButton Text='@L["Btn.Save"]' Icon="save" Click="Save" IsBusy="_busy"
-                                  Disabled="@string.IsNullOrEmpty(_reason)" ButtonStyle="ButtonStyle.Primary"
-                                  Size="ButtonSize.Small" class="ames-rz-btn" />
-                </RadzenStack>
             }
             <RadzenDataGrid @ref="_grid" TItem="StockCountRow" Data="_visible" AllowSorting="true" AllowColumnResize="true"
                             AllowPaging="true" PageSize="25" IsLoading="_busy && _editRow is null" RowClick="e => OpenHistory(e.Data)"
@@ -73,25 +50,15 @@
                             @if (_canEdit)
                             {
                                 <div @onclick:stopPropagation>
-                                    @if (_editRow?.LotNo == row.LotNo)
-                                    {
-                                        <RadzenTextBox @ref="_qtyInput" @bind-Value="_quantity" Immediate="true"
-                                                       @onkeydown="QuantityKey" inputmode="decimal"
-                                                       aria-label='@L["StockCount.Quantity"].Value' Disabled="_busy"
-                                                       InputSize="InputSize.Small" class="ames-rz-input stock-count-qty-input" />
-                                    }
-                                    else
-                                    {
-                                        <RadzenButton Text="@DisplayQty(row.Qty,row.Unit)" Click="() => EditQuantity(row)"
-                                                      aria-label='@($"{L["StockCount.Adjust"]} · {row.LotNo}")' Disabled="_busy"
-                                                      ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.Small"
-                                                      class="@($"ames-rz-btn stock-count-qty {(row.Qty == 0 ? "zero" : "")}")" />
-                                    }
+                                    <RadzenButton Text="@DisplayQty(row.Qty,row)" Click="() => EditQuantity(row)"
+                                                  aria-label='@($"{L["StockCount.Adjust"]} ({row.LotNo})")' Disabled="_busy"
+                                                  ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.Small"
+                                                  class="@($"ames-rz-btn stock-count-qty {(row.Qty == 0 ? "zero" : "")}")" />
                                 </div>
                             }
                             else
                             {
-                                @DisplayQty(row.Qty,row.Unit)
+                                @DisplayQty(row.Qty,row)
                             }
                         </Template>
                     </RadzenDataGridColumn>
@@ -108,22 +75,75 @@ else if (_loaded)
     <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat">@L["StockCount.Denied"]</RadzenAlert>
 }
 
+@if (_editRow is {} edit)
+{
+    <div class="ames-modal-bg" @onclick="CancelEdit" data-no-busy>
+        <div class="ames-modal ames-movable stock-count-adjustment" role="dialog" aria-modal="true"
+             aria-labelledby="stock-count-adjustment-title" @onclick:stopPropagation>
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Start"
+                         JustifyContent="JustifyContent.SpaceBetween" Gap=".5rem" class="ames-modal-h">
+                <span id="stock-count-adjustment-title">@L["StockCount.Adjust"]</span>
+                <RadzenButton Icon="close" Click="CancelEdit" Disabled="_busy" ButtonStyle="ButtonStyle.Base"
+                              Size="ButtonSize.Small" class="ames-rz-btn" Style="flex-shrink:0;" aria-label='@L["Btn.Close"].Value' />
+            </RadzenStack>
+            <div class="ames-modal-body">
+                <RadzenStack Gap=".75rem">
+                    <RadzenStack Gap=".15rem">
+                        <div>@L["Col.LotNo"] <strong class="code">@edit.LotNo</strong></div>
+                        <div><strong class="code">@edit.PartNo</strong> @edit.PartName</div>
+                        <div>@L["WH.Picking.Col.CurrentQty"] <strong>@DisplayQty(edit.Qty * _editFactor,_editUnit)</strong></div>
+                    </RadzenStack>
+                    @if (_message.Length > 0)
+                    {
+                        <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@_message</RadzenAlert>
+                    }
+                    <RadzenStack Gap=".25rem">
+                        <RadzenLabel Component="CountQuantity" Text='@($"{L["StockCount.Quantity"]} ({Uom.Sym(_editUnit)})")' />
+                        <RadzenTextBox Name="CountQuantity" @ref="_qtyInput" @bind-Value="_quantity" Immediate="true"
+                                       @onkeydown="QuantityKey" inputmode="decimal" Disabled="_busy"
+                                       InputSize="InputSize.Small" class="ames-rz-input stock-count-qty-input" Style="width:100%;" />
+                    </RadzenStack>
+                    <RadzenStack Gap=".25rem">
+                        <RadzenLabel Component="CountReason" Text='@L["Col.Reason"]' />
+                        <RadzenDropDown Name="CountReason" TValue="string" @bind-Value="_reason" Data="_reasons"
+                                        TextProperty="Text" ValueProperty="Code" Disabled="_busy"
+                                        InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+                    </RadzenStack>
+                    <RadzenStack Gap=".25rem">
+                        <RadzenLabel Component="CountNote" Text='@L["Col.Note"]' />
+                        <RadzenTextArea Name="CountNote" @bind-Value="_note" Rows="3" MaxLength="500"
+                                        Disabled="_busy" class="ames-rz-input" Style="width:100%;" />
+                    </RadzenStack>
+                </RadzenStack>
+            </div>
+            <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap=".5rem" class="ames-modal-footer">
+                <RadzenButton Text='@L["Btn.Cancel"]' Click="CancelEdit" Disabled="_busy"
+                              ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
+                <RadzenButton Text='@L["Btn.Save"]' Icon="save" Click="Save" IsBusy="_busy"
+                              Disabled="@string.IsNullOrEmpty(_reason)" ButtonStyle="ButtonStyle.Primary"
+                              Size="ButtonSize.Small" class="ames-rz-btn" />
+            </RadzenStack>
+        </div>
+    </div>
+}
+
 @if (_historyRow is {} selected)
 {
     <div class="ames-modal-bg" @onclick="CloseHistory" data-no-busy>
         <div class="ames-modal ames-modal-wide ames-movable stock-count-history" role="dialog" aria-modal="true"
              aria-labelledby="stock-count-title" @onclick:stopPropagation>
-            <div class="ames-modal-h">
-                <span id="stock-count-title">@L["StockCount.AdjustmentHistory"] · @selected.LotNo</span>
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Start"
+                         JustifyContent="JustifyContent.SpaceBetween" Gap=".5rem" class="ames-modal-h">
+                <span id="stock-count-title" style="min-width:0; overflow-wrap:anywhere;">@L["StockCount.AdjustmentHistory"] · @selected.LotNo</span>
                 <RadzenButton Icon="close" Click="CloseHistory" ButtonStyle="ButtonStyle.Base"
-                              Size="ButtonSize.Small" class="ames-rz-btn" aria-label='@L["Btn.Close"].Value' />
-            </div>
+                              Size="ButtonSize.Small" class="ames-rz-btn" Style="flex-shrink:0;" aria-label='@L["Btn.Close"].Value' />
+            </RadzenStack>
             <div class="ames-modal-body">
                 @if (_historyError)
                 {
                     <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@L["StockCount.Unavailable"]</RadzenAlert>
                 }
-                <p><strong>@selected.PartNo · @selected.PartName</strong> · @DisplayQty(selected.Qty,selected.Unit)</p>
+                <p><strong>@selected.PartNo · @selected.PartName</strong> · @DisplayQty(selected.Qty,selected)</p>
                 <RadzenDataGrid TItem="AdjustmentLog" Data="_history" IsLoading="_historyLoading" AllowPaging="true" PageSize="10"
                                 Class="ames-rz-grid" EmptyText='@L["StockCount.NoAdjustments"]'>
                     <Columns>
@@ -131,10 +151,10 @@ else if (_loaded)
                             <Template Context="entry">@(entry.At?.ToString(DateFmt.DateTimeSec) ?? "—")</Template>
                         </RadzenDataGridColumn>
                         <RadzenDataGridColumn TItem="AdjustmentLog" Property="QtyBefore" Title='@L["SCM.Preview.Col.Before"]' MinWidth="82px" TextAlign="TextAlign.Right">
-                            <Template Context="entry">@DisplayQty(entry.QtyBefore,selected.Unit)</Template>
+                            <Template Context="entry">@DisplayQty(entry.QtyBefore,selected)</Template>
                         </RadzenDataGridColumn>
                         <RadzenDataGridColumn TItem="AdjustmentLog" Property="QtyAfter" Title='@L["SCM.Preview.Col.After"]' MinWidth="82px" TextAlign="TextAlign.Right">
-                            <Template Context="entry">@DisplayQty(entry.QtyAfter,selected.Unit)</Template>
+                            <Template Context="entry">@DisplayQty(entry.QtyAfter,selected)</Template>
                         </RadzenDataGridColumn>
                         <RadzenDataGridColumn TItem="AdjustmentLog" Property="Worker" Title='@L["Col.Worker"]' MinWidth="100px" />
                         <RadzenDataGridColumn TItem="AdjustmentLog" Property="ReasonCode" Title='@L["Col.Reason"]' MinWidth="120px" />
@@ -160,6 +180,8 @@ else if (_loaded)
     StockCountRow? _editRow, _historyRow;
     List<AdjustmentLog> _history = [];
     string _search = "", _reason = "", _note = "", _message = "", _quantity = "";
+    string _editUnit = "";
+    decimal _editFactor = 1m;
     int _historyRequest;
     bool _focusQty, _historyLoading, _historyError;
     bool _hideZero = true, _canView, _canEdit, _loaded, _busy, _error;
@@ -216,7 +238,9 @@ else if (_loaded)
     {
         if (!_canEdit || _busy) return;
         _message = _reason = _note = "";
-        _quantity = FormatQty(row.Qty);
+        _editUnit = Uom.OperUnit(row.PartNo,row.Unit);
+        _editFactor = Uom.OperFactor(row.PartNo,row.Unit);
+        _quantity = (row.Qty * _editFactor).ToString("0.############################",CultureInfo.CurrentCulture);
         _editRow = row;
         _focusQty = true;
     }
@@ -230,10 +254,7 @@ else if (_loaded)
     }
 
     Task QuantityKey(KeyboardEventArgs e)
-    {
-        if (e.Key == "Escape") CancelEdit();
-        return e.Key == "Enter" && _reason.Length > 0 ? Save() : Task.CompletedTask;
-    }
+        => e.Key == "Enter" && _reason.Length > 0 ? Save() : Task.CompletedTask;
 
     async Task OpenHistory(StockCountRow? row)
     {
@@ -261,13 +282,19 @@ else if (_loaded)
     async Task Save()
     {
         if (_busy || _editRow is not {} row) return;
-        if (!decimal.TryParse(_quantity.Trim(),NumberStyles.AllowDecimalPoint,CultureInfo.CurrentCulture,out var qty)
-            || !StockCountQuantity.IsValid(qty,row.ItemType=="ASSY" ? "EA" : row.Unit))
+        if (!decimal.TryParse(_quantity.Trim(),NumberStyles.AllowDecimalPoint,CultureInfo.CurrentCulture,out var enteredQty)
+            || enteredQty > StockCountQuantity.Maximum * _editFactor)
         {
             SetError(L["StockCount.InvalidQuantity"]);
             return;
         }
+        var qty = enteredQty / _editFactor;
         if (qty == row.Qty) { CancelEdit(); return; }
+        if (!StockCountQuantity.IsValid(qty,row.ItemType=="ASSY" ? "EA" : row.Unit))
+        {
+            SetError(L["StockCount.InvalidQuantity"]);
+            return;
+        }
         _busy = true;
         try
         {
@@ -292,8 +319,10 @@ else if (_loaded)
         finally { _busy = false; }
     }
 
-    static string FormatQty(decimal value) => value.ToString("0.######",CultureInfo.CurrentCulture);
-    string DisplayQty(decimal? value, string unit) => value is {} qty ? $"{FormatQty(qty)} {Uom.Sym(unit)}".TrimEnd() : "—";
+    string DisplayQty(decimal? value, StockCountRow row) => value is {} qty
+        ? DisplayQty(Uom.OperQty(row.PartNo,qty,row.Unit),Uom.OperUnit(row.PartNo,row.Unit))
+        : "—";
+    string DisplayQty(decimal value, string unit) => $"{value:#,##0.#########} {Uom.Sym(unit)}".TrimEnd();
     void StyleRow(RowRenderEventArgs<StockCountRow> row)
     {
         if (row.Data?.Qty==0) row.Attributes["class"] = "stock-count-zero";
