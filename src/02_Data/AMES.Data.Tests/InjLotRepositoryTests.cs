@@ -67,6 +67,11 @@ public class InjLotRepositoryTests
             Assert.Equal(2, map.Count);
             Assert.Equal(("LH", "ITEST-GMI-LH"), (map[0].CavityPos, map[0].ItemNo));
             Assert.Equal(("RH", "ITEST-GMI-RH"), (map[1].CavityPos, map[1].ItemNo));
+
+            // 색상을 비우면 금형명 전체(금형코드+색상, 공백·'-' 무시)로 찾는다 — HICOM 자유 문자열 금형명(12-08)
+            var byName = new InjLotRepository(f).GetMoldItems("ITEST GMI-CBK", string.Empty);
+            Assert.Equal(new[] { "ITEST-GMI-LH", "ITEST-GMI-RH" }, byName.Select(x => x.ItemNo).ToArray());
+            Assert.Empty(new InjLotRepository(f).GetMoldItems("ITESTGMI", string.Empty));   // 색상이 빠진 이름은 다른 항목
         }
         finally { Clean(); }
     }

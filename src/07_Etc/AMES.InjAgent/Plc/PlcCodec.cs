@@ -46,6 +46,10 @@ public static class PlcCodec
         return new string(chars).TrimEnd('\0');
     }
 
+    /// <summary>금형명 전체 비교용 — 공백·'-' 를 뗀다(마스터 쪽도 같게 뗀다).</summary>
+    public static string NormalizeMoldName(string raw)
+        => new(raw.Where(c => c != '-' && !char.IsWhiteSpace(c)).ToArray());
+
     /// <summary>
     /// 금형코드 원문 → (금형코드, 색상코드). 색상 = 뒤 3자리,
     /// 금형 = '-' 제거 후 색상 문자열 제거 (원본 Main.cs:452-453 규칙 유지).

@@ -74,7 +74,9 @@ public class MachinePollerTests
         int _nextLotId = 100;
 
         public List<MoldItemDto> GetMoldItems(string moldCode, string colorCode)
-            => Map.Where(m => m.MoldCode == moldCode && m.ColorCode == colorCode).ToList();
+            => colorCode.Length == 0
+                ? Map.Where(m => AMES.InjAgent.Plc.PlcCodec.NormalizeMoldName(m.MoldCode + m.ColorCode) == moldCode).ToList()   // 금형명 전체 조회
+                : Map.Where(m => m.MoldCode == moldCode && m.ColorCode == colorCode).ToList();
         public (int, string) CreateRawLot(string lineId, string equipId, MoldItemDto map, long shot)
         {
             if (FailCreateFor?.Invoke(map) == true) throw new InvalidOperationException("db down");
@@ -618,5 +620,36 @@ public class MachinePollerTests
         Assert.Empty(s.Unverified);
         Assert.DoesNotContain(log, l => l.Contains("WARNING"));
         Assert.False(poller.Status.RobotEnabled);
+    }
+
+    // ── 금형명 전체 매핑 (12-08, HICOM 자유 문자열 금형명) ──
+
+    [Fact]
+    public void Free_form_mold_name_is_matched_to_master_data_by_full_name()
+    {
+        var (poller, m, _, s, log) = BuildWithLog();
+        s.Map.Clear();
+        s.Map.Add(new MoldItemDto { MoldCode = "LSG500", ColorCode = "H", CavityNo = 1, CavityPos = "LH", ItemNo = "ITEM-LH" });
+        s.Map.Add(new MoldItemDto { MoldCode = "LSG500", ColorCode = "H", CavityNo = 2, CavityPos = "RH", ItemNo = "ITEM-RH" });
+        m.MoldRaw = "LSG 500H";                       // 뒤 3자리(00H)를 색상으로 나누면 마스터에 없다
+
+        poller.PollOnce();                            // 기준선
+        m.ShotCount++; poller.PollOnce();
+
+        Assert.Equal(new[] { "ITEM-LH", "ITEM-RH" }, s.Created.Select(c => c.Map.ItemNo).ToArray());
+        Assert.Contains(log, l => l.Contains("matched master data by full name"));
+    }
+
+    [Fact]
+    public void Unknown_mold_name_logs_both_lookups_and_creates_no_lot()
+    {
+        var (poller, m, _, s, log) = BuildWithLog();
+        m.MoldRaw = "NOT A MOLD";
+
+        poller.PollOnce();
+        m.ShotCount++; poller.PollOnce();
+
+        Assert.Empty(s.Created);
+        Assert.Contains(log, l => l.Contains("Mold code not found") && l.Contains("NOT A MOLD"));
     }
 }

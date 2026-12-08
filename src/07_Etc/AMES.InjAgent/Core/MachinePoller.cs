@@ -221,10 +221,26 @@ public sealed class MachinePoller : IDisposable
         var (mold, color) = PlcCodec.SplitMoldColor(_moldRaw);
         if (mold.Length == 0) { _log("No mold code — skipping LOT creation"); return; }
 
+        // 1) 「앞 = 금형, 뒤 3자리 = 색상」으로 찾고, 2) 없으면 금형명 전체를 마스터 금형코드+색상과 맞춰 본다(12-08 —
+        // HICOM 의 금형명은 `LSG 500H` 같은 자유 문자열이라 뒤 3자리가 색상이 아닐 수 있다).
         List<Contracts.Dto.MoldItemDto> map;
-        try { map = _store.GetMoldItems(mold, color); }
+        string how = $"{mold}+{color}";
+        try
+        {
+            map = _store.GetMoldItems(mold, color);
+            if (map.Count == 0)
+            {
+                var full = PlcCodec.NormalizeMoldName(_moldRaw);
+                if (full.Length > 0)
+                {
+                    map = _store.GetMoldItems(full, string.Empty);
+                    if (map.Count > 0) how = $"full name '{full}'";
+                }
+            }
+        }
         catch (Exception ex) { _log($"Mold mapping lookup failed: {ex.Message} — LOT for this shot is lost (same policy as original, manual entry required)"); return; }
-        if (map.Count == 0) { _log($"Mold code not found in master data: {mold}+{color} — no LOT created"); return; }
+        if (map.Count == 0) { _log($"Mold code not found in master data: '{_moldRaw}' (tried {mold}+{color} and full name) — no LOT created"); return; }
+        if (how.StartsWith("full")) _log($"Mold '{_moldRaw}' matched master data by {how}");
 
         // 폴링 사이에 건너뛴 샷(prev+1 … shot)마다 LOT 세트를 만든다.
         // 금형만 바뀌었거나 카운터가 줄었으면(prev ≥ shot) 현재 샷 한 세트만 만든다.

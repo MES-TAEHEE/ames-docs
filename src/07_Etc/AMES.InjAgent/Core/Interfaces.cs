@@ -33,6 +33,7 @@ public interface IRobotLink
 /// <summary>DB 저장소 시야 (Repository 어댑터). Task 7/8 에서 구현.</summary>
 public interface IInjAgentStore
 {
+    /// <summary>금형+색상의 캐비티 목록. <paramref name="colorCode"/> 가 비어 있으면 <paramref name="moldCode"/> 는 장비 금형명 전체(공백·'-' 뗀 것) — 마스터 금형코드+색상과 같은 항목.</summary>
     List<MoldItemDto> GetMoldItems(string moldCode, string colorCode);
     (int LotId, string LotCode) CreateRawLot(string lineId, string equipId, MoldItemDto map, long machineShotCount);
     void SaveInspection(int lotId, string equipId, string cavityPos,

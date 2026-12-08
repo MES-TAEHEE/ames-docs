@@ -22,6 +22,9 @@ public sealed class InjLotRepository
     /// </summary>
     public List<MoldItemDto> GetMoldItems(string moldCode, string colorCode)
     {
+        // 색상이 비어 있으면 moldCode 는 장비에 입력된 금형명 전체다(12-08, HICOM 은 자유 문자열) — 마스터의
+        // 금형코드(MoldCodeClean) + 색상(Color) 을 이은 것이 그 이름과 같은 항목을 찾는다. 공백·'-' 는 양쪽에서 뗀다.
+        bool fullName = string.IsNullOrEmpty(colorCode);
         const string sql = """
             SELECT m.MoldID, m.MoldCodeClean, mi.Color, mi.CavitySeq, mi.CavityPos, mi.ItemNo,
                    i.ItemName
@@ -31,10 +34,25 @@ public sealed class InjLotRepository
             WHERE  m.MoldCodeClean = @M AND mi.Color = @C AND mi.ActiveFlag = 1
             ORDER  BY mi.CavitySeq;
             """;
+        const string sqlFull = """
+            SELECT m.MoldID, m.MoldCodeClean, mi.Color, mi.CavitySeq, mi.CavityPos, mi.ItemNo,
+                   i.ItemName
+            FROM   dbo.MD_MoldItem mi
+            JOIN   dbo.MD_Mold m ON m.MoldID = mi.MoldID
+            LEFT   JOIN dbo.MD_Item i ON i.ItemNo = mi.ItemNo
+            WHERE  REPLACE(REPLACE(m.MoldCodeClean + ISNULL(mi.Color, ''), ' ', ''), '-', '') = @N AND mi.ActiveFlag = 1
+            ORDER  BY m.MoldID, mi.CavitySeq;
+            """;
         using var conn = _factory.OpenConnection();
-        using var cmd  = new SqlCommand(sql, conn);
-        cmd.Parameters.Add("@M", SqlDbType.VarChar, 20).Value = moldCode;
-        cmd.Parameters.Add("@C", SqlDbType.VarChar, 10).Value = colorCode;
+        using var cmd  = new SqlCommand(fullName ? sqlFull : sql, conn);
+        if (fullName)
+            cmd.Parameters.Add("@N", SqlDbType.VarChar, 60).Value =
+                new string(moldCode.Where(c => c != '-' && !char.IsWhiteSpace(c)).ToArray());
+        else
+        {
+            cmd.Parameters.Add("@M", SqlDbType.VarChar, 20).Value = moldCode;
+            cmd.Parameters.Add("@C", SqlDbType.VarChar, 10).Value = colorCode;
+        }
         using var rdr = cmd.ExecuteReader();
         var list = new List<MoldItemDto>();
         while (rdr.Read())
