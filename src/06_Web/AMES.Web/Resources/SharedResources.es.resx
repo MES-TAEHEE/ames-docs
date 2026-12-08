@@ -2808,6 +2808,9 @@
   <data name="PP.Upload.WoConflict.Issued" xml:space="preserve">
     <value>{0} pedido(s) ya tienen una orden de trabajo. Solo cambiarían la cantidad y la fecha y la orden existente quedaría igual. Cambie el número de pedido y súbalo de nuevo.</value>
   </data>
+  <data name="PP.Upload.Remove.Tip" xml:space="preserve"><value>Excluir este artículo y mes de entrega de esta carga (el archivo no cambia)</value></data>
+  <data name="PP.Upload.Removed" xml:space="preserve"><value>{0} línea(s) excluidas de esta carga</value></data>
+  <data name="PP.Upload.RemoveRestore" xml:space="preserve"><value>Restaurar todo</value></data>
   <data name="RPT.OnTime.Detail.Title" xml:space="preserve">
     <value>Líneas de pedido · órdenes de trabajo / de envío vinculadas</value>
   </data>

@@ -85,6 +85,11 @@
         <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:4px;">
             <label>@L["PP.Supply.Upload.Title"]</label>
             @if (!picked) { <span style="font-size:.85em;color:var(--ames-tx-amber-400);">@L["PP.Supply.Upload.PickCustomer"]</span> }
+            @if (_removed.Count > 0)
+            {
+                <span style="font-size:.85em;color:var(--ames-tx-amber-400);">@string.Format(L["PP.Upload.Removed"].Value, _allRows.Count - (_preview?.Count ?? 0))</span>
+                <a href="javascript:void(0)" style="font-size:.85em;" @onclick="RestoreRemoved">@L["PP.Upload.RemoveRestore"]</a>
+            }
         </div>
         <div class="pp-supply-scroll">
             <table class="ames-table pp-supply-table">
@@ -96,6 +101,7 @@
                         <th class="num" title="@L["PP.Supply.Plan.Tip"]">@L["PP.Supply.Plan"]</th>
                         <th class="num" title="@L["PP.Supply.Wo.Tip"]">@L["PP.Supply.Wo"]</th>
                         <th class="num" title="@L["PP.Supply.Stock.Tip"]">@L["PP.Supply.Stock"]</th>
+                        <th style="width:34px;"></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -108,6 +114,10 @@
                             <td class="num">@Num(picked ? _supply?.CustomerPlanQty(_upCustomer, c.ItemNo, c.Month) : null)</td>
                             <td class="num">@Num(_supply?.WoQty(c.ItemNo, c.Month))</td>
                             <td class="num">@Num(_supply?.FgOnHand(c.ItemNo))</td>
+                            <td style="text-align:center;">
+                                <RadzenButton Icon="close" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Text"
+                                              title="@L["PP.Upload.Remove.Tip"]" Disabled="_busy" Click="@(() => RemoveRows(c))" />
+                            </td>
                         </tr>
                     }
                 </tbody>
@@ -137,7 +147,9 @@
     string _upCustomer = "";
     string _modalErr   = "";
     bool   _busy;
-    IReadOnlyList<PoListGrid.PoRow>? _preview;
+    IReadOnlyList<PoListGrid.PoRow>? _preview;           // 실제로 올릴 줄(제외한 줄 뺀 것)
+    List<PoListGrid.PoRow> _allRows = new();             // 파일에서 읽은 유효한 줄 전부
+    readonly HashSet<string> _removed = new(StringComparer.OrdinalIgnoreCase);   // 올리지 않기로 한 「품번|납기월」
     HashSet<string> _unmatched = new();
     int      _distinctItems;
     int      _negSkipped;
@@ -168,7 +180,7 @@
     {
         _modalErr = ""; _preview = null; _unmatched = new(); _vendor = ""; _negSkipped = 0; _fileName = e.File.Name;
         _cancelCandidates = new(); _cancelMissing = false; _fileVendor = null; _vendorMsg = ""; _blockedRows = new(); _issuedRows = new();
-        _compare = new(); _supply = null;
+        _compare = new(); _supply = null; _allRows = new(); _removed.Clear();
         try
         {
             using var ms = new MemoryStream();
@@ -198,8 +210,10 @@
             var dates = rows.Where(r => r.OrderDate.HasValue).Select(r => r.OrderDate!.Value).ToList();
             _minOrderDate = dates.Count > 0 ? dates.Min() : default;
             _maxOrderDate = dates.Count > 0 ? dates.Max() : default;
+            _allRows = rows;
             _preview = rows;
-            LoadCompare(rows);
+            LoadSupply(rows);
+            BuildCompare(rows);
             RefreshVendorCheck();
             RefreshCancelCandidates();
             RefreshWoConflicts();
@@ -210,7 +224,7 @@
     }
 
     /// <summary>파일을 품번 × 납기월로 묶고 비교 값을 읽는다. 보조 정보라 조회가 실패해도 업로드는 계속할 수 있다(값은 -).</summary>
-    void LoadCompare(IReadOnlyList<PoListGrid.PoRow> rows)
+    void BuildCompare(IReadOnlyList<PoListGrid.PoRow> rows)
     {
         _compare = rows
             .GroupBy(r => (Item: r.ItemNo.ToUpperInvariant(),
@@ -218,8 +232,47 @@
             .Select(g => new CompareRow(g.First().ItemNo, g.Key.Month, g.Sum(x => x.OrderQty)))
             .OrderBy(c => c.ItemNo, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Month)
             .ToList();
+    }
+
+    void LoadSupply(IReadOnlyList<PoListGrid.PoRow> rows)
+    {
         try { _supply = Pp.ReadItemSupply(rows.Select(r => r.ItemNo), rows.Select(r => r.RequestedDeliveryDate)); }
         catch { _supply = null; }
+    }
+
+    static string RemoveKey(string itemNo, DateTime? due) =>
+        $"{itemNo}|{(due is DateTime d ? d.ToString("yyyyMM", System.Globalization.CultureInfo.InvariantCulture) : "")}";
+
+    /// <summary>비교 표의 한 줄(품번 × 납기월)을 이번 업로드에서 뺀다 — 파일은 그대로 두고 올리지 않을 뿐이다.</summary>
+    void RemoveRows(CompareRow c)
+    {
+        if (_busy) return;
+        _removed.Add(RemoveKey(c.ItemNo, c.Month));
+        ApplyRemoved();
+    }
+
+    void RestoreRemoved()
+    {
+        if (_busy) return;
+        _removed.Clear();
+        ApplyRemoved();
+    }
+
+    /// <summary>제외 목록에 맞춰 올릴 줄·요약·비교 표·변경 내역·충돌 안내를 다시 만든다.</summary>
+    void ApplyRemoved()
+    {
+        var rows = _allRows.Where(r => !_removed.Contains(RemoveKey(r.ItemNo, r.RequestedDeliveryDate))).ToList();
+        _preview = rows;
+        _distinctItems = rows.Select(r => r.ItemNo).Distinct().Count();
+        var dates = rows.Where(r => r.OrderDate.HasValue).Select(r => r.OrderDate!.Value).ToList();
+        _minOrderDate = dates.Count > 0 ? dates.Min() : default;
+        _maxOrderDate = dates.Count > 0 ? dates.Max() : default;
+        BuildCompare(rows);
+        var keepCancel = _cancelMissing;   // 사용자가 끈 「파일에 없는 수주 취소」 선택을 제외할 때마다 되살리지 않는다
+        RefreshCancelCandidates();
+        _cancelMissing = keepCancel && _cancelCandidates.Count > 0;
+        RefreshWoConflicts();
+        RefreshDiff();
     }
 
     /// <summary>파일 업체 코드 ↔ 고객 SRM 설정 VENDCD. 설정이 없으면 대조하지 않고 알린다.</summary>
@@ -249,6 +302,9 @@
         var dues = _preview.Where(r => r.RequestedDeliveryDate.HasValue).Select(r => DateOnly.FromDateTime(r.RequestedDeliveryDate!.Value)).ToList();
         if (dues.Count == 0) return;
         var existing = Pp.ReadPoSnapshot(_upCustomer, dues.Min(), dues.Max());
+        var skipped = _allRows.Where(r => _removed.Contains(RemoveKey(r.ItemNo, r.RequestedDeliveryDate)))
+            .Select(r => UploadDiffRules.PoKey(r.SoNumber, r.SoLineNo)).ToHashSet(StringComparer.Ordinal);
+        foreach (var k in skipped) existing.Remove(k);
         var incoming = _preview.GroupBy(r => UploadDiffRules.PoKey(r.SoNumber, r.SoLineNo), StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => UploadDiffRules.PoValue(g.First().ItemNo, g.Sum(x => x.OrderQty), g.First().RequestedDeliveryDate), StringComparer.Ordinal);
         _diff = UploadDiffRules.Compare(existing, incoming);
@@ -262,7 +318,8 @@
         if (string.IsNullOrEmpty(_upCustomer) || _preview is null || _preview.Count == 0) return;
         var dues = _preview.Where(r => r.RequestedDeliveryDate.HasValue).Select(r => DateOnly.FromDateTime(r.RequestedDeliveryDate!.Value)).ToList();
         if (dues.Count == 0) return;
-        var keys = _preview.Select(r => $"{r.SoNumber}|{r.SoLineNo}").ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // 제외한 줄도 파일에는 있으므로 취소 후보가 아니다 — 올리지 않을 뿐 기존 수주를 건드리지 않는다
+        var keys = _allRows.Select(r => $"{r.SoNumber}|{r.SoLineNo}").ToHashSet(StringComparer.OrdinalIgnoreCase);
         _cancelCandidates = Pp.ListCancelCandidates(_upCustomer, dues.Min(), dues.Max())
             .Where(c => !keys.Contains($"{c.SoNumber}|{c.SoLineNo}")).ToList();
         _cancelMissing = _cancelCandidates.Count > 0;
