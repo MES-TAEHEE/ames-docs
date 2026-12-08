@@ -79,7 +79,7 @@
 
     @* 페이지 단위 서버 조회 — 한 번에 한 페이지만 DB 에서 읽는다(LoadData). 정렬은 DB 쪽 순서(최신순)만 쓴다. *@
     <RadzenDataGrid @ref="_noGrid" TItem="SysRepository.AuditRow" Data="@_rows" LoadData="@LoadPage" Count="@_summary.Total" AllowPaging="true" PageSize="@_pageSize" PagerHorizontalAlign="HorizontalAlign.Center" AllowSorting="false"
-                    PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="@_showPagerSummary" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" RowClick="@OnRowClick" RowRender="@RowRender" EmptyText="@L["SYS.Audit.Empty"]" PageSizeChanged="@OnPageSizeChanged" Style="@($"--ames-page-rows:{_pageRows}")" Class="ames-rz-grid ames-grid-fixed">
+                    PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="@_showPagerSummary" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" RowDoubleClick="@OnRowClick" RowRender="@RowRender" EmptyText="@L["SYS.Audit.Empty"]" PageSizeChanged="@OnPageSizeChanged" Style="@($"--ames-page-rows:{_pageRows}")" Class="ames-rz-grid ames-grid-fixed">
         <Columns>
             @* 행 번호 — 정렬·페이지를 반영한 화면상의 순번 *@
             <RadzenDataGridColumn TItem="SysRepository.AuditRow" Title="@L["Col.RowNo"]" Width="60px" MinWidth="60px" TextAlign="TextAlign.Center" Sortable="false" Filterable="false">

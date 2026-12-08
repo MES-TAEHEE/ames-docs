@@ -77,7 +77,7 @@
 
         <RadzenDataGrid @ref="_dayGrid" TItem="CalendarDaySummary" Data="@DaySummaries.ToList()" AllowPaging="true" PageSize="25" PagerHorizontalAlign="HorizontalAlign.Center"
                         PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="@_showPagerSummary" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" AllowSorting="true" RowRender="@CalDayRowRender"
-                        RowClick="@(args => { if (args.Data is not null) OpenEdit(args.Data.Date, args.Data.Shifts); })" EmptyText="@L["SYS.Calendar.Empty"]" PageSizeChanged="@(s => _pageRows = s)" Style="@($"--ames-page-rows:{_pageRows}")" Class="ames-rz-grid ames-grid-fixed">
+                        RowDoubleClick="@(args => { if (args.Data is not null) OpenEdit(args.Data.Date, args.Data.Shifts); })" EmptyText="@L["SYS.Calendar.Empty"]" PageSizeChanged="@(s => _pageRows = s)" Style="@($"--ames-page-rows:{_pageRows}")" Class="ames-rz-grid ames-grid-fixed">
             <Columns>
                 @* 행 번호 — 정렬·페이지를 반영한 화면상의 순번 *@
                 <RadzenDataGridColumn TItem="CalendarDaySummary" Title="@L["Col.RowNo"]" Width="60px" MinWidth="60px" TextAlign="TextAlign.Center" Sortable="false" Filterable="false">

@@ -52,7 +52,7 @@
 
     <RadzenDataGrid TItem="SysRepository.LabelPrinterRow" Data="@_rows" AllowSorting="true" AllowPaging="true" PageSize="25"
                     PagerHorizontalAlign="HorizontalAlign.Center" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]"
-                    RowClick="@OnRowClick" RowRender="@RowRender" EmptyText="@L["SYS.Printer.Empty"]" Class="ames-rz-grid">
+                    RowDoubleClick="@OnRowClick" RowRender="@RowRender" EmptyText="@L["SYS.Printer.Empty"]" Class="ames-rz-grid">
         <Columns>
             <RadzenDataGridColumn TItem="SysRepository.LabelPrinterRow" Property="PrinterName" Title="@L["SYS.Printer.Col.Name"]" Width="220px" MinWidth="220px">
                 <Template Context="r"><b>@r.PrinterName</b></Template>

@@ -73,7 +73,7 @@ else
             <div class="wod-fold @(_openOrder ? "open" : null)">
                 <div class="wod-fold-sum" @onclick="() => _openOrder = !_openOrder">
                     <i>@L["PP.WoDetail.Order.Title"]</i>
-                    <b class="code">@od.SoNumber@(od.SoLineNo is int sl ? "-" + sl : "")</b>
+                    <b class="code" data-copy="@(od.SoNumber + (od.SoLineNo is int cl ? "-" + cl : ""))" style="cursor:copy;">@od.SoNumber@(od.SoLineNo is int sl ? "-" + sl : "")</b>
                     <span>@od.CustomerId <span class="dim">@od.CustomerName</span></span>
                     <span class="dim">· @L["PP.WoDetail.Order.Requested"]</span> <b>@(od.RequestedDeliveryDate?.ToString(DateFmt.Date) ?? "—")</b>
                     <span class="dim">· @L["PP.WoDetail.Order.Shipped"] @od.ShippedQty.ToString("#,0") / @od.OrderQty.ToString("#,0")</span>
@@ -94,7 +94,7 @@ else
         }
         else
         {
-            <div class="wod-fold wod-line"><i>@L["PP.WoDetail.Order.Title"]</i> @(_wo.SoNumber is { Length: > 0 } so ? so : L["PP.WoDetail.Order.None"].Value)</div>
+            <div class="wod-fold wod-line"><i>@L["PP.WoDetail.Order.Title"]</i> @if (_wo.SoNumber is { Length: > 0 } so) { <span data-copy="@so" style="cursor:copy;">@so</span> } else { @L["PP.WoDetail.Order.None"].Value }</div>
         }
 
         @* 금형 — WO 에 금형이 정해졌으면 그 금형, 없으면(조립 등) 이 WO 의 품번·공정 품번을 찍는 금형 *@

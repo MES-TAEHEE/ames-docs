@@ -68,7 +68,7 @@
     </div>
 
     <RadzenDataGrid @ref="_pgGrid" Page="OnPgPage" TItem="MasterDataRepository.LocationRow" Data="@_rows" AllowColumnResize="true" AllowPaging="true" PageSize="25" PagerHorizontalAlign="HorizontalAlign.Center" AllowSorting="true"
-                    PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="@_showPagerSummary" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" RowClick="@OnRowClick" RowRender="@RowRender" EmptyText="@L["MD.Location.Empty"]" PageSizeChanged="@(s => _pageRows = s)" Style="@($"--ames-page-rows:{_pageRows}")" Class="ames-rz-grid ames-grid-fixed">
+                    PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="@_showPagerSummary" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" RowClick="@OnRowClick" RowDoubleClick="@OnRowDoubleClick" RowRender="@RowRender" EmptyText="@L["MD.Location.Empty"]" PageSizeChanged="@(s => _pageRows = s)" Style="@($"--ames-page-rows:{_pageRows}")" Class="ames-rz-grid ames-grid-fixed">
         <Columns>
                 <RadzenDataGridColumn TItem="MasterDataRepository.LocationRow" Visible="_printSelecting" OrderIndex="0" Width="52px" MinWidth="52px" Frozen="true" FrozenPosition="FrozenColumnPosition.Left" TextAlign="TextAlign.Center" Sortable="false" Filterable="false">
                     <HeaderTemplate><span @onclick:stopPropagation><RadzenCheckBox TValue="bool?" TriState="true" Value="@LocationBarcodeSelection.State(VisiblePrintCodes,_printSelected)" Change="@((bool? _) => ToggleVisiblePrint())" aria-label="@L["MD.Location.Print.All"]" /></span></HeaderTemplate>
@@ -397,7 +397,11 @@
     {
         if (args.Data is null) return;
         if (_printSelecting) TogglePrintRow(args.Data);
-        else OpenEdit(args.Data);
+    }
+
+    void OnRowDoubleClick(DataGridRowMouseEventArgs<MasterDataRepository.LocationRow> args)
+    {
+        if (args.Data is not null && !_printSelecting) OpenEdit(args.Data);
     }
 
     IReadOnlyList<string> _barcodeCodes = [];

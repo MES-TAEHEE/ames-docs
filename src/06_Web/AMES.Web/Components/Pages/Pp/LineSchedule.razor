@@ -208,7 +208,7 @@
             ▼ @L["PP.LineSchedule.Lbl.SlotList"] · @_slots.Count @L["Lbl.Items"]
         </div>
         <RadzenDataGrid @ref="_rnGrid1" TItem="StagedWo" Data="@_slots.ToList()" AllowPaging="false"
-                        RowClick="@(a => { if (a.Data is not null) OpenSlot(a.Data.Key); })" RowRender="@SlotRowRender" EmptyText="@L["PP.LineSchedule.Empty.NoSlot"]" Class="ames-rz-grid">
+                        RowDoubleClick="@(a => { if (a.Data is not null) OpenSlot(a.Data.Key); })" RowRender="@SlotRowRender" EmptyText="@L["PP.LineSchedule.Empty.NoSlot"]" Class="ames-rz-grid">
             <Columns>
 <RadzenDataGridColumn TItem="StagedWo" MinWidth="56px" Width="56px" Sortable="false" Filterable="false" TextAlign="TextAlign.Center" Title="@L["Col.RowNo"].Value"><Template Context="rowNoCtx"><span class="dim">@AMES.Web.GridRowNo.Of(_rnGrid1, rowNoCtx)</span></Template></RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="StagedWo" MinWidth="90px" Title="@L["PP.LineSchedule.Col.Label"]" TextAlign="TextAlign.Center" Width="90px" Sortable="false">
@@ -262,7 +262,7 @@
             ▼ @L["PP.LineSchedule.Pm.ListTitle"] · @_pmBands.Count @L["Lbl.Items"]
         </div>
         <RadzenDataGrid @ref="_rnGrid2" TItem="PmBand" Data="@_pmBands.OrderBy(p => p.StartMin).ToList()" AllowPaging="false"
-                        RowClick="@(a => { if (Editable && a.Data is not null) EditPm(a.Data.Id); })" RowRender="@PmRowRender" EmptyText="@L["PP.LineSchedule.Pm.Empty"]" Class="ames-rz-grid">
+                        RowDoubleClick="@(a => { if (Editable && a.Data is not null) EditPm(a.Data.Id); })" RowRender="@PmRowRender" EmptyText="@L["PP.LineSchedule.Pm.Empty"]" Class="ames-rz-grid">
             <Columns>
 <RadzenDataGridColumn TItem="PmBand" MinWidth="56px" Width="56px" Sortable="false" Filterable="false" TextAlign="TextAlign.Center" Title="@L["Col.RowNo"].Value"><Template Context="rowNoCtx"><span class="dim">@AMES.Web.GridRowNo.Of(_rnGrid2, rowNoCtx)</span></Template></RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="PmBand" MinWidth="200px" Title="@L["PP.LineSchedule.Pm.Name"]">

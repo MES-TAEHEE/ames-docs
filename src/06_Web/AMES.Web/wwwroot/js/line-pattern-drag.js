@@ -23,12 +23,7 @@ window.linePatternDrag = (() => {
     function ensureTooltip() {
         if (_tooltip) return;
         _tooltip = document.createElement('div');
-        Object.assign(_tooltip.style, {
-            position: 'fixed', background: 'rgba(15,23,42,.93)', color: '#93c5fd',
-            border: '1px solid rgba(59,130,246,.6)', borderRadius: '5px', padding: '4px 10px',
-            fontSize: '12px', fontFamily: "'JetBrains Mono', monospace", pointerEvents: 'none',
-            zIndex: '9999', whiteSpace: 'nowrap', boxShadow: '0 2px 10px rgba(0,0,0,.45)', userSelect: 'none',
-        });
+        _tooltip.className = 'ames-drag-tip';   // 모양은 app.css 「툴팁 공용 글라스 스타일」
         document.body.appendChild(_tooltip);
     }
     function moveTooltip(cx, cy, lo, hi) {

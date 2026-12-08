@@ -76,7 +76,7 @@
     @if (_rows.Count > 0 || _busy)
     {
     <RadzenDataGrid TItem="SupplierDeliveryProgressDto" Data="_rows" IsLoading="_busy" AllowSorting="true" AllowColumnResize="true"
-                    AllowPaging="true" PageSize="25" Class="ames-rz-grid ames-grid-fixed compact-record-grid" RowClick="e => _selected = e.Data">
+                    AllowPaging="true" PageSize="25" Class="ames-rz-grid ames-grid-fixed compact-record-grid" RowDoubleClick="e => _selected = e.Data">
         <Columns>
             <RadzenDataGridColumn TItem="SupplierDeliveryProgressDto" Property="Number" Title='@L["Scm.Text.DeliveryNote"]' Width="14%">
                 <Template Context="d"><span class="code">@d.Number</span></Template>

@@ -94,7 +94,7 @@
     </div>
 
     <RadzenDataGrid @ref="_pgGrid" Page="OnPgPage" TItem="MasterDataRepository.PalletRow" Data="@_rows" AllowPaging="true" PageSize="25" PagerHorizontalAlign="HorizontalAlign.Center" AllowSorting="true"
-                    PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="@_showPagerSummary" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" RowClick="@OnRowClick" RowRender="@RowRender" EmptyText="@(_allRows.Count == 0 ? L["MD.Pallet.Empty"].Value : L["MD.Pallet.EmptyFiltered"].Value)" PageSizeChanged="@(s => _pageRows = s)" Style="@($"--ames-page-rows:{_pageRows}")" Class="ames-rz-grid ames-grid-fixed">
+                    PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="@_showPagerSummary" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" RowDoubleClick="@OnRowClick" RowRender="@RowRender" EmptyText="@(_allRows.Count == 0 ? L["MD.Pallet.Empty"].Value : L["MD.Pallet.EmptyFiltered"].Value)" PageSizeChanged="@(s => _pageRows = s)" Style="@($"--ames-page-rows:{_pageRows}")" Class="ames-rz-grid ames-grid-fixed">
         <Columns>
             @* 라벨 출력 대상 선택 — 머리글은 지금 걸러진 목록 전체 *@
             <RadzenDataGridColumn TItem="MasterDataRepository.PalletRow" Width="44px" MinWidth="44px" TextAlign="TextAlign.Center" Sortable="false" Filterable="false">

@@ -5,10 +5,12 @@
     let peek = null, token = null;
     window.amesItemPeek = {
         register: function (ref, t) { peek = ref; token = t; },
-        unregister: function (t) { if (token === t) { peek = null; token = null; } }
+        unregister: function (t) { if (token === t) { peek = null; token = null; } },
+        has: function () { return !!peek; }
     };
+    // Ctrl(Mac: Cmd)+클릭만 미리보기 — 일반 클릭은 copy-text.js 가 품번을 복사한다
     window.addEventListener('click', e => {
-        if (!peek || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if (!peek || e.button !== 0 || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
         const el = e.target && e.target.closest ? e.target.closest('[data-item]') : null;
         if (!el) return;
         const item = (el.getAttribute('data-item') || '').trim();

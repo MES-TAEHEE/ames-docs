@@ -84,7 +84,7 @@
             </div>
 
             <RadzenDataGrid @ref="_ruleGrid" Page="OnRulePage" TItem="SysRepository.NotifRuleRow" Data="@_ruleRows" AllowPaging="true" PageSize="25" PagerHorizontalAlign="HorizontalAlign.Center" AllowSorting="true"
-                            PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="@_showPagerSummary" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" RowClick="@OnRuleRowClick" RowRender="@RuleRowRender" EmptyText="@L["SYS.Notifications.Rules.Empty"]" PageSizeChanged="@(s => _rulePageRows = s)" Style="@($"--ames-page-rows:{_rulePageRows}")" Class="ames-rz-grid ames-grid-fixed">
+                            PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="@_showPagerSummary" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" RowDoubleClick="@OnRuleRowClick" RowRender="@RuleRowRender" EmptyText="@L["SYS.Notifications.Rules.Empty"]" PageSizeChanged="@(s => _rulePageRows = s)" Style="@($"--ames-page-rows:{_rulePageRows}")" Class="ames-rz-grid ames-grid-fixed">
                 <Columns>
                     @* 행 번호 — 정렬·페이지를 반영한 화면상의 순번 *@
                     <RadzenDataGridColumn TItem="SysRepository.NotifRuleRow" Title="@L["Col.RowNo"]" Width="60px" MinWidth="60px" TextAlign="TextAlign.Center" Sortable="false" Filterable="false">
@@ -146,7 +146,7 @@
                 </RadzenStack>
             </div>
             <RadzenDataGrid @ref="_chGrid" Page="OnChPage" TItem="SysRepository.NotifChannelRow" Data="@_chRows" AllowPaging="true" PageSize="25" PagerHorizontalAlign="HorizontalAlign.Center" AllowSorting="true"
-                            PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="@_showPagerSummary" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" RowClick="@OnChRowClick" RowRender="@ChRowRender" EmptyText="@L["SYS.Notifications.Channels.Empty"]" PageSizeChanged="@(s => _chPageRows = s)" Style="@($"--ames-page-rows:{_chPageRows}")" Class="ames-rz-grid ames-grid-fixed">
+                            PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="@_showPagerSummary" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" RowDoubleClick="@OnChRowClick" RowRender="@ChRowRender" EmptyText="@L["SYS.Notifications.Channels.Empty"]" PageSizeChanged="@(s => _chPageRows = s)" Style="@($"--ames-page-rows:{_chPageRows}")" Class="ames-rz-grid ames-grid-fixed">
                 <Columns>
                     @* 행 번호 — 정렬·페이지를 반영한 화면상의 순번 *@
                     <RadzenDataGridColumn TItem="SysRepository.NotifChannelRow" Title="@L["Col.RowNo"]" Width="60px" MinWidth="60px" TextAlign="TextAlign.Center" Sortable="false" Filterable="false">

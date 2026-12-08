@@ -98,7 +98,7 @@
     <div class="ames-card-h">▼ @L["MD.Attend.List"] · @_rows.Count @L["Lbl.Items"]</div>
     <RadzenDataGrid TItem="LaborRepository.AttendanceRow" Data="@_rows" AllowPaging="true" PageSize="50" AllowSorting="true" PagerHorizontalAlign="HorizontalAlign.Center"
                     PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" ShowPagingSummary="true"
-                    RowClick="@OnRowClick" RowRender="@RowRender" EmptyText="@L["MD.Attend.Empty"]" Class="ames-rz-grid">
+                    RowDoubleClick="@OnRowClick" RowRender="@RowRender" EmptyText="@L["MD.Attend.Empty"]" Class="ames-rz-grid">
         <Columns>
             <RadzenDataGridColumn TItem="LaborRepository.AttendanceRow" Property="EmployeeNo" Title="@L["MD.Attend.Col.Worker"]" Width="200px">
                 <Template Context="r"><span class="code">@r.EmployeeNo</span> @r.EmployeeName</Template>

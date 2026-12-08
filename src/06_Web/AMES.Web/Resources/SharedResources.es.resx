@@ -16824,4 +16824,10 @@ Tardío = no enviado y con fecha vencida
   <data name="SYS.PdaBuild.InvalidVersion" xml:space="preserve">
     <value>Seleccione un APK de EOS PDA con versión 1.0.0 o posterior.</value>
   </data>
+  <data name="Copy.Done" xml:space="preserve">
+    <value>Copiado</value>
+  </data>
+  <data name="Copy.PeekHint" xml:space="preserve">
+    <value>Ctrl+clic: vista previa de BOM</value>
+  </data>
 </root>

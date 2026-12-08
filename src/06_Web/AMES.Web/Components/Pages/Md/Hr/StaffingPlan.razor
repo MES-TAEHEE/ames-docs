@@ -338,7 +338,7 @@
         </div>
         <RadzenDataGrid TItem="LaborRepository.HirePlanRow" Data="@_planRows" AllowPaging="true" PageSize="25" AllowSorting="true" PagerHorizontalAlign="HorizontalAlign.Center"
                         PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" ShowPagingSummary="true" Density="Density.Compact"
-                        RowClick="@OnPlanClick" RowRender="@PlanRowRender" EmptyText="@L["MD.Staff.PlansEmpty"]" Class="ames-rz-grid">
+                        RowDoubleClick="@OnPlanClick" RowRender="@PlanRowRender" EmptyText="@L["MD.Staff.PlansEmpty"]" Class="ames-rz-grid">
             <Columns>
                 <RadzenDataGridColumn TItem="LaborRepository.HirePlanRow" Property="PlannedDate" Title="@L["MD.Staff.Col.Date"]" Width="110px" TextAlign="TextAlign.Center">
                     <Template Context="r">@r.PlannedDate.ToString(DateFmt.Date)</Template>
@@ -389,7 +389,7 @@
             @foreach (var r in monthPlans)
             {
                 var row = r;
-                <tr class="@(_canEdit ? "click" : "")" @onclick="@(() => OpenEdit(row))">
+                <tr class="@(_canEdit ? "click" : "")" @ondblclick="@(() => OpenEdit(row))">
                     <td>@row.PlannedDate.ToString(DateFmt.Date)</td>
                     <td>@TypeName(row.PlanType) <span class="dim">@ShiftText(row)</span></td>
                     <td>@PersonCell(row)</td>
@@ -448,7 +448,7 @@ else if (_drawer is { Shift: { } drShift } dr)
                 @foreach (var r in monthPlans)
                 {
                     var row = r;
-                    <tr class="@(_canEdit ? "click" : "")" @onclick="@(() => OpenEdit(row))">
+                    <tr class="@(_canEdit ? "click" : "")" @ondblclick="@(() => OpenEdit(row))">
                         <td>@row.PlannedDate.ToString(DateFmt.Date)</td>
                         <td>@TypeName(row.PlanType) <span class="dim">@ShiftText(row)</span></td>
                         <td>@PersonCell(row)</td>

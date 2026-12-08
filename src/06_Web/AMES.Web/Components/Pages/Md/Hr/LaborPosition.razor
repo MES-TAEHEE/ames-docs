@@ -56,7 +56,7 @@
 
     <RadzenDataGrid @ref="_grid" TItem="LaborRepository.PositionRow" Data="@_rows" AllowPaging="true" PageSize="25" PagerHorizontalAlign="HorizontalAlign.Center" AllowSorting="true"
                     PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="true" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]"
-                    RowClick="@OnRowClick" RowRender="@RowRender" EmptyText="@L["MD.LaborPos.Empty"]" PageSizeChanged="@(s => _pageRows = s)" Style="@($"--ames-page-rows:{_pageRows}")" Class="ames-rz-grid ames-grid-fixed">
+                    RowDoubleClick="@OnRowClick" RowRender="@RowRender" EmptyText="@L["MD.LaborPos.Empty"]" PageSizeChanged="@(s => _pageRows = s)" Style="@($"--ames-page-rows:{_pageRows}")" Class="ames-rz-grid ames-grid-fixed">
         <Columns>
             <RadzenDataGridColumn TItem="LaborRepository.PositionRow" Title="@L["Col.RowNo"]" Width="60px" MinWidth="60px" TextAlign="TextAlign.Center" Sortable="false">
                 <Template Context="rn"><span class="dim">@GridRowNo.Of(_grid, rn)</span></Template>

@@ -38,7 +38,7 @@
             <RadzenButton Text="@L["FG.ShipPlan.Btn.TrailerPreview"]" Icon="local_shipping" Click="OpenTrailerPreview" Disabled="@(_loading || _draft is null)" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
         </RadzenStack>
     </div>
-    <RadzenDataGrid AllowColumnResize="true" TItem="ShipmentPlanRows.Delivery" Data="_view" IsLoading="_loading" AllowPaging="true" PageSize="25" AllowSorting="true" Density="Density.Compact" RowClick="OpenDeliveryDetails" RowRender="DeliveryRowRender"
+    <RadzenDataGrid AllowColumnResize="true" TItem="ShipmentPlanRows.Delivery" Data="_view" IsLoading="_loading" AllowPaging="true" PageSize="25" AllowSorting="true" Density="Density.Compact" RowDoubleClick="OpenDeliveryDetails" RowRender="DeliveryRowRender"
                     PagerHorizontalAlign="HorizontalAlign.Center" PageSizeOptions="_pageSizeOptions" ShowPagingSummary="true"
                     PagingSummaryFormat='@L["Pager.Summary"]' PageSizeText='@L["Pager.PageSize"]'
                     PageSizeChanged="@(s=>_pageRows=s)" Style="@($"--ames-page-rows:{_pageRows}")"

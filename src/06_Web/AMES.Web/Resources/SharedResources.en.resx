@@ -16824,4 +16824,10 @@ Late = not shipped and past the requested date
   <data name="SYS.PdaBuild.InvalidVersion" xml:space="preserve">
     <value>Select an EOS PDA release APK with version 1.0.0 or later.</value>
   </data>
+  <data name="Copy.Done" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="Copy.PeekHint" xml:space="preserve">
+    <value>Ctrl+click: BOM preview</value>
+  </data>
 </root>

@@ -40,7 +40,7 @@
     <RadzenDataGrid AllowColumnResize="true" @ref="_grid" TItem="AMES.Data.Repositories.FinishedGoodsRepository.ReturnRow"
                     Data="@_rows" AllowPaging="true" PageSize="25" PageSizeOptions="@_pageSizeOptions"
                     PagerHorizontalAlign="HorizontalAlign.Center" ShowPagingSummary="true" PagingSummaryFormat="@L["Pager.Summary"]" PageSizeText="@L["Pager.PageSize"]" AllowSorting="true" Density="Density.Compact"
-                    RowClick="@(e=>OpenDetail(e.Data))" RowRender="@(e=>e.Attributes["class"]="ames-row-link")"
+                    RowDoubleClick="@(e=>OpenDetail(e.Data))" RowRender="@(e=>e.Attributes["class"]="ames-row-link")"
                     EmptyText="@L["FG.Returns.Empty"].Value" PageSizeChanged="@(s => _pageRows = s)"
                     Style="@($"--ames-page-rows:{_pageRows}")" Class="ames-rz-grid ames-grid-fixed fg-return-grid compact-record-grid">
         <Columns>

@@ -4,14 +4,14 @@
 @inject IStringLocalizer<SharedResources> L
 
 <span class="wod-title">
-    <span class="wod-title-no">@WoNumber</span>
+    <span class="wod-title-no" data-copy="@WoNumber" style="cursor:copy;">@WoNumber</span>
     @if (_wo is not null)
     {
         <span class="pill @WoDetailDialog.StatusClass(_wo.Status)">@_wo.Status</span>
         <span class="pill info">@WoDetailDialog.SourceText(_wo, L)</span>
         @if (_so is { Length: > 0 })
         {
-            <span class="wod-title-so"><i>@L["PP.WoDetail.Order.SoNo"]</i><span class="code">@_so</span></span>
+            <span class="wod-title-so"><i>@L["PP.WoDetail.Order.SoNo"]</i><span class="code" data-copy="@_so" style="cursor:copy;">@_so</span></span>
         }
     }
 </span>

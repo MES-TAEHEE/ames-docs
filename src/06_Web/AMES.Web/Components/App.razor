@@ -1,4 +1,5 @@
-﻿<!DOCTYPE html>
+﻿@inject Microsoft.Extensions.Localization.IStringLocalizer<SharedResources> L
+<!DOCTYPE html>
 <html lang="@System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName" data-theme="@_theme" data-home="@_home" data-home-fin="@_homeFin">
 
 <head>
@@ -22,18 +23,19 @@
     <HeadOutlet @rendermode="PageRenderMode" />
 </head>
 
-<body>
+<body data-copy-done="@L["Copy.Done"]" data-copy-hint="@L["Copy.PeekHint"]">
     @* 실시간 연결 전 첫 화면 로딩 표시 — 화면(레이아웃)이 그려지면 CSS(#ames-boot)가 숨긴다 *@
     <div id="ames-boot" aria-hidden="true"></div>
     <Routes @rendermode="PageRenderMode" />
-    <script src='js/gantt-drag.js'></script>
+    <script src='js/gantt-drag.js?v=20261207'></script>
     <script src='js/wo-preview-drag.js'></script>
-    <script src='js/line-pattern-drag.js?v=20260721b'></script>
+    <script src='js/line-pattern-drag.js?v=20261207'></script>
     <script src='js/file-download.js?v=20260922c'></script>
     <script src='js/delivery-note-print.js?v=2'></script>
     <script src='js/zebra-print.js?v=20261130g'></script>
     <script src='js/label-print.js?v=20261116b'></script>
-    <script src='js/item-peek.js?v=20261117c'></script>
+    <script src='js/item-peek.js?v=20261207'></script>
+    <script src='js/copy-text.js?v=20261207d'></script>
     <script src='js/modal-drag.js?v=20261117b'></script>
     <script src='js/frozen-columns.js'></script>
     <script src='js/table-col-resize.js?v=20261105'></script>
