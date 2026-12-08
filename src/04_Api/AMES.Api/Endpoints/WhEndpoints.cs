@@ -148,6 +148,7 @@ public static class WhEndpoints
         var g = app.MapGroup("/api/wh").WithTags("Warehouse");
         g.MapSupplierDeliveries(factory);
         g.MapInboundTracking(factory);
+        g.MapLocalLabels(factory);
         g.MapPickingRequests(factory);
         g.MapTransactionFeed(factory);
         g.MapAdjustmentLocation(factory, finishedGoods: false);

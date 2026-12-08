@@ -13377,3 +13377,10 @@ body .pda-shell.wh-adjust-box-label .label-master-body > small {
 .wh-inbound-row > span { font-size:.75rem; }
 .wh-inbound-missing, .pending-receipt .supplier-delivery-receipt { color:#fca5a5; font-weight:700; }
 .pending-receipt { border-left:4px solid #f87171; }
+
+.pda-shell.wh .pda-local-label-body {
+    overflow-y: auto;
+    padding: 12px 12px 24px;
+}
+.pda-local-label-body .pda-status { margin-bottom: 12px; }
+.pda-local-label-preview { width: min(100%, 384px); aspect-ratio: 8 / 7; margin-inline: auto; background: #fff; }
