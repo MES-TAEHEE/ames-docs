@@ -81,4 +81,20 @@ public class DemandPlanConfigTests
         Assert.Empty(r.Errors);
         Assert.Equal(2, r.Sources.Count);
     }
+
+    [Fact]
+    public void Resolve_reads_run_times_sorted_and_reports_bad_pieces()   // 12-04 SW_DPSYNC.TIMES
+    {
+        var ok = DemandPlanConfig.Resolve([G("TIMES", "05:10, 03:10;3:10 23:10"), Src("SEMS", "C-SEMS", Params), Url("SEMS", "https://x/mip")]);
+        Assert.Empty(ok.Errors);
+        Assert.Equal([new TimeOnly(3, 10), new TimeOnly(5, 10), new TimeOnly(23, 10)], ok.RunTimes);
+
+        Assert.Null(DemandPlanConfig.Resolve([Src("SEMS", "C-SEMS", Params), Url("SEMS", "https://x/mip")]).RunTimes);
+
+        var bad = DemandPlanConfig.Resolve([G("TIMES", "03:10,25:00,x"), Src("SEMS", "C-SEMS", Params), Url("SEMS", "https://x/mip")]);
+        Assert.Equal([new TimeOnly(3, 10)], bad.RunTimes);
+        var e = Assert.Single(bad.Errors);
+        Assert.Equal("TIMES", e.Key);
+        Assert.Contains("25:00, x", e.Message);
+    }
 }

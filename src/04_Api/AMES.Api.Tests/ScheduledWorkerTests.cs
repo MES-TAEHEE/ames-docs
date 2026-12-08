@@ -288,4 +288,41 @@ public class ScheduledWorkerTests
         var plan = await w.TickAsync(CancellationToken.None);
         Assert.Equal(TimeSpan.FromSeconds(7), w.TickOf(plan));
     }
+
+    // 12-04 — 정시 실행(SW_DPSYNC.TIMES): EOS 계획이 홀수 시 :01 에 바뀌어 :10 에 받는다.
+    static readonly TimeOnly[] OddTen = [.. Enumerable.Range(0, 11).Select(i => new TimeOnly(3 + i * 2, 10))];
+
+    [Theory]
+    [InlineData("2026-12-04 03:10", "2026-12-04 03:10")]
+    [InlineData("2026-12-04 04:59", "2026-12-04 03:10")]
+    [InlineData("2026-12-04 23:30", "2026-12-04 23:10")]
+    [InlineData("2026-12-04 02:00", "2026-12-03 23:10")]
+    [InlineData("2026-12-04 03:09", "2026-12-03 23:10")]
+    public void LatestSlot_is_the_last_run_time_at_or_before_now(string now, string expected)
+        => Assert.Equal(DateTime.Parse(expected), FakeWorker.LatestSlot(OddTen, DateTime.Parse(now)));
+
+    [Fact]
+    public async Task RunTimes_run_once_per_slot_instead_of_the_interval()
+    {
+        var w = new FakeWorker { Plan = new([new FakeTarget("A", 60)], [], true, RunTimes: OddTen),
+                                 Clock = new(2026, 12, 4, 2, 0, 0) };
+        await w.Tick();                                   // 재시작 직후 — 한 번 따라잡는다
+        w.Clock = new(2026, 12, 4, 3, 9, 0); await w.Tick();   // 03:10 전 — 주기(60분)가 지나도 안 돈다
+        Assert.Equal(["A"], w.Runs);
+        w.Clock = new(2026, 12, 4, 3, 10, 30); await w.Tick(); // 03:10 슬롯
+        w.Clock = new(2026, 12, 4, 4, 30, 0);  await w.Tick(); // 같은 슬롯 — 안 돈다
+        Assert.Equal(["A", "A"], w.Runs);
+        w.Clock = new(2026, 12, 4, 5, 11, 0);  await w.Tick(); // 05:10 슬롯
+        Assert.Equal(3, w.Runs.Count);
+    }
+
+    [Fact]
+    public async Task RunTimes_slot_is_satisfied_by_a_manual_run_after_it_and_zero_interval_still_stops()
+    {
+        var w = new FakeWorker { Plan = new([new FakeTarget("A", 60), new FakeTarget("OFF", 0)], [], true, RunTimes: OddTen),
+                                 Clock = new(2026, 12, 4, 3, 12, 0) };
+        await w.RunNowAsync("A", CancellationToken.None);
+        w.Clock = new(2026, 12, 4, 3, 20, 0); await w.Tick();
+        Assert.Equal(["A"], w.Runs);
+    }
 }

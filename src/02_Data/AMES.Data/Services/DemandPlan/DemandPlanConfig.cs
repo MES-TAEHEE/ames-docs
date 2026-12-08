@@ -35,7 +35,8 @@ public sealed record DemandPlanConfigResult(
     int GlobalIntervalMin,
     int? TickSec = null,
     int? StartupDelaySec = null,
-    int? TimeoutSec = null);
+    int? TimeoutSec = null,
+    IReadOnlyList<TimeOnly>? RunTimes = null);
 
 public static class DemandPlanConfig
 {
@@ -102,6 +103,13 @@ public static class DemandPlanConfig
                 s.IntervalMin, s.TimeoutSec, type, type == PoSync.PoSyncConfig.TypeEos ? sql : null,
                 type == PoSync.PoSyncConfig.TypeEos ? dp : null);
         }).ToList();
-        return new DemandPlanConfigResult(sources, errors, w.GlobalIntervalMin, w.TickSec, w.StartupDelaySec, w.TimeoutSec);
+        // 12-04 — SW_DPSYNC.TIMES(예 03:10,05:10,…,23:10): EOS 계획이 03:01~23:01 2시간마다 바뀌어 그 직후 정시에 받는다.
+        // 없으면 INTERVAL 주기. 못 읽는 조각은 설정 오류로 알리고 나머지 시각으로 돈다.
+        var (times, bad) = WorkerSourceConfig.ParseTimes(w.Globals.GetValueOrDefault("TIMES"));
+        if (bad.Count > 0)
+            errors.Add(new WorkerConfigError("TIMES", "실행 시각",
+                $"{GroupGlobal}.TIMES 를 읽지 못한 값: {string.Join(", ", bad)} — HH:mm 을 쉼표로 구분"));
+        return new DemandPlanConfigResult(sources, errors, w.GlobalIntervalMin, w.TickSec, w.StartupDelaySec, w.TimeoutSec,
+            times.Count > 0 ? times : null);
     }
 }

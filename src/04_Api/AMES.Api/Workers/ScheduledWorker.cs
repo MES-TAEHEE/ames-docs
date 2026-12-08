@@ -7,13 +7,16 @@ namespace AMES.Api.Workers;
 /// <summary>
 /// 한 번의 계획: 실행 대상, 대상별 설정 오류, 스케줄러 전체 중지 여부(수동 실행은 막지 않는다),
 /// 그리고 이 Worker 만의 틱 간격·시작 지연(공통코드 — null 이면 appsettings <c>ScheduledWorker</c> 공통 기본값).
+/// RunTimes(12-04) = 정해진 시각(하루 중 HH:mm)에만 돈다 — 있으면 대상 주기(IntervalMin) 대신 쓴다(0 이하 주기는 여전히 멈춤).
+/// 고객사 배치가 정해진 시각에 바뀌는 연동(DPSYNC — EOS 03:01~23:01 2시간마다)을 그 직후에 받으려는 것.
 /// </summary>
 public sealed record ScheduledPlan<TTarget>(
     IReadOnlyList<TTarget> Targets,
     IReadOnlyList<TargetConfigError> Errors,
     bool Enabled,
     int? TickSec = null,
-    int? StartupDelaySec = null);
+    int? StartupDelaySec = null,
+    IReadOnlyList<TimeOnly>? RunTimes = null);
 
 public sealed record TargetConfigError(string Key, string Name, string Message);
 
@@ -123,15 +126,29 @@ public abstract class ScheduledWorker<TTarget, TResult> : BackgroundService
 
         if (!plan.Enabled) return plan;
 
-        var now = Now;
+        var now  = Now;
+        var slot = plan.RunTimes is { Count: > 0 } times ? LatestSlot(times, now) : (DateTime?)null;
         foreach (var t in plan.Targets)
         {
             var interval = IntervalMinOf(t);
             if (interval <= 0) continue;
-            if (_lastRun.TryGetValue(KeyOf(t), out var last) && last.AddMinutes(interval) > now) continue;
+            var ran = _lastRun.TryGetValue(KeyOf(t), out var last);
+            // 정시 실행: 지난 가장 최근 시각 이후에 이미 돌았으면(수동 실행 포함) 건너뛴다.
+            // 재시작 직후(기록 없음)엔 한 번 돈다 — 주기 방식과 같다.
+            if (slot is { } s ? ran && last >= s : ran && last.AddMinutes(interval) > now) continue;
             await RunOneAsync(t, ct, manual: false, throwIfBusy: false);
         }
         return plan;
+    }
+
+    /// <summary>now 이전(같은 시각 포함) 가장 최근의 실행 시각. 오늘 첫 시각 전이면 어제 마지막 시각.</summary>
+    internal static DateTime LatestSlot(IReadOnlyList<TimeOnly> times, DateTime now)
+    {
+        var tod  = TimeOnly.FromDateTime(now);
+        var past = times.Where(x => x <= tod).ToList();
+        return past.Count > 0
+            ? now.Date + past.Max().ToTimeSpan()
+            : now.Date.AddDays(-1) + times.Max().ToTimeSpan();
     }
 
     /// <summary>

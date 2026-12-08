@@ -34,6 +34,7 @@ public class DemandPlanSnapshotTests
     sealed class FakeSource(Func<DateOnly, int> seqOf) : IDemandPlanSource
     {
         public List<DateOnly> Asked { get; } = new();
+        public bool Partial { get; set; }   // 고객 배치 갱신 도중 — 같은 차수인데 둘째 주가 아직 없음
         public Task<SrmMipResponse> FetchAsync(DemandPlanSource s, DateOnly planDate, CancellationToken ct)
         {
             Asked.Add(planDate);
@@ -44,6 +45,7 @@ public class DemandPlanSnapshotTests
                 new(planDate.ToString("yyyy-MM-dd"), seq, "312598", "ITEST-SNAP1", "1", "EA", 1000 + planDate.Day, 0, "2026-11-30", 200 - planDate.Day),
                 new(planDate.ToString("yyyy-MM-dd"), seq, "312598", "ITEST-SNAP1", "1", "EA", 1000 + planDate.Day, 1, "2026-12-07", 300),
             };
+            if (Partial) rows.RemoveAt(1);
             var mip = EosPlanMapper.ToMip(rows, s.VendCd, planDate);
             mip.EosRows = rows;
             mip.RawJson = $$"""{"OUT_CURSOR":[{"PLAN_DATE":"{{planDate:yyyy-MM-dd}}","PLAN_SEQ":{{seq}}}]}""";
@@ -83,6 +85,37 @@ public class DemandPlanSnapshotTests
             var rows = pp.ListDemandPlanSnapRows([head.SnapId]);
             Assert.Equal(2, rows.Count);
             Assert.Contains(rows, x => x.WeekNo == 1 && x.PlanQty == 300 && x.WeekStart == new DateOnly(2026, 12, 7));
+        }
+        finally { Cleanup(f!); }
+    }
+
+    // 12-04 — 같은 기준일·차수·내용이면 PP_DemandPlan 다시 쓰기를 건너뛰고, 같은 차수라도 내용이 다르면(배치 도중 일부만 받음) 다시 반영·이력 교체
+    [SkippableFact]
+    public async Task Regular_run_skips_unchanged_sequence_and_reapplies_when_same_sequence_content_changes()
+    {
+        var f = TryFactory(); Skip.If(f is null, "AMES_DEV unreachable");
+        Cleanup(f!);
+        try
+        {
+            var src    = new FakeSource(_ => 3) { Partial = true };
+            var runner = new DemandPlanRunner(f!, src);
+            const string batches = "SELECT COUNT(*) FROM dbo.PP_DemandPlanBatch WHERE CustomerID = 'ITEST-SNC'";
+
+            var r1 = await runner.RunAsync(Src(), CancellationToken.None);   // 차수 3, 일부만
+            Assert.True(r1.Ok, r1.Error);
+            Assert.Equal((false, 3, 1, 1), (r1.Unchanged, r1.PlanSeq, r1.SnapSaved, Scalar(f!, batches)));
+
+            src.Partial = false;
+            var r2 = await runner.RunAsync(Src(), CancellationToken.None);   // 같은 차수, 완전한 내용 — 다시 반영·이력 교체
+            Assert.Equal((false, 1, 2, 2), (r2.Unchanged, r2.SnapSaved, r2.SnapRows, Scalar(f!, batches)));
+
+            var r3 = await runner.RunAsync(Src(), CancellationToken.None);   // 같은 차수·같은 내용 — 건너뜀
+            Assert.True(r3.Ok, r3.Error);
+            Assert.Equal((true, 0, 2), (r3.Unchanged, r3.SnapSaved, Scalar(f!, batches)));
+
+            var head = Assert.Single(new PpRepository(f!).ListDemandPlanSnapshots("ITEST-SNP"));
+            Assert.Equal((3, 2), (head.PlanSeq, head.RowCount));
+            Assert.Equal(2, Scalar(f!, "SELECT COUNT(*) FROM dbo.PP_DemandPlanSnapRow WHERE SnapID = " + head.SnapId));
         }
         finally { Cleanup(f!); }
     }

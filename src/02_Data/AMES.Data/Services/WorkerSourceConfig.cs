@@ -189,5 +189,20 @@ public static class WorkerSourceConfig
         return d;
     }
 
+    /// <summary>"03:10,05:10,…" → 시각 목록(중복 제거·정렬)과 해석 못 한 조각. 구분자는 쉼표·세미콜론·공백.</summary>
+    public static (List<TimeOnly> Times, List<string> Bad) ParseTimes(string? s)
+    {
+        var times = new SortedSet<TimeOnly>();
+        var bad   = new List<string>();
+        if (!string.IsNullOrWhiteSpace(s))
+            foreach (var part in s.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (TimeOnly.TryParseExact(part, ["H:mm", "HH:mm"], System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.None, out var t)) times.Add(t);
+                else bad.Add(part);
+            }
+        return (times.ToList(), bad);
+    }
+
     private static int? ParseInt(string? s) => int.TryParse(s?.Trim(), out var v) ? v : null;
 }
