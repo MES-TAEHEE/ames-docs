@@ -3,10 +3,7 @@
     color: var(--ames-tx-red-400);
 }
 
-.stock-count-page ::deep .stock-count-qty,
-.stock-count-page ::deep .stock-count-qty-input { width: 100%; }
-.stock-count-page ::deep .stock-count-qty { justify-content: flex-end; }
-.stock-count-page ::deep .stock-count-qty-input { text-align: right; }
-.stock-count-page ::deep .stock-count-editor { padding: .5rem .75rem; }
+.stock-count-page ::deep .stock-count-qty { width: 100%; justify-content: flex-end; }
+.stock-count-adjustment ::deep .stock-count-qty-input { text-align: right; }
 .stock-count-history .ames-modal-body { max-height: 60vh; overflow: auto; }
 .stock-count-note { white-space: pre-wrap; overflow-wrap: anywhere; }
