@@ -15600,7 +15600,7 @@ Tardío = no enviado y con fecha vencida
   <data name="SCM.DeliveryProgress.ReceivedDate" xml:space="preserve"><value>Fecha de recepción</value></data>
   <data name="SCM.DeliveryProgress.ReceivedTime" xml:space="preserve"><value>Hora de recepción</value></data>
   <data name="SCM.DeliveryProgress.SelectRow" xml:space="preserve"><value>Seleccione una fila de entrega para ver los artículos recibidos.</value></data>
-  <data name="SCM.DeliveryProgress.SapSend" xml:space="preserve"><value>Enviar a SAP</value></data>
+  <data name="SCM.DeliveryProgress.SapSend" xml:space="preserve"><value>A SAP</value></data>
   <data name="SCM.DeliveryProgress.SapSendHint" xml:space="preserve"><value>Envía ahora a SAP las recepciones de este albarán, sin esperar 10 minutos.</value></data>
   <data name="SCM.DeliveryProgress.SapSendOk" xml:space="preserve"><value>En cola para SAP ({0}). Se enviará en un minuto.</value></data>
   <data name="SCM.DeliveryProgress.SapSendNone" xml:space="preserve"><value>Nada nuevo que enviar: ya enviado, o no es una recepción de un pedido de SAP.</value></data>
@@ -16875,4 +16875,10 @@ Tardío = no enviado y con fecha vencida
   <data name="Portal.Create.SupplierItemsUnavailable" xml:space="preserve">
     <value>Algunos artículos seleccionados no están disponibles para este proveedor. Solicite al comprador que vuelva a emitir la orden con artículos válidos del proveedor.</value>
   </data>
+  <data name="SYS.Interfaces.Btn.SapIn" xml:space="preserve"><value>De SAP</value></data>
+  <data name="SYS.Interfaces.Btn.SapInHint" xml:space="preserve"><value>Recibe ahora esta interfaz desde SAP, sin esperar el ciclo.</value></data>
+  <data name="SYS.Interfaces.Btn.SapInAllHint" xml:space="preserve"><value>Recibe ahora todas las interfaces de SAP, en orden (unidades → artículos → BOM → …).</value></data>
+  <data name="SYS.Interfaces.SapIn.Ok" xml:space="preserve"><value>Recibido de SAP: leídos {0}, aplicados {1}, fallidos {2}.</value></data>
+  <data name="SYS.Interfaces.SapIn.Dry" xml:space="preserve"><value>(Simulación: no se aplicó nada.)</value></data>
+  <data name="SYS.Interfaces.SapIn.Denied" xml:space="preserve"><value>Se requiere permiso de aprobación.</value></data>
 </root>

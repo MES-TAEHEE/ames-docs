@@ -2,6 +2,7 @@ using AMES.Api.Auth;
 using AMES.Api.Workers;
 using AMES.Api.Workers.DemandPlanSync;
 using AMES.Api.Workers.PoSync;
+using AMES.Api.Workers.SapIn;
 using AMES.Data.Connection;
 using AMES.Data.Repositories;
 using AMES.Data.Services.DemandPlan;
@@ -103,5 +104,15 @@ public static class PpEndpoints
         })
          .WithDescription("고객사 SRM 일별 구매계획(MM30011) 수집을 즉시 실행. source 생략 시 활성 소스 전부. Bearer 세션 또는 X-AMES-Service-Key 필요. " +
                           "historyFrom·historyTo(yyyy-MM-dd)를 주면 그 기준일마다 계획 이력(PP_DemandPlanSnap)만 받는다(EOS, 최대 62일).");
+
+        // SAP 마스터·PO·MRP 수신 강제 실행(SYS-006 「SAP 수신」) — source = IF-M01~M06·IF-T04·IF-T08, 생략하면 전부. DRYRUN 설정은 그대로 따른다.
+        g.MapPost("/sap-in/run", (HttpContext ctx, string? source, SapInWorker worker) =>
+            ScheduledWorkerEndpoints.RunAsync(ctx, worker, source, CancellationToken.None, () =>
+            {
+                using var conn = factory.OpenConnection();
+                return PoSyncConfig.LoadServiceKey(conn);   // 서비스 키는 PO Sync 것을 같이 쓴다
+            }))
+         .WithDescription("SAP 수신(EOS_IF → AMES)을 즉시 실행. source 생략 시 수신 대상 전부(IF-M01~M06·IF-T04·IF-T08). " +
+                          "Bearer 세션(관리자) 또는 X-AMES-Service-Key 필요. 설정 SW_SAPIN.DRYRUN 이 켜져 있으면 반영하지 않고 결과만 본다.");
     }
 }

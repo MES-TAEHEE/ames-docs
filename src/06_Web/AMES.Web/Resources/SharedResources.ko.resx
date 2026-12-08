@@ -15600,7 +15600,7 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.DeliveryProgress.ReceivedDate" xml:space="preserve"><value>입고일</value></data>
   <data name="SCM.DeliveryProgress.ReceivedTime" xml:space="preserve"><value>입고 시각</value></data>
   <data name="SCM.DeliveryProgress.SelectRow" xml:space="preserve"><value>왼쪽 납품 행을 선택하면 품목별 입고 내역이 표시됩니다.</value></data>
-  <data name="SCM.DeliveryProgress.SapSend" xml:space="preserve"><value>SAP 처리</value></data>
+  <data name="SCM.DeliveryProgress.SapSend" xml:space="preserve"><value>SAP 송신</value></data>
   <data name="SCM.DeliveryProgress.SapSendHint" xml:space="preserve"><value>이 납품서의 입고분을 10분 기다리지 않고 지금 SAP 로 보냅니다.</value></data>
   <data name="SCM.DeliveryProgress.SapSendOk" xml:space="preserve"><value>SAP 전송 대기열에 넣었습니다({0}건). 1분 안에 SAP 로 전송됩니다.</value></data>
   <data name="SCM.DeliveryProgress.SapSendNone" xml:space="preserve"><value>새로 보낼 입고가 없습니다 — 이미 보냈거나 SAP 발주(PO)의 입고가 아닙니다.</value></data>
@@ -16875,4 +16875,10 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="Portal.Create.SupplierItemsUnavailable" xml:space="preserve">
     <value>선택한 품목 중 이 공급사에 등록되지 않았거나 사용할 수 없는 품목이 있습니다. 구매 담당자에게 아래 품목을 확인하고 발주서를 다시 발행해 달라고 요청해 주세요.</value>
   </data>
+  <data name="SYS.Interfaces.Btn.SapIn" xml:space="preserve"><value>SAP 수신</value></data>
+  <data name="SYS.Interfaces.Btn.SapInHint" xml:space="preserve"><value>주기를 기다리지 않고 지금 SAP 에서 이 인터페이스를 받습니다.</value></data>
+  <data name="SYS.Interfaces.Btn.SapInAllHint" xml:space="preserve"><value>모든 SAP 수신을 지금 순서대로 받습니다(단위 → 품목 → BOM → …).</value></data>
+  <data name="SYS.Interfaces.SapIn.Ok" xml:space="preserve"><value>SAP 에서 받았습니다 — 읽음 {0}, 반영 {1}, 실패 {2}.</value></data>
+  <data name="SYS.Interfaces.SapIn.Dry" xml:space="preserve"><value>(시험 실행: 반영하지 않았습니다.)</value></data>
+  <data name="SYS.Interfaces.SapIn.Denied" xml:space="preserve"><value>승인 권한이 필요합니다.</value></data>
 </root>

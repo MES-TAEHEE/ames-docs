@@ -4,6 +4,8 @@
 @using Microsoft.AspNetCore.Authorization
 @using AMES.Data.Repositories
 @using AMES.Data.Services
+@using AMES.Data.Services.SapIf
+@using AMES.Data.Services.PoSync
 @using Radzen
 
 @attribute [Authorize]
@@ -11,6 +13,10 @@
 @inject SysRepository Sys
 @inject MasterDataRepository MD
 @inject IStringLocalizer<SharedResources> L
+@inject PermissionService Permissions
+@inject AuthenticationStateProvider Authentication
+@inject SapInClient SapIn
+@inject AuditLogger Audit
 
 <PageTitle>SYS-006 @L["SYS.Interfaces.Title"] · AMES</PageTitle>
 <AmesPageHeader Code="SYS-006" TitleKey="SYS.Interfaces.Title" />
@@ -58,6 +64,10 @@
             <RadzenDropDown Name="DropDownStatus" @bind-Value="_fStatus" Data="@StatusList.Where(x => !string.IsNullOrEmpty(x.Value))" TextProperty="Text" ValueProperty="Value" Placeholder="@L["Filter.All"]" AllowClear="true" InputSize="InputSize.Small" class="ames-rz-input" Style="width:140px;" />
 
             <RadzenButton Text="@L["Btn.Search"]" Icon="search" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click=@(args => Reload()) class="ames-rz-btn" />
+            @if (_canSapIn)
+            {
+                <RadzenButton Text='@L["SYS.Interfaces.Btn.SapIn"]' Icon="cloud_download" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="@(args => RunSapIn(null))" IsBusy="@(_sapBusy == "*")" Disabled="@(_sapBusy is not null)" class="ames-rz-btn" title='@L["SYS.Interfaces.Btn.SapInAllHint"]' />
+            }
         </RadzenStack>
     </div>
 
@@ -66,6 +76,10 @@
         @(_asOf is null ? "" : string.Format(L["SYS.Interfaces.AsOf"].Value, _asOf.Value.ToString(DateFmt.DateTimeSec)))
         · @string.Format(L["SYS.Interfaces.Hint.Threshold"].Value, MonitorRules.DownGapFactor)
     </div>
+    @if (_sapMsg is not null)
+    {
+        <RadzenAlert AlertStyle="@(_sapMsgErr ? AlertStyle.Danger : AlertStyle.Success)" Variant="Variant.Flat" AllowClose="true" Close="@(() => _sapMsg = null)">@_sapMsg</RadzenAlert>
+    }
     @if (_err is not null)
     {
         @* 조회 실패 — 지난 값을 최신처럼 보이지 않게 목록·KPI 를 비우고 마지막 성공 시각과 다시 시도를 보인다 *@
@@ -118,6 +132,18 @@
                     @* 긴 오류 문구가 표를 가로로 늘려 다른 열을 누르지 않게 한 줄로 자르고, 전체 문구는 툴팁 *@
                     <Template Context="i"><span class="dim" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;max-width:292px;" title="@i.LastErrorMsg">@(i.LastErrorMsg ?? "—")</span></Template>
                 </RadzenDataGridColumn>
+                @if (_canSapIn)
+                {
+                    @* SAP 수신 행(SAPIN-IF-xxx)만 — 주기를 기다리지 않고 지금 받는다 *@
+                    <RadzenDataGridColumn TItem="SysRepository.InterfaceRow" Title="" Width="110px" MinWidth="110px" TextAlign="TextAlign.Center" Sortable="false" Filterable="false">
+                        <Template Context="i">
+                            @if (SapIfOf(i) is { } ifId)
+                            {
+                                <RadzenButton Text='@L["SYS.Interfaces.Btn.SapIn"]' Icon="cloud_download" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.ExtraSmall" Click="@(args => RunSapIn(ifId))" IsBusy="@(_sapBusy == ifId)" Disabled="@(_sapBusy is not null)" class="ames-rz-btn" title='@L["SYS.Interfaces.Btn.SapInHint"]' />
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                }
             </Columns>
         </RadzenDataGrid>
     }
@@ -142,8 +168,66 @@
     private IEnumerable<DropDownItem> DirList    => _dirItems.Where(d => d.UseFlag).Select(d => new DropDownItem { Text = $"[{d.CodeValue}] {MasterDataRepository.LocalName(d)}", Value = d.CodeValue ?? "" });
     private IEnumerable<DropDownItem> StatusList => _statusItems.Where(s => s.UseFlag).Select(s => new DropDownItem { Text = $"[{s.CodeValue}] {MasterDataRepository.LocalName(s)}", Value = s.CodeValue ?? "" });
 
-    protected override void OnInitialized()
+    bool _canSapIn;
+    string? _sapBusy;          // 실행 중인 IF ID(전체 실행은 "*")
+    string? _sapMsg;
+    bool _sapMsgErr;
+    const string SapInPrefix = "SAPIN-";
+
+    // 모니터 코드 SAPIN-IF-M02 → IF-M02. 구현된 수신 대상만.
+    static string? SapIfOf(SysRepository.InterfaceRow r)
     {
+        var c = r.InterfaceCode;
+        if (c is null || !c.StartsWith(SapInPrefix, StringComparison.OrdinalIgnoreCase)) return null;
+        var id = c[SapInPrefix.Length..];
+        return SapInMasters.All.Any(m => m.IfId == id) ? id : null;
+    }
+
+    async Task RunSapIn(string? ifId)
+    {
+        if (!Permissions.CanApprove("sys/interfaces")) { _sapMsg = L["SYS.Interfaces.SapIn.Denied"]; _sapMsgErr = true; return; }
+        _sapBusy = ifId ?? "*"; _sapMsg = null;
+        int read = 0, applied = 0, failed = 0; bool dry = false;
+        var errs = new List<string>();
+        try
+        {
+            // 전체 = 수신 순서(단위 → 품목 → BOM → …)대로 하나씩. 앞 단계에 오류가 있으면 Worker 가 뒤 단계를 미룬다.
+            foreach (var id in ifId is null ? SapInMasters.All.Select(m => m.IfId).ToList() : new List<string> { ifId })
+            {
+                var o = await SapIn.RunAsync(id);
+                if (o.Failure != WorkerRunFailure.None) { errs.Add($"{id}: {FailText(o.Failure, o.Detail)}"); break; }
+                var r = o.Result!;
+                read += r.Read; applied += r.Applied; failed += r.Failed; dry |= r.DryRun;
+                if (!r.Ok) errs.Add($"{id}: {r.Error}");
+            }
+            Audit.Log("SYS-006", "RUN", "SapIn", ifId ?? "ALL", null, new { read, applied, failed, dry, errs });
+        }
+        catch (Exception ex) { errs.Add(ex.Message); }
+        _sapBusy = null;
+        if (errs.Count > 0) { _sapMsg = string.Join(" / ", errs); _sapMsgErr = true; }
+        else
+        {
+            _sapMsg = string.Format(L["SYS.Interfaces.SapIn.Ok"].Value, read, applied, failed) + (dry ? " " + L["SYS.Interfaces.SapIn.Dry"].Value : "");
+            _sapMsgErr = false;
+        }
+        Reload();
+    }
+
+    string FailText(WorkerRunFailure f, string? detail) => f switch
+    {
+        WorkerRunFailure.NoApiUrl     => L["PP.SupplyPlanImport.Api.Err.NoApiUrl"].Value,
+        WorkerRunFailure.NoServiceKey => string.Format(L["PP.SupplyPlanImport.Api.Err.NoServiceKey"].Value, PoSyncConfig.GroupAuth, PoSyncConfig.ServiceKeyCode),
+        WorkerRunFailure.Unauthorized => L["PP.SupplyPlanImport.Api.Err.Unauthorized"].Value,
+        WorkerRunFailure.Busy         => L["PP.SupplyPlanImport.Api.Err.Busy"].Value,
+        WorkerRunFailure.Timeout      => L["PP.SupplyPlanImport.Api.Err.Timeout"].Value,
+        WorkerRunFailure.Unreachable  => $"{L["PP.SupplyPlanImport.Api.Err.Unreachable"]} — {detail}",
+        _                             => $"{L["PP.SupplyPlanImport.Api.Err.Unexpected"]} — {detail}",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Permissions.EnsureAsync(Authentication);
+        _canSapIn = Permissions.CanApprove("sys/interfaces");   // 승인(A) 권한자만 SAP 수신 버튼을 본다
         try { _statusItems = MD.ListCodeItems("IF_STATUS"); } catch { }
         try { _dirItems = MD.ListCodeItems("IF_DIRECTION"); } catch { }
         Reload();

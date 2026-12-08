@@ -15600,7 +15600,7 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.DeliveryProgress.ReceivedDate" xml:space="preserve"><value>Received Date</value></data>
   <data name="SCM.DeliveryProgress.ReceivedTime" xml:space="preserve"><value>Received Time</value></data>
   <data name="SCM.DeliveryProgress.SelectRow" xml:space="preserve"><value>Select a delivery row to view its unit item receipts.</value></data>
-  <data name="SCM.DeliveryProgress.SapSend" xml:space="preserve"><value>Send to SAP</value></data>
+  <data name="SCM.DeliveryProgress.SapSend" xml:space="preserve"><value>To SAP</value></data>
   <data name="SCM.DeliveryProgress.SapSendHint" xml:space="preserve"><value>Send this delivery note's receipts to SAP now, without the 10-minute wait.</value></data>
   <data name="SCM.DeliveryProgress.SapSendOk" xml:space="preserve"><value>Queued for SAP ({0}). It will be sent within a minute.</value></data>
   <data name="SCM.DeliveryProgress.SapSendNone" xml:space="preserve"><value>Nothing new to send — already sent, or not a receipt against an SAP purchase order.</value></data>
@@ -16875,4 +16875,10 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="Portal.Create.SupplierItemsUnavailable" xml:space="preserve">
     <value>Some selected items are unavailable for this supplier. Ask the purchaser to reissue the PO with valid supplier items.</value>
   </data>
+  <data name="SYS.Interfaces.Btn.SapIn" xml:space="preserve"><value>From SAP</value></data>
+  <data name="SYS.Interfaces.Btn.SapInHint" xml:space="preserve"><value>Receive this interface from SAP now, without waiting for the schedule.</value></data>
+  <data name="SYS.Interfaces.Btn.SapInAllHint" xml:space="preserve"><value>Receive every SAP interface now, in order (units → items → BOM → …).</value></data>
+  <data name="SYS.Interfaces.SapIn.Ok" xml:space="preserve"><value>Received from SAP — read {0}, applied {1}, failed {2}.</value></data>
+  <data name="SYS.Interfaces.SapIn.Dry" xml:space="preserve"><value>(Dry-run: nothing was applied.)</value></data>
+  <data name="SYS.Interfaces.SapIn.Denied" xml:space="preserve"><value>Approval permission is required.</value></data>
 </root>
