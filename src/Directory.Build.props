@@ -11,4 +11,14 @@
     <NoWarn>$(NoWarn);NU1900</NoWarn>
   </PropertyGroup>
 
+  <!--
+    CS9137(인터셉터 네임스페이스 불가) 방지 — 12-08.
+    이 PC 는 .NET 11 프리뷰 SDK(11.0.100)가 기본이라 컴파일러가 새 속성 이름 InterceptorsNamespaces 를 요구한다.
+    net10 용 패키지·SDK 는 옛 이름(InterceptorsPreviewNamespaces)만 넣어 Hot Reload·IDE 분석에서 오류가 난다.
+    SDK 10 에서는 모르는 속성이라 무시되므로 Jenkins 빌드에는 영향 없다.
+  -->
+  <PropertyGroup>
+    <InterceptorsNamespaces>$(InterceptorsNamespaces);Microsoft.AspNetCore.Http.Generated;Microsoft.Extensions.Configuration.Binder.SourceGeneration</InterceptorsNamespaces>
+  </PropertyGroup>
+
 </Project>
