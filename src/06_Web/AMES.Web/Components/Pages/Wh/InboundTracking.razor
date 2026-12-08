@@ -16,6 +16,8 @@
 <PageTitle>WH-04 @L["WH.InboundTracking.Title"] · AMES</PageTitle>
 <AmesPageHeader Code="WH-04" TitleKey="WH.InboundTracking.Title" />
 
+<AmesTabs @key="_canEdit">
+<AmesTab Title='@L["WH.InboundTracking.Title"]'>
 <div class="ames-kpis">
     <div class="ames-kpi bad">
         <div class="ames-kpi-l">
@@ -172,6 +174,15 @@
         </div>
     </div>
 }
+
+</AmesTab>
+@if (_canEdit)
+{
+    <AmesTab Title='@L["WH.InboundReceive.Title"]'>
+        <WarehouseDeliveryReceipt Received="Reload" />
+    </AmesTab>
+}
+</AmesTabs>
 
 @code {
     sealed record DateOption(InboundDate Value, string Text);
