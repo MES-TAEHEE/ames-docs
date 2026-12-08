@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- 인터넷 연결 VM 에서 도는 중계 미들웨어. DB·다른 AMES 프로젝트를 참조하지 않는다(DMZ 에 둘 것을 최소로). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>AMES.Gateway</RootNamespace>
+  </PropertyGroup>
+</Project>
