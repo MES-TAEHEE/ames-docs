@@ -14,10 +14,12 @@ namespace AMES.Data.Services.SapIf;
 public enum MasterKind { Simple, Bom, Po, Mrp }
 
 /// <param name="SapFlag">대상 MD 테이블에 SAPFlag 컬럼이 있는가(MD_Bom 라인은 없다 — 헤더 MD_BomVersion 에 있다).</param>
+/// <param name="KeepWhenNull">SAP 가 NULL 로 보내면 MES 값을 그대로 두는 컬럼(값이 오면 SAP 우선).
+/// 예: 품목 RoutingType — SAP 는 비워 보내고 MES 가 정한다(12-08: SAP 재전송마다 MES 라우팅이 NULL 로 지워져 WO 생성 불가).</param>
 public sealed record MasterSpec(
     string IfId, string Name, string EosTable, string AmesTable, string Key, string[] Cols,
     string DeactivateCol, object DeactivateValue, string[] DefaultTrueWhenNull,
-    MasterKind Kind = MasterKind.Simple, bool SapFlag = true);
+    MasterKind Kind = MasterKind.Simple, bool SapFlag = true, string[]? KeepWhenNull = null);
 
 public sealed record SapInTarget(MasterSpec Spec, int IntervalMin, int Batch, bool DryRun);
 
@@ -36,7 +38,7 @@ public static class SapInMasters
         new("IF-M02", "품목 마스터", "IF_MD_ITEM", "MD_Item", "ItemNo",
             ["ItemName", "ItemNameEN", "ItemType", "ItemCategory", "InjFlag", "DefaultUOM", "RoutingType",
              "MinStock", "MaxStock", "SafetyStock", "UnitCost", "PalletQty", "ActiveFlag", "LeadTimeDays", "ProcureType"],
-            "ActiveFlag", false, ["ActiveFlag"]),
+            "ActiveFlag", false, ["ActiveFlag"], KeepWhenNull: ["RoutingType"]),
         new("IF-M03", "BOM(헤더+라인)", "IF_MD_BOM_HDR", "MD_BomVersion", "VersionID",
             SapInBom.Version.Cols, "Status", "EXPIRED", [], MasterKind.Bom),
         new("IF-M04", "고객 마스터", "IF_MD_CUSTOMER", "MD_Customer", "CustomerID",
@@ -343,7 +345,16 @@ public sealed class SapInRunner(AmesConnectionFactory ames, EosIfConnectionFacto
             for (int i = 0; i < r.FieldCount; i++) existing[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
         }
 
-        var diffs = SapIfRules.Diff(existing, row, s.Cols, s.DefaultTrueWhenNull);
+        var cmp = row;
+        if (s.KeepWhenNull is { Length: > 0 } keep)
+        {
+            // NULL 로 온 보존 컬럼은 MES 값이 그대로 남으므로 변경으로 보지 않는다
+            var adj = new Dictionary<string, object?>(row, StringComparer.OrdinalIgnoreCase);
+            foreach (var c in keep)
+                if (!adj.TryGetValue(c, out var v) || v is null or DBNull) adj[c] = existing.GetValueOrDefault(c);
+            cmp = adj;
+        }
+        var diffs = SapIfRules.Diff(existing, cmp, s.Cols, s.DefaultTrueWhenNull);
         bool fromMes = existing.TryGetValue("SAPFlag", out var f) && f is bool b && !b;
         var tail = fromMes ? " ※ MES 관리 행 → SAP 행으로 전환" : "";
         return diffs.Count == 0
@@ -381,7 +392,7 @@ public sealed class SapInRunner(AmesConnectionFactory ames, EosIfConnectionFacto
             if (v is null && s.DefaultTrueWhenNull.Contains(c)) v = true;
             var p = "@p" + i;
             ColumnParams.Add(cmd, p, Col(c), v);
-            sets.Add($"{c} = {p}");
+            sets.Add(s.KeepWhenNull?.Contains(c) == true ? $"{c} = COALESCE({p}, t.{c})" : $"{c} = {p}");
             insCols.Add(c);
             insVals.Add(p);
         }
