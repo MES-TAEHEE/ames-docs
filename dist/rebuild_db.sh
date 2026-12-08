@@ -219,6 +219,7 @@ FILES=(
   migrate_split_history_screens.sql # Restore the separate FG History menu and existing permission identity
   migrate_wh_inbound_tracking.sql # Delivery note arrival, receipt confirmation, and WH menu
   migrate_wh_local_label_print.sql # Register local label printing and move Warehouse History after it
+  migrate_wh_fg_stock_count.sql # PDA stock checks and authorized WH/FG Stock Count screens
   migrate_drop_md_mold_color.sql     # MD_MoldColor 삭제 — 금형 제품 색상은 MD_MoldItem.Color 직접 입력(10-16)
   migrate_rfid_reader_status_maint.sql # RFID_READER_STATUS 에 MAINT(점검중) — MD-022 점검중 KPI(10-28), 순서 무관
   migrate_pp_downtime_reason_code.sql # 공통코드 DOWNTIME_REASON — PP-DTL 비가동 사유 콤보(10-29), 순서 무관

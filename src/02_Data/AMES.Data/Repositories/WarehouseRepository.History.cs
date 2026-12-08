@@ -17,7 +17,9 @@ public sealed partial class WarehouseRepository
             GetString(r,"SourceType"),GetNullableInt(r,"SourceID"),GetString(r,"LotNo"),GetString(r,"PartNo"),
             GetString(r,"LocationID"),GetNullableDecimal(r,"Qty"),
             HistoryKey:GetString(r,"RowKey"),ReferenceNo:GetString(r,"ReferenceNo"),
-            Customer:GetString(r,"Customer"),Unit:GetString(r,"Unit"),PartName:GetString(r,"PartName")),
+            Customer:GetString(r,"Customer"),Unit:GetString(r,"Unit"),PartName:GetString(r,"PartName"),
+            ReasonCode:GetString(r,"ReasonCode"),Note:GetString(r,"Note"),
+            QtyBefore:GetNullableDecimal(r,"QtyBefore"),QtyAfter:GetNullableDecimal(r,"QtyAfter")),
             ("@Like",null,Like(search)),("@OperationType",null,type),
             ("@DateFrom",null,from?.Date),("@DateTo",null,to?.Date),("@FinishedGoods",null,finishedGoods));
 
@@ -60,7 +62,9 @@ public sealed partial class WarehouseRepository
                     WHEN T.SourceType IN('PICK_SLIP','DIRECT_OUTGOING') OR T.ReasonCode='RELEASE_PICK' THEN 0
                     WHEN UPPER(TRIM(M.ItemType)) IN('ASSY','SUB') THEN 1
                     ELSE 0
-                END FinishedGoods
+                END FinishedGoods,
+                T.ReasonCode COLLATE DATABASE_DEFAULT ReasonCode,T.Note COLLATE DATABASE_DEFAULT Note,
+                T.QtyBefore,T.QtyAfter
             FROM dbo.WH_InventoryTransaction T
             LEFT JOIN dbo.MD_Item M ON M.ItemNo=T.PartNo
             CROSS APPLY(SELECT CASE
@@ -94,7 +98,8 @@ public sealed partial class WarehouseRepository
                 COALESCE(R.ReceivedBy,R.CreatedBy) COLLATE DATABASE_DEFAULT,R.Status COLLATE DATABASE_DEFAULT,
                 CONCAT(R.ReturnReason,CASE WHEN NULLIF(R.Note,N'') IS NOT NULL THEN CONCAT(N' · ',R.Note) END) COLLATE DATABASE_DEFAULT,
                 'FG_RETURN',R.ReturnID,CONCAT(R.CustomerID,N' · ',C.CustomerName) COLLATE DATABASE_DEFAULT,
-                M.DefaultUOM COLLATE DATABASE_DEFAULT,R.PartName COLLATE DATABASE_DEFAULT,1
+                M.DefaultUOM COLLATE DATABASE_DEFAULT,R.PartName COLLATE DATABASE_DEFAULT,1,
+                NULL,NULL,NULL,NULL
             FROM dbo.FG_CustomerReturn R
             LEFT JOIN dbo.MD_Customer C ON C.CustomerID=R.CustomerID
             LEFT JOIN dbo.MD_Item M ON M.ItemNo=R.PartNo
@@ -106,7 +111,8 @@ public sealed partial class WarehouseRepository
                 COALESCE(NULLIF(P.ReqUserId,N''),P.CreatedBy) COLLATE DATABASE_DEFAULT,'SUCCESS',
                 CONCAT(N'Picking Request ',COALESCE(NULLIF(P.PickSlipNo,N''),CONCAT(N'RS-',P.PickSlipID)),
                     N' · ',P.ItemNo,N' · ',P.DemandQty,N' ',M.DefaultUOM,N' · ',P.ReqLocation) COLLATE DATABASE_DEFAULT,
-                'PICKING_REQUEST',P.PickSlipID,NULL,M.DefaultUOM COLLATE DATABASE_DEFAULT,M.ItemName COLLATE DATABASE_DEFAULT,0
+                'PICKING_REQUEST',P.PickSlipID,NULL,M.DefaultUOM COLLATE DATABASE_DEFAULT,M.ItemName COLLATE DATABASE_DEFAULT,0,
+                NULL,NULL,NULL,NULL
             FROM dbo.WH_PickSlip P
             LEFT JOIN dbo.MD_Item M ON M.ItemNo=P.ItemNo
             WHERE P.CreatedBy='WH-REQUEST'
@@ -119,7 +125,7 @@ public sealed partial class WarehouseRepository
           AND (@Like IS NULL OR H.ReferenceNo LIKE @Like OR H.LotNo LIKE @Like OR H.PartNo LIKE @Like
             OR H.PartName LIKE @Like OR H.LocationID LIKE @Like OR H.WorkerID LIKE @Like
             OR H.Message LIKE @Like OR H.Customer LIKE @Like OR H.EventType LIKE @Like
-            OR H.SourceType LIKE @Like OR CONVERT(nvarchar(80),H.SourceID) LIKE @Like)
+            OR H.SourceType LIKE @Like OR H.ReasonCode LIKE @Like OR H.Note LIKE @Like OR CONVERT(nvarchar(80),H.SourceID) LIKE @Like)
         ORDER BY H.EventTime DESC,H.RowKey DESC;
         """;
 }

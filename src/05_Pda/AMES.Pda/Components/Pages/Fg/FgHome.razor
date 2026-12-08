@@ -16,6 +16,14 @@
             <button class="pda-tile sm wh-home-tile adjust" @onclick='@(() => Nav.NavigateTo("/fg/inventory"))'>
                 <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="inventory_2" /></span><div class="wh-home-tile-copy"><div class="pda-tile-cap">FG Inventory</div></div><span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
             </button>
+            @if (Auth.Session?.IsAdmin == true)
+            {
+                <button class="pda-tile sm wh-home-tile adjust" @onclick='@(() => Nav.NavigateTo("/fg/adjust"))'>
+                    <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="fact_check" /></span>
+                    <div class="wh-home-tile-copy"><div class="pda-tile-cap">FG Stock Count</div></div>
+                    <span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
+                </button>
+            }
             <button class="pda-tile sm wh-home-tile schedule" @onclick='@(() => Nav.NavigateTo("/fg/01"))'>
                 <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="inventory" /></span><div class="wh-home-tile-copy"><div class="pda-tile-cap">ASSY Ready</div></div><span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
             </button>

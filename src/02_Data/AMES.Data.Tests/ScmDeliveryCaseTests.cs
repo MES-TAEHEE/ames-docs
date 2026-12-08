@@ -650,6 +650,49 @@ public sealed class ScmDeliveryCaseTests
             Sql("UPDATE MD_Item SET ScanRequired=0 WHERE ItemNo='PART-1';");
             Assert.Equal(1,repo.ReceiveDeliveryNote(looseNote.Number,"LOCAL","case-user"));
             Assert.True(Assert.Single(repo.ListInboundTracking()).CanConfirmReceipt);
+
+            // Stock Count uses the same received warehouse LOT, alongside separate SUB and ASSY lots.
+            Sql("""
+                INSERT SYS_Screen(ScreenCode,ModuleCode,ProcessCode,HRef,LidLabel,SortOrder)
+                VALUES('TEST-WH-INV','WEB','WH','wh/inventory','WH-01',1),('TEST-FG-INV','WEB','FG','fg/inventory','FG-01',1);
+                INSERT SYS_RolePermission(RoleID,RoleName,ModuleCode,ProcessCode,ScreenCode,PermissionLevel,IsSystemRole)
+                VALUES('ROLE-SYSADMIN','System Administrator','WEB','WH','TEST-WH-INV','RXX',1),
+                      ('reader','Reader','WEB','FG','TEST-FG-INV','RXX',0);
+                INSERT MD_Item(ItemNo,ItemName,ItemType,DefaultUOM,ActiveFlag)
+                VALUES('COUNT-SUB','Semi-finished','SUB','KG',1),('COUNT-ASSY','Finished','ASSY','EA',1);
+                INSERT WH_Inventory(LotNo,UnitType,PartNo,Qty,ReceivedAt)
+                VALUES('COUNT-SUB-1','PART','COUNT-SUB',2.5,SYSDATETIME()),('COUNT-ASSY-1','PART','COUNT-ASSY',2,SYSDATETIME());
+                """);
+            var countMigration=File.ReadAllText(Path.Combine(root.FullName,"dist","migrate_wh_fg_stock_count.sql"));
+            Sql(countMigration);
+            Sql(countMigration);
+            Assert.Equal(1,Count("SELECT COUNT(*) FROM SYS_RolePermission WHERE ScreenCode='WH-COUNT' AND PermissionLevel='REX'"));
+            Assert.Equal(1,Count("SELECT COUNT(*) FROM SYS_RolePermission WHERE ScreenCode='FG-COUNT' AND PermissionLevel='RXX'"));
+            var counts = new WarehouseRepository(factory);
+            var material = counts.RecordStockCount(false,looseLabels[0].Number,"case-user");
+            Assert.NotNull(material.LastScannedAt);
+            var secondScan = counts.RecordStockCount(false,material.LotNo,"checker");
+            Assert.Equal(material.Qty,secondScan.Qty);
+            Assert.Throws<InvalidOperationException>(()=>counts.RecordStockCount(false,"COUNT-SUB-1","case-user"));
+            Assert.Throws<InvalidOperationException>(()=>counts.RecordStockCount(true,material.LotNo,"case-user"));
+            var sub = counts.RecordStockCount(true,"COUNT-SUB-1","case-user");
+            Assert.Equal(2.5m,sub.Qty);
+            Assert.Equal(1.125m,counts.SaveStockCount(true,new(sub.LotNo,1.125m,"COUNT_DIFF",null,sub.Qty,sub.Location),"case-user").Qty);
+            var assy = counts.RecordStockCount(true,"COUNT-ASSY-1","case-user");
+            Assert.Equal(0m,counts.SaveStockCount(true,new(assy.LotNo,0,"COUNT_DIFF","FG count",2,null),"case-user").Qty);
+            Assert.Throws<InvalidOperationException>(()=>counts.SaveStockCount(true,new(assy.LotNo,1,"COUNT_DIFF",null,2,null),"case-user"));
+            var zeroedMaterial = counts.SaveStockCount(false,new(material.LotNo,0,"COUNT_DIFF","Counted zero",material.Qty,material.Location),"case-user");
+            Assert.Equal(0m,zeroedMaterial.Qty);
+            var shown = Assert.Single(counts.ListStockCount(false),row=>row.LotNo==material.LotNo);
+            Assert.Equal(0m,shown.Qty);
+            Assert.Equal(secondScan.LastScannedAt,shown.LastScannedAt);
+            Assert.Equal("checker",shown.ScannedBy);
+            Assert.Equal(4,Count("SELECT COUNT(*) FROM WH_StockCountScan"));
+            Assert.Equal(1,Count("SELECT COUNT(*) FROM WH_InventoryTransaction WHERE TransactionType='ADJ' AND QtyAfter=0 AND Note='Counted zero'"));
+            Assert.Equal(1,Count("SELECT COUNT(*) FROM WH_InventoryTransaction WHERE SourceType='FG_ADJUST' AND QtyAfter=0 AND Note='FG count'"));
+            var adjustmentLog = Assert.Single(counts.ListStockCountAdjustments(material.LotNo,material.PartNo));
+            Assert.Equal((material.Qty,0m,"COUNT_DIFF","Counted zero","case-user"),
+                (adjustmentLog.QtyBefore,adjustmentLog.QtyAfter,adjustmentLog.ReasonCode,adjustmentLog.Note,adjustmentLog.Worker));
             Assert.Equal(51465,Assert.Throws<SqlException>(()=>repo.SaveInboundTracking(looseNote.Number,"confirm-user",ready.ReceiptVersion)).Number);
             Assert.Equal(5,Count("SELECT ReceivedQty FROM WH_PurchaseOrder WHERE PoID=7"));
             Sql("UPDATE MD_Item SET ScanRequired=1 WHERE ItemNo='PART-1';");

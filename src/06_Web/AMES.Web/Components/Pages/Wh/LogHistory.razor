@@ -84,17 +84,27 @@
                 }
                 <dt>@L["Col.Location"]</dt><dd>@(detail.LocationId??"—")</dd>
                 <dt>@L["Col.Qty"]</dt><dd>@(detail.Qty is null ? "—" : UomFmt.QtyUnit(detail.Qty.Value,detail.Unit))</dd>
+                @if (detail.EventType == "ADJUST_SAVE")
+                {
+                    <dt>@L["SCM.Preview.Col.Before"]</dt><dd>@(detail.QtyBefore is {} before ? UomFmt.QtyUnit(before,detail.Unit) : "—")</dd>
+                    <dt>@L["SCM.Preview.Col.After"]</dt><dd>@(detail.QtyAfter is {} after ? UomFmt.QtyUnit(after,detail.Unit) : "—")</dd>
+                    <dt>@L["Col.Reason"]</dt><dd>@(detail.ReasonCode ?? "—")</dd>
+                    <dt>@L["Col.Note"]</dt><dd class="history-detail-text">@(detail.Note ?? "—")</dd>
+                }
                 <dt>@L["Col.Worker"]</dt><dd>@(detail.WorkerId??"—")</dd>
                 <dt>@L["Col.Result"]</dt><dd>@(detail.Result??"—")</dd>
             </dl>
-            <div class="history-detail-text">@DetailSummary(detail)</div>
+            @if (detail.EventType != "ADJUST_SAVE")
+            {
+                <div class="history-detail-text">@DetailSummary(detail)</div>
+            }
             <div class="ames-modal-footer"><RadzenButton Text="@L["Btn.Close"].Value" Icon="close" Click="CloseDetail" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" /></div>
         </div>
     </div>
 }
 @code {
     [Parameter] public bool FinishedGoods { get; set; }
-    private string Code => FinishedGoods ? "FG-05" : "WH-06";
+    private string Code => FinishedGoods ? "FG-06" : "WH-07";
     private string TitleKey => FinishedGoods ? "FG.History.Title" : "WH.LogHistory.Title";
 
     async Task ExportHistory()
