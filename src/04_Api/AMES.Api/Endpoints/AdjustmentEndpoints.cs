@@ -1,4 +1,5 @@
 using AMES.Api.Auth;
+using AMES.Contracts.Dto;
 using AMES.Data.Connection;
 using AMES.Data.Repositories;
 using Microsoft.Data.SqlClient;
@@ -26,6 +27,12 @@ internal static class AdjustmentEndpoints
             }
             return await next(context);
         });
+
+        var counts = new WarehouseRepository(factory);
+        group.MapPost("/adjust/check", (HttpContext ctx, StockCountRequest request, ILogger<WarehouseRepository> logger) =>
+            RunStockCount(ctx,logger,actor=>counts.RecordStockCount(finishedGoods,request.Barcode,actor)));
+        group.MapPost("/adjust/count", (HttpContext ctx, StockCountAdjustment request, ILogger<WarehouseRepository> logger) =>
+            RunStockCount(ctx,logger,actor=>counts.SaveStockCount(finishedGoods,request,actor)));
 
         if (!finishedGoods)
             group.MapGet("/adjust/lines", () =>
@@ -85,5 +92,20 @@ internal static class AdjustmentEndpoints
                     reader[3] as string, reader.GetDecimal(4), reader[5] as string));
             return Results.Ok(new LocationStock(locationId, items));
         });
+    }
+
+    static IResult RunStockCount(HttpContext context, ILogger<WarehouseRepository> logger, Func<string,StockCountRow> operation)
+    {
+        if (context.GetSession() is not { } session) return Results.Unauthorized();
+        try { return Results.Ok(operation(session.EmployeeNo)); }
+        catch (ArgumentException ex) { return Results.Problem(ex.Message,statusCode:400); }
+        catch (InvalidOperationException ex) { return Results.Problem(ex.Message,statusCode:409); }
+        catch (SqlException ex) when (ex.Number is >=51500 and <51700 or 52614)
+        { return Results.Problem(ex.Message,statusCode:400); }
+        catch (Exception ex)
+        {
+            logger.LogError(ex,"Stock count failed");
+            return Results.Problem("Stock Count service is unavailable. Retry.",statusCode:503);
+        }
     }
 }

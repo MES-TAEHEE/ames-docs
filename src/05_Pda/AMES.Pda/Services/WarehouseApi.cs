@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using AMES.Contracts.Dto;
 
 namespace AMES.Pda.Services;
 
@@ -511,6 +512,27 @@ public sealed class WarehouseApi(HttpClient http, AuthState auth, SparePartsApi 
         {
             return new InboundReceiveResult(false, "Warehouse adjustment service is unavailable.", null);
         }
+    }
+
+    public async Task<InboundScanRow> CheckStockCountAsync(bool finishedGoods, string barcode)
+    {
+        var row = await PostStockCountAsync(finishedGoods,"check",new StockCountRequest(barcode));
+        return new InboundScanRow(row.ItemType=="ASSY"?"FG":"LOCAL","N",row.LotNo,row.LotNo,
+            "dbo.WH_Inventory",null,null,null,null,null,row.PartNo,row.PartName,row.Qty,row.Unit,null,
+            null,null,null,null,null,null,null,null,row.Location,"Checked");
+    }
+
+    public async Task<StockCountRow> SaveStockCountAsync(bool finishedGoods, StockCountAdjustment adjustment)
+        => await PostStockCountAsync(finishedGoods,"count",adjustment);
+
+    async Task<StockCountRow> PostStockCountAsync<T>(bool finishedGoods, string action, T request)
+    {
+        Authorize();
+        using var response = await _http.PostAsJsonAsync($"/api/{(finishedGoods ? "fg" : "wh")}/adjust/{action}",request);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException(await ReadServiceErrorAsync(response,"Stock Count service is unavailable."));
+        return await response.Content.ReadFromJsonAsync<StockCountRow>()
+            ?? throw new InvalidOperationException("Stock Count returned an empty result.");
     }
 
     public async Task WhResetSimpleInboundTestAsync()

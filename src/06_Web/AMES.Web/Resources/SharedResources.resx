@@ -16881,4 +16881,21 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="WH.InboundReceive.PendingLocation" xml:space="preserve"><value>Location pending</value></data>
   <data name="WH.InboundReceive.SetLocation" xml:space="preserve"><value>Set Location</value></data>
   <data name="WH.InboundReceive.LocationSaved" xml:space="preserve"><value>Set location for {0} unit item(s) on {1}.</value></data>
+  <data name="StockCount.MaterialTitle" xml:space="preserve"><value>Material Stock Count</value></data>
+  <data name="StockCount.FgTitle" xml:space="preserve"><value>FG Stock Count</value></data>
+  <data name="StockCount.LastScan" xml:space="preserve"><value>Last scanned at</value></data>
+  <data name="StockCount.ScannedBy" xml:space="preserve"><value>Scanned by</value></data>
+  <data name="StockCount.HideZero" xml:space="preserve"><value>Hide zero quantity</value></data>
+  <data name="StockCount.Empty" xml:space="preserve"><value>No LOTs match the current filters.</value></data>
+  <data name="StockCount.Adjust" xml:space="preserve"><value>Adjust quantity</value></data>
+  <data name="StockCount.Quantity" xml:space="preserve"><value>New quantity</value></data>
+  <data name="StockCount.Reason" xml:space="preserve"><value>Reason</value></data>
+  <data name="StockCount.Note" xml:space="preserve"><value>Note</value></data>
+  <data name="StockCount.Denied" xml:space="preserve"><value>You do not have permission for Stock Count.</value></data>
+  <data name="StockCount.InvalidQuantity" xml:space="preserve"><value>Enter a valid non-negative quantity for this unit.</value></data>
+  <data name="StockCount.Saved" xml:space="preserve"><value>Saved the quantity for LOT {0}.</value></data>
+  <data name="StockCount.Changed" xml:space="preserve"><value>Stock quantity or location changed. Close and refresh the list.</value></data>
+  <data name="StockCount.Unavailable" xml:space="preserve"><value>Stock Count is unavailable. Refresh and retry.</value></data>
+  <data name="StockCount.AdjustmentHistory" xml:space="preserve"><value>Quantity adjustment history</value></data>
+  <data name="StockCount.NoAdjustments" xml:space="preserve"><value>No quantity adjustments for this LOT.</value></data>
 </root>

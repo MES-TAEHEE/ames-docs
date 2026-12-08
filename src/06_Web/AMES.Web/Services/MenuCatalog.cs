@@ -61,7 +61,8 @@ public sealed class MenuCatalog
         new("wh", "wh/picking-orders",   "WH-03", "피킹 오더", "Picking Orders"),
         new("wh", "wh/inbound-tracking", "WH-04", "입고 추적", "Inbound Tracking"),
         new("wh", "wh/local-label-print","WH-05", "로컬 라벨 인쇄", "Local Label Print"),
-        new("wh", "wh/log-history",      "WH-06", "이력", "History"),
+        new("wh", "wh/stock-count",      "WH-06", "자재 재고 실사", "Material Stock Count"),
+        new("wh", "wh/log-history",      "WH-07", "이력", "History"),
         new("wh", "wh/location-map",    "WH-003", "로케이션 맵", "Location Map"),
 
         // -- FG --
@@ -69,7 +70,8 @@ public sealed class MenuCatalog
         new("fg", "fg/lot-tracking",    "FG-02", "완반제품 LOT 추적", "FG Lot Tracking"),
         new("fg", "fg/shipping-orders",  "FG-03", "출하", "Shipments"),
         new("fg", "fg/customer-returns", "FG-04", "고객사 리턴", "Customer Returns"),
-        new("fg", "fg/history",          "FG-05", "이력", "History"),
+        new("fg", "fg/stock-count",      "FG-05", "완반제품 재고 실사", "FG Stock Count"),
+        new("fg", "fg/history",          "FG-06", "이력", "History"),
 
         // ── PP ──
         new("pp", "pp/forecast",         "PP-001", "수요 예측",        "Forecast"),
@@ -189,14 +191,16 @@ public sealed class MenuCatalog
         "wh/picking-orders" => "WH-03",
         "wh/inbound-tracking" => "WH-04",
         "wh/local-label-print" => "WH-05",
-        "wh/log-history" => "WH-06",
+        "wh/stock-count" => "WH-06",
+        "wh/log-history" => "WH-07",
         PdaBuildDownload.ManagementPath => "SYS-011",
         "sys/label-printers" => "SYS-012",
         "wh/lot-tracking" => "WH-02",
         "fg/inventory" => "FG-01",
         "fg/shipping-orders" or "fg/shipment-plan" or "fg/shipments" => "FG-03",
         "fg/customer-returns" => "FG-04",
-        "fg/history" => "FG-05",
+        "fg/stock-count" => "FG-05",
+        "fg/history" => "FG-06",
         "fg/lot-tracking" => "FG-02",
         "portal/orders" or "portal/due-orders" => "PORTAL-001",
         "portal/deliveries" => "PORTAL-002",

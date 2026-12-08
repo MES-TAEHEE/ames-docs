@@ -16881,4 +16881,21 @@ Tardío = no enviado y con fecha vencida
   <data name="WH.InboundReceive.PendingLocation" xml:space="preserve"><value>Ubicación pendiente</value></data>
   <data name="WH.InboundReceive.SetLocation" xml:space="preserve"><value>Asignar ubicación</value></data>
   <data name="WH.InboundReceive.LocationSaved" xml:space="preserve"><value>Se asignó la ubicación de {0} artículos de unidad en {1}.</value></data>
+  <data name="StockCount.MaterialTitle" xml:space="preserve"><value>Conteo de materiales</value></data>
+  <data name="StockCount.FgTitle" xml:space="preserve"><value>Conteo de productos terminados</value></data>
+  <data name="StockCount.LastScan" xml:space="preserve"><value>Último escaneo</value></data>
+  <data name="StockCount.ScannedBy" xml:space="preserve"><value>Escaneado por</value></data>
+  <data name="StockCount.HideZero" xml:space="preserve"><value>Ocultar cantidades en cero</value></data>
+  <data name="StockCount.Empty" xml:space="preserve"><value>Ningún lote coincide con los filtros.</value></data>
+  <data name="StockCount.Adjust" xml:space="preserve"><value>Ajustar cantidad</value></data>
+  <data name="StockCount.Quantity" xml:space="preserve"><value>Nueva cantidad</value></data>
+  <data name="StockCount.Reason" xml:space="preserve"><value>Motivo</value></data>
+  <data name="StockCount.Note" xml:space="preserve"><value>Nota</value></data>
+  <data name="StockCount.Denied" xml:space="preserve"><value>No tiene permiso para el conteo de inventario.</value></data>
+  <data name="StockCount.InvalidQuantity" xml:space="preserve"><value>Ingrese una cantidad válida no negativa para esta unidad.</value></data>
+  <data name="StockCount.Saved" xml:space="preserve"><value>Se guardó la cantidad para el lote {0}.</value></data>
+  <data name="StockCount.Changed" xml:space="preserve"><value>Cambió la cantidad o la ubicación. Cierre la ventana y actualice la lista.</value></data>
+  <data name="StockCount.Unavailable" xml:space="preserve"><value>No se pudo procesar el conteo. Actualice e inténtelo de nuevo.</value></data>
+  <data name="StockCount.AdjustmentHistory" xml:space="preserve"><value>Historial de ajustes de cantidad</value></data>
+  <data name="StockCount.NoAdjustments" xml:space="preserve"><value>Este lote no tiene ajustes de cantidad.</value></data>
 </root>

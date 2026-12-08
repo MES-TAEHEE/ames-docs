@@ -1,0 +1,304 @@
+@using AMES.Contracts.Dto
+@using AMES.Contracts.Formatting
+@using System.Globalization
+@using Microsoft.Data.SqlClient
+@using AdjustmentLog = AMES.Data.Repositories.WarehouseRepository.StockCountAdjustmentLog
+@inject WarehouseRepository Warehouse
+@inject MasterDataRepository Master
+@inject PermissionService Permissions
+@inject AuthenticationStateProvider Authentication
+@inject UomFormat Uom
+@inject IStringLocalizer<SharedResources> L
+@inject ILogger<WarehouseStockCount> Logger
+
+<PageTitle>@L[TitleKey] · AMES</PageTitle>
+<AmesPageHeader Code="@(FinishedGoods ? "FG-05" : "WH-06")" TitleKey="@TitleKey" />
+
+@if (_canView)
+{
+    <div class="stock-count-page ames-page-fill">
+        <div class="ames-card">
+            <div class="ames-card-h master-list-toolbar">
+                <span>▼ @L[TitleKey] · @_visible.Count @L["Lbl.Items"]</span>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap" Gap=".5rem">
+                    <AmesSearchBox @bind-Value="_search" Placeholder='@L["Btn.Search"]' Search="Filter" />
+                    <RadzenCheckBox TValue="bool" Name="HideZeroStock" @bind-Value="_hideZero" @bind-Value:after="Filter" />
+                    <RadzenLabel Component="HideZeroStock" Text='@L["StockCount.HideZero"]' />
+                    <RadzenButton Text='@L["Btn.Refresh"]' Icon="refresh" Click="Reload" Disabled="_busy"
+                                  ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
+                </RadzenStack>
+            </div>
+            @if (_message.Length > 0)
+            {
+                <RadzenAlert AlertStyle="@(_error ? AlertStyle.Danger : AlertStyle.Success)" Variant="Variant.Flat">@_message</RadzenAlert>
+            }
+            @if (_editRow is {} edit)
+            {
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.End" Wrap="FlexWrap.Wrap"
+                             Gap=".5rem" class="stock-count-editor">
+                    <strong class="code">@edit.LotNo</strong>
+                    <RadzenStack Gap=".2rem">
+                        <RadzenLabel Component="CountReason" Text='@L["Col.Reason"]' />
+                        <RadzenDropDown Name="CountReason" TValue="string" @bind-Value="_reason" Data="_reasons"
+                                        TextProperty="Text" ValueProperty="Code" Disabled="_busy"
+                                        InputSize="InputSize.Small" class="ames-rz-input" />
+                    </RadzenStack>
+                    <RadzenStack Gap=".2rem">
+                        <RadzenLabel Component="CountNote" Text='@L["Col.Note"]' />
+                        <RadzenTextArea Name="CountNote" @bind-Value="_note" Rows="1" MaxLength="500"
+                                        Disabled="_busy" class="ames-rz-input" />
+                    </RadzenStack>
+                    <RadzenButton Text='@L["Btn.Cancel"]' Click="CancelEdit" Disabled="_busy"
+                                  ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
+                    <RadzenButton Text='@L["Btn.Save"]' Icon="save" Click="Save" IsBusy="_busy"
+                                  Disabled="@string.IsNullOrEmpty(_reason)" ButtonStyle="ButtonStyle.Primary"
+                                  Size="ButtonSize.Small" class="ames-rz-btn" />
+                </RadzenStack>
+            }
+            <RadzenDataGrid @ref="_grid" TItem="StockCountRow" Data="_visible" AllowSorting="true" AllowColumnResize="true"
+                            AllowPaging="true" PageSize="25" IsLoading="_busy && _editRow is null" RowClick="e => OpenHistory(e.Data)"
+                            Class="ames-rz-grid ames-grid-fixed compact-record-grid" RowRender="StyleRow" EmptyText='@L["StockCount.Empty"]'>
+                <Columns>
+                    <RadzenDataGridColumn TItem="StockCountRow" Property="LastScannedAt" Title='@L["StockCount.LastScan"]' MinWidth="155px">
+                        <Template Context="row">@(row.LastScannedAt?.ToString(DateFmt.DateTimeSec) ?? "—")</Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="StockCountRow" Property="Location" Title='@L["Col.Location"]' MinWidth="100px">
+                        <Template Context="row">@(row.Location ?? "—")</Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="StockCountRow" Property="LotNo" Title='@L["Col.LotNo"]' MinWidth="160px" />
+                    <RadzenDataGridColumn TItem="StockCountRow" Property="PartNo" Title='@L["Col.ItemNo"]' MinWidth="120px" />
+                    <RadzenDataGridColumn TItem="StockCountRow" Property="PartName" Title='@L["Col.ItemName"]' MinWidth="160px" />
+                    <RadzenDataGridColumn TItem="StockCountRow" Property="Qty" Title='@L["Col.Qty"]' MinWidth="115px" TextAlign="TextAlign.Right">
+                        <Template Context="row">
+                            @if (_canEdit)
+                            {
+                                <div @onclick:stopPropagation>
+                                    @if (_editRow?.LotNo == row.LotNo)
+                                    {
+                                        <RadzenTextBox @ref="_qtyInput" @bind-Value="_quantity" Immediate="true"
+                                                       @onkeydown="QuantityKey" inputmode="decimal"
+                                                       aria-label='@L["StockCount.Quantity"].Value' Disabled="_busy"
+                                                       InputSize="InputSize.Small" class="ames-rz-input stock-count-qty-input" />
+                                    }
+                                    else
+                                    {
+                                        <RadzenButton Text="@DisplayQty(row.Qty,row.Unit)" Click="() => EditQuantity(row)"
+                                                      aria-label='@($"{L["StockCount.Adjust"]} · {row.LotNo}")' Disabled="_busy"
+                                                      ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.Small"
+                                                      class="@($"ames-rz-btn stock-count-qty {(row.Qty == 0 ? "zero" : "")}")" />
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                @DisplayQty(row.Qty,row.Unit)
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="StockCountRow" Property="ScannedBy" Title='@L["StockCount.ScannedBy"]' MinWidth="110px">
+                        <Template Context="row">@(row.ScannedBy ?? "—")</Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </RadzenDataGrid>
+        </div>
+    </div>
+}
+else if (_loaded)
+{
+    <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat">@L["StockCount.Denied"]</RadzenAlert>
+}
+
+@if (_historyRow is {} selected)
+{
+    <div class="ames-modal-bg" @onclick="CloseHistory" data-no-busy>
+        <div class="ames-modal ames-modal-wide ames-movable stock-count-history" role="dialog" aria-modal="true"
+             aria-labelledby="stock-count-title" @onclick:stopPropagation>
+            <div class="ames-modal-h">
+                <span id="stock-count-title">@L["StockCount.AdjustmentHistory"] · @selected.LotNo</span>
+                <RadzenButton Icon="close" Click="CloseHistory" ButtonStyle="ButtonStyle.Base"
+                              Size="ButtonSize.Small" class="ames-rz-btn" aria-label='@L["Btn.Close"].Value' />
+            </div>
+            <div class="ames-modal-body">
+                @if (_historyError)
+                {
+                    <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@L["StockCount.Unavailable"]</RadzenAlert>
+                }
+                <p><strong>@selected.PartNo · @selected.PartName</strong> · @DisplayQty(selected.Qty,selected.Unit)</p>
+                <RadzenDataGrid TItem="AdjustmentLog" Data="_history" IsLoading="_historyLoading" AllowPaging="true" PageSize="10"
+                                Class="ames-rz-grid" EmptyText='@L["StockCount.NoAdjustments"]'>
+                    <Columns>
+                        <RadzenDataGridColumn TItem="AdjustmentLog" Property="At" Title='@L["Col.DateTime"]' MinWidth="150px">
+                            <Template Context="entry">@(entry.At?.ToString(DateFmt.DateTimeSec) ?? "—")</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="AdjustmentLog" Property="QtyBefore" Title='@L["SCM.Preview.Col.Before"]' MinWidth="82px" TextAlign="TextAlign.Right">
+                            <Template Context="entry">@DisplayQty(entry.QtyBefore,selected.Unit)</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="AdjustmentLog" Property="QtyAfter" Title='@L["SCM.Preview.Col.After"]' MinWidth="82px" TextAlign="TextAlign.Right">
+                            <Template Context="entry">@DisplayQty(entry.QtyAfter,selected.Unit)</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="AdjustmentLog" Property="Worker" Title='@L["Col.Worker"]' MinWidth="100px" />
+                        <RadzenDataGridColumn TItem="AdjustmentLog" Property="ReasonCode" Title='@L["Col.Reason"]' MinWidth="120px" />
+                        <RadzenDataGridColumn TItem="AdjustmentLog" Property="Note" Title='@L["Col.Note"]' MinWidth="160px">
+                            <Template Context="entry"><div class="stock-count-note">@(entry.Note ?? "—")</div></Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool FinishedGoods { get; set; }
+    sealed record ReasonOption(string Code, string Text);
+    string Route => FinishedGoods ? "fg/stock-count" : "wh/stock-count";
+    string TitleKey => FinishedGoods ? "StockCount.FgTitle" : "StockCount.MaterialTitle";
+    List<StockCountRow> _rows = [], _visible = [];
+    List<ReasonOption> _reasons = [];
+    RadzenDataGrid<StockCountRow>? _grid;
+    RadzenTextBox? _qtyInput;
+    StockCountRow? _editRow, _historyRow;
+    List<AdjustmentLog> _history = [];
+    string _search = "", _reason = "", _note = "", _message = "", _quantity = "";
+    int _historyRequest;
+    bool _focusQty, _historyLoading, _historyError;
+    bool _hideZero = true, _canView, _canEdit, _loaded, _busy, _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Permissions.EnsureAsync(Authentication);
+        _canView = Permissions.IsVisible(Route);
+        _canEdit = Permissions.CanEdit(Route);
+        _loaded = true;
+        if (_canView) await Reload();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusQty || _qtyInput is null) return;
+        _focusQty = false;
+        await _qtyInput.Element.FocusAsync(preventScroll:true);
+    }
+
+    async Task Reload()
+    {
+        if (_busy) return;
+        CancelEdit();
+        _busy = true;
+        _message = "";
+        try
+        {
+            _rows = await Task.Run(()=>Warehouse.ListStockCount(FinishedGoods));
+            if (_canEdit)
+            {
+                var reasons = await Task.Run(()=>Master.ListCodeItems("INV_ADJUST_REASON"));
+                _reasons = reasons.Where(r=>r.UseFlag && r.CodeValue is not null &&
+                        r.CodeValue.ToUpperInvariant() is not ("DAMAGED" or "DEFECT" or "DEFECTIVE"))
+                    .Select(r=>new ReasonOption(r.CodeValue!,r.CodeNameEn ?? r.CodeName ?? r.CodeValue!)).ToList();
+            }
+            await Filter();
+        }
+        catch (Exception ex) { Failed(ex); }
+        finally { _busy = false; }
+    }
+
+    async Task Filter()
+    {
+        var text = _search.Trim();
+        _visible = _rows.Where(r=>(!_hideZero || r.Qty!=0) &&
+            (text.Length==0 || r.LotNo.Contains(text,StringComparison.OrdinalIgnoreCase) ||
+             r.PartNo.Contains(text,StringComparison.OrdinalIgnoreCase) || r.PartName.Contains(text,StringComparison.OrdinalIgnoreCase) ||
+             r.Location?.Contains(text,StringComparison.OrdinalIgnoreCase)==true)).ToList();
+        if (_grid is not null) await _grid.FirstPage();
+    }
+
+    void EditQuantity(StockCountRow row)
+    {
+        if (!_canEdit || _busy) return;
+        _message = _reason = _note = "";
+        _quantity = FormatQty(row.Qty);
+        _editRow = row;
+        _focusQty = true;
+    }
+
+    void CancelEdit()
+    {
+        if (_busy) return;
+        _editRow = null;
+        _focusQty = false;
+        _message = "";
+    }
+
+    Task QuantityKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") CancelEdit();
+        return e.Key == "Enter" && _reason.Length > 0 ? Save() : Task.CompletedTask;
+    }
+
+    async Task OpenHistory(StockCountRow? row)
+    {
+        if (!_canView || row is null) return;
+        var request = ++_historyRequest;
+        _historyRow = row;
+        _history = [];
+        _historyError = false;
+        _historyLoading = true;
+        try
+        {
+            var entries = await Task.Run(()=>Warehouse.ListStockCountAdjustments(row.LotNo,row.PartNo));
+            if (request == _historyRequest) _history = entries;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex,"Unable to read stock count history");
+            if (request == _historyRequest) _historyError = true;
+        }
+        finally { if (request == _historyRequest) _historyLoading = false; }
+    }
+
+    void CloseHistory() { _historyRequest++; _historyRow = null; }
+
+    async Task Save()
+    {
+        if (_busy || _editRow is not {} row) return;
+        if (!decimal.TryParse(_quantity.Trim(),NumberStyles.AllowDecimalPoint,CultureInfo.CurrentCulture,out var qty)
+            || !StockCountQuantity.IsValid(qty,row.ItemType=="ASSY" ? "EA" : row.Unit))
+        {
+            SetError(L["StockCount.InvalidQuantity"]);
+            return;
+        }
+        if (qty == row.Qty) { CancelEdit(); return; }
+        _busy = true;
+        try
+        {
+            if (!await Permissions.RecheckEditAsync(Authentication,Route) || !Permissions.IsVisible(Route))
+            {
+                SetError(L["StockCount.Denied"]);
+                return;
+            }
+            var actor = ActorCode.Of((await Authentication.GetAuthenticationStateAsync()).User);
+            var adjustment = new StockCountAdjustment(row.LotNo,qty,_reason,_note,row.Qty,row.Location);
+            var saved = await Task.Run(()=>Warehouse.SaveStockCount(FinishedGoods,adjustment,actor));
+            _rows = _rows.Select(r=>r.LotNo==saved.LotNo ? r with { Qty=saved.Qty } : r).ToList();
+            _editRow = null;
+            _error = false;
+            _message = L["StockCount.Saved",saved.LotNo];
+            await Filter();
+        }
+        catch (SqlException ex) when (ex.Number is >=51500 and <51700 or 52614) { SetError(ex.Message); }
+        catch (ArgumentException ex) { SetError(ex.Message); }
+        catch (InvalidOperationException) { SetError(L["StockCount.Changed"]); }
+        catch (Exception ex) { Failed(ex); }
+        finally { _busy = false; }
+    }
+
+    static string FormatQty(decimal value) => value.ToString("0.######",CultureInfo.CurrentCulture);
+    string DisplayQty(decimal? value, string unit) => value is {} qty ? $"{FormatQty(qty)} {Uom.Sym(unit)}".TrimEnd() : "—";
+    void StyleRow(RowRenderEventArgs<StockCountRow> row)
+    {
+        if (row.Data?.Qty==0) row.Attributes["class"] = "stock-count-zero";
+        row.Attributes["style"] = "cursor:pointer";
+    }
+    void SetError(string message) { _error = true; _message = message; }
+    void Failed(Exception ex) { Logger.LogError(ex,"Unable to load or save stock count"); SetError(L["StockCount.Unavailable"]); }
+}
