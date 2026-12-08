@@ -27,8 +27,11 @@
 
 @* ── 조건 ── *@
 <div class="lu-bar">
-    <RadzenDropDown TValue="string" Value="@_line" ValueChanged="@(v => { _line = v; Load(); })" Data="@LineOptions" TextProperty="Text" ValueProperty="Value"
-                    AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" InputSize="InputSize.Small" class="ames-rz-input" Style="width:230px;"
+    @* 라인 — 체크로 여러 개 선택(1개 = 단일 보기, 2개 이상 = 비교 보기). 닫을 때 조회 *@
+    <RadzenDropDown TValue="IEnumerable<string>" Value="@_sel" ValueChanged="@OnSelChanged" Close="@OnSelClose" Data="@LineOptions" TextProperty="Text" ValueProperty="Value"
+                    Multiple="true" Chips="false" MaxSelectedLabels="1" AllowSelectAll="true" AllowClear="true"
+                    SelectedItemsText="@L["MD.LineUph.Sel.Count"].Value" SelectAllText="@L["MD.LineUph.Sel.All"].Value"
+                    AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" InputSize="InputSize.Small" class="ames-rz-input" Style="width:280px;"
                     title="@L["MD.LineUph.Lbl.Line"]" />
     <RadzenDatePicker TValue="DateOnly" Value="@_from" ValueChanged="@(v => _from = v)" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px;" title="@L["MD.LineUph.Lbl.From"]" />
     <span class="dim">~</span>
@@ -42,8 +45,12 @@
     </span>
     <RadzenButton Text="@L["Btn.Search"]" Icon="search" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="@(_ => Load())" class="ames-rz-btn" />
     <span class="lu-gap"></span>
-    <RadzenButton Text="@L["MD.LineUph.Btn.Export"]" Icon="download" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click="@ExportXlsx" Disabled="@(_res is null)" class="ames-rz-btn" />
+    <RadzenButton Text="@L["MD.LineUph.Btn.Export"]" Icon="download" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click="@ExportXlsx" Disabled="@(_res is null && !CmpMode)" class="ames-rz-btn" />
 </div>
+@if (SelCount > ManyLines)
+{
+    <div class="lu-warn">⚠ @string.Format(L["MD.LineUph.Cmp.Many"].Value, SelCount, ManyLines)</div>
+}
 <div class="lu-bar">
     <span class="lu-lbl">@L["MD.LineUph.Lbl.Grain"]</span>
     <RadzenSelectBar TValue="LineUphCalc.Grain" Value="@_grain" ValueChanged="@(v => { _grain = v; Recalc(); })" Size="ButtonSize.Small">
@@ -82,7 +89,133 @@
     <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat">@_err</RadzenAlert>
 }
 
-@if (_data is not null && _res is not null)
+@if (CmpMode)
+{
+    var cc = _cchart;
+    var cols = CmpCols();
+    <div class="lu-note lu-cmpmode">▦ @string.Format(L["MD.LineUph.Cmp.Mode"].Value, _cmp!.Count) · @L["MD.LineUph.Cmp.SingleOnly"]</div>
+
+    @* ── 라인별 UPH(가동) 추이 ── *@
+    <div class="ames-card lu-chart-card">
+        <div class="ames-card-h lu-chart-h">
+            <span>▼ @L["MD.LineUph.Cmp.ChartTitle"] · @L[$"MD.LineUph.Grain.{_resGrain}"] · @_cmpAxis.Count</span>
+            <span class="lu-legend">
+                @for (var i = 0; i < _cmp.Count; i++)
+                {
+                    var ln = _cmp[i];
+                    <button type="button" class="lu-chip lc@(i % 6) @(_off.Contains(ln.Id) ? "off" : "")" title="@L["MD.LineUph.Cmp.Toggle"]" @onclick="@(() => ToggleLine(ln.Id))">
+                        <i class="lu-sw @(i >= 6 ? "dash" : "")"></i>@ln.Title
+                    </button>
+                }
+            </span>
+        </div>
+        @if (cc is null || cc.N == 0)
+        {
+            <div class="ames-empty">@L["MD.LineUph.Empty"]</div>
+        }
+        else
+        {
+            <svg class="lu-svg" viewBox="0 0 @CW @CH" xmlns="http://www.w3.org/2000/svg" role="img">
+                @foreach (var t in cc.UTicks)
+                {
+                    <line class="grid" x1="@PL" x2="@PR" y1="@P(cc.YU(t))" y2="@P(cc.YU(t))" />
+                    <g><text class="ax" x="@(PL - 6)" y="@P(cc.YU(t) + 4)" text-anchor="end">@t.ToString("0")</text></g>
+                }
+                <g><text class="ax" x="@(PL - 6)" y="@(PT - 10)" text-anchor="end">UPH (@L["MD.LineUph.Run"])</text></g>
+                @foreach (var se in cc.Series)
+                {
+                    foreach (var seg in se.Segs)
+                    {
+                        <polyline class="cl-line lc@(se.Idx % 6) @(se.Idx >= 6 ? "dash" : "")" points="@seg" />
+                    }
+                    foreach (var d in se.Dots)
+                    {
+                        <circle class="cl-dot lc@(se.Idx % 6)" cx="@P(d.X)" cy="@P(d.Y)" r="3" />
+                    }
+                }
+                <line class="axis" x1="@PL" x2="@PR" y1="@PB" y2="@PB" />
+                @foreach (var xl in cc.XLabels)
+                {
+                    <g><text class="ax" x="@P(xl.X)" y="@(PB + 16)" text-anchor="middle">@xl.Text</text></g>
+                }
+                @for (var i = 0; i < cc.N; i++)
+                {
+                    <rect class="hit" x="@P(PL + i * cc.Sw)" y="@PT" width="@P(cc.Sw)" height="@(PB - PT)"><title>@cc.Tips[i]</title></rect>
+                }
+            </svg>
+        }
+    </div>
+
+    @* ── 라인 × 지표 ── *@
+    <div class="ames-card lu-chart-card">
+        <div class="ames-card-h"><span>▼ @L["MD.LineUph.Cmp.TableTitle"]</span></div>
+        <div class="lu-table-wrap lu-cmp-wrap">
+            <table class="lu-table">
+                <thead>
+                    <tr>
+                        <th class="fix">@L["MD.LineUph.Lbl.Line"]</th>
+                        @foreach (var col in cols) { <th class="n">@col.Head</th> }
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < _cmp.Count; i++)
+                    {
+                        var ln = _cmp[i];
+                        <tr class="lc@(i % 6)">
+                            <td class="fix" title="@ln.Id"><i class="lu-sw @(i >= 6 ? "dash" : "")"></i>@ln.Title</td>
+                            @foreach (var col in cols)
+                            {
+                                var v = col.Val(ln);
+                                <td class="n @(IsBest(col, v) ? "best" : "")">@FmtV(v, col.Fmt)</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="dim lu-hint">@L["MD.LineUph.Cmp.Hint"]</div>
+    </div>
+
+    @* ── 기간별 UPH(가동) — 칸 × 라인 ── *@
+    <div class="ames-card lu-chart-card">
+        <div class="ames-card-h"><span>▼ @L["MD.LineUph.Cmp.PeriodTitle"] · @_cmpAxis.Count</span></div>
+        <div class="lu-table-wrap">
+            <table class="lu-table">
+                <thead>
+                    <tr>
+                        <th class="fix">@L["MD.LineUph.Col.Bucket"]</th>
+                        @for (var i = 0; i < _cmp.Count; i++)
+                        {
+                            <th class="n lc@(i % 6)" title="@_cmp[i].Id"><i class="lu-sw @(i >= 6 ? "dash" : "")"></i>@_cmp[i].Title</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (_cmpAxis.Count == 0)
+                    {
+                        <tr><td class="fix lu-empty-row" colspan="@(_cmp.Count + 1)">@L["MD.LineUph.Empty"]</td></tr>
+                    }
+                    @foreach (var b in _cmpAxis.Skip(_page * _size).Take(_size))
+                    {
+                        var vals = _cmp.Select(l => l.ByKey.TryGetValue(b.Key, out var x) ? x.UphRun : null).ToList();
+                        var mx = vals.Where(v => v.HasValue).Select(v => v!.Value).DefaultIfEmpty(-1).Max();
+                        var mn = vals.Where(v => v.HasValue).Select(v => v!.Value).DefaultIfEmpty(-1).Min();
+                        <tr>
+                            <td class="fix">@Lbl(b)</td>
+                            @foreach (var v in vals)
+                            {
+                                <td class="n @(v is { } vv && mx > mn && vv == mx ? "best" : "")">@F1(v)</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <Pager Page="@_page" Total="@_cmpAxis.Count" PageSize="@_size" PageSizeOptions="@PageSizes"
+               OnPageChange="@(p => _page = p)" OnPageSizeChange="@(s => _size = s)" />
+    </div>
+}
+else if (_data is not null && _res is not null)
 {
     var sum = _res.Summary;
     var tot = sum.Total;
@@ -522,6 +655,10 @@
     string _err = "";
     List<LaborRepository.UphLine> _lines = new();
     string _line = "";
+    IEnumerable<string> _sel = Array.Empty<string>();   // 고른 라인(체크 다중 선택)
+    bool _selDirty;
+    const int ManyLines = 6;                            // 이 수를 넘으면 느려질 수 있다는 안내
+    int SelCount => _sel?.Count() ?? 0;
     DateOnly _from, _to;
     LineUphCalc.Grain _grain = LineUphCalc.Grain.Day, _resGrain = LineUphCalc.Grain.Day;
     string _shift = "";
@@ -555,7 +692,8 @@
 
     record Opt(string Text, string Value);
     IEnumerable<Opt> LineOptions => _lines.Select(l => new Opt($"{l.LineID} · {l.LineName}{(l.ProcessCode is { } p ? $" ({p})" : "")}", l.LineID));
-    IEnumerable<string> ShiftCodes => _data?.Shifts.Select(s => s.Code).Distinct() ?? Enumerable.Empty<string>();
+    IEnumerable<string> ShiftCodes => _cmp is not null ? _cmp.SelectMany(c => c.Data.Shifts.Select(s => s.Code)).Distinct()
+                                    : _data?.Shifts.Select(s => s.Code).Distinct() ?? Enumerable.Empty<string>();
     double? Std => _data?.StdUph is { } d ? (double)d : null;
     double? StableLine => _res?.Summary.Reference is { } r ? r * _pct / 100.0 : null;
     bool ShowWd => _resGrain is LineUphCalc.Grain.Hour or LineUphCalc.Grain.Shift;
@@ -577,6 +715,7 @@
         }
         catch (Exception ex) { _err = ex.Message; }
         _line = _lines.FirstOrDefault(l => string.Equals(l.LineID, DefaultLine, StringComparison.OrdinalIgnoreCase))?.LineID ?? _lines.FirstOrDefault()?.LineID ?? "";
+        _sel = _line == "" ? Array.Empty<string>() : new[] { _line };
         var today = DateOnly.FromDateTime(ProdCalendar.ProdDateOf(DbClock.Now, _cutoff));
         _to = today;
         _from = today.AddDays(-89);   // 최근 90일 — 샘플(10/1~) 전체가 보이게
@@ -599,11 +738,18 @@
         Load();
     }
 
+    void OnSelChanged(IEnumerable<string> v) { _sel = v?.ToList() ?? new List<string>(); _selDirty = true; }
+    void OnSelClose() { if (_selDirty) Load(); }
+
     void Load()
     {
-        _err = "";
-        if (string.IsNullOrEmpty(_line)) { _data = null; _res = null; return; }
+        _err = ""; _selDirty = false;
+        // 목록 순서대로 정렬(범례 색이 늘 같은 라인에 붙게)
+        var ids = _lines.Select(l => l.LineID).Where(id => _sel.Contains(id)).ToList();
+        if (ids.Count == 0) { _data = null; _res = null; _chart = null; _cmp = null; return; }
         if (_to < _from) (_from, _to) = (_to, _from);
+        if (ids.Count >= 2) { LoadCompare(ids); return; }
+        _cmp = null; _line = ids[0];
         try
         {
             _qFromD = _from; _qToD = _to; _qLine = _line;
@@ -619,8 +765,166 @@
         Recalc();
     }
 
+    // ══ 라인 비교(MD-039) — 라인마다 LoadUph + Analyze 를 돌려 합친다. 같은 기간·단위·교대·안정화 조건을 모든 라인에 적용 ══
+    sealed class LineCmp
+    {
+        public string Id = "", Title = "";
+        public LaborRepository.UphData Data = null!;
+        public List<LineUphCalc.Presence> Pres = new();
+        public LineUphCalc.Result? Res;
+        public Dictionary<string, LineUphCalc.Bucket> ByKey = new();
+    }
+    sealed record CmpSeries(int Idx, List<string> Segs, List<(double X, double Y)> Dots);
+    sealed class CmpChart
+    {
+        public int N;
+        public double Sw, UMax;
+        public List<double> UTicks = new();
+        public List<XLabel> XLabels = new();
+        public List<string> Tips = new();
+        public List<CmpSeries> Series = new();
+        public double YU(double v) => PB - Math.Min(v, UMax) / UMax * (PB - PT);
+        public double X(int i) => PL + (i + .5) * Sw;
+    }
+    sealed record CmpCol(string Head, Func<LineCmp, double?> Val, string Fmt, int Dir);   // Dir: 1 클수록 좋음 / -1 작을수록 좋음 / 0 강조 없음
+
+    List<LineCmp>? _cmp;
+    List<LineUphCalc.Bucket> _cmpAxis = new();
+    CmpChart? _cchart;
+    readonly HashSet<string> _off = new();
+    bool CmpMode => _cmp is { Count: >= 2 };
+
+    void LoadCompare(List<string> ids)
+    {
+        try
+        {
+            _qFromD = _from; _qToD = _to; _qLine = string.Join(",", ids);
+            _qFrom = _from.ToDateTime(TimeOnly.MinValue) + _cutoff;
+            _qTo = _to.AddDays(1).ToDateTime(TimeOnly.MinValue) + _cutoff;
+            var list = new List<LineCmp>();
+            foreach (var id in ids)
+            {
+                var d = Labor.LoadUph(id, _qFrom, _qTo);
+                _cutoff = d.Cutoff;
+                var ln = _lines.First(l => l.LineID == id);
+                list.Add(new LineCmp
+                {
+                    Id = id, Title = $"{ln.LineID} · {ln.LineName}", Data = d,
+                    Pres = d.Presences.Select(p => p with { WorkerName = Mask(p.WorkerName) }).ToList(),
+                });
+            }
+            _cmp = list;
+        }
+        catch (Exception ex) { _err = ex.Message; _cmp = null; _data = null; _res = null; _chart = null; return; }
+        _data = null; _res = null; _chart = null;
+        _off.Clear();
+        _page = 0;
+        RecalcCmp();
+    }
+
+    void RecalcCmp()
+    {
+        if (_cmp is null) return;
+        var opt = new LineUphCalc.Options(_pct, _days, _shift == "" ? null : _shift);
+        try
+        {
+            foreach (var c in _cmp)
+            {
+                var to = _qTo < c.Data.Now ? _qTo : c.Data.Now;
+                c.Res = LineUphCalc.Analyze(_qFrom, to, _grain, c.Data.Prod, c.Pres, c.Data.Stops, c.Data.Points, c.Data.Shifts, c.Data.Cutoff, opt);
+                c.ByKey = new Dictionary<string, LineUphCalc.Bucket>();
+                foreach (var b in c.Res.Buckets) c.ByKey.TryAdd(b.Key, b);
+            }
+            _resGrain = _grain;
+            _cmpAxis = _cmp.SelectMany(c => c.Res!.Buckets).GroupBy(b => b.Key).Select(g => g.First()).OrderBy(b => b.Start).ToList();
+            if (_page * _size >= _cmpAxis.Count) _page = 0;
+            BuildCmpChart();
+        }
+        catch (Exception ex) { _err = ex.Message; _cchart = null; }
+    }
+
+    void ToggleLine(string id)
+    {
+        if (!_off.Remove(id)) _off.Add(id);
+        BuildCmpChart();
+    }
+
+    void BuildCmpChart()
+    {
+        var c = new CmpChart { N = _cmpAxis.Count };
+        _cchart = c;
+        if (c.N == 0 || _cmp is null) return;
+        c.Sw = (PR - PL) / (double)c.N;
+        var vis = _cmp.Select((l, i) => (L: l, I: i)).Where(t => !_off.Contains(t.L.Id)).ToList();
+        var umax = vis.SelectMany(t => t.L.ByKey.Values).Select(b => b.UphRun ?? 0).DefaultIfEmpty(0).Max();
+        c.UMax = NiceCeil(umax * 1.08);
+        for (var i = 0; i <= 5; i++) c.UTicks.Add(c.UMax * i / 5);
+        foreach (var (l, idx) in vis)
+        {
+            var segs = new List<string>();
+            var dots = new List<(double, double)>();
+            var sb = new System.Text.StringBuilder();
+            for (var i = 0; i < c.N; i++)
+            {
+                if (l.ByKey.TryGetValue(_cmpAxis[i].Key, out var b) && b.UphRun is { } v)
+                {
+                    sb.Append(P(c.X(i))).Append(',').Append(P(c.YU(v))).Append(' ');
+                    if (c.N <= 120) dots.Add((c.X(i), c.YU(v)));
+                }
+                else if (sb.Length > 0) { segs.Add(sb.ToString()); sb.Clear(); }
+            }
+            if (sb.Length > 0) segs.Add(sb.ToString());
+            c.Series.Add(new CmpSeries(idx, segs, dots));
+        }
+        for (var i = 0; i < c.N; i++)
+        {
+            var key = _cmpAxis[i].Key;
+            c.Tips.Add(Lbl(_cmpAxis[i]) + string.Concat(vis.Select(t => $"\n{t.L.Title}: {F1(t.L.ByKey.TryGetValue(key, out var b) ? b.UphRun : null)}")));
+        }
+        var step = Math.Max(1, (int)Math.Ceiling(c.N / 12.0));
+        for (var i = 0; i < c.N; i += step) c.XLabels.Add(new XLabel(c.X(i), AxisLbl(_cmpAxis[i])));
+    }
+
+    // 라인 × 지표 — 화면 요약 KPI 와 같은 값(기간 전체 합계 칸 기준)
+    List<CmpCol> CmpCols()
+    {
+        static LineUphCalc.Summary? S(LineCmp c) => c.Res?.Summary;
+        string T(string k) => L[k].Value;
+        return new List<CmpCol>
+        {
+            new($"{T("MD.LineUph.Col.UphRun")}", c => S(c)?.Total.UphRun, "f1", 1),
+            new($"{T("MD.LineUph.Col.UphWork")}", c => S(c)?.Total.UphWork, "f1", 1),
+            new($"{T("MD.LineUph.Kpi.Stable")} ({T("MD.LineUph.Col.UphRun")})", c => S(c)?.Stable?.UphRun, "f1", 1),
+            new(T("MD.LineUph.Kpi.Std"), c => c.Data.StdUph is { } d ? (double)d : null, "f1", 0),
+            new(T("MD.LineUph.Col.AvgHeads"), c => S(c)?.Total.AvgHeads, "f1", 0),
+            new(T("MD.LineUph.Col.PerHead"), c => S(c)?.Total.UphPerHead, "f1", 1),
+            new(T("MD.LineUph.Col.Good"), c => S(c)?.Total.Good, "n0", 1),
+            new(T("MD.LineUph.Col.Defect"), c => S(c)?.Total.Defect, "n0", 0),
+            new(T("MD.LineUph.Col.DefectRate"), c => S(c)?.Total.DefectRate, "pct", -1),
+            new(T("MD.LineUph.Col.WorkMin"), c => S(c)?.Total.WorkedMin, "n0", 0),
+            new(T("MD.LineUph.Col.StopMin"), c => S(c)?.Total.StopMin, "n0", -1),
+            new(T("MD.LineUph.Kpi.Mold"), c => S(c)?.MoldCount, "n0", -1),
+            new($"{T("MD.LineUph.Kpi.Mold")} · {T("MD.LineUph.Avg")} ({T("MD.LineUph.MinUnit")})", c => S(c)?.MoldAvgMin, "f1", -1),
+        };
+    }
+
+    static string FmtV(double? v, string fmt) => v is not { } d ? "—" : fmt switch
+    {
+        "n0" => d.ToString("N0"), "pct" => d.ToString("0.0") + "%", _ => d.ToString("N1"),
+    };
+
+    // 가장 좋은 칸 — 값이 둘 이상이고 서로 다를 때만 강조
+    bool IsBest(CmpCol col, double? v)
+    {
+        if (col.Dir == 0 || v is not { } x || _cmp is null) return false;
+        var vals = _cmp.Select(col.Val).Where(d => d.HasValue).Select(d => d!.Value).ToList();
+        if (vals.Count < 2 || vals.Max() == vals.Min()) return false;
+        return x == (col.Dir > 0 ? vals.Max() : vals.Min());
+    }
+
     void Recalc()
     {
+        if (_cmp is not null) { RecalcCmp(); return; }
         if (_data is null) return;
         var to = _qTo < _data.Now ? _qTo : _data.Now;
         var opt = new LineUphCalc.Options(_pct, _days, _shift == "" ? null : _shift);
@@ -921,9 +1225,40 @@
     // ── 엑셀 ──
     async Task ExportXlsx()
     {
-        if (_res is null || _data is null) return;
         string T(string k) => L[k].Value;
         static object? R1(double? v) => v is { } d ? Math.Round(d, 1) : null;
+
+        if (CmpMode)
+        {   // 비교 보기 — 라인 × 지표 시트 + 칸 × 라인(UPH 가동) 시트
+            var cmp = _cmp ?? new List<LineCmp>();
+            var cols = CmpCols();
+            var info = new List<IReadOnlyList<object?>>
+            {
+                new object?[] { T("MD.LineUph.Lbl.Period"), $"{_qFromD.ToString(DateFmt.Date)} ~ {_qToD.ToString(DateFmt.Date)}" },
+                new object?[] { T("MD.LineUph.Lbl.Grain"), T($"MD.LineUph.Grain.{_resGrain}") },
+                new object?[] { T("MD.LineUph.Lbl.Shift"), _shift == "" ? T("Filter.All") : _shift },
+                new object?[] { T("MD.LineUph.Lbl.StablePct"), _pct },
+                new object?[] { T("MD.LineUph.Lbl.StableDays"), _days },
+            };
+            var infoSheet = new XlsxWriter.DataSheet(T("MD.LineUph.Xl.Summary"), new[] { T("MD.LineUph.Xl.Item"), T("MD.LineUph.Xl.Value") }, info, 30);
+            var cmpSheet = new XlsxWriter.DataSheet(T("MD.LineUph.Cmp.Xl.Compare"),
+                new[] { T("MD.LineUph.Lbl.Line") }.Concat(cols.Select(c => c.Head)).ToArray(),
+                cmp.Select(l => (IReadOnlyList<object?>)new object?[] { l.Title }.Concat(cols.Select(c => R1(c.Val(l)))).ToArray()), 18);
+            var perSheet = new XlsxWriter.DataSheet(T("MD.LineUph.Cmp.Xl.Period"),
+                new[] { T("MD.LineUph.Col.Bucket") }.Concat(cmp.Select(l => l.Title)).ToArray(),
+                _cmpAxis.Select(b => (IReadOnlyList<object?>)new object?[] { Lbl(b) }
+                    .Concat(cmp.Select(l => R1(l.ByKey.TryGetValue(b.Key, out var x) ? x.UphRun : null))).ToArray()), 18);
+            try
+            {
+                var bytes2 = XlsxWriter.BuildWorkbook(infoSheet, cmpSheet, perSheet);
+                var name2 = $"LineUph_compare{cmp.Count}_{_qFromD:yyyyMMdd}_{_qToD:yyyyMMdd}.xlsx";
+                await JS.InvokeVoidAsync("amesDownload", name2, Convert.ToBase64String(bytes2), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            }
+            catch (Exception ex) { _err = ex.Message; }
+            return;
+        }
+
+        if (_res is null || _data is null) return;
         var s = _res.Summary;
         var tot = s.Total;
 

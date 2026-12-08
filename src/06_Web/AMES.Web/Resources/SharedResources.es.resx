@@ -16875,6 +16875,42 @@ Tardío = no enviado y con fecha vencida
   <data name="Portal.Create.SupplierItemsUnavailable" xml:space="preserve">
     <value>Algunos artículos seleccionados no están disponibles para este proveedor. Solicite al comprador que vuelva a emitir la orden con artículos válidos del proveedor.</value>
   </data>
+  <data name="MD.LineUph.Sel.Count" xml:space="preserve">
+    <value>líneas seleccionadas</value>
+  </data>
+  <data name="MD.LineUph.Sel.All" xml:space="preserve">
+    <value>Seleccionar todo</value>
+  </data>
+  <data name="MD.LineUph.Cmp.Many" xml:space="preserve">
+    <value>Se seleccionaron {0} líneas. Con más de {1} la consulta puede ser lenta y el gráfico difícil de leer.</value>
+  </data>
+  <data name="MD.LineUph.Cmp.Mode" xml:space="preserve">
+    <value>Comparación de líneas · {0} líneas</value>
+  </data>
+  <data name="MD.LineUph.Cmp.SingleOnly" xml:space="preserve">
+    <value>La lista de personal, los eventos, los cambios de dotación y las líneas de referencia se ven al elegir una sola línea.</value>
+  </data>
+  <data name="MD.LineUph.Cmp.ChartTitle" xml:space="preserve">
+    <value>Tendencia de UPH (en marcha) por línea</value>
+  </data>
+  <data name="MD.LineUph.Cmp.Toggle" xml:space="preserve">
+    <value>Clic para mostrar u ocultar esta línea en el gráfico</value>
+  </data>
+  <data name="MD.LineUph.Cmp.TableTitle" xml:space="preserve">
+    <value>Comparación línea x indicador</value>
+  </data>
+  <data name="MD.LineUph.Cmp.Hint" xml:space="preserve">
+    <value>Según todo el período. El verde marca el mejor valor (más alto es mejor para UPH, buenas y por persona; más bajo para tasa de defectos, paradas y cambios de molde). Se aplican el mismo período, unidad, turno y regla de estabilización a todas las líneas.</value>
+  </data>
+  <data name="MD.LineUph.Cmp.PeriodTitle" xml:space="preserve">
+    <value>UPH (en marcha) por período y línea</value>
+  </data>
+  <data name="MD.LineUph.Cmp.Xl.Compare" xml:space="preserve">
+    <value>Comparación de líneas</value>
+  </data>
+  <data name="MD.LineUph.Cmp.Xl.Period" xml:space="preserve">
+    <value>UPH por período</value>
+  </data>
   <data name="SYS.Interfaces.Btn.SapIn" xml:space="preserve"><value>De SAP</value></data>
   <data name="SYS.Interfaces.Btn.SapInHint" xml:space="preserve"><value>Recibe ahora esta interfaz desde SAP, sin esperar el ciclo.</value></data>
   <data name="SYS.Interfaces.Btn.SapInAllHint" xml:space="preserve"><value>Recibe ahora todas las interfaces de SAP, en orden (unidades → artículos → BOM → …).</value></data>

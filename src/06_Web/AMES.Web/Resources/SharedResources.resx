@@ -16875,6 +16875,42 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="Portal.Create.SupplierItemsUnavailable" xml:space="preserve">
     <value>Some selected items are unavailable for this supplier. Ask the purchaser to reissue the PO with valid supplier items.</value>
   </data>
+  <data name="MD.LineUph.Sel.Count" xml:space="preserve">
+    <value>라인 선택됨</value>
+  </data>
+  <data name="MD.LineUph.Sel.All" xml:space="preserve">
+    <value>전체 선택</value>
+  </data>
+  <data name="MD.LineUph.Cmp.Many" xml:space="preserve">
+    <value>라인 {0}개를 선택했습니다. {1}개를 넘으면 조회가 느려질 수 있고 차트도 읽기 어렵습니다.</value>
+  </data>
+  <data name="MD.LineUph.Cmp.Mode" xml:space="preserve">
+    <value>라인 비교 · {0}개 라인</value>
+  </data>
+  <data name="MD.LineUph.Cmp.SingleOnly" xml:space="preserve">
+    <value>투입 명단·이벤트·인원 변동·기준선 은 라인을 1개만 선택하면 볼 수 있습니다.</value>
+  </data>
+  <data name="MD.LineUph.Cmp.ChartTitle" xml:space="preserve">
+    <value>라인별 UPH(가동) 추이</value>
+  </data>
+  <data name="MD.LineUph.Cmp.Toggle" xml:space="preserve">
+    <value>클릭하면 이 라인을 차트에서 켜고 끕니다</value>
+  </data>
+  <data name="MD.LineUph.Cmp.TableTitle" xml:space="preserve">
+    <value>라인 × 지표 비교</value>
+  </data>
+  <data name="MD.LineUph.Cmp.Hint" xml:space="preserve">
+    <value>기간 전체 합계 기준. 초록 강조는 가장 좋은 값(UPH·양품·1인당은 높을수록, 불량률·정지·몰드 교체는 낮을수록)입니다. 같은 기간·단위·교대·안정화 조건을 모든 라인에 적용합니다.</value>
+  </data>
+  <data name="MD.LineUph.Cmp.PeriodTitle" xml:space="preserve">
+    <value>기간별 UPH(가동) 라인 비교</value>
+  </data>
+  <data name="MD.LineUph.Cmp.Xl.Compare" xml:space="preserve">
+    <value>라인 비교</value>
+  </data>
+  <data name="MD.LineUph.Cmp.Xl.Period" xml:space="preserve">
+    <value>기간별 UPH</value>
+  </data>
   <data name="SYS.Interfaces.Btn.SapIn" xml:space="preserve"><value>From SAP</value></data>
   <data name="SYS.Interfaces.Btn.SapInHint" xml:space="preserve"><value>Receive this interface from SAP now, without waiting for the schedule.</value></data>
   <data name="SYS.Interfaces.Btn.SapInAllHint" xml:space="preserve"><value>Receive every SAP interface now, in order (units → items → BOM → …).</value></data>

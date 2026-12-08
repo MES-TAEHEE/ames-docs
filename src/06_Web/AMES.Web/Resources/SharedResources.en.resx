@@ -16875,6 +16875,42 @@ Late = not shipped and past the requested date
   <data name="Portal.Create.SupplierItemsUnavailable" xml:space="preserve">
     <value>Some selected items are unavailable for this supplier. Ask the purchaser to reissue the PO with valid supplier items.</value>
   </data>
+  <data name="MD.LineUph.Sel.Count" xml:space="preserve">
+    <value>lines selected</value>
+  </data>
+  <data name="MD.LineUph.Sel.All" xml:space="preserve">
+    <value>Select all</value>
+  </data>
+  <data name="MD.LineUph.Cmp.Many" xml:space="preserve">
+    <value>{0} lines selected. Above {1} lines the query may be slow and the chart hard to read.</value>
+  </data>
+  <data name="MD.LineUph.Cmp.Mode" xml:space="preserve">
+    <value>Line comparison · {0} lines</value>
+  </data>
+  <data name="MD.LineUph.Cmp.SingleOnly" xml:space="preserve">
+    <value>Roster, events, headcount changes and reference lines are shown when only one line is selected.</value>
+  </data>
+  <data name="MD.LineUph.Cmp.ChartTitle" xml:space="preserve">
+    <value>UPH (running) trend by line</value>
+  </data>
+  <data name="MD.LineUph.Cmp.Toggle" xml:space="preserve">
+    <value>Click to show or hide this line in the chart</value>
+  </data>
+  <data name="MD.LineUph.Cmp.TableTitle" xml:space="preserve">
+    <value>Line x metric comparison</value>
+  </data>
+  <data name="MD.LineUph.Cmp.Hint" xml:space="preserve">
+    <value>Based on the whole period. Green marks the best value (higher is better for UPH, good qty and per-head; lower is better for defect rate, stops and mold changes). The same period, unit, shift and stabilization rules apply to every line.</value>
+  </data>
+  <data name="MD.LineUph.Cmp.PeriodTitle" xml:space="preserve">
+    <value>UPH (running) by period and line</value>
+  </data>
+  <data name="MD.LineUph.Cmp.Xl.Compare" xml:space="preserve">
+    <value>Line comparison</value>
+  </data>
+  <data name="MD.LineUph.Cmp.Xl.Period" xml:space="preserve">
+    <value>UPH by period</value>
+  </data>
   <data name="SYS.Interfaces.Btn.SapIn" xml:space="preserve"><value>From SAP</value></data>
   <data name="SYS.Interfaces.Btn.SapInHint" xml:space="preserve"><value>Receive this interface from SAP now, without waiting for the schedule.</value></data>
   <data name="SYS.Interfaces.Btn.SapInAllHint" xml:space="preserve"><value>Receive every SAP interface now, in order (units → items → BOM → …).</value></data>

@@ -150,3 +150,29 @@ b.up   { color: var(--ames-tx-emerald-400); }
 .lu-badge.k-defect { color: var(--ames-tx-orange-400); border-color: var(--ames-tx-orange-400); }
 
 .lu-hint { font-size: var(--ames-fs-hint); padding: 4px 6px; }
+
+/* ── 라인 비교(여러 라인 체크 선택) — 라인 색은 --lc 로 내려 준다(선·점·칩·표 견본 공용) ── */
+.lu-warn { font-size: 12px; margin: 0 0 6px; color: var(--ames-tx-amber-400); }
+.lu-cmpmode { margin-top: 2px; }
+.lc0 { --lc: var(--ames-accent, var(--ames-tx-sky-400)); }
+.lc1 { --lc: var(--ames-tx-amber-400); }
+.lc2 { --lc: var(--ames-tx-emerald-400); }
+.lc3 { --lc: var(--ames-tx-violet-400); }
+.lc4 { --lc: var(--ames-tx-pink-400); }
+.lc5 { --lc: var(--ames-tx-cyan-400); }
+
+.lu-sw { display: inline-block; width: 16px; height: 0; border-top: 3px solid var(--lc); margin-right: 6px; vertical-align: middle; }
+.lu-sw.dash { border-top-style: dashed; }
+.lu-chip { display: inline-flex; align-items: center; background: none; cursor: pointer; font-size: 12px; padding: 1px 8px; border-radius: 10px; white-space: nowrap;
+           border: 1px solid var(--lc); color: var(--ames-text, var(--ames-tx-slate-200)); }
+.lu-chip:hover { background: color-mix(in srgb, var(--lc) 14%, transparent); }
+.lu-chip.off { opacity: .45; text-decoration: line-through; border-color: var(--ames-border, var(--ames-bd-white-a25)); }
+
+.lu-svg .cl-line { fill: none; stroke: var(--lc); stroke-width: 2.2; stroke-linejoin: round; }
+.lu-svg .cl-line.dash { stroke-dasharray: 6 3; }
+.lu-svg .cl-dot { fill: var(--lc); }
+
+.lu-cmp-wrap { max-height: none; }
+.lu-table th.lc0, .lu-table th.lc1, .lu-table th.lc2, .lu-table th.lc3, .lu-table th.lc4, .lu-table th.lc5 { color: var(--ames-text, var(--ames-tx-slate-200)); }
+.lu-table td.best { font-weight: 700; color: var(--ames-tx-emerald-400);
+                    background-image: linear-gradient(color-mix(in srgb, var(--ames-tx-emerald-400) 16%, transparent), color-mix(in srgb, var(--ames-tx-emerald-400) 16%, transparent)); }
