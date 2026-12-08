@@ -50,6 +50,8 @@
                             AllowClear="true" Placeholder="@L["Filter.All"].Value" InputSize="InputSize.Small" class="ames-rz-input" Style="width:140px" />
             <RadzenCheckBox Name="SpiHideUnreg" TValue="bool" @bind-Value="_fHideUnreg" @bind-Value:after="ApplyFilters" />
             <RadzenLabel Text="@L["PP.SupplyPlanImport.Fld.HideUnregistered"]" Component="SpiHideUnreg" style="cursor:pointer;white-space:nowrap;" />
+            <RadzenCheckBox Name="SpiShowCancelled" TValue="bool" @bind-Value="_fShowCancelled" @bind-Value:after="ApplyFilters" />
+            <RadzenLabel Text="@L["PP.SupplyPlanImport.Fld.ShowCancelled"]" Component="SpiShowCancelled" style="cursor:pointer;white-space:nowrap;" />
             <RadzenLabel Text='@($"{L["Col.SoNo"]}/{L["Col.PartNo"]}/{L["Col.CarType"]}")' />
             <RadzenTextBox @bind-Value="_fText" @bind-Value:after="ApplyFilters"
                            Placeholder="@L["PP.SupplyPlanImport.Ph.Search"]" InputSize="InputSize.Small" class="ames-rz-input" Style="width:200px" />
@@ -189,7 +191,7 @@ else
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="PpRepository.SoRow" MinWidth="110px" Property="Status" Title="@L["Col.Status"].Value" Width="110px">
                 <Template Context="r">
-                    <span class="pill @(r.Status == "Confirmed" ? "ok" : "warn")">@r.Status</span>
+                    <span class="pill @(r.Status == "Confirmed" ? "ok" : r.Status == "Cancelled" ? "bad" : "warn")">@r.Status</span>
                 </Template>
             </RadzenDataGridColumn>
             <RadzenDataGridColumn TItem="PpRepository.SoRow" MinWidth="250px" Property="WoLinkLabel" Title="@L["PP.SupplyPlanImport.Col.Wo"].Value"
@@ -219,6 +221,11 @@ else
                         <RadzenButton Text="@L["PP.SupplyPlanImport.Btn.RevertRow"].Value" Icon="undo" ButtonStyle="ButtonStyle.Warning"
                                       Size="ButtonSize.ExtraSmall" Click="@(() => RevertOne(r.SoId))" />
                     }
+                    else if (_canApprove && IsRestorable(r))
+                    {
+                        <RadzenButton Text="@L["PP.SupplyPlanImport.Btn.Restore"].Value" Icon="restore" ButtonStyle="ButtonStyle.Warning"
+                                      Size="ButtonSize.ExtraSmall" Click="@(() => RestoreOne(r.SoId))" />
+                    }
                 </Template>
             </RadzenDataGridColumn>
         </Columns>
@@ -238,7 +245,8 @@ else
     DateTime? _fFrom;
     DateTime? _fTo;
 
-    readonly string[] _statuses = { "Open", "Confirmed" };
+    readonly string[] _statuses = { "Open", "Confirmed", "Cancelled" };
+    bool      _fShowCancelled;   // 취소된 수주 보기 — 기본은 숨김(상태 필터에서 Cancelled 를 직접 고르면 체크와 상관없이 보인다)
 
     List<PpRepository.SoRow> _rows = new();   // 조회 결과
     static readonly int[] _pageSizeOptions = [25, 50, 100];
@@ -258,6 +266,8 @@ else
     static bool IsSelectable(PpRepository.SoRow r) => IsOpen(r) && r.ItemExists;
     // 확정 취소 — 확정됐고 아직 활성 WO 가 없는 건만(WO 가 걸렸으면 WO 를 먼저 취소해야 한다)
     static bool IsRevertable(PpRepository.SoRow r) => r.Status == "Confirmed" && r.WoCount == 0;
+    // 취소 복구 — 취소된 수주를 Open 으로(품목 마스터에 있는 품번만)
+    static bool IsRestorable(PpRepository.SoRow r) => r.Status == "Cancelled" && r.ItemExists;
     // 선택 모드에서 체크할 수 있는 행 = 확정 가능 또는 확정 취소 가능
     static bool IsPickable(PpRepository.SoRow r) => IsSelectable(r) || IsRevertable(r);
     IEnumerable<PpRepository.SoRow> SelectedConfirmable => _rows.Where(r => _selected.Contains(r.SoId) && IsSelectable(r));
@@ -370,7 +380,7 @@ else
         {
             r.WoLinkLabel = !string.IsNullOrEmpty(r.WoNumber) ? (r.WoStatus ?? "—")
                           : r.Status == "Confirmed" ? L["PP.SupplyPlanImport.WoLink.Awaiting"].Value : "—";
-            r.ActionLabel = !_canApprove ? "—" : IsSelectable(r) ? L["Btn.Confirm"].Value : IsRevertable(r) ? L["PP.SupplyPlanImport.Btn.RevertRow"].Value : "—";
+            r.ActionLabel = !_canApprove ? "—" : IsSelectable(r) ? L["Btn.Confirm"].Value : IsRevertable(r) ? L["PP.SupplyPlanImport.Btn.RevertRow"].Value : IsRestorable(r) ? L["PP.SupplyPlanImport.Btn.Restore"].Value : "—";
         }
     }
 
@@ -388,6 +398,8 @@ else
 
         if (!string.IsNullOrEmpty(_fStatus))
             q = q.Where(r => r.Status == _fStatus);
+        else if (!_fShowCancelled)
+            q = q.Where(r => r.Status != "Cancelled");
 
         if (_fHideUnreg)
             q = q.Where(r => r.ItemExists);
@@ -467,6 +479,28 @@ else
                 ShowMsg(string.Format(L["PP.SupplyPlanImport.Ok.ConfirmedN"].Value, done), false);
             else
                 ShowMsg(string.Format(L["PP.SupplyPlanImport.Err.PartialConfirm"].Value, done, failed.Count, failed[0]), true);
+        }
+        catch (Exception ex) { ShowMsg(ex.Message, true); }
+    }
+
+    // 취소 복구 — 취소된 수주를 Open 으로 되돌린다(다시 확정은 따로). 확인창 뒤 처리하고 감사 기록을 남긴다.
+    async Task RestoreOne(int soId)
+    {
+        if (!_canApprove) return;   // 버튼을 숨겨도 핸들러에서 한 번 더 막는다
+
+        var go = await Dialog.Confirm(L["PP.SupplyPlanImport.Restore.Confirm"].Value,
+            L["PP.SupplyPlanImport.Restore.Title"].Value,
+            new ConfirmOptions { OkButtonText = L["PP.SupplyPlanImport.Btn.Restore"].Value, CancelButtonText = L["Btn.Cancel"].Value });
+        if (go != true) return;
+
+        try
+        {
+            var auth  = await AuthPrvd.GetAuthenticationStateAsync();
+            var actor = AMES.Web.Services.ActorCode.Of(auth.User, "system");
+            var n = Pp.RestoreCustomerOrder(soId, actor);
+            if (n > 0) Audit.Log("PP-002", "RESTORE", "PP_CustomerOrder", soId, new { Status = "Cancelled" }, new { Status = "Open" });
+            Search();
+            ShowMsg(L[n > 0 ? "PP.SupplyPlanImport.Ok.Restored" : "PP.SupplyPlanImport.Err.RestoreNone"].Value, n == 0);
         }
         catch (Exception ex) { ShowMsg(ex.Message, true); }
     }

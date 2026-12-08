@@ -20,6 +20,7 @@
 @inject AuthenticationStateProvider Authentication
 @inject AuditLogger Audit
 @inject DialogService Dialog
+@inject NotificationService Notifications
 @inject ILogger<MrpTimelinePivotPanel> Logger
 @inject IJSRuntime JS
 @inject IStringLocalizer<SharedResources> L
@@ -1088,6 +1089,12 @@
                     foreach (var l in order.Lines) { _qty.Remove(l.Item); _extra.RemoveAll(x => Same(x, l.Item)); }
                 }
                 catch (ScmRepository.PurchaseMinimumException) { failed.Add($"{vname} ({L["SCM.Plan.SettingsChanged"]})"); }
+                catch (ScmRepository.PurchaseSupplierItemsException ex)
+                {
+                    if (await PurchaseSupplierLinkDialog.OpenAsync(Dialog, L["SCM.Order.LinkTitle"], ex.Vendor, vname, ex.Items, AccessHref))
+                        Notifications.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Detail = L["SCM.Order.LinkedRetry"] });
+                    else failed.Add(L["SCM.Order.SupplierItemsUnavailable", vname, string.Join(", ", ex.Items)]);
+                }
                 catch (Exception ex)
                 {
                     // 한 공급사 실패가 나머지 공급사 발주를 막지 않는다 — 실패한 공급사만 알린다

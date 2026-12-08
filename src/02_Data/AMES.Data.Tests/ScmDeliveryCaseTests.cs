@@ -124,7 +124,17 @@ public sealed class ScmDeliveryCaseTests
                 VALUES(99,'PO-CASE-1',2,'V1','PART-4','EA',0,10,'Open');
                 """);
             Assert.Contains(repo.ListPurchaseOrders(true,"case-user",confirmedOnly:true),p=>p.Number=="PO-CASE-1" && p.SupplierConfirmedAt is null);
-            Assert.NotEmpty(repo.ListCaseParts("PO-CASE-1","case-user"));
+            var unlinked = repo.ListCaseParts("PO-CASE-1","case-user").Single(p => p.PoID == 99);
+            Assert.Equal(2, unlinked.PoLineNo);
+            Assert.Equal("Vendor mapping missing", unlinked.Issue);
+            Assert.True(unlinked.HasSupplierItemIssue);
+            var purchaseLines = repo.ListPurchaseOrders(filter: new(Search: "PO-CASE-1")).Single().Lines;
+            Assert.True(purchaseLines.Single(p => p.Item == "PART-1").SupplierItemLinked);
+            Assert.False(purchaseLines.Single(p => p.PoID == 99).SupplierItemLinked);
+            Sql("UPDATE WH_PurchaseOrder SET ReceivedQty=10 WHERE PoID=99;");
+            var importedReceipt = repo.ListPurchaseOrders(filter: new(Search: "PO-CASE-1")).Single().Lines.Single(p => p.PoID == 99);
+            Assert.Equal(10m, importedReceipt.Received);
+            Sql("UPDATE WH_PurchaseOrder SET ReceivedQty=0 WHERE PoID=99;");
             Assert.DoesNotContain(repo.ListPortalPackingQuantities("case-user",forCreate:true),p=>p.ItemNo=="PART-4");
             Assert.DoesNotContain(repo.ListPortalPackingQuantities("case-user"),p=>p.ItemNo=="PART-4");
             Assert.DoesNotContain(repo.ListPortalPackingQuantities("other-user",forCreate:true),p=>p.ItemNo=="PART-4");
@@ -133,7 +143,13 @@ public sealed class ScmDeliveryCaseTests
             Assert.False(repo.CreatePortalPackingQuantity("case-user","PART-4","V1",3));
             Assert.False(repo.SavePortalPackingQuantity("case-user","PART-4","V1",3,null));
             Assert.Equal(0,Count("SELECT COUNT(*) FROM SCM_ItemVendor WHERE ItemNo='PART-4'"));
+            Sql("INSERT SCM_ItemVendor(ItemNo,VendorID,PackingQty,ActiveFlag) VALUES('PART-4','V2',5,1);");
+            Assert.False(repo.ListPurchaseOrders(filter: new(Search: "PO-CASE-1")).Single().Lines.Single(p => p.PoID == 99).SupplierItemLinked);
             Sql("INSERT SCM_ItemVendor(ItemNo,VendorID,PackingQty,ActiveFlag) VALUES('PART-4','V1',NULL,1);");
+            var missingPack = repo.ListCaseParts("PO-CASE-1","case-user").Single(p => p.PoID == 99);
+            Assert.Equal("Packing quantity missing", missingPack.Issue);
+            Assert.False(missingPack.HasSupplierItemIssue);
+            Assert.True(repo.ListPurchaseOrders(filter: new(Search: "PO-CASE-1")).Single().Lines.Single(p => p.PoID == 99).SupplierItemLinked);
             Sql("UPDATE SCM_ItemVendor SET CreatedTS='20000101' WHERE ItemNo='PART-4';");
             Assert.Equal("PART-4",repo.ListPortalPackingQuantities("case-user")[0].ItemNo);
             Assert.Contains(repo.ListPortalPackingQuantities("case-user",forCreate:true),p=>p.ItemNo=="PART-4");
@@ -145,6 +161,7 @@ public sealed class ScmDeliveryCaseTests
             Sql("UPDATE SCM_ItemVendor SET PackingQty=NULL WHERE ItemNo='PART-4';");
             Assert.True(repo.CreatePortalPackingQuantity("case-user","PART-4","V1",5));
             Sql("UPDATE SCM_ItemVendor SET ActiveFlag=0,PackingQty=NULL WHERE ItemNo='PART-4';");
+            Assert.False(repo.ListPurchaseOrders(filter: new(Search: "PO-CASE-1")).Single().Lines.Single(p => p.PoID == 99).SupplierItemLinked);
             Assert.False(repo.CreatePortalPackingQuantity("case-user","PART-4","V1",5));
             Assert.DoesNotContain(repo.ListPortalPackingQuantities("case-user"),p=>p.ItemNo=="PART-4");
             Sql("DELETE WH_PurchaseOrder WHERE PoID=99; DELETE SCM_ItemVendor WHERE ItemNo='PART-4'; DELETE MD_Item WHERE ItemNo='PART-4';");
@@ -159,7 +176,10 @@ public sealed class ScmDeliveryCaseTests
             Assert.DoesNotContain(repo.ListPortalPackingQuantities("case-user",forCreate:true),p=>p.ItemNo=="MISSING-PART");
             Assert.DoesNotContain(repo.ListPortalPackingQuantities("case-user"),p=>p.ItemNo=="MISSING-PART");
             Assert.False(repo.CreatePortalPackingQuantity("case-user","MISSING-PART","V1",5));
-            Assert.Empty(repo.ListCaseParts("PO-MISSING","case-user"));
+            var missingItem = Assert.Single(repo.ListCaseParts("PO-MISSING","case-user"));
+            Assert.Equal("Item master missing", missingItem.Issue);
+            Assert.True(missingItem.HasSupplierItemIssue);
+            Assert.Empty(repo.ListCaseParts("PO-MISSING","other-user"));
             Assert.False(repo.ListPurchaseOrders(true,"case-user").Single(p=>p.Number=="PO-MISSING").Lines.Single().ItemExists);
             Assert.Throws<InvalidOperationException>(()=>repo.CreatePreparedCase("PO-MISSING",[new(99,5)],"case-user"));
             var missingError=Assert.Throws<SqlException>(()=>repo.ConfirmSupplierOrder("PO-MISSING",Versions("PO-MISSING"),"case-user","case-user"));
@@ -414,7 +434,9 @@ public sealed class ScmDeliveryCaseTests
             Assert.Equal(5,Count("SELECT ReceivedQty FROM WH_PurchaseOrder WHERE PoID=5"));
             Assert.Equal(2,Count($"SELECT COUNT(*) FROM WH_Inventory WHERE ParentLotNo='{mixed}' AND DeliveryNoteNo='{mixedNote.Number}'"));
             Sql("DELETE MD_Item WHERE ItemNo='PART-3';");
-            Assert.Empty(repo.ListCaseParts("PO-CASE-3","other-user"));
+            var removedItem = Assert.Single(repo.ListCaseParts("PO-CASE-3","other-user"));
+            Assert.True(removedItem.HasSupplierItemIssue);
+            Assert.Equal("PART-3", removedItem.Item);
             // Exercise the same parameterized batch used by the PDA and read its history through the portal.
             var adjustedBox=repo.GetDeliveryCase(mixed,"case-user")!.Boxes.First(b=>b.Item=="PART-1").Number;
             var receiptsBeforeAdjust=repo.ListPortalReceiptResults("case-user").Select(r=>(r.Id,r.Received,r.Remaining)).ToArray();

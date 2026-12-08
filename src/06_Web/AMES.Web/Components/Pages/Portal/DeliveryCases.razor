@@ -81,7 +81,7 @@
                             <thead><tr><th>@L["SCM.Preview.Col.PartNoName"]</th><th>@L["SCM.Preview.Col.QtyToDeliver"]</th><th>@L["Portal.Create.Col.TotalQty"]</th><th>@L["Portal.Create.Col.BoxesNeeded"]</th></tr></thead>
                             <tbody>@foreach(var row in _parts.Where(p=>p.Order==order.Number))
                             {
-                                <tr @key="row.Part.PoID" class="@(PackSize(row)<=0?"case-packing-missing":Available(row)<=0?"case-part-unavailable":"")"><td>@row.Part.Item<div class="dim">@row.Part.Name</div></td>
+                                <tr @key="row.Part.PoID" class="@(row.Part.HasSupplierItemIssue || Available(row)<=0?"case-part-unavailable":PackSize(row)<=0?"case-packing-missing":"")"><td>@row.Part.Item<div class="dim">@row.Part.Name</div></td>
                                     <td>
                                         <strong>@QtyWithContents(Available(row),row.Part)</strong>
                                         @if(Available(row)<=0)
@@ -164,7 +164,7 @@
     <div class="case-toolbar case-create-footer">
         <span>@L["Portal.Create.FooterFmt", _draft.Count(b=>b.Selected), _draft.Where(b=>b.Selected).Select(b=>b.Row.Part.Item).Distinct().Count()]</span>
         <RadzenButton Text='@L["Btn.Cancel"]' ButtonStyle="ButtonStyle.Light" Click="CancelCase" Disabled="@_busy" />
-        <RadzenButton Text='@L["Portal.Create.Btn.Done"]' Icon="check" Click="CompleteCase" Disabled="@(_busy || _quantityError || !_draft.Any(b=>b.Selected))" />
+        <RadzenButton Text='@L["Portal.Create.Btn.Done"]' Icon="check" Click="CompleteCase" Disabled="@(_busy || _quantityError || HasSupplierItemIssues || !_draft.Any(b=>b.Selected))" />
     </div>
 }
 
@@ -227,6 +227,7 @@
     string QtyWithContents(decimal qty,ScmRepository.CasePart part)
         =>$"{QtyFormat.Text(qty,part.Unit)} {UomFmt.Sym(part.Unit)}";
     bool CanPack(PartEdit row)=>row.Part.Issue.Length==0;
+    bool HasSupplierItemIssues => _parts.Any(row => row.Part.HasSupplierItemIssue);
     bool _allowed,_busy,_quantityError;
     string? _loadedKey;
     protected override async Task OnParametersSetAsync()
@@ -241,7 +242,7 @@
         _editingCase=true;
         InitializeOrderSelection(order);
         await Reload();
-        await RequirePackingSetup();
+        await RequireDeliverySetup();
     }
     async Task Reload()
     {
@@ -249,10 +250,12 @@
         _error="";_message="";
         try
         {
-            var data=await Task.Run(()=>(Orders:Scm.ListPurchaseOrders(true,_user,confirmedOnly:true,packableOnly:true),Cases:Scm.ListDeliveryCases(null,_user),Deliveries:Scm.ListSupplierDeliveries(true,_user)));
+            var browseUnselectedOrders=AllowedOrders is null && string.IsNullOrWhiteSpace(InitialOrder??Order??OrderNumber);
+            var data=await Task.Run(()=>(Orders:Scm.ListPurchaseOrders(true,_user,confirmedOnly:true,packableOnly:browseUnselectedOrders),Cases:Scm.ListDeliveryCases(null,_user),Deliveries:Scm.ListSupplierDeliveries(true,_user)));
             _orders=data.Orders.Where(o=>AllowedOrders is null || AllowedOrders.Contains(o.Number,StringComparer.OrdinalIgnoreCase))
                 .Select(o=>o with{Lines=o.Lines.Where(l=>AllowedPoIds is null || AllowedPoIds.Contains(l.PoID)).ToList()})
-                .Where(o=>o.Status is "Open" or "Partial" && o.Lines.Any(l=>l.ItemExists && MasterDataRepository.IsQuantityUnit(l.Unit))).ToList();
+                .Where(o=>o.Status is "Open" or "Partial" &&
+                    o.Lines.Any(l=>MasterDataRepository.IsQuantityUnit(l.Unit) || !l.ItemExists || !l.ItemActive)).ToList();
             _selectedOrders.RemoveWhere(n=>!_orders.Any(p=>p.Number==n));
             _cases=data.Cases;_deliveries=data.Deliveries;
             await LoadParts();
@@ -272,29 +275,42 @@
         if(_expandedOrders.Remove(order))return;
         _expandedOrders.Add(order);
         if(!_selectedOrders.Add(order))return;
-        try{await LoadParts(true);}catch(Exception ex){_parts=[];_draft=[];Fail(ex,L["Portal.Create.Err.LoadItems"]);}
+        try{await LoadParts(true);await RequireDeliverySetup();}catch(Exception ex){_parts=[];_draft=[];Fail(ex,L["Portal.Create.Err.LoadItems"]);}
     }
     int _partsLoadId;
     async Task RefreshPackingParts()
     {
         if(_busy)return;
         _busy=true;
-        try{await LoadParts(true);await RequirePackingSetup();}
+        try{await LoadParts(true);await RequireDeliverySetup();}
         catch(Exception ex){Fail(ex,L["Portal.Create.Err.LoadItems"]);}
         finally{_busy=false;}
     }
-    async Task<bool> RequirePackingSetup(IEnumerable<ScmRepository.CasePart>? parts=null)
+    async Task<bool> RequireDeliverySetup(IEnumerable<(string Order,ScmRepository.CasePart Part)>? parts=null)
     {
         var selectedPoIds=_orders.Where(o=>_selectedOrders.Contains(o.Number)
                 && (AllowedOrders is null || AllowedOrders.Contains(o.Number,StringComparer.OrdinalIgnoreCase)))
             .SelectMany(o=>o.Lines).Select(p=>p.PoID).ToHashSet();
-        var missing=(parts??_parts.Select(p=>p.Part)).Where(p=>selectedPoIds.Contains(p.PoID) && p.Available>0 && p.PackingQty<=0
-            && p.Issue is "Packing quantity missing" or "Vendor mapping missing")
-            .Select(p=>p.Item).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var selected=(parts??_parts.Select(p=>(p.Order,p.Part)))
+            .Where(row=>selectedPoIds.Contains(row.Part.PoID) && row.Part.Available>0).ToList();
+        var unavailable=selected.Where(row=>row.Part.HasSupplierItemIssue)
+            .OrderBy(row=>row.Order).ThenBy(row=>row.Part.PoLineNo)
+            .Select(row=>new PortalPurchaseItemIssuesDialog.IssueRow(
+                row.Order,row.Part.PoLineNo,row.Part.Item,row.Part.Name,IssueText(row.Part.Issue))).ToList();
+        if(unavailable.Count>0)
+        {
+            await Dialog.OpenAsync<PortalPurchaseItemIssuesDialog>(L["Portal.Create.AlarmTitle"],
+                new() { [nameof(PortalPurchaseItemIssuesDialog.Items)] = unavailable },
+                new DialogOptions { Width="min(920px,95vw)", CloseDialogOnEsc=true, CloseDialogOnOverlayClick=false });
+            return true;
+        }
+
+        var missing=selected.Where(row=>row.Part.Issue=="Packing quantity missing" && MasterDataRepository.IsQuantityUnit(row.Part.Unit))
+            .Select(row=>row.Part.Item).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if(missing.Length==0)return false;
-        await Dialog.Alert(L["Portal.Create.PackingSetupRequired"],L["Portal.Create.AlarmTitle"],
-            new AlertOptions{OkButtonText=L["Portal.Create.OpenPacking"]});
-        Nav.NavigateTo($"/portal/packing-quantities?parts={Uri.EscapeDataString(string.Join(",",missing))}");
+        if(await Dialog.Alert(L["Portal.Create.PackingSetupRequired"],L["Portal.Create.AlarmTitle"],
+            new AlertOptions{OkButtonText=L["Portal.Create.OpenPacking"]})==true)
+            Nav.NavigateTo($"/portal/packing-quantities?parts={Uri.EscapeDataString(string.Join(",",missing))}");
         return true;
     }
     async Task LoadParts(bool preserve=false)
@@ -302,7 +318,8 @@
         var request=++_partsLoadId;
         var orders=_selectedOrders.Order(StringComparer.Ordinal).ToArray();
         var parts=await Task.Run(()=>orders.SelectMany(order=>Scm.ListCaseParts(order,_user)
-            .Where(p=>(AllowedPoIds is null || AllowedPoIds.Contains(p.PoID)) && p.Available>0 && MasterDataRepository.IsQuantityUnit(p.Unit)).Select(p=>(Order:order,Part:p))).ToList());
+            .Where(p=>(AllowedPoIds is null || AllowedPoIds.Contains(p.PoID)) && p.Available>0 &&
+                (MasterDataRepository.IsQuantityUnit(p.Unit) || p.HasSupplierItemIssue)).Select(p=>(Order:order,Part:p))).ToList());
         if(request!=_partsLoadId)return;
         var previous=_parts.ToDictionary(p=>p.Part.PoID);
         _parts=parts.Select(p=>new PartEdit(p.Order,QtyFormat.ForDisplay(p.Part),QtyFormat.Factor(p.Part.Item,p.Part.Unit))
@@ -370,7 +387,7 @@
         if(_busy)return;
         _error="";_message="";_draft=[];_parts=[];InitializeOrderSelection();
         _editingCase=true;_quantityError=false;_busy=true;
-        try{await LoadParts();await RequirePackingSetup();}catch(Exception ex){Fail(ex,L["Portal.Create.Err.LoadItems"]);}
+        try{await LoadParts();await RequireDeliverySetup();}catch(Exception ex){Fail(ex,L["Portal.Create.Err.LoadItems"]);}
         finally{_busy=false;}
     }
     async Task CancelCase()
@@ -383,7 +400,7 @@
     void FinishEditingCase(){++_partsLoadId;_editingCase=false;_draft=[];_parts=[];_error="";}
     void CompleteCase()
     {
-        if(_busy||!_allowed||_quantityError||!_draft.Any(b=>b.Selected))return;
+        if(_busy||!_allowed||_quantityError||HasSupplierItemIssues||!_draft.Any(b=>b.Selected))return;
         var completed=_draft.Where(b=>b.Selected).ToList();_draftCases=[.._draftCases,completed];_activeCase=null;
         FinishEditingCase();
     }
@@ -400,8 +417,9 @@
         try
         {
             var currentParts=await Task.Run(()=>_draftCases.SelectMany(c=>c).Select(b=>b.Row.Order)
-                .Distinct(StringComparer.OrdinalIgnoreCase).SelectMany(order=>Scm.ListCaseParts(order,_user)).ToList());
-            if(await RequirePackingSetup(currentParts))return;
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .SelectMany(order=>Scm.ListCaseParts(order,_user).Select(part=>(Order:order,Part:part))).ToList());
+            if(await RequireDeliverySetup(currentParts))return;
             var cases=_draftCases.Select(boxes=>new ScmRepository.CaseDraftInput(
                 boxes.Select(b=>b.Row.Order).Distinct().ToArray(),
                 boxes.Select(b=>new ScmRepository.CaseBoxInput(b.Row.Part.PoID,b.Quantity/b.Row.Factor)).ToArray())).ToArray();

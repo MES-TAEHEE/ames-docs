@@ -31,9 +31,16 @@ public sealed partial class ScmRepository(AmesConnectionFactory factory)
 
     /// <summary>Links all selected vendors atomically and returns the changed vendor IDs.</summary>
     public List<string> LinkItemVendors(string itemNo, IEnumerable<string> vendorIds, string actor)
+        => LinkMappings(vendorIds.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)
+            .Select(vendor => (Item: itemNo, Vendor: vendor)).ToList(), actor).Select(link => link.Vendor).ToList();
+
+    public List<string> LinkVendorItems(string vendorId, IEnumerable<string> itemNos, string actor)
+        => LinkMappings(itemNos.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)
+            .Select(item => (Item: item, Vendor: vendorId)).ToList(), actor).Select(link => link.Item).ToList();
+
+    List<(string Item, string Vendor)> LinkMappings(IReadOnlyList<(string Item, string Vendor)> links, string actor)
     {
-        var ids = vendorIds.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
-        if (ids.Count == 0) return [];
+        if (links.Count == 0) return [];
         using var connection = factory.OpenConnection();
         using var transaction = connection.BeginTransaction();
         using var command = new SqlCommand("""
@@ -55,12 +62,12 @@ public sealed partial class ScmRepository(AmesConnectionFactory factory)
                 WHERE ItemNo=@Item AND VendorID=@Vendor;
             SELECT CAST(1 AS bit);
             """, connection, transaction);
-        var changed = new List<string>();
-        foreach (var vendorId in ids)
+        var changed = new List<(string Item, string Vendor)>();
+        foreach (var link in links)
         {
             command.Parameters.Clear();
-            AddMappingParameters(command, itemNo, vendorId, actor);
-            if ((bool)command.ExecuteScalar()!) changed.Add(vendorId);
+            AddMappingParameters(command, link.Item, link.Vendor, actor);
+            if ((bool)command.ExecuteScalar()!) changed.Add(link);
         }
         transaction.Commit();
         return changed;

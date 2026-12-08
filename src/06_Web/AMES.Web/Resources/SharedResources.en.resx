@@ -14272,6 +14272,24 @@
   <data name="PP.SupplyPlanImport.Ok.Reverted" xml:space="preserve">
     <value>{0} order(s) reverted to Open.</value>
   </data>
+  <data name="PP.SupplyPlanImport.Fld.ShowCancelled" xml:space="preserve">
+    <value>Show cancelled</value>
+  </data>
+  <data name="PP.SupplyPlanImport.Btn.Restore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="PP.SupplyPlanImport.Restore.Title" xml:space="preserve">
+    <value>Restore cancelled order</value>
+  </data>
+  <data name="PP.SupplyPlanImport.Restore.Confirm" xml:space="preserve">
+    <value>Restore the cancelled order to Open? Confirm it again afterwards.</value>
+  </data>
+  <data name="PP.SupplyPlanImport.Ok.Restored" xml:space="preserve">
+    <value>Order restored to Open.</value>
+  </data>
+  <data name="PP.SupplyPlanImport.Err.RestoreNone" xml:space="preserve">
+    <value>Nothing restored (unregistered item or status already changed).</value>
+  </data>
   <data name="PP.SupplyPlanImport.Err.PartialRevert" xml:space="preserve">
     <value>Reverted {0} of {1}. The rest have a work order or changed status.</value>
   </data>
@@ -16829,5 +16847,32 @@ Late = not shipped and past the requested date
   </data>
   <data name="Copy.PeekHint" xml:space="preserve">
     <value>Ctrl+click: BOM preview</value>
+  </data>
+  <data name="SCM.Order.LinkTitle" xml:space="preserve">
+    <value>Unlinked supplier items</value>
+  </data>
+  <data name="SCM.Order.LinkPrompt" xml:space="preserve">
+    <value>Some items in this order are not linked to {0}. Link the items below to this supplier now?</value>
+  </data>
+  <data name="SCM.Order.LinkNow" xml:space="preserve">
+    <value>Link now</value>
+  </data>
+  <data name="SCM.Order.SupplierItemNotLinked" xml:space="preserve">
+    <value>Supplier not linked</value>
+  </data>
+  <data name="SCM.Order.NotLinked" xml:space="preserve">
+    <value>Not linked</value>
+  </data>
+  <data name="SCM.Order.LinkIneligible" xml:space="preserve">
+    <value>Only active materials with a valid unit can be linked. Review the listed items and try again.</value>
+  </data>
+  <data name="SCM.Order.LinkedRetry" xml:space="preserve">
+    <value>Items linked. Review the order and submit it again.</value>
+  </data>
+  <data name="SCM.Order.SupplierItemsUnavailable" xml:space="preserve">
+    <value>Supplier {0} is not linked to these purchase items: {1}.</value>
+  </data>
+  <data name="Portal.Create.SupplierItemsUnavailable" xml:space="preserve">
+    <value>Some selected items are unavailable for this supplier. Ask the purchaser to reissue the PO with valid supplier items.</value>
   </data>
 </root>
