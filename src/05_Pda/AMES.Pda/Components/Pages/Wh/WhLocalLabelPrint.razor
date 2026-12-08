@@ -1,0 +1,180 @@
+@page "/wh/local-label-print"
+@using AMES.Labels
+@using System.Globalization
+@inject WarehouseApi Api
+@inject AuthState Auth
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<div class="pda-shell wh wh-local-label">
+    <div class="pda-tbar">
+        <button class="pda-tbar-back" @onclick='() => Nav.NavigateTo("/wh")' disabled="@_busy" aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
+        <span class="pda-tbar-brand">Local Label Print</span>
+    </div>
+    <div class="pda-bd pda-local-label-body">
+        @if (_message is not null)
+        {
+            <div class="pda-status @(_error ? "fail" : "ok")" role="status">@_message</div>
+        }
+        @if (_options is not null)
+        {
+            <RadzenStack Gap=".75rem">
+                <RadzenStack Gap=".25rem">
+                    <RadzenLabel Component="LocalLabelPart" Text="Part No" />
+                    <RadzenDropDown TValue="string" Name="LocalLabelPart" Data="_options.Parts"
+                                    TextProperty="@nameof(LocalLabelPart.Text)" ValueProperty="@nameof(LocalLabelPart.PartNo)"
+                                    @bind-Value="_partNo" @bind-Value:after="ClearLabel" AllowFiltering="true"
+                                    FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" AllowVirtualization="true"
+                                    Placeholder="Select part" Disabled="_busy" Style="width:100%" />
+                </RadzenStack>
+                <RadzenStack Gap=".25rem">
+                    <RadzenLabel Component="LocalLabelVendor" Text="Vendor" />
+                    <RadzenDropDown TValue="string" Name="LocalLabelVendor" Data="_options.Vendors"
+                                    TextProperty="@nameof(LocalLabelVendor.Text)" ValueProperty="@nameof(LocalLabelVendor.VendorId)"
+                                    @bind-Value="_vendorId" @bind-Value:after="ClearLabel" AllowFiltering="true"
+                                    FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" AllowVirtualization="true"
+                                    Placeholder="Select vendor" Disabled="_busy" Style="width:100%" />
+                </RadzenStack>
+                <RadzenStack Gap=".25rem">
+                    <RadzenLabel Component="LocalLabelQuantity" Text="@QuantityLabel" />
+                    <RadzenNumeric TValue="decimal?" Name="LocalLabelQuantity" @bind-Value="_quantity" @bind-Value:after="ClearLabel"
+                                   Min="0m" Step="0.001" Immediate="true" ShowUpDown="false" Disabled="_busy" Style="width:100%" />
+                </RadzenStack>
+                <RadzenButton Icon="qr_code_2" Text="Create Label" Click="Issue" Disabled="@(!CanIssue)" />
+                <div class="pda-local-label-preview" @ref="_preview">
+                    <LocalUnitLabel Barcode="@_issued?.Barcode" PartNo="@(_issued?.PartNo ?? _partNo ?? "-")"
+                                    Vendor="@(_issued?.VendorName ?? Vendor?.VendorName ?? "-")" Quantity="@QuantityText"
+                                    PrintedAt="@(_issued?.IssuedOn ?? DateTime.Today)" DraftText="Create the label to generate its QR code." />
+                </div>
+                @if (_issued is not null)
+                {
+                    <RadzenStack Gap=".25rem">
+                        <RadzenLabel Component="LocalLabelPrinter" Text="Bluetooth Printer" />
+                        <RadzenStack Orientation="Orientation.Horizontal" Gap=".5rem">
+                            <RadzenDropDown TValue="string" Name="LocalLabelPrinter" Data="_printers"
+                                            TextProperty="@nameof(SparePartPrinter.Device.DisplayName)"
+                                            ValueProperty="@nameof(SparePartPrinter.Device.Address)" @bind-Value="_address"
+                                            Disabled="_busy" Placeholder="Select paired printer" Style="flex:1;min-width:0" />
+                            <RadzenButton Icon="bluetooth_searching" Text="Find" Click="FindPrinter" Disabled="_busy" />
+                        </RadzenStack>
+                    </RadzenStack>
+                    <RadzenButton Icon="print" Text="Print Label" Click="Print"
+                                  Disabled="@(_busy || string.IsNullOrWhiteSpace(_address))" />
+                }
+            </RadzenStack>
+        }
+        else if (!_busy)
+        {
+            <RadzenButton Icon="refresh" Text="Retry" Click="LoadOptions" />
+        }
+    </div>
+</div>
+
+@code {
+    private readonly SparePartPrinter _bluetooth = new();
+    private readonly PhomemoM220Printer _printer = new();
+    private const string PrinterKey = "LocalLabelPrinter.Bluetooth";
+    private LocalLabelOptions? _options;
+    private LocalLabelIssued? _issued;
+    private List<SparePartPrinter.Device> _printers = [];
+    private ElementReference _preview;
+    private string? _partNo, _vendorId, _address, _message;
+    private decimal? _quantity;
+    private bool _busy, _error;
+
+    private LocalLabelPart? Part => _options?.Parts.FirstOrDefault(part => part.PartNo == _partNo);
+    private LocalLabelVendor? Vendor => _options?.Vendors.FirstOrDefault(vendor => vendor.VendorId == _vendorId);
+    private string QuantityLabel => Part is { } part ? $"Quantity ({part.Unit})" : "Quantity";
+    private string QuantityText => (_issued?.Quantity ?? _quantity) is { } qty
+        ? $"{qty.ToString("#,##0.###", CultureInfo.InvariantCulture)} {_issued?.Unit ?? Part?.Unit}".TrimEnd() : "-";
+    private bool CanIssue => !_busy && _issued is null && Part is not null && Vendor is not null && _quantity > 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Auth.Session is null) { Nav.NavigateTo("/login"); return; }
+        await LoadOptions();
+    }
+
+    private async Task LoadOptions()
+    {
+        _busy = true;
+        _message = "Loading parts and vendors...";
+        _error = false;
+        try
+        {
+            _options = await Api.LocalLabelOptionsAsync();
+            _message = null;
+        }
+        catch (Exception ex) { SetError(ex.Message); }
+        finally { _busy = false; }
+    }
+
+    private void ClearLabel()
+    {
+        _issued = null;
+        _message = null;
+    }
+
+    private async Task Issue()
+    {
+        if (!CanIssue || Part is not { } part || Vendor is not { } vendor || _quantity is not { } quantity) return;
+        if (decimal.Round(quantity, 3) != quantity)
+        {
+            SetError("Enter a quantity with up to three decimal places.");
+            return;
+        }
+        _busy = true;
+        _message = "Creating label...";
+        _error = false;
+        try
+        {
+            _issued = await Api.IssueLocalLabelAsync(new(part.PartNo, vendor.VendorId, quantity, part.Unit));
+            _message = "Label created.";
+        }
+        catch (Exception ex) { SetError(ex.Message); }
+        finally { _busy = false; }
+    }
+
+    private async Task FindPrinter()
+    {
+        if (_busy) return;
+        _busy = true;
+        _message = "Finding paired Bluetooth printers...";
+        _error = false;
+        try
+        {
+            _printers = await _bluetooth.PairedPrintersAsync();
+            var saved = _address ?? Preferences.Default.Get(PrinterKey, "");
+            _address = _printers.FirstOrDefault(printer => printer.Address == saved)?.Address
+                ?? _printers.FirstOrDefault(printer => printer.DisplayName.Contains("M220", StringComparison.OrdinalIgnoreCase))?.Address;
+            if (_printers.Count == 0) SetError("Pair the Phomemo printer in Bluetooth settings, then tap Find.");
+            else _message = "Select your Phomemo printer.";
+        }
+        catch (Exception ex) { SetError(ex.Message); }
+        finally { _busy = false; }
+    }
+
+    private async Task Print()
+    {
+        if (_busy || _issued is null || string.IsNullOrWhiteSpace(_address)) return;
+        _busy = true;
+        _message = "Printing...";
+        _error = false;
+        try
+        {
+            await using var renderer = await JS.InvokeAsync<IJSObjectReference>("import", "./js/local-label-render.js");
+            var image = await renderer.InvokeAsync<string>("render", _preview, PhomemoM220Printer.Width, PhomemoM220Printer.Height);
+            await _printer.PrintAsync(_address, Convert.FromBase64String(image));
+            Preferences.Default.Set(PrinterKey, _address);
+            _message = "Label sent to printer.";
+        }
+        catch (Exception ex) { SetError($"Print failed: {ex.Message} Check the printer before retrying."); }
+        finally { _busy = false; }
+    }
+
+    private void SetError(string message)
+    {
+        _message = message;
+        _error = true;
+    }
+}
