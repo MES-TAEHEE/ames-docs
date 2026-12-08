@@ -68,8 +68,9 @@ public sealed class UomFormat(MasterDataRepository md, ILogger<UomFormat> logger
     /// <summary>운영 단위 수량 = 저장 수량 × 이 값(운영 단위가 같으면 1).</summary>
     public decimal OperFactor(string? item, string? unit)
     {
+        if (string.IsNullOrWhiteSpace(unit)) return 1m;   // 단위가 없는 품목(UOM 미등록)은 환산하지 않는다 — null 단위를 Factor 에 넘기면 NullReferenceException
         var oper = OperUnit(item, unit);
-        return string.Equals(oper, unit, StringComparison.OrdinalIgnoreCase) ? 1m : _conversion.Factor(unit!, oper);
+        return string.Equals(oper, unit, StringComparison.OrdinalIgnoreCase) ? 1m : _conversion.Factor(unit, oper);
     }
 
     /// <summary>저장값을 운영 단위로 — 수량.</summary>
