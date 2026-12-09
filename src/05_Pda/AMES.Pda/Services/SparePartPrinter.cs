@@ -93,10 +93,10 @@ public sealed class SparePartPrinter
 #endif
     }
 
-    public async Task<List<Device>> PairedPrintersAsync()
+    public async Task<List<Device>> PairedPrintersAsync(bool requestPermission = true)
     {
 #if ANDROID
-        var adapter = await BluetoothAdapterAsync();
+        var adapter = await BluetoothAdapterAsync(requestPermission);
         return (adapter.BondedDevices ?? [])
             .Where(device => !string.IsNullOrWhiteSpace(device.Address))
             .Select(device => new Device(device.Address!, device.Name))
@@ -133,9 +133,12 @@ public sealed class SparePartPrinter
     }
 
 #if ANDROID
-    private static async Task<Android.Bluetooth.BluetoothAdapter> BluetoothAdapterAsync()
+    private static async Task<Android.Bluetooth.BluetoothAdapter> BluetoothAdapterAsync(bool requestPermission = true)
     {
-        if (await MainThread.InvokeOnMainThreadAsync(() => Permissions.RequestAsync<PrinterBluetoothPermission>()) != PermissionStatus.Granted)
+        var permission = requestPermission
+            ? await MainThread.InvokeOnMainThreadAsync(() => Permissions.RequestAsync<PrinterBluetoothPermission>())
+            : await Permissions.CheckStatusAsync<PrinterBluetoothPermission>();
+        if (permission != PermissionStatus.Granted)
             throw new InvalidOperationException("Allow Nearby devices permission to search and connect the printer (Location permission on Android 11 or earlier).");
         var manager = (Android.Bluetooth.BluetoothManager?)Android.App.Application.Context
             .GetSystemService(Android.Content.Context.BluetoothService);

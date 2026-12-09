@@ -1019,6 +1019,13 @@ html[data-pda-theme] body #app .wh07-release-shell .wh07-order-head button {
     background: var(--pda-input-bg) !important;
     color: var(--pda-text) !important;
 }
+#app .wh-local-label input.pda-local-label-qty[aria-invalid="true"] {
+    border-color: var(--pda-danger) !important;
+    color: var(--pda-danger) !important;
+}
+#app .wh-local-label .pda-label-count-error {
+    color: var(--pda-danger);
+}
 #app .wh-local-label .pda-local-label-qty-field { position: relative; }
 #app .wh-local-label .pda-local-label-qty-field:has(.pda-local-label-uom) input { padding-inline-end: 6ch; }
 #app .wh-local-label .pda-local-label-uom {
@@ -1043,6 +1050,7 @@ html[data-pda-theme] body #app .wh07-release-shell .wh07-order-head button {
     scrollbar-width: thin;
 }
 #app .wh-local-label .pda-local-label-preview {
+    position: relative;
     flex: 0 0 min(90%, 330px);
     aspect-ratio: 8 / 7;
     overflow: hidden;
@@ -1053,6 +1061,33 @@ html[data-pda-theme] body #app .wh07-release-shell .wh07-order-head button {
 #app .wh-local-label .pda-local-label-preview:only-child {
     flex-basis: min(100%, 330px);
     margin-inline: auto;
+}
+#app .wh-local-label .pda-label-sent {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgb(34 197 94 / 22%);
+    pointer-events: none;
+}
+#app .wh-local-label .pda-label-print-check {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    color: #fff;
+    font-size: 56px;
+    font-weight: 900;
+    line-height: 1;
+    -webkit-text-stroke: 1.5px currentColor;
+    text-shadow: 0 2px 6px rgb(20 83 45 / 60%);
+}
+#app .wh-local-label .pda-label-print-progress .rz-progressbar {
+    margin: 16px 0 10px;
+}
+#app .wh-local-label .pda-label-print-progress > strong {
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
 }
 #app .wh-local-label .pda-label-sheet {
     padding-bottom: max(18px, env(safe-area-inset-bottom));
@@ -1084,6 +1119,19 @@ html[data-pda-theme] body #app .wh07-release-shell .wh07-order-head button {
     scrollbar-gutter: stable;
 }
 #app .wh-local-label .pda-label-option { height: 54px; margin-bottom: 6px; }
+#app .wh-local-label .pda-label-recent {
+    flex: 0 0 auto;
+    display: grid;
+    gap: 4px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--pda-border);
+}
+#app .wh-local-label .pda-label-option.pda-label-recent-option {
+    height: auto;
+    min-height: 38px;
+    margin-bottom: 0;
+    padding-block: 5px;
+}
 #app .wh-local-label .pda-label-option[aria-pressed="true"] {
     background: var(--pda-selected) !important;
     border-color: var(--pda-accent) !important;
