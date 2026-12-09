@@ -233,13 +233,13 @@ public abstract class PdaApi
     public sealed record FgOutboundCustomerRow(string CustomerId, string CustomerName);
     public sealed record FgReturnReq(string Barcode, string ReturnReason, string? Note);
 
-    protected async Task<T> GetRequiredAsync<T>(string url, string fallback)
+    protected async Task<T> GetRequiredAsync<T>(string url, string fallback, CancellationToken cancellationToken = default)
     {
         Authorize();
-        using var response = await _http.GetAsync(url);
+        using var response = await _http.GetAsync(url, cancellationToken);
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException(await ReadServiceErrorAsync(response, fallback));
-        return await response.Content.ReadFromJsonAsync<T>()
+        return await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken)
             ?? throw new InvalidOperationException(fallback);
     }
 

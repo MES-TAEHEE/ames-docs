@@ -36,6 +36,10 @@ public sealed class WarehouseApi(HttpClient http, AuthState auth, SparePartsApi 
         => GetRequiredAsync<LocalLabelIssued>($"/api/wh/local-labels/reprint?barcode={Uri.EscapeDataString(barcode)}",
             "Could not load the label. Check that the API supports reprinting.");
 
+    public Task<List<LocalLabelIssued>> SearchLocalLabelsAsync(string barcode, CancellationToken cancellationToken)
+        => GetRequiredAsync<List<LocalLabelIssued>>($"/api/wh/local-labels/search?barcode={Uri.EscapeDataString(barcode)}",
+            "Could not search local labels. Check that the API supports label search.", cancellationToken);
+
     public Task<AMES.Contracts.Dto.PickingRequestOptionsDto> PickingRequestOptionsAsync()
         => GetRequiredAsync<AMES.Contracts.Dto.PickingRequestOptionsDto>("/api/wh/picking-requests/options",
             "Picking Request could not be loaded. Check the API connection and your permissions.");
