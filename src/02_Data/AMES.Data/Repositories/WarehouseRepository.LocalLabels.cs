@@ -9,13 +9,24 @@ public sealed partial class WarehouseRepository
         string itemNo, string vendorId, decimal quantity, string unit, decimal stockQty, string stockUnit)
         => (await IssueLocalLabelsAsync(itemNo, vendorId, quantity, unit, stockQty, stockUnit, 1))[0];
 
-    public LocalLabelIssued? FindLocalLabel(string barcode) => Query("""
+    private const string LocalLabelSelect = """
         SELECT L.Barcode, L.IssuedOn, L.ItemNo, COALESCE(NULLIF(TRIM(V.VendorName), ''), L.VendorID), L.Quantity, L.UnitCode
         FROM dbo.WH_LocalLabel L
         LEFT JOIN dbo.MD_Vendor V ON V.VendorID = L.VendorID
-        WHERE L.Barcode = @Barcode;
-        """, row => new LocalLabelIssued(row.GetString(0), row.GetDateTime(1), row.GetString(2),
-            row.GetString(3), row.GetDecimal(4), row.GetString(5)), ("@Barcode", "WH_LocalLabel.Barcode", barcode)).SingleOrDefault();
+        """;
+
+    private static LocalLabelIssued ReadLocalLabel(SqlDataReader row) => new(row.GetString(0), row.GetDateTime(1),
+        row.GetString(2), row.GetString(3), row.GetDecimal(4), row.GetString(5));
+
+    public LocalLabelIssued? FindLocalLabel(string barcode) => Query($"{LocalLabelSelect} WHERE L.Barcode = @Barcode;",
+        ReadLocalLabel, ("@Barcode", "WH_LocalLabel.Barcode", barcode)).SingleOrDefault();
+
+    public IReadOnlyList<LocalLabelIssued> SearchLocalLabels(string barcodeFragment) => Query($"""
+        {LocalLabelSelect}
+        WHERE CHARINDEX(@Barcode, L.Barcode) > 0
+        ORDER BY L.IssuedOn DESC, LEN(L.Barcode) DESC, L.Barcode DESC
+        OFFSET 0 ROWS FETCH NEXT {LocalLabelIssued.SearchLimit} ROWS ONLY;
+        """, ReadLocalLabel, ("@Barcode", "WH_LocalLabel.Barcode", barcodeFragment));
 
     public async Task<IReadOnlyList<(string Barcode, DateTime IssuedOn)>> IssueLocalLabelsAsync(
         string itemNo, string vendorId, decimal quantity, string unit, decimal stockQty, string stockUnit, int labelCount)
@@ -51,7 +62,7 @@ public sealed partial class WarehouseRepository
                 CASE WHEN Number < 1000 THEN RIGHT('0000' + CONVERT(varchar(10), Number), 4)
                      ELSE CONVERT(varchar(10), Number) END),
                 @ItemNo, @VendorId, @Quantity, @Unit, @StockQty, @StockUnit, @Day
-            FROM Numbers OPTION (MAXRECURSION 100);
+            FROM Numbers;
             SELECT Barcode, IssuedOn FROM @Issued ORDER BY LEN(Barcode), Barcode;
             """, connection, transaction);
         command.Parameters.Add("@LabelCount", System.Data.SqlDbType.Int).Value = labelCount;

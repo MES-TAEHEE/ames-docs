@@ -54,6 +54,12 @@ public sealed class LocalLabelTests
                 Assert.Equal(("RESIN-1", "Vendor One", 1.25m, "KG"), (reprint.PartNo, reprint.VendorName, reprint.Quantity, reprint.Unit));
             }
             Assert.Null(repository.FindLocalLabel("UIT-LOCAL-NOT-FOUND"));
+            var matches = repository.SearchLocalLabels("LOCAL-");
+            Assert.Equal(Enumerable.Range(1, 6).Reverse(), matches.Select(label => Sequence(label.Barcode)));
+            Assert.Equal("0004", Assert.Single(repository.SearchLocalLabels("0004")).Barcode.Split('-')[^1]);
+            Assert.Empty(repository.SearchLocalLabels("%"));
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+                repository.IssueLocalLabelsAsync("RESIN-1", "V1", 1m, "KG", 1000m, "G", 6));
             await using var count = new SqlCommand("SELECT COUNT(*) FROM dbo.WH_LocalLabel;", connection);
             Assert.Equal(6, (int)(await count.ExecuteScalarAsync())!);
         }

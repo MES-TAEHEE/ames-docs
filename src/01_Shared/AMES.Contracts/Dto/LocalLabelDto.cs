@@ -13,6 +13,9 @@ public sealed record LocalLabelVendor(string VendorId, string VendorName)
 public sealed record LocalLabelOptions(IReadOnlyList<LocalLabelPart> Parts, IReadOnlyList<LocalLabelVendor> Vendors);
 public sealed record LocalLabelRequest(string PartNo, string VendorId, decimal Quantity, string Unit, int LabelCount = 1)
 {
-    public const int MaxLabelCount = 100;
+    public const int MaxLabelCount = 5;
 }
-public sealed record LocalLabelIssued(string Barcode, DateTime IssuedOn, string PartNo, string VendorName, decimal Quantity, string Unit);
+public sealed record LocalLabelIssued(string Barcode, DateTime IssuedOn, string PartNo, string VendorName, decimal Quantity, string Unit)
+{
+    public const int SearchLimit = 50;
+}
