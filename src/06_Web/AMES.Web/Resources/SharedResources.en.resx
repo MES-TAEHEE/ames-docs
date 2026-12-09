@@ -16955,7 +16955,7 @@ Late = not shipped and past the requested date
   <data name="WH.LocalLabel.QuantityPrecision" xml:space="preserve"><value>Enter a quantity with up to three decimal places.</value></data>
   <data name="WH.LocalLabel.PartNo" xml:space="preserve"><value>Part No</value></data>
   <data name="WH.LocalLabel.Bluetooth" xml:space="preserve"><value>Bluetooth</value></data>
-  <data name="WH.LocalLabel.Draft" xml:space="preserve"><value>Create the label to generate its QR code.</value></data>
+  <data name="WH.LocalLabel.Draft" xml:space="preserve"><value>Create a label to see its LOT and QR code.</value></data>
   <data name="WH.LocalLabel.IssueFailed" xml:space="preserve"><value>Could not generate a label number. Try again.</value></data>
   <data name="WH.LocalLabel.WaitingForPrinter" xml:space="preserve"><value>Waiting for the printer…</value></data>
   <data name="WH.InboundReceive.ShippedNotes" xml:space="preserve"><value>Shipped delivery notes</value></data>
@@ -16979,4 +16979,28 @@ Late = not shipped and past the requested date
   <data name="StockCount.Unavailable" xml:space="preserve"><value>Stock Count is unavailable. Refresh and retry.</value></data>
   <data name="StockCount.AdjustmentHistory" xml:space="preserve"><value>Quantity adjustment history</value></data>
   <data name="StockCount.NoAdjustments" xml:space="preserve"><value>No quantity adjustments for this LOT.</value></data>
+  <data name="WH.LocalLabel.CreateMultiple" xml:space="preserve"><value>Create Labels</value></data>
+  <data name="WH.LocalLabel.Count" xml:space="preserve"><value>Label Count</value></data>
+  <data name="WH.LocalLabel.MaxCount" xml:space="preserve"><value>You can print up to {0} labels at a time.</value></data>
+  <data name="WH.LocalLabel.InvalidCount" xml:space="preserve"><value>Enter a whole number from 1 to {0}.</value></data>
+  <data name="WH.LocalLabel.ClearPreview" xml:space="preserve"><value>Clear Preview</value></data>
+  <data name="WH.LocalLabel.Reprint" xml:space="preserve"><value>Reprint</value></data>
+  <data name="WH.LocalLabel.FindPrinter" xml:space="preserve"><value>Find Printer</value></data>
+  <data name="WH.LocalLabel.SelectingPrinter" xml:space="preserve"><value>Selecting Bluetooth printer…</value></data>
+  <data name="WH.LocalLabel.PrinterSelected" xml:space="preserve"><value>Bluetooth printer selected</value></data>
+  <data name="WH.LocalLabel.Recent" xml:space="preserve"><value>Recently Selected</value></data>
+  <data name="WH.LocalLabel.Searching" xml:space="preserve"><value>Searching LOTs…</value></data>
+  <data name="WH.LocalLabel.SearchFailed" xml:space="preserve"><value>Could not search LOTs. Try again.</value></data>
+  <data name="WH.LocalLabel.NoMatches" xml:space="preserve"><value>No matches</value></data>
+  <data name="WH.LocalLabel.LotHint" xml:space="preserve"><value>Scan or enter a LOT number</value></data>
+  <data name="WH.LocalLabel.SearchHint" xml:space="preserve"><value>Search by code or name</value></data>
+  <data name="WH.LocalLabel.Printing" xml:space="preserve"><value>Printing Labels</value></data>
+  <data name="WH.LocalLabel.Progress" xml:space="preserve"><value>{0} / {1} labels sent</value></data>
+  <data name="WH.LocalLabel.LabelSent" xml:space="preserve"><value>Label sent</value></data>
+  <data name="WH.LocalLabel.Stopping" xml:space="preserve"><value>Stopping…</value></data>
+  <data name="WH.LocalLabel.Stop" xml:space="preserve"><value>Stop</value></data>
+  <data name="WH.LocalLabel.Stopped" xml:space="preserve"><value>Print stopped. {0} / {1} labels sent. Check the last label before resuming.</value></data>
+  <data name="WH.LocalLabel.PreviousPreview" xml:space="preserve"><value>Previous label</value></data>
+  <data name="WH.LocalLabel.NextPreview" xml:space="preserve"><value>Next label</value></data>
+  <data name="WH.LocalLabel.Creating" xml:space="preserve"><value>Creating labels…</value></data>
 </root>

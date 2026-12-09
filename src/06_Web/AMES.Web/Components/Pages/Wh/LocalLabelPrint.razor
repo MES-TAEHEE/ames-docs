@@ -3,7 +3,9 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using System.Globalization
 @using AMES.Labels
+@using AMES.Contracts.Dto
 @using AMES.Data.Services
+@implements IAsyncDisposable
 @inject MasterDataRepository Master
 @inject WarehouseRepository Warehouse
 @inject PermissionService Permissions
@@ -18,36 +20,59 @@
 
 @if (_canPrint)
 {
-    <div class="local-label-layout">
+    <div class="local-label-layout" @ref="_page">
         <div class="ames-card local-label-card">
             <div class="ames-card-h">@L["WH.LocalLabel.Title"]</div>
             <div class="local-label-fields">
                 <div>
                     <RadzenLabel Component="LocalLabelPart" Text='@L["WH.LocalLabel.PartNo"]' />
-                    <RadzenDropDown TValue="string" Name="LocalLabelPart" @bind-Value="_partNo" @bind-Value:after="ClearLabel"
-                                    Data="_parts" ValueProperty="Value" TextProperty="Text"
-                                    AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
-                                    AllowClear="true" Disabled="_issuing" InputSize="InputSize.Small" class="ames-rz-input"
-                                    Placeholder='@L["Opt.SelectItem"]' Style="width:100%" />
+                    <RadzenButton Name="LocalLabelPart" Text='@(Part?.Text ?? L["Opt.SelectItem"].Value)' Icon="expand_more"
+                                  ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn local-label-choice"
+                                  Click="() => OpenPicker(Picker.Part)" Disabled="_busy" />
                 </div>
                 <div>
-                    <RadzenLabel Component="LocalLabelVendor" Text='@L["Col.Vendor"]' />
-                    <RadzenDropDown TValue="string" Name="LocalLabelVendor" @bind-Value="_vendorId" @bind-Value:after="ClearLabel"
-                                    Data="_vendors" ValueProperty="Value" TextProperty="Text"
-                                    AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
-                                    AllowClear="true" Disabled="_issuing" InputSize="InputSize.Small" class="ames-rz-input"
-                                    Placeholder='@L["Opt.Select"]' Style="width:100%" />
+                    <RadzenLabel Component="LocalLabelVendor" Text='@(L["Col.Vendor"])' />
+                    <RadzenButton Name="LocalLabelVendor" Text='@(Vendor is { } vendor ? new LocalLabelVendor(vendor.VendorID, VendorName(vendor)).Text : L["Opt.Select"].Value)' Icon="expand_more"
+                                  ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn local-label-choice"
+                                  Click="() => OpenPicker(Picker.Vendor)" Disabled="_busy" />
                 </div>
                 <div>
-                    <RadzenLabel Component="LocalLabelQuantity" Text="@QuantityLabel" />
-                    <RadzenNumeric TValue="decimal?" Name="LocalLabelQuantity" @bind-Value="_quantity" @bind-Value:after="ClearLabel"
-                                   Min="0m" Step="0.001" Immediate="true" ShowUpDown="false" Disabled="_issuing" InputSize="InputSize.Small"
+                    <RadzenLabel Component="LocalLabelQuantity" Text='@L["Col.Quantity"]' />
+                    <div class="local-label-quantity">
+                        <RadzenNumeric TValue="decimal?" Name="LocalLabelQuantity" @bind-Value="_quantity" @bind-Value:after="ClearPreview"
+                                       Min="0m" Step="0.001" Immediate="true" ShowUpDown="false" Disabled="_busy" InputSize="InputSize.Small"
+                                       class="ames-rz-input" Style="width:100%" />
+                        <span>@Part?.Unit.ToUpperInvariant()</span>
+                    </div>
+                </div>
+                <div>
+                    <RadzenLabel Component="LocalLabelCount" Text='@L["WH.LocalLabel.Count"]' />
+                    <RadzenTextBox Name="LocalLabelCount" @bind-Value="_countInput" @bind-Value:after="ClearPreview"
+                                   Immediate="true" inputmode="numeric" Disabled="_busy" InputSize="InputSize.Small"
+                                   aria-invalid="@(InvalidCount ? "true" : "false")"
+                                   aria-describedby="@(InvalidCount ? "local-label-count-error" : null)"
                                    class="ames-rz-input" Style="width:100%" />
+                    @if (InvalidCount)
+                    {
+                        <small id="local-label-count-error" role="alert" class="local-label-invalid">
+                            @(LabelCount > LocalLabelRequest.MaxLabelCount
+                                ? L["WH.LocalLabel.MaxCount", LocalLabelRequest.MaxLabelCount]
+                                : L["WH.LocalLabel.InvalidCount", LocalLabelRequest.MaxLabelCount])
+                        </small>
+                    }
                 </div>
             </div>
-            <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap=".5rem" class="local-label-actions">
-                <RadzenButton Icon="qr_code_2" Text='@L["WH.LocalLabel.Create"]' ButtonStyle="ButtonStyle.Primary"
-                              Size="ButtonSize.Small" class="ames-rz-btn" Click="Create" Disabled="@(!CanCreate || _issuing)" IsBusy="_issuing" />
+            <RadzenStack Orientation="Orientation.Horizontal" Wrap="FlexWrap.Wrap" JustifyContent="JustifyContent.End" Gap=".5rem" class="local-label-actions">
+                @if (JobCount > 0)
+                {
+                    <RadzenButton Icon="refresh" Text='@L["WH.LocalLabel.ClearPreview"]' ButtonStyle="ButtonStyle.Base"
+                                  Size="ButtonSize.Small" class="ames-rz-btn" Click="ClearPreview" Disabled="_busy" />
+                }
+                <RadzenButton Icon="history" Text='@L["WH.LocalLabel.Reprint"]' ButtonStyle="ButtonStyle.Base"
+                              Size="ButtonSize.Small" class="ames-rz-btn" Click="() => OpenPicker(Picker.Lot)" Disabled="_busy" />
+                <RadzenButton Icon="qr_code_2" Text='@(LabelCount > 1 ? L["WH.LocalLabel.CreateMultiple"] : L["WH.LocalLabel.Create"])'
+                              ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" class="ames-rz-btn"
+                              Click="CreateLabels" Disabled="@(!CanCreate || _busy)" IsBusy="@(_busy && JobCount == 0)" BusyText='@L["WH.LocalLabel.Creating"]' />
             </RadzenStack>
             @if (_error is not null)
             {
@@ -55,72 +80,236 @@
             }
         </div>
 
-        <div class="ames-card local-label-card" data-local-label-job
-             data-sending='@L["WH.LocalLabel.Sending"]'
-             data-waiting='@L["WH.LocalLabel.WaitingForPrinter"]'
-             data-sent='@L["WH.LocalLabel.Sent"]'
-             data-unsupported='@L["WH.LocalLabel.Unsupported"]'
-             data-error='@L["WH.LocalLabel.PrinterError"]'>
-            <div class="ames-card-h">
+        <div class="ames-card local-label-card">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween"
+                         Gap=".5rem" class="ames-card-h">
                 <span>@L["SCM.Preview.Print.Preview"]</span>
+                @if (PreviewCount > 1)
+                {
+                    <RadzenStack Orientation="Orientation.Horizontal" Gap=".25rem">
+                        <RadzenButton Icon="chevron_left" aria-label='@L["WH.LocalLabel.PreviousPreview"]' data-local-label-preview-step="-1"
+                                      ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
+                        <RadzenButton Icon="chevron_right" aria-label='@L["WH.LocalLabel.NextPreview"]' data-local-label-preview-step="1"
+                                      ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
+                    </RadzenStack>
+                }
+            </RadzenStack>
+            <div class="local-label-previews" @ref="_previews" tabindex="@(PreviewCount > 1 ? 0 : -1)">
+                @for (var index = 0; index < PreviewCount; index++)
+                {
+                    var label = _reprint ?? (_issued.Count > index ? _issued[index] : null);
+                    <div class="local-label-preview-card" data-local-label-preview>
+                        <LocalUnitLabel Barcode="@label?.Barcode" PartNo='@(label?.PartNo ?? Part?.PartNo ?? "—")'
+                                        Vendor='@(label?.VendorName ?? VendorName(Vendor))'
+                                        Quantity='@FormatQuantity(label?.Quantity ?? _quantity, label?.Unit ?? Part?.Unit)'
+                                        PrintedAt="@(label?.IssuedOn ?? _previewDate)" DraftText='@L["WH.LocalLabel.Draft"]' />
+                        @if (index < _sent)
+                        {
+                            <div class="local-label-sent" role="img" aria-label='@L["WH.LocalLabel.LabelSent"]'>✓</div>
+                        }
+                    </div>
+                }
             </div>
-            <div class="local-label-preview">
-                <div id="local-unit-item-print" style="width:var(--local-label-paper-width,80mm);max-width:100%;aspect-ratio:8/7">
-                    <LocalUnitLabel Barcode="@_issued?.Barcode" PartNo="@(Part?.ItemNo ?? "—")"
-                                    Vendor="@VendorName" Quantity="@QuantityText" PrintedAt="@(_issued?.IssuedOn ?? DbClock.Today)"
-                                    DraftText='@L["WH.LocalLabel.Draft"]' />
-                </div>
-            </div>
-            <div @key="_issued?.Barcode">
-                <RadzenStack Orientation="Orientation.Horizontal" Wrap="FlexWrap.Wrap"
-                             JustifyContent="JustifyContent.Center" Gap=".5rem" class="local-label-actions">
-                    <RadzenButton Icon="print" Text='@L["Btn.Print"]' ButtonStyle="ButtonStyle.Base"
-                                  Size="ButtonSize.Small" class="ames-rz-btn" Click="Print" Disabled="@(_issued is null || _issuing)" />
-                    <RadzenButton Icon="bluetooth" Text='@L["WH.LocalLabel.Bluetooth"]' ButtonStyle="ButtonStyle.Primary"
-                                  Size="ButtonSize.Small" class="ames-rz-btn" data-local-label-bluetooth="true"
-                                  Disabled="@(_issued is null || _issuing)" />
-                </RadzenStack>
-                <div class="local-label-status" role="status" aria-live="polite" data-local-label-status></div>
+            <RadzenStack Orientation="Orientation.Horizontal" Wrap="FlexWrap.Wrap" JustifyContent="JustifyContent.Center" Gap=".5rem" class="local-label-actions">
+                <RadzenButton Icon="print" Text='@L["Btn.Print"]' ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                              class="ames-rz-btn" Click="OpenPrintOptions" Disabled="@(!CanPrint || _finding || !_browserReady)" />
+            </RadzenStack>
+            <div class="local-label-status" role="status" aria-live="polite">
+                @if (_finding)
+                {
+                    @L["WH.LocalLabel.SelectingPrinter"]
+                }
+                else if (_printerSelected)
+                {
+                    <span class="local-label-connected">@L["WH.LocalLabel.PrinterSelected"]</span>
+                }
+                @if (_status is not null)
+                {
+                    <div>@_status</div>
+                }
             </div>
         </div>
+        @if (_printOptions)
+        {
+            <div class="ames-modal-bg">
+                <section class="ames-modal local-label-print-options" role="dialog" aria-modal="true"
+                         aria-labelledby="local-label-options-title" @onkeydown="PrintOptionsKeyDown">
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center"
+                                 JustifyContent="JustifyContent.SpaceBetween" Gap=".5rem" class="ames-modal-h">
+                        <span id="local-label-options-title">@L["Btn.Print"]</span>
+                        <RadzenButton Icon="close" aria-label='@L["Btn.Close"]' Click="ClosePrintOptions" Disabled="_finding"
+                                      ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" Wrap="FlexWrap.Wrap" Gap=".5rem">
+                        <RadzenButton @ref="_generalPrint" Icon="print" Text='@L["Print.GeneralPrinter"]' Click="() => Print(false)"
+                                      Disabled="_finding" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
+                        @if (_printerSelected)
+                        {
+                            <RadzenButton Icon="bluetooth" Text='@L["WH.LocalLabel.Bluetooth"]' Click="() => Print(true)"
+                                          Disabled="_finding" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" class="ames-rz-btn" />
+                        }
+                        else
+                        {
+                            <RadzenButton Icon="bluetooth" Text='@L["WH.LocalLabel.Bluetooth"]' data-local-label-find="true"
+                                          data-local-label-print-on-select="true" Disabled="_finding"
+                                          ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" class="ames-rz-btn" />
+                        }
+                    </RadzenStack>
+                    @if (_printerSelected)
+                    {
+                        <RadzenButton Icon="bluetooth_searching" Text='@L["WH.LocalLabel.FindPrinter"]' data-local-label-find="true"
+                                      Disabled="_finding" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn local-label-find" />
+                    }
+                    @if (_finding || _status is not null)
+                    {
+                        <div class="local-label-status" role="status">
+                            @(_finding ? L["WH.LocalLabel.SelectingPrinter"].Value : _status)
+                        </div>
+                    }
+                </section>
+            </div>
+        }
     </div>
+
+    @if (_picker != Picker.None)
+    {
+        <div class="ames-modal-bg">
+            <section class="ames-modal local-label-picker" role="dialog" aria-modal="true" aria-labelledby="local-label-picker-title"
+                     @onkeydown="PickerKeyDown">
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center"
+                             JustifyContent="JustifyContent.SpaceBetween" Gap=".5rem" class="ames-modal-h">
+                    <span id="local-label-picker-title">@PickerTitle</span>
+                    <RadzenButton Icon="close" aria-label='@L["Btn.Cancel"]' Click="ClosePicker" ButtonStyle="ButtonStyle.Base"
+                                  Size="ButtonSize.Small" class="ames-rz-btn" />
+                </RadzenStack>
+                <RadzenTextBox @ref="_searchInput" @bind-Value="_search" @bind-Value:after="SearchChoices"
+                               Immediate="true" MaxLength="@(_picker == Picker.Lot ? 50 : 100)"
+                               aria-label="@PickerSearchHint" Placeholder="@PickerSearchHint"
+                               InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" />
+                @if (RecentChoice is { } recent)
+                {
+                    <div class="local-label-recent">
+                        <small>@L["WH.LocalLabel.Recent"]</small>
+                        <RadzenButton Text="@recent.Text" Click="() => SelectChoice(recent)" Size="ButtonSize.Small"
+                                      ButtonStyle="ButtonStyle.Base" class="ames-rz-btn local-label-choice" />
+                    </div>
+                }
+                <div class="local-label-picker-results" tabindex="0">
+                    @if (_picker == Picker.Lot)
+                    {
+                        @if (_searching)
+                        {
+                            <div class="local-label-picker-message" role="status">@L["WH.LocalLabel.Searching"]</div>
+                        }
+                        else if (_searchFailed)
+                        {
+                            <div class="local-label-picker-message" role="alert">@L["WH.LocalLabel.SearchFailed"]</div>
+                        }
+                        else if (_matches.Count == 0)
+                        {
+                            <div class="local-label-picker-message">@L[string.IsNullOrWhiteSpace(_search) ? "WH.LocalLabel.LotHint" : "WH.LocalLabel.NoMatches"]</div>
+                        }
+                        @foreach (var label in _matches)
+                        {
+                            <RadzenButton @key="label.Barcode" Text="@label.Barcode" Click="() => SelectReprint(label)"
+                                          ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn local-label-choice">
+                                <span><strong>@label.Barcode</strong><small>@label.PartNo · @FormatQuantity(label.Quantity, label.Unit) · @label.VendorName</small></span>
+                            </RadzenButton>
+                        }
+                    }
+                    else if (_choices.Count == 0)
+                    {
+                        <div class="local-label-picker-message">@L["WH.LocalLabel.NoMatches"]</div>
+                    }
+                    else
+                    {
+                        <Virtualize @key="_choices" Items="_choices" Context="choice" ItemSize="36">
+                            <RadzenButton @key="choice.Id" Text="@choice.Text" Click="() => SelectChoice(choice)"
+                                          ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn local-label-choice" />
+                        </Virtualize>
+                    }
+                </div>
+            </section>
+        </div>
+    }
+
+    @if (_busy && JobCount > 0)
+    {
+        <div class="ames-modal-bg">
+            <section class="ames-modal local-label-print-progress" role="dialog" aria-modal="true" aria-labelledby="local-label-progress-title">
+                <div class="ames-modal-h" id="local-label-progress-title">@L["WH.LocalLabel.Printing"]</div>
+                <RadzenProgressBar Value="@_sent" Max="@JobCount" ShowValue="false" aria-label='@L["WH.LocalLabel.Printing"]' />
+                <div role="status">@L["WH.LocalLabel.Progress", _sent, JobCount]</div>
+                @if (_stopping)
+                {
+                    <div role="status">@L["WH.LocalLabel.Stopping"]</div>
+                }
+                <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" class="ames-modal-footer">
+                    <RadzenButton Icon="stop" Text='@L["WH.LocalLabel.Stop"]' ButtonStyle="ButtonStyle.Danger"
+                                  Size="ButtonSize.Small" class="ames-rz-btn" Click="Stop" Disabled="@(_stopping || _sent >= JobCount)" />
+                </RadzenStack>
+            </section>
+        </div>
+    }
 }
 
 @code {
     private const string Route = "wh/local-label-print";
-    private sealed record Choice(string Value, string Text);
+    private const string PartPref = "ames.localLabel.part";
+    private const string VendorPref = "ames.localLabel.vendor";
+    private enum Picker { None, Part, Vendor, Lot }
+    private sealed record Choice(string Id, string Text);
+    private sealed record PrintResult(int Sent, bool Stopped, string? Error);
     private Dictionary<string, MasterDataRepository.ItemRow> _items = new(StringComparer.OrdinalIgnoreCase);
-    private Dictionary<string, MasterDataRepository.VendorRow> _vendorRows = new(StringComparer.OrdinalIgnoreCase);
-    private List<Choice> _parts = [];
-    private List<Choice> _vendors = [];
-    private string? _partNo, _vendorId, _error;
+    private Dictionary<string, MasterDataRepository.VendorRow> _vendors = new(StringComparer.OrdinalIgnoreCase);
+    private List<Choice> _partChoices = [], _vendorChoices = [], _choices = [];
+    private IReadOnlyList<LocalLabelIssued> _issued = [], _matches = [];
+    private LocalLabelIssued? _reprint;
+    private string? _partNo, _vendorId, _recentPart, _recentVendor, _error, _status;
+    private string _countInput = "1", _search = "";
     private decimal? _quantity;
-    private (string Barcode, DateTime IssuedOn)? _issued;
-    private bool _canPrint, _issuing;
+    private DateTime _previewDate;
+    private Picker _picker;
+    private RadzenTextBox? _searchInput;
+    private RadzenButton? _generalPrint;
+    private ElementReference _page, _previews;
+    private DotNetObjectReference<LocalLabelPrint>? _browser;
+    private int _sent, _searchVersion;
+    private bool _canPrint, _busy, _stopping, _printOptions, _focusPrintOptions, _focusSearch, _searching, _searchFailed, _printerSelected, _finding, _browserReady, _disposed;
 
-    private MasterDataRepository.ItemRow? Part => _partNo is { } part ? _items.GetValueOrDefault(part) : null;
-    private string Unit => Part is { } row ? Uom.OperUnit(row.ItemNo, row.DefaultUOM) : "";
-    private string QuantityLabel => Unit.Length == 0 ? L["Col.Quantity"].Value : $"{L["Col.Quantity"]} ({Unit})";
-    private MasterDataRepository.VendorRow? Vendor => _vendorId is { } id ? _vendorRows.GetValueOrDefault(id) : null;
-    private string VendorName => Vendor is { } vendor
-        ? (string.IsNullOrWhiteSpace(vendor.VendorName) ? vendor.VendorID : vendor.VendorName) : "—";
-    private string QuantityText => _quantity is { } quantity
-        ? $"{quantity.ToString("#,##0.###", CultureInfo.InvariantCulture)} {Unit.ToUpperInvariant()}".TrimEnd() : "—";
-    private bool CanCreate => Part is not null && Vendor is not null && _quantity > 0 && Unit.Length > 0;
+    private LocalLabelPart? Part => _partNo is { } id && _items.TryGetValue(id, out var item)
+        ? new(item.ItemNo, item.ItemName ?? "", Uom.OperUnit(item.ItemNo, item.DefaultUOM)) : null;
+    private MasterDataRepository.VendorRow? Vendor => _vendorId is { } id ? _vendors.GetValueOrDefault(id) : null;
+    private int LabelCount => int.TryParse(_countInput, NumberStyles.None, CultureInfo.InvariantCulture, out var count) ? count : 0;
+    private bool InvalidCount => LabelCount is < 1 or > LocalLabelRequest.MaxLabelCount;
+    private bool CanCreate => JobCount == 0 && Part is { Unit.Length: > 0 } && Vendor is not null && _quantity > 0 && !InvalidCount;
+    private int JobCount => _reprint is not null ? 1 : _issued.Count;
+    private int PreviewCount => Math.Max(1, JobCount);
+    private bool CanPrint => !_busy && JobCount > _sent;
+    private string PickerTitle => L[_picker switch { Picker.Part => "WH.LocalLabel.PartNo", Picker.Vendor => "Col.Vendor", _ => "WH.LocalLabel.Reprint" }];
+    private string PickerSearchHint => L[_picker == Picker.Lot ? "WH.LocalLabel.LotHint" : "WH.LocalLabel.SearchHint"];
+    private Choice? RecentChoice => _picker switch
+    {
+        Picker.Part => _partChoices.Find(choice => choice.Id == _recentPart),
+        Picker.Vendor => _vendorChoices.Find(choice => choice.Id == _recentVendor),
+        _ => null
+    };
 
     protected override async Task OnInitializedAsync()
     {
         await Permissions.EnsureAsync(Authentication);
         _canPrint = Permissions.IsVisible(Route);
         if (!_canPrint) return;
+        _previewDate = DbClock.Today;
         try
         {
-            _items = Master.ListItems().Where(item => item.ActiveFlag)
+            _items = Master.ListItems().Where(item => item.ActiveFlag && !string.IsNullOrWhiteSpace(item.DefaultUOM)
+                && !string.Equals(item.ItemType?.Trim(), "ASSY", StringComparison.OrdinalIgnoreCase))
                 .ToDictionary(item => item.ItemNo, StringComparer.OrdinalIgnoreCase);
-            _vendorRows = Master.ListVendors().Where(vendor => vendor.ActiveFlag)
+            _vendors = Master.ListVendors().Where(vendor => vendor.ActiveFlag)
                 .ToDictionary(vendor => vendor.VendorID, StringComparer.OrdinalIgnoreCase);
-            _parts = _items.Values.Select(item => new Choice(item.ItemNo, $"{item.ItemNo} · {item.ItemName}")).ToList();
-            _vendors = _vendorRows.Values.Select(vendor => new Choice(vendor.VendorID, $"{vendor.VendorID} · {vendor.VendorName}")).ToList();
+            _partChoices = _items.Values.Select(item => new Choice(item.ItemNo, $"{item.ItemNo} · {item.ItemName}")).ToList();
+            _vendorChoices = _vendors.Values.Select(vendor => new Choice(vendor.VendorID, $"{vendor.VendorID} · {VendorName(vendor)}")).ToList();
         }
         catch (Exception ex)
         {
@@ -129,57 +318,250 @@
         }
     }
 
-    private void ClearLabel()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        _issued = null;
-        _error = null;
+        if (firstRender && _canPrint)
+        {
+            _browser = DotNetObjectReference.Create(this);
+            _printerSelected = await JS.InvokeAsync<bool>("amesLocalLabel.attach", _page, _browser);
+            _recentPart = await JS.InvokeAsync<string?>("amesLabelPref.get", PartPref);
+            _recentVendor = await JS.InvokeAsync<string?>("amesLabelPref.get", VendorPref);
+            _browserReady = true;
+            StateHasChanged();
+        }
+        if (_focusPrintOptions && _generalPrint is not null)
+        {
+            _focusPrintOptions = false;
+            await _generalPrint.Element.FocusAsync();
+        }
+        if (_focusSearch && _searchInput is not null)
+        {
+            _focusSearch = false;
+            await _searchInput.Element.FocusAsync();
+        }
     }
 
-    private async Task Create()
+    private async Task OpenPicker(Picker picker)
     {
-        if (_issuing || !CanCreate || _quantity is not { } quantity || Part is not { } part
-            || Vendor is not { } vendor || part.DefaultUOM is not { } stockUnit) return;
-        if (decimal.Round(quantity, 3) != quantity)
+        _picker = picker;
+        _search = "";
+        _focusSearch = true;
+        await SearchChoices();
+    }
+
+    private void ClosePicker()
+    {
+        _picker = Picker.None;
+        _searchVersion++;
+    }
+
+    private async Task PickerKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape") ClosePicker();
+        if (_picker != Picker.Lot || args.Key != "Enter" || string.IsNullOrWhiteSpace(_search)) return;
+        await SearchChoices(debounce: false);
+        if (_picker == Picker.Lot && _matches.FirstOrDefault(label =>
+            label.Barcode.Equals(_search.Trim(), StringComparison.OrdinalIgnoreCase)) is { } exact)
+            SelectReprint(exact);
+    }
+
+    private Task SearchChoices() => SearchChoices(debounce: true);
+
+    private async Task SearchChoices(bool debounce)
+    {
+        var term = _search.Trim();
+        if (_picker != Picker.Lot)
+        {
+            var all = _picker == Picker.Part ? _partChoices : _vendorChoices;
+            _choices = all.Where(choice => choice.Text.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+            return;
+        }
+        var version = ++_searchVersion;
+        _matches = [];
+        _searchFailed = false;
+        _searching = term.Length > 0;
+        if (!_searching) return;
+        if (debounce) await Task.Delay(180);
+        if (version != _searchVersion || _disposed) return;
+        try
+        {
+            _matches = Warehouse.SearchLocalLabels(term.ToUpperInvariant());
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not search local labels");
+            _searchFailed = true;
+        }
+        finally { _searching = false; }
+    }
+
+    private async Task SelectChoice(Choice choice)
+    {
+        var part = _picker == Picker.Part;
+        if (part) _partNo = _recentPart = choice.Id;
+        else _vendorId = _recentVendor = choice.Id;
+        ClearPreview();
+        ClosePicker();
+        await JS.InvokeVoidAsync("amesLabelPref.set", part ? PartPref : VendorPref, choice.Id);
+    }
+
+    private void SelectReprint(LocalLabelIssued label)
+    {
+        ClearPreview();
+        _reprint = label;
+        ClosePicker();
+    }
+
+    private void ClearPreview()
+    {
+        _reprint = null;
+        _issued = [];
+        _sent = 0;
+        _error = null;
+        _status = null;
+    }
+
+    private async Task CreateLabels()
+    {
+        if (!CanCreate || _busy || !Permissions.IsVisible(Route)
+            || Part is not { } part || Vendor is not { } vendor || _quantity is not { } quantity) return;
+        if (!TryStockQuantity(part.PartNo, quantity, out var stockQty, out var stockUnit))
         {
             _error = "WH.LocalLabel.QuantityPrecision";
             return;
         }
 
-        var fields = (_partNo, _vendorId, _quantity);
-        _issuing = true;
-        _error = null;
+        ClearPreview();
+        var count = LabelCount;
+        _busy = true;
         try
         {
-            var stockQty = quantity / Uom.OperFactor(part.ItemNo, stockUnit);
-            if (stockQty <= 0 || decimal.Round(stockQty, 6) != stockQty)
-            {
-                _error = "WH.LocalLabel.QuantityPrecision";
-                return;
-            }
-            var number = await Warehouse.IssueLocalLabelAsync(part.ItemNo, vendor.VendorID, quantity, Unit, stockQty, stockUnit);
-            if (fields == (_partNo, _vendorId, _quantity))
-                _issued = number;
+            var numbers = await Warehouse.IssueLocalLabelsAsync(part.PartNo, vendor.VendorID, quantity,
+                part.Unit, stockQty, stockUnit, count);
+            _issued = numbers.Select(number => new LocalLabelIssued(number.Barcode, number.IssuedOn,
+                part.PartNo, VendorName(vendor), quantity, part.Unit)).ToArray();
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Local label number could not be issued");
+            Logger.LogWarning(ex, "Could not issue local labels");
             _error = "WH.LocalLabel.IssueFailed";
         }
-        finally { _issuing = false; }
+        finally { _busy = false; }
     }
 
-    private async Task Print()
+    private bool TryStockQuantity(string partNo, decimal quantity, out decimal stockQty, out string stockUnit)
     {
-        if (_issued is null || _issuing) return;
+        const decimal limit = 1_000_000_000_000_000m; // decimal(21,6)
+        stockQty = 0m;
+        stockUnit = _items.GetValueOrDefault(partNo)?.DefaultUOM ?? "";
+        if (stockUnit.Length == 0 || quantity <= 0m || quantity >= limit || decimal.Round(quantity, 3) != quantity) return false;
+        var factor = Uom.OperFactor(partNo, stockUnit);
+        if (factor <= quantity / limit) return false;
+        stockQty = quantity / factor;
+        return stockQty > 0m && stockQty < limit && decimal.Round(stockQty, 6) == stockQty;
+    }
+
+    private void OpenPrintOptions()
+    {
+        if (!CanPrint) return;
+        _status = null;
+        _printOptions = _focusPrintOptions = true;
+    }
+
+    private void ClosePrintOptions()
+    {
+        if (!_finding) _printOptions = false;
+    }
+
+    private void PrintOptionsKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape") ClosePrintOptions();
+    }
+
+    private async Task Print(bool bluetooth)
+    {
+        if (!CanPrint || (bluetooth && !_printerSelected) || !Permissions.IsVisible(Route)) return;
+        _printOptions = false;
+        _busy = true;
+        _stopping = false;
+        _status = null;
+        _error = null;
         try
         {
-            if (!await JS.InvokeAsync<bool>("amesPrintLabels", "#local-unit-item-print", "80mm 70mm"))
-                _error = "WH.LocalLabel.PrinterError";
+            if (!bluetooth)
+            {
+                if (!await JS.InvokeAsync<bool>("amesLocalLabel.printGeneral", _previews, _sent))
+                    _error = "WH.LocalLabel.PrinterError";
+                return;
+            }
+
+            StateHasChanged();
+            var start = _sent;
+            var result = await JS.InvokeAsync<PrintResult>("amesLocalLabel.send", TimeSpan.FromMinutes(12), _previews, start, JobCount, _browser);
+            _sent = result.Sent;
+            _status = result.Stopped ? L["WH.LocalLabel.Stopped", _sent, JobCount]
+                : result.Error is not null ? $"{L["WH.LocalLabel.PrinterError"]} {result.Error}"
+                : L["WH.LocalLabel.Progress", _sent, JobCount];
         }
-        catch (JSException ex)
+        catch (OperationCanceledException) when (_disposed) { }
+        catch (Exception ex)
         {
-            Logger.LogWarning(ex, "Local label browser print failed");
+            Logger.LogWarning(ex, "Could not print local labels");
             _error = "WH.LocalLabel.PrinterError";
         }
+        finally
+        {
+            _busy = false;
+            _stopping = false;
+        }
     }
+
+    private async Task Stop()
+    {
+        if (!_busy || _stopping || _sent >= JobCount) return;
+        _stopping = true;
+        await JS.InvokeVoidAsync("amesLocalLabel.stop");
+    }
+
+    [JSInvokable]
+    public Task UpdateSent(int sent) => InvokeAsync(() =>
+    {
+        if (!_busy || sent <= _sent || sent > JobCount) return;
+        _sent = sent;
+        StateHasChanged();
+    });
+
+    [JSInvokable]
+    public Task PrinterSelection(bool finding, bool selected, string? error, bool print) => InvokeAsync(async () =>
+    {
+        _finding = finding;
+        _printerSelected = selected;
+        _status = error switch
+        {
+            "unsupported" => L["WH.LocalLabel.Unsupported"],
+            null => null,
+            _ => $"{L["WH.LocalLabel.PrinterError"]} {error}"
+        };
+        if (print && _printOptions && selected && error is null)
+        {
+            var printing = Print(true);
+            StateHasChanged();
+            await printing;
+        }
+        StateHasChanged();
+    });
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        if (_browser is null) return;
+        try { await JS.InvokeVoidAsync("amesLocalLabel.detach", _page); }
+        catch (JSDisconnectedException) { }
+        finally { _browser.Dispose(); }
+    }
+
+    private static string VendorName(MasterDataRepository.VendorRow? vendor) => vendor is null ? "—"
+        : string.IsNullOrWhiteSpace(vendor.VendorName) ? vendor.VendorID : vendor.VendorName;
+    private static string FormatQuantity(decimal? qty, string? unit) => qty is null ? "—"
+        : $"{qty.Value.ToString("#,##0.###", CultureInfo.InvariantCulture)} {unit?.ToUpperInvariant()}".TrimEnd();
 }

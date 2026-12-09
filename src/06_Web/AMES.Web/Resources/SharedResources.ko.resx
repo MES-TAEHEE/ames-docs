@@ -16955,7 +16955,7 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="WH.LocalLabel.QuantityPrecision" xml:space="preserve"><value>수량은 소수점 셋째 자리까지 입력해 주세요.</value></data>
   <data name="WH.LocalLabel.PartNo" xml:space="preserve"><value>품번</value></data>
   <data name="WH.LocalLabel.Bluetooth" xml:space="preserve"><value>블루투스</value></data>
-  <data name="WH.LocalLabel.Draft" xml:space="preserve"><value>라벨을 생성하면 QR이 표시됩니다.</value></data>
+  <data name="WH.LocalLabel.Draft" xml:space="preserve"><value>라벨을 생성하면 LOT 번호와 QR 코드가 표시됩니다.</value></data>
   <data name="WH.LocalLabel.IssueFailed" xml:space="preserve"><value>라벨 번호를 발급하지 못했습니다. 다시 시도해 주세요.</value></data>
   <data name="WH.LocalLabel.WaitingForPrinter" xml:space="preserve"><value>프린터 응답 대기 중…</value></data>
   <data name="WH.InboundReceive.ShippedNotes" xml:space="preserve"><value>출하된 납품서</value></data>
@@ -16979,4 +16979,28 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="StockCount.Unavailable" xml:space="preserve"><value>재고 실사를 불러오거나 저장할 수 없습니다. 다시 시도해 주세요.</value></data>
   <data name="StockCount.AdjustmentHistory" xml:space="preserve"><value>수량 조정 이력</value></data>
   <data name="StockCount.NoAdjustments" xml:space="preserve"><value>이 LOT의 수량 조정 이력이 없습니다.</value></data>
+  <data name="WH.LocalLabel.CreateMultiple" xml:space="preserve"><value>라벨 생성</value></data>
+  <data name="WH.LocalLabel.Count" xml:space="preserve"><value>라벨 매수</value></data>
+  <data name="WH.LocalLabel.MaxCount" xml:space="preserve"><value>한 번에 최대 {0}장까지 출력할 수 있습니다.</value></data>
+  <data name="WH.LocalLabel.InvalidCount" xml:space="preserve"><value>1부터 {0}까지의 정수를 입력해 주세요.</value></data>
+  <data name="WH.LocalLabel.ClearPreview" xml:space="preserve"><value>미리보기 지우기</value></data>
+  <data name="WH.LocalLabel.Reprint" xml:space="preserve"><value>재출력</value></data>
+  <data name="WH.LocalLabel.FindPrinter" xml:space="preserve"><value>프린터 찾기</value></data>
+  <data name="WH.LocalLabel.SelectingPrinter" xml:space="preserve"><value>블루투스 프린터 선택 중…</value></data>
+  <data name="WH.LocalLabel.PrinterSelected" xml:space="preserve"><value>블루투스 프린터 선택됨</value></data>
+  <data name="WH.LocalLabel.Recent" xml:space="preserve"><value>최근 선택</value></data>
+  <data name="WH.LocalLabel.Searching" xml:space="preserve"><value>LOT 검색 중…</value></data>
+  <data name="WH.LocalLabel.SearchFailed" xml:space="preserve"><value>LOT를 검색하지 못했습니다. 다시 시도해 주세요.</value></data>
+  <data name="WH.LocalLabel.NoMatches" xml:space="preserve"><value>검색 결과가 없습니다.</value></data>
+  <data name="WH.LocalLabel.LotHint" xml:space="preserve"><value>LOT 번호 스캔 또는 입력</value></data>
+  <data name="WH.LocalLabel.SearchHint" xml:space="preserve"><value>코드 또는 이름 검색</value></data>
+  <data name="WH.LocalLabel.Printing" xml:space="preserve"><value>라벨 출력 중</value></data>
+  <data name="WH.LocalLabel.Progress" xml:space="preserve"><value>{0} / {1}장 전송</value></data>
+  <data name="WH.LocalLabel.LabelSent" xml:space="preserve"><value>라벨 전송됨</value></data>
+  <data name="WH.LocalLabel.Stopping" xml:space="preserve"><value>중단 중…</value></data>
+  <data name="WH.LocalLabel.Stop" xml:space="preserve"><value>중단</value></data>
+  <data name="WH.LocalLabel.Stopped" xml:space="preserve"><value>출력을 중단했습니다. {0} / {1}장 전송했습니다. 다시 인쇄하기 전에 마지막 라벨을 확인해 주세요.</value></data>
+  <data name="WH.LocalLabel.PreviousPreview" xml:space="preserve"><value>이전 라벨</value></data>
+  <data name="WH.LocalLabel.NextPreview" xml:space="preserve"><value>다음 라벨</value></data>
+  <data name="WH.LocalLabel.Creating" xml:space="preserve"><value>라벨 생성 중…</value></data>
 </root>

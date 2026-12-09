@@ -16,8 +16,8 @@
 
         <ApplicationTitle>EOS PDA</ApplicationTitle>
         <ApplicationId>com.seyon.ames.pda</ApplicationId>
-        <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
-        <ApplicationVersion>1000000</ApplicationVersion>
+        <ApplicationDisplayVersion>1.0.3</ApplicationDisplayVersion>
+        <ApplicationVersion>1000003</ApplicationVersion>
 
         <WindowsPackageType>None</WindowsPackageType>
 
