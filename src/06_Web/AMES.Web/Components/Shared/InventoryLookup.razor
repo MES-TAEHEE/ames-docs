@@ -1,11 +1,12 @@
 @using StockViewRow = AMES.Web.Services.InventorySearchRows.StockViewRow
+@using AMES.Contracts.Dto
 @inject IStringLocalizer<SharedResources> L
 @inject UomFormat UomFmt
 @inject DialogService Dialog
 @inject IJSRuntime JS
 
 <div class="inventory-lookup ames-page-fill">
-    @if (IsFinishedGoods)
+    @if (IsFinishedGoods && !IsStockCount)
     {
         <AmesTabs>
             <AmesTab Title="@L[InventoryTitleKey]">
@@ -30,21 +31,30 @@
     [Parameter] public bool FinishedGoodsOnly { get; set; }
     [Parameter] public EventCallback InventoryChanged { get; set; }
     [Parameter] public string? LoadError { get; set; }
+    [Parameter] public IReadOnlyDictionary<string, StockCountRow>? Counts { get; set; }
+    [Parameter] public RenderFragment<StockCountRow>? CountQuantity { get; set; }
+    [Parameter] public EventCallback<StockCountRow> CountSelected { get; set; }
+    [Parameter] public bool Busy { get; set; }
     private string _query = "", _filter = "", _area = "";
     private bool _stockView;
     private bool _stockGroupsExpanded = true;
     private string? _vendor, _category;
-    private int _pageRows = 25;
+    private IReadOnlyList<LocationMapStock>? _appliedInventory;
+    private IReadOnlyList<ScmRepository.ItemVendorRow>? _appliedVendors;
+    private bool _hideZero = true;
+    private bool IsStockCount => Counts is not null;
+    private bool IncludeZero => IsStockCount && !_hideZero;
     private bool IsFinishedGoods => FinishedGoodsOnly;
-    private string InventoryTitleKey => IsFinishedGoods ? "FG.Inventory.Title" : "WH.Inventory.Title";
-    private readonly IEnumerable<int> _pageSizeOptions = new[] { 25, 50, 100 };
+    private string InventoryTitleKey => IsStockCount
+        ? (IsFinishedGoods ? "StockCount.FgTitle" : "StockCount.MaterialTitle")
+        : (IsFinishedGoods ? "FG.Inventory.Title" : "WH.Inventory.Title");
     private sealed record FilterOption(string Code, string Name);
     private IEnumerable<LocationMapStock> ViewStock => Inventory.Where(x => InventorySearchRows.IsSemiFinished(x.ItemType) == IsFinishedGoods);
     private List<InventorySearchRows.LotRow> LotRows = [];
     private IEnumerable<LocationMapStock> _filteredStock = [];
     private readonly HashSet<(string Part, string Unit)> _stockGroupOverrides = [];
     private List<InventorySearchRows.StockViewGroup>? _stockGroups;
-    private List<InventorySearchRows.StockViewGroup> StockGroups => _stockGroups ??= InventorySearchRows.StockView(_filteredStock);
+    private List<InventorySearchRows.StockViewGroup> StockGroups => _stockGroups ??= InventorySearchRows.StockView(_filteredStock, IncludeZero);
     private List<StockViewRow>? _stockRows;
     private List<StockViewRow> StockRows => _stockRows ??= StockGroups.SelectMany(VisibleStockRows).ToList();
     private List<FilterOption> AreaOptions => ViewStock.Where(x => !string.IsNullOrWhiteSpace(x.AreaCode))
@@ -66,12 +76,15 @@
         }
         else
         {
-            <div class="ames-kpis">
-                <div class="ames-kpi"><div class="ames-kpi-l">@L["WH.Inventory.Kpi.Parts"]</div><div class="ames-kpi-v">@LotRows.Select(x => x.PartNo).Distinct(StringComparer.OrdinalIgnoreCase).Count()</div></div>
-                <div class="ames-kpi ok"><div class="ames-kpi-l">Stored · @L["Col.Lots"]</div><div class="ames-kpi-v">@LotRows.Count(x => !x.IsFloor)</div></div>
-                <div class="ames-kpi bad"><div class="ames-kpi-l inventory-floor">Floor · @L["Col.Lots"]</div><div class="ames-kpi-v inventory-floor">@LotRows.Count(x => x.IsFloor)</div></div>
-                <div class="ames-kpi"><div class="ames-kpi-l">@L["Col.Locations"]</div><div class="ames-kpi-v">@LotRows.Where(x => !x.IsFloor).Select(x => x.LocationNo).Distinct(StringComparer.OrdinalIgnoreCase).Count()</div></div>
-            </div>
+            @if (!IsStockCount)
+            {
+                <div class="ames-kpis">
+                    <div class="ames-kpi"><div class="ames-kpi-l">@L["WH.Inventory.Kpi.Parts"]</div><div class="ames-kpi-v">@LotRows.Select(x => x.PartNo).Distinct(StringComparer.OrdinalIgnoreCase).Count()</div></div>
+                    <div class="ames-kpi ok"><div class="ames-kpi-l">Stored · @L["Col.Lots"]</div><div class="ames-kpi-v">@LotRows.Count(x => !x.IsFloor)</div></div>
+                    <div class="ames-kpi bad"><div class="ames-kpi-l inventory-floor">Floor · @L["Col.Lots"]</div><div class="ames-kpi-v inventory-floor">@LotRows.Count(x => x.IsFloor)</div></div>
+                    <div class="ames-kpi"><div class="ames-kpi-l">@L["Col.Locations"]</div><div class="ames-kpi-v">@LotRows.Where(x => !x.IsFloor).Select(x => x.LocationNo).Distinct(StringComparer.OrdinalIgnoreCase).Count()</div></div>
+                </div>
+            }
             <section class="ames-card">
                 <div class="ames-card-h master-list-toolbar">
                     <span>@L[_stockView ? "WH.StockView.Title" : InventoryTitleKey] · @(_stockView ? StockGroups.Count : LotRows.Count) @L[_stockView ? "WH.Inventory.Kpi.Parts" : "Lbl.Items"]</span>
@@ -84,6 +97,11 @@
                         <RadzenDropDown Name="InventoryVendor" @bind-Value="_vendor" @bind-Value:after="ApplyFilter" Data="@VendorOptions" TextProperty="Name" ValueProperty="Code" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Placeholder='@L["Filter.All"].Value' InputSize="InputSize.Small" class="ames-rz-input" Style="width:140px;" />
                         <RadzenLabel Text='@L["Col.Category"].Value' Component="InventoryCategory" />
                         <RadzenDropDown Name="InventoryCategory" @bind-Value="_category" @bind-Value:after="ApplyFilter" Data="@CategoryOptions" TextProperty="Name" ValueProperty="Code" AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Placeholder='@L["Filter.All"].Value' InputSize="InputSize.Small" class="ames-rz-input" Style="width:140px;" />
+                        @if (IsStockCount)
+                        {
+                            <RadzenCheckBox TValue="bool" Name="HideZeroStock" @bind-Value="_hideZero" @bind-Value:after="ApplyFilter" />
+                            <RadzenLabel Component="HideZeroStock" Text='@L["StockCount.HideZero"]' />
+                        }
 
                         <RadzenButton Text='@L[_stockView ? "WH.StockView.LotView" : "WH.StockView.Title"]'
                                       Icon="@(_stockView ? "list" : "view_list")" Click="ToggleStockView"
@@ -95,7 +113,7 @@
                                           Click="@(() => SetStockGroupsExpanded(ExpandAllStockGroups))" Disabled="@(StockGroups.Count == 0)"
                                           ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
                         }
-                        <RadzenButton Text='@L["Btn.Refresh"].Value' Icon="refresh" Click="Refresh" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
+                        <RadzenButton Text='@L["Btn.Refresh"].Value' Icon="refresh" Click="Refresh" Disabled="@Busy" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
                         <RadzenButton Text='@L["WH.Inventory.Export"].Value' Icon="download" Click="@(() => ExportXlsx(_stockView))" Disabled="@((_stockView ? StockGroups.Count : LotRows.Count) == 0)" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
                     </RadzenStack>
                 </div>
@@ -106,13 +124,15 @@
 
     private RenderFragment LotGrid => @<section class="ames-card ames-card-fill inventory-summary-panel">
         <RadzenDataGrid AllowColumnResize="true" TItem="InventorySearchRows.LotRow" Data="@LotRows"
-                        AllowPaging="true" PageSize="@_pageRows" PageSizeOptions="@_pageSizeOptions" PagerHorizontalAlign="HorizontalAlign.Center"
-                        ShowPagingSummary="true" PagingSummaryFormat='@L["Pager.Summary"]' PageSizeText='@L["Pager.PageSize"]'
-                        AllowSorting="true" Density="Density.Compact" EmptyText='@L["WH.Inventory.Empty"].Value'
-                        PageSizeChanged="@(s => _pageRows = s)"
-                        Style="@($"--ames-page-rows:{_pageRows}")"
-                        Class="ames-rz-grid ames-grid-fixed ames-grid-fill inventory-lot-grid">
+                        AllowPaging="false" AllowVirtualization="true" RowRender="StyleLotRow"
+                        RowClick="@(e => ShowCountHistory(e.Data?.LotNo))" IsLoading="@Busy"
+                        AllowSorting="true" Density="Density.Compact" EmptyText='@L[IsStockCount ? "StockCount.Empty" : "WH.Inventory.Empty"].Value'
+                        Class="ames-rz-grid ames-grid-fill inventory-lot-grid">
             <Columns>
+                @if (IsStockCount)
+                {
+                    <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="LastScannedAt" Title='@L["StockCount.LastScan"]' Width="180px" MinWidth="125px"><Template Context="r">@(r.LastScannedAt?.ToString(DateFmt.DateTimeSec) ?? "—")</Template></RadzenDataGridColumn>
+                }
                 <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="LocationNo" Title='@L["Col.Location"].Value' Width="140px" MinWidth="80px" TextAlign="TextAlign.Center" />
                 <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="LotNo" Title='@L["Col.LotNo"].Value' Width="240px" MinWidth="110px"><Template Context="r"><span class="code" title="@r.LotNo">@r.LotNo</span></Template></RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="PartNo" Title='@L["Col.ItemNo"].Value' Width="180px" MinWidth="90px" TextAlign="TextAlign.Center"><Template Context="r"><span class="code">@r.PartNo</span></Template></RadzenDataGridColumn>
@@ -120,8 +140,18 @@
                 <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="ReceivedAt" Title='@L["WH.Inventory.ReceivedAt"].Value' Width="180px" MinWidth="110px"><Template Context="r">@(r.ReceivedAt?.ToString(DateFmt.DateTimeSec) ?? "—")</Template></RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="ItemCategory" Title='@L["Col.Category"].Value' Width="110px" MinWidth="70px"><Template Context="r">@CodeName("ITEM_CATEGORY", r.ItemCategory)</Template></RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="Unit" Title='@L["Col.Unit"].Value' Width="80px" MinWidth="60px" TextAlign="TextAlign.Center"><Template Context="r">@UomFmt.Sym(r.Unit)</Template></RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="StoredQty" Title="Stored" Width="120px" MinWidth="75px" TextAlign="TextAlign.Right"><Template Context="r">@(r.StoredQty > 0 ? UomFmt.Qty(r.StoredQty, r.Unit) : "—")</Template></RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="FloorQty" Width="120px" MinWidth="75px" TextAlign="TextAlign.Right"><HeaderTemplate><span class="inventory-floor">Floor</span></HeaderTemplate><Template Context="r"><span class="inventory-floor">@(r.FloorQty > 0 ? UomFmt.Qty(r.FloorQty, r.Unit) : "—")</span></Template></RadzenDataGridColumn>
+                @if (IsStockCount)
+                {
+                    <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="Qty" Title='@L["Col.Qty"]' Width="115px" MinWidth="80px" TextAlign="TextAlign.Right">
+                        <Template Context="r">@CountCell(r.LotNo)</Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="ScannedBy" Title='@L["StockCount.ScannedBy"]' Width="115px" MinWidth="90px"><Template Context="r">@Text(r.ScannedBy)</Template></RadzenDataGridColumn>
+                }
+                else
+                {
+                    <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="StoredQty" Title="Stored" Width="120px" MinWidth="75px" TextAlign="TextAlign.Right"><Template Context="r">@(r.StoredQty > 0 ? UomFmt.Qty(r.StoredQty, r.Unit) : "—")</Template></RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="FloorQty" Width="120px" MinWidth="75px" TextAlign="TextAlign.Right"><HeaderTemplate><span class="inventory-floor">Floor</span></HeaderTemplate><Template Context="r"><span class="inventory-floor">@(r.FloorQty > 0 ? UomFmt.Qty(r.FloorQty, r.Unit) : "—")</span></Template></RadzenDataGridColumn>
+                }
                 <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="VendorCodes" Title='@L["Col.VendorId"].Value' Width="140px" MinWidth="80px"><Template Context="r"><span class="code" title="@r.VendorCodes">@Text(r.VendorCodes)</span></Template></RadzenDataGridColumn>
             </Columns>
         </RadzenDataGrid>
@@ -130,9 +160,16 @@
     private RenderFragment StockGrid => @<section class="ames-card ames-card-fill inventory-summary-panel">
         <RadzenDataGrid AllowColumnResize="true" TItem="StockViewRow" Data="@StockRows"
                         AllowPaging="false" AllowSorting="false" AllowVirtualization="true" RowRender="StyleStockRow"
+                        RowClick="@(e => ShowCountHistory(e.Data?.LotNo))" IsLoading="@Busy"
                         Density="Density.Compact" EmptyText='@L["WH.Inventory.Empty"].Value'
                         Class="ames-rz-grid ames-grid-fill inventory-lot-grid inventory-stock-grid">
             <Columns>
+                @if (IsStockCount)
+                {
+                    <RadzenDataGridColumn TItem="StockViewRow" Title='@L["StockCount.LastScan"]' Width="180px" MinWidth="125px">
+                        <Template Context="row">@(!row.IsSummary && Counts!.TryGetValue(row.LotNo!, out var count) ? count.LastScannedAt?.ToString(DateFmt.DateTimeSec) ?? "—" : "")</Template>
+                    </RadzenDataGridColumn>
+                }
                 <RadzenDataGridColumn TItem="StockViewRow" Property="PartNo" Title='@L["WH.StockView.PartNo"].Value' Width="175px" MinWidth="110px">
                     <Template Context="row">
                         <div class="stock-part-cell">
@@ -161,7 +198,20 @@
                     </Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="StockViewRow" Property="Qty" Title='@L["WH.StockView.Qty"].Value' Width="135px" MinWidth="100px" TextAlign="TextAlign.Right">
-                    <Template Context="row">@UomFmt.QtyUnit(row.Qty, row.Unit)</Template>
+                    <Template Context="row">
+                        @if (IsStockCount && !row.IsSummary)
+                        {
+                            @CountCell(row.LotNo)
+                        }
+                        else if (IsStockCount)
+                        {
+                            @UomFmt.OperQtyUnit(row.PartNo, row.Qty, row.Unit)
+                        }
+                        else
+                        {
+                            @UomFmt.QtyUnit(row.Qty, row.Unit)
+                        }
+                    </Template>
                 </RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="StockViewRow" Property="LotNo" Title='@L["Col.LotNo"].Value' Width="235px" MinWidth="130px">
                     <Template Context="row"><span class="code" title="@row.LotNo">@row.LotNo</span></Template>
@@ -207,17 +257,48 @@
         _stockRows = null;
     }
 
-    private static void StyleStockRow(RowRenderEventArgs<StockViewRow> args)
+    private void StyleStockRow(RowRenderEventArgs<StockViewRow> args)
     {
         if (args.Data?.IsSummary == true) args.Attributes["class"] = "inventory-stock-subtotal";
+        else if (IsStockCount) StyleCountRow(args.Attributes, args.Data?.Qty);
     }
 
-    protected override void OnParametersSet() => ApplyFilter();
+    private void StyleLotRow(RowRenderEventArgs<InventorySearchRows.LotRow> args)
+    {
+        if (IsStockCount) StyleCountRow(args.Attributes, args.Data?.Qty);
+    }
+
+    private static void StyleCountRow(IDictionary<string, object> attributes, decimal? qty) =>
+        attributes["class"] = qty == 0 ? "inventory-count-row inventory-count-zero" : "inventory-count-row";
+
+    private RenderFragment CountCell(string? lot) => @<div @onclick:stopPropagation>
+        @if (lot is not null && Counts?.TryGetValue(lot, out var count) == true && CountQuantity is not null)
+        {
+            @CountQuantity(count)
+        }
+    </div>;
+
+    private Task ShowCountHistory(string? lot) => lot is not null && Counts?.TryGetValue(lot, out var row) == true
+        ? CountSelected.InvokeAsync(row) : Task.CompletedTask;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(Inventory, _appliedInventory) && ReferenceEquals(ItemVendors, _appliedVendors)) return;
+        _appliedInventory = Inventory;
+        _appliedVendors = ItemVendors;
+        ApplyFilter();
+    }
     private void ApplyFilter()
     {
         _filteredStock = InventorySearchRows.Filter(ViewStock, ItemVendors,
             _filter, "", _area, _vendor ?? "", "", _category ?? "");
-        LotRows = InventorySearchRows.Lots(_filteredStock, ItemVendors, IsFinishedGoods);
+        LotRows = InventorySearchRows.Lots(_filteredStock, ItemVendors, IsFinishedGoods, IncludeZero);
+        if (Counts is { } counts)
+        {
+            LotRows = LotRows.Select(row => counts.TryGetValue(row.LotNo, out var count)
+                ? row with { LastScannedAt = count.LastScannedAt, ScannedBy = count.ScannedBy } : row)
+                .OrderByDescending(row => row.LastScannedAt).ToList();
+        }
         _stockGroups = null;
         _stockRows = null;
     }
@@ -239,9 +320,20 @@
             data = StockGroups.SelectMany(group => group.Lots.Prepend(group.Summary))
                 .Select(row =>
                 {
-                    object?[] values = [row.PartNo, row.PartName, row.LocationNo, row.Qty, row.LotNo, UomFmt.Sym(row.Unit)];
+                    var qty = IsStockCount ? UomFmt.OperQty(row.PartNo, row.Qty, row.Unit) : row.Qty;
+                    var unit = IsStockCount ? UomFmt.OperUnit(row.PartNo, row.Unit) : row.Unit;
+                    object?[] values = [row.PartNo, row.PartName, row.LocationNo, qty, row.LotNo, UomFmt.Sym(unit)];
                     return (IReadOnlyList<object?>)(IsFinishedGoods ? values : [.. values, row.NoteNo, row.InvoiceNo]);
                 });
+        }
+        else if (IsStockCount)
+        {
+            headers = [L["StockCount.LastScan"], L["Col.Location"], L["Col.LotNo"], L["Col.ItemNo"], L["Col.ItemName"],
+                L["Col.Qty"], L["Col.Unit"], L["Col.VendorId"], L["StockCount.ScannedBy"]];
+            data = LotRows.Select(row => (IReadOnlyList<object?>)
+                [row.LastScannedAt?.ToString(DateFmt.DateTimeSec), row.LocationNo, row.LotNo, row.PartNo, row.PartName,
+                 UomFmt.OperQty(row.PartNo, row.Qty, row.Unit), UomFmt.Sym(UomFmt.OperUnit(row.PartNo, row.Unit)),
+                 row.VendorCodes, row.ScannedBy]);
         }
         else
         {

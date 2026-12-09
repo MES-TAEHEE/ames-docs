@@ -93,10 +93,26 @@ public sealed class InventoryLotViewTests
         Assert.Contains("<FactoryLayoutMap />", inventory);
         Assert.Contains("IsFinishedGoods => FinishedGoodsOnly", inventory);
         var catalog = Read("src/06_Web/AMES.Web/Services/MenuCatalog.cs");
-        foreach(var (route,code) in new[]{("fg/inventory","FG-01"),("fg/customer-returns","FG-04"),("fg/stock-count","FG-05"),("fg/history","FG-06")})
+        foreach(var (route,code) in new[]{("fg/inventory","FG-01"),("fg/stock-count","FG-02"),
+            ("fg/lot-tracking","FG-03"),("fg/customer-returns","FG-05"),("fg/history","FG-06")})
             Assert.Contains($"\"{route}\" => \"{code}\"", catalog);
-        Assert.Contains("\"fg/shipping-orders\" or \"fg/shipment-plan\" or \"fg/shipments\" => \"FG-03\"", catalog);
+        Assert.Contains("\"fg/shipping-orders\" or \"fg/shipment-plan\" or \"fg/shipments\" => \"FG-04\"", catalog);
         Assert.DoesNotContain("path.Equals(\"fg/inventory\"", catalog);
+    }
+
+    [Fact]
+    public void Stock_count_can_show_zero_lots_in_both_views_without_including_placeholders()
+    {
+        LocationMapStock[] stock = [
+            new("A1", "P1", "Fabric", "ON-HAND", 10m, "SH"),
+            new("A1", "P1", "Fabric", "COUNTED-ZERO", 0m, "SH"),
+            new("A1", "P2", "Fabric", null, 0m, "SH")
+        ];
+        Assert.Single(InventorySearchRows.Lots(stock, [], false));
+        Assert.Equal(2, InventorySearchRows.Lots(stock, [], false, includeZero: true).Count);
+        var group = Assert.Single(InventorySearchRows.StockView(stock, includeZero: true));
+        Assert.Equal(10m, group.Summary.Qty);
+        Assert.Contains(group.Lots, row => row.LotNo == "COUNTED-ZERO" && row.Qty == 0);
     }
 
     [Fact]

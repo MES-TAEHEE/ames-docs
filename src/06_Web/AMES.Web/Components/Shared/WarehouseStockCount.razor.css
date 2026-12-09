@@ -1,4 +1,3 @@
-.stock-count-page ::deep tr.stock-count-zero .rz-cell-data,
 .stock-count-page ::deep .stock-count-qty.zero {
     color: var(--ames-tx-red-400);
 }

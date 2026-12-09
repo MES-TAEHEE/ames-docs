@@ -57,20 +57,20 @@ public sealed class MenuCatalog
         new("portal", "portal/packing-quantities", "PORTAL-003", "적입량 관리", "Packing Quantities"),
         // -- WH --
         new("wh", "wh/inventory",       "WH-01", "자재 재고조회",   "Material Inventory Search"),
-        new("wh", "wh/lot-tracking",    "WH-02", "창고 LOT 추적", "Warehouse LOT Tracking"),
-        new("wh", "wh/picking-orders",   "WH-03", "피킹 오더", "Picking Orders"),
-        new("wh", "wh/inbound-tracking", "WH-04", "입고 추적", "Inbound Tracking"),
-        new("wh", "wh/local-label-print","WH-05", "로컬 라벨 인쇄", "Local Label Print"),
-        new("wh", "wh/stock-count",      "WH-06", "자재 재고 실사", "Material Stock Count"),
+        new("wh", "wh/stock-count",      "WH-02", "자재 재고 실사", "Material Stock Count"),
+        new("wh", "wh/lot-tracking",    "WH-03", "창고 LOT 추적", "Warehouse LOT Tracking"),
+        new("wh", "wh/picking-orders",   "WH-04", "피킹 오더", "Picking Orders"),
+        new("wh", "wh/inbound-tracking", "WH-05", "입고 추적", "Inbound Tracking"),
+        new("wh", "wh/local-label-print","WH-06", "로컬 라벨 인쇄", "Local Label Print"),
         new("wh", "wh/log-history",      "WH-07", "이력", "History"),
         new("wh", "wh/location-map",    "WH-003", "로케이션 맵", "Location Map"),
 
         // -- FG --
         new("fg", "fg/inventory",       "FG-01", "완반제품 재고조회", "FG Inventory Search"),
-        new("fg", "fg/lot-tracking",    "FG-02", "완반제품 LOT 추적", "FG Lot Tracking"),
-        new("fg", "fg/shipping-orders",  "FG-03", "출하", "Shipments"),
-        new("fg", "fg/customer-returns", "FG-04", "고객사 리턴", "Customer Returns"),
-        new("fg", "fg/stock-count",      "FG-05", "완반제품 재고 실사", "FG Stock Count"),
+        new("fg", "fg/stock-count",      "FG-02", "완반제품 재고 실사", "FG Stock Count"),
+        new("fg", "fg/lot-tracking",    "FG-03", "완반제품 LOT 추적", "FG Lot Tracking"),
+        new("fg", "fg/shipping-orders",  "FG-04", "출하", "Shipments"),
+        new("fg", "fg/customer-returns", "FG-05", "고객사 리턴", "Customer Returns"),
         new("fg", "fg/history",          "FG-06", "이력", "History"),
 
         // ── PP ──
@@ -188,20 +188,20 @@ public sealed class MenuCatalog
         "scm/purchase-items" => "SCM-003",
         "scm/portal-users" => "SCM-004",
         "wh/inventory" => "WH-01",
-        "wh/picking-orders" => "WH-03",
-        "wh/inbound-tracking" => "WH-04",
-        "wh/local-label-print" => "WH-05",
-        "wh/stock-count" => "WH-06",
+        "wh/stock-count" => "WH-02",
+        "wh/lot-tracking" => "WH-03",
+        "wh/picking-orders" => "WH-04",
+        "wh/inbound-tracking" => "WH-05",
+        "wh/local-label-print" => "WH-06",
         "wh/log-history" => "WH-07",
         PdaBuildDownload.ManagementPath => "SYS-011",
         "sys/label-printers" => "SYS-012",
-        "wh/lot-tracking" => "WH-02",
         "fg/inventory" => "FG-01",
-        "fg/shipping-orders" or "fg/shipment-plan" or "fg/shipments" => "FG-03",
-        "fg/customer-returns" => "FG-04",
-        "fg/stock-count" => "FG-05",
+        "fg/stock-count" => "FG-02",
+        "fg/lot-tracking" => "FG-03",
+        "fg/shipping-orders" or "fg/shipment-plan" or "fg/shipments" => "FG-04",
+        "fg/customer-returns" => "FG-05",
         "fg/history" => "FG-06",
-        "fg/lot-tracking" => "FG-02",
         "portal/orders" or "portal/due-orders" => "PORTAL-001",
         "portal/deliveries" => "PORTAL-002",
         "portal/packing-quantities" => "PORTAL-003",
@@ -267,7 +267,7 @@ public sealed class MenuCatalog
             var rows = _cache.Screens("WEB")   // 서버 공용 캐시 — 화면 변경 알림이 오면 다시 읽는다
                 .Where(s => s.IsVisible && !string.IsNullOrEmpty(s.ProcessCode) && !string.IsNullOrEmpty(s.HRef))
                 .Where(s => !IsRemovedMenu(s.HRef!))
-                .OrderBy(s => s.SortOrder ?? 999).ThenBy(s => s.ScreenCode)
+                .OrderBy(s => InventoryMenuOrder(s.HRef!) ?? s.SortOrder ?? 999).ThenBy(s => s.ScreenCode)
                 .Select(s =>
                 {
                     var href = CanonicalPath(s.HRef!);
@@ -307,6 +307,13 @@ public sealed class MenuCatalog
 
         Items = FallbackItems.ToList();
         UsingFallback = true;
+    }
+
+    private static int? InventoryMenuOrder(string href)
+    {
+        var code = DisplayCode(href);
+        return code is not null && (code.StartsWith("WH-", StringComparison.Ordinal) || code.StartsWith("FG-", StringComparison.Ordinal))
+            && int.TryParse(code.AsSpan(3), out var order) ? order : null;
     }
 
     // 다른 대분류에도 함께 보이는 바로가기 — SYS_Screen 은 화면당 대분류가 하나라 여기서 얹는다.

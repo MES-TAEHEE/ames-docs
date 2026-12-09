@@ -375,15 +375,15 @@ public sealed class WarehouseHistoryDisplayTests
     public void Warehouse_menu_and_header_share_contiguous_numbers_with_the_map_hidden()
     {
         var catalog=Read("src/06_Web/AMES.Web/Services/MenuCatalog.cs");
-        Assert.Contains(".OrderBy(s => s.SortOrder ?? 999)",catalog);
+        Assert.Contains(".OrderBy(s => InventoryMenuOrder(s.HRef!) ?? s.SortOrder ?? 999)",catalog);
         Assert.Contains("s.LidLabel ?? s.ScreenCode",catalog);
         var sql=Read("dist/migrate_wh_fg_history_screens.sql");
         Assert.Contains("N'Picking Orders','WH-02',2,1",sql);
         Assert.Contains("N'History','WH-03',3,1",sql);
         Assert.Contains("N'Location Map','WH-MAP',99,0",sql);
-        foreach(var (path, code) in new[]{("wh/inventory","WH-01"),("wh/picking-orders","WH-03"),("wh/inbound-tracking","WH-04"),
-            ("wh/local-label-print","WH-05"),("wh/stock-count","WH-06"),("wh/log-history","WH-07"),
-            ("fg/stock-count","FG-05"),("fg/history","FG-06")})
+        foreach(var (path, code) in new[]{("wh/inventory","WH-01"),("wh/stock-count","WH-02"),("wh/lot-tracking","WH-03"),
+            ("wh/picking-orders","WH-04"),("wh/inbound-tracking","WH-05"),("wh/local-label-print","WH-06"),("wh/log-history","WH-07"),
+            ("fg/stock-count","FG-02"),("fg/history","FG-06")})
             Assert.Contains($"\"{path}\" => \"{code}\"",catalog);
         Assert.Contains("DisplayCode(s.HRef!)",catalog);
         Assert.Contains("MenuCatalog.DisplayCode(href)",Read("src/06_Web/AMES.Web/Components/Layout/AmesPageHeader.razor"));
