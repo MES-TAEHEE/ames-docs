@@ -16886,7 +16886,7 @@ Tardío = no enviado y con fecha vencida
   <data name="WH.LocalLabel.QuantityPrecision" xml:space="preserve"><value>Introduzca una cantidad con hasta tres decimales.</value></data>
   <data name="WH.LocalLabel.PartNo" xml:space="preserve"><value>N.º de pieza</value></data>
   <data name="WH.LocalLabel.Bluetooth" xml:space="preserve"><value>Bluetooth</value></data>
-  <data name="WH.LocalLabel.Draft" xml:space="preserve"><value>Cree la etiqueta para generar su código QR.</value></data>
+  <data name="WH.LocalLabel.Draft" xml:space="preserve"><value>Cree una etiqueta para ver su lote y código QR.</value></data>
   <data name="WH.LocalLabel.IssueFailed" xml:space="preserve"><value>No se pudo generar el número de etiqueta. Inténtelo de nuevo.</value></data>
   <data name="WH.LocalLabel.WaitingForPrinter" xml:space="preserve"><value>Esperando respuesta de la impresora…</value></data>
   <data name="WH.InboundReceive.ShippedNotes" xml:space="preserve"><value>Notas de entrega enviadas</value></data>
@@ -16910,4 +16910,28 @@ Tardío = no enviado y con fecha vencida
   <data name="StockCount.Unavailable" xml:space="preserve"><value>No se pudo procesar el conteo. Actualice e inténtelo de nuevo.</value></data>
   <data name="StockCount.AdjustmentHistory" xml:space="preserve"><value>Historial de ajustes de cantidad</value></data>
   <data name="StockCount.NoAdjustments" xml:space="preserve"><value>Este lote no tiene ajustes de cantidad.</value></data>
+  <data name="WH.LocalLabel.CreateMultiple" xml:space="preserve"><value>Crear etiquetas</value></data>
+  <data name="WH.LocalLabel.Count" xml:space="preserve"><value>Número de etiquetas</value></data>
+  <data name="WH.LocalLabel.MaxCount" xml:space="preserve"><value>Puede imprimir hasta {0} etiquetas a la vez.</value></data>
+  <data name="WH.LocalLabel.InvalidCount" xml:space="preserve"><value>Introduzca un número entero entre 1 y {0}.</value></data>
+  <data name="WH.LocalLabel.ClearPreview" xml:space="preserve"><value>Borrar vista previa</value></data>
+  <data name="WH.LocalLabel.Reprint" xml:space="preserve"><value>Reimprimir</value></data>
+  <data name="WH.LocalLabel.FindPrinter" xml:space="preserve"><value>Buscar impresora</value></data>
+  <data name="WH.LocalLabel.SelectingPrinter" xml:space="preserve"><value>Seleccionando impresora Bluetooth…</value></data>
+  <data name="WH.LocalLabel.PrinterSelected" xml:space="preserve"><value>Impresora Bluetooth seleccionada</value></data>
+  <data name="WH.LocalLabel.Recent" xml:space="preserve"><value>Selección reciente</value></data>
+  <data name="WH.LocalLabel.Searching" xml:space="preserve"><value>Buscando lotes…</value></data>
+  <data name="WH.LocalLabel.SearchFailed" xml:space="preserve"><value>No se pudieron buscar los lotes. Inténtelo de nuevo.</value></data>
+  <data name="WH.LocalLabel.NoMatches" xml:space="preserve"><value>Sin resultados</value></data>
+  <data name="WH.LocalLabel.LotHint" xml:space="preserve"><value>Escanee o introduzca un número de lote</value></data>
+  <data name="WH.LocalLabel.SearchHint" xml:space="preserve"><value>Buscar por código o nombre</value></data>
+  <data name="WH.LocalLabel.Printing" xml:space="preserve"><value>Imprimiendo etiquetas</value></data>
+  <data name="WH.LocalLabel.Progress" xml:space="preserve"><value>{0} / {1} etiquetas enviadas</value></data>
+  <data name="WH.LocalLabel.LabelSent" xml:space="preserve"><value>Etiqueta enviada</value></data>
+  <data name="WH.LocalLabel.Stopping" xml:space="preserve"><value>Deteniendo…</value></data>
+  <data name="WH.LocalLabel.Stop" xml:space="preserve"><value>Detener</value></data>
+  <data name="WH.LocalLabel.Stopped" xml:space="preserve"><value>Impresión detenida. Se enviaron {0} / {1} etiquetas. Revise la última etiqueta antes de continuar.</value></data>
+  <data name="WH.LocalLabel.PreviousPreview" xml:space="preserve"><value>Etiqueta anterior</value></data>
+  <data name="WH.LocalLabel.NextPreview" xml:space="preserve"><value>Etiqueta siguiente</value></data>
+  <data name="WH.LocalLabel.Creating" xml:space="preserve"><value>Creando etiquetas…</value></data>
 </root>
