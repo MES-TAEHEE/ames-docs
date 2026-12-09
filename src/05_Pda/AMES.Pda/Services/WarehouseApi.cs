@@ -10,15 +10,31 @@ public sealed class WarehouseApi(HttpClient http, AuthState auth, SparePartsApi 
     public Task<LocalLabelOptions> LocalLabelOptionsAsync()
         => GetRequiredAsync<LocalLabelOptions>("/api/wh/local-labels/options", "Local label options are unavailable.");
 
-    public async Task<LocalLabelIssued> IssueLocalLabelAsync(LocalLabelRequest request)
+    public async Task<List<LocalLabelIssued>> IssueLocalLabelsAsync(LocalLabelRequest request)
     {
         Authorize();
-        using var response = await _http.PostAsJsonAsync("/api/wh/local-labels", request);
+        if (request.LabelCount == 1)
+        {
+            using var single = await _http.PostAsJsonAsync("/api/wh/local-labels", request);
+            if (!single.IsSuccessStatusCode)
+                throw new InvalidOperationException(await ReadServiceErrorAsync(single, "The local label could not be created."));
+            var label = await single.Content.ReadFromJsonAsync<LocalLabelIssued>()
+                ?? throw new InvalidOperationException("No label number was returned.");
+            return [label];
+        }
+
+        using var response = await _http.PostAsJsonAsync("/api/wh/local-labels/batch", request);
         if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException(await ReadServiceErrorAsync(response, "The local label could not be created."));
-        return await response.Content.ReadFromJsonAsync<LocalLabelIssued>()
-            ?? throw new InvalidOperationException("No label number was returned.");
+            throw new InvalidOperationException(await ReadServiceErrorAsync(response, response.StatusCode == HttpStatusCode.NotFound
+                ? "Batch label printing requires an API update." : "The local labels could not be created."));
+        var labels = await response.Content.ReadFromJsonAsync<List<LocalLabelIssued>>();
+        return labels?.Count == request.LabelCount ? labels
+            : throw new InvalidOperationException("The API did not return the requested label count.");
     }
+
+    public Task<LocalLabelIssued> FindLocalLabelAsync(string barcode)
+        => GetRequiredAsync<LocalLabelIssued>($"/api/wh/local-labels/reprint?barcode={Uri.EscapeDataString(barcode)}",
+            "Could not load the label. Check that the API supports reprinting.");
 
     public Task<AMES.Contracts.Dto.PickingRequestOptionsDto> PickingRequestOptionsAsync()
         => GetRequiredAsync<AMES.Contracts.Dto.PickingRequestOptionsDto>("/api/wh/picking-requests/options",
