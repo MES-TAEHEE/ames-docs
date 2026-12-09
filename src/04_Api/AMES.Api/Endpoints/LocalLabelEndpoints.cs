@@ -34,6 +34,24 @@ internal static class LocalLabelEndpoints
             }
         });
 
+        labels.MapGet("/search", (HttpContext context, string barcode, ILogger<WarehouseRepository> logger) =>
+        {
+            if (context.GetSession() is null) return Results.Unauthorized();
+            barcode = barcode.Trim().ToUpperInvariant();
+            if (barcode.Length is 0 or > 50)
+                return Results.Problem("Enter up to 50 characters of a local label LOT.", statusCode: 400);
+
+            try
+            {
+                return Results.Ok(warehouse.SearchLocalLabels(barcode));
+            }
+            catch (SqlException ex)
+            {
+                logger.LogError(ex, "Could not search local labels for reprint");
+                return Results.Problem("Local label search is unavailable.", statusCode: 503);
+            }
+        });
+
         labels.MapGet("/reprint", (HttpContext context, string barcode, ILogger<WarehouseRepository> logger) =>
         {
             if (context.GetSession() is null) return Results.Unauthorized();

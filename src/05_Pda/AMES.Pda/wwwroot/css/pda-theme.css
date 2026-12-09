@@ -947,6 +947,7 @@ html[data-pda-theme] body #app .wh07-release-shell .wh07-order-head button {
 
 #app .wh-local-label .pda-local-label-body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: 12px;
     padding: 12px 12px 24px;
@@ -1018,15 +1019,40 @@ html[data-pda-theme] body #app .wh07-release-shell .wh07-order-head button {
     background: var(--pda-input-bg) !important;
     color: var(--pda-text) !important;
 }
+#app .wh-local-label .pda-local-label-qty-field { position: relative; }
+#app .wh-local-label .pda-local-label-qty-field:has(.pda-local-label-uom) input { padding-inline-end: 6ch; }
+#app .wh-local-label .pda-local-label-uom {
+    position: absolute;
+    inset-inline-end: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--pda-muted);
+    font-weight: 700;
+    pointer-events: none;
+}
 #app .wh-local-label .pda-label-picker-search::placeholder { color: var(--pda-muted) !important; }
 #app .wh-local-label .pda-label-primary { width: 100%; min-height: 44px; }
+#app .wh-local-label .pda-local-label-previews {
+    display: flex;
+    align-items: start;
+    gap: 10px;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+}
 #app .wh-local-label .pda-local-label-preview {
-    width: min(100%, 330px);
+    flex: 0 0 min(90%, 330px);
     aspect-ratio: 8 / 7;
-    margin-inline: auto;
     overflow: hidden;
     background: #fff;
     border-radius: 8px;
+    scroll-snap-align: start;
+}
+#app .wh-local-label .pda-local-label-preview:only-child {
+    flex-basis: min(100%, 330px);
+    margin-inline: auto;
 }
 #app .wh-local-label .pda-label-sheet {
     padding-bottom: max(18px, env(safe-area-inset-bottom));
@@ -1043,6 +1069,7 @@ html[data-pda-theme] body #app .wh07-release-shell .wh07-order-head button {
     overflow-y: auto;
     overscroll-behavior-y: contain;
 }
+#app .wh-local-label .pda-local-label-lots { max-height: min(36dvh, 250px); }
 #app .wh-local-label .pda-label-sheet-searchable {
     height: min(460px, 74dvh);
     overflow: hidden;

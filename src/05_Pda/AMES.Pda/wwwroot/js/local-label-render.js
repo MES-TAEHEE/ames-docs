@@ -1,5 +1,5 @@
 export async function render(element, width, height, index = 0) {
-    const label = element.querySelectorAll(":scope > svg, :scope > [hidden] > svg")[index];
+    const label = element.querySelectorAll(":scope > .pda-local-label-preview > svg")[index];
     if (!label) throw new Error("The label preview is unavailable.");
     const svg = label.cloneNode(true);
     svg.setAttribute("width", String(height));

@@ -24,12 +24,38 @@
             <RadzenCard class="pda-local-label-card">
                 <div class="pda-fld">
                     <RadzenLabel Component="LocalLabelLot" Text="LOT No" />
-                    <RadzenTextBox Name="LocalLabelLot" @bind-Value="_lotBarcode" @bind-Value:after="ClearReprint"
-                                   Immediate="true" MaxLength="50" Disabled="_busy" Placeholder="Scan or enter LOT No"
-                                   class="pda-input pda-label-picker-search" @onkeydown="OnLotKey" />
+                    <RadzenTextBox Name="LocalLabelLot" @bind-Value="_lotBarcode" @bind-Value:after="SearchLots"
+                                   Immediate="true" MaxLength="50" Disabled="_busy" Placeholder="Scan or search LOT No"
+                                   class="pda-input pda-barcode-input" @onkeydown="OnLotKey" />
                 </div>
-                <RadzenButton Icon="search" Text="Find Label" Click="() => FindLabel(_lotBarcode)"
-                              Disabled="@(_busy || string.IsNullOrWhiteSpace(_lotBarcode))" class="pda-label-primary" />
+                @if (_lotSearch is not null)
+                {
+                    <div class="pda-status dim" role="status">Searching labels...</div>
+                }
+                else if (_lotMatches.Count > 0)
+                {
+                    @if (_lotMatches.Count == LocalLabelIssued.SearchLimit)
+                    {
+                        <small class="pda-label-section-title">@LocalLabelIssued.SearchLimit most recent matches</small>
+                    }
+                    <div class="pda-label-options pda-local-label-lots" aria-label="Matching LOTs" tabindex="0" @key="_lotMatches">
+                        @foreach (var lot in _lotMatches)
+                        {
+                            <RadzenButton @key="lot.Barcode" class="pda-label-option" Click="() => SelectReprintLabel(lot)"
+                                          Disabled="_busy" aria-pressed="@(lot.Barcode == _reprintLabel?.Barcode)">
+                                <span class="pda-label-picker-value">
+                                    <strong>@lot.Barcode</strong>
+                                    <small>@lot.PartNo · @QuantityText(lot.Quantity, lot.Unit)</small>
+                                </span>
+                                <RadzenIcon Icon="@(lot.Barcode == _reprintLabel?.Barcode ? "check" : "chevron_right")" />
+                            </RadzenButton>
+                        }
+                    </div>
+                }
+                else if (!_busy && _message is null && PreviewLabel is null && !string.IsNullOrWhiteSpace(_lotBarcode))
+                {
+                    <div class="pda-status dim" role="status">No matching LOTs.</div>
+                }
             </RadzenCard>
         }
         else if (_options is not null)
@@ -58,10 +84,16 @@
                     </RadzenButton>
                 </div>
                 <div class="pda-fld">
-                    <RadzenLabel Component="LocalLabelQuantity" Text="@QuantityLabel" />
-                    <RadzenNumeric TValue="decimal?" Name="LocalLabelQuantity" @bind-Value="_quantity" @bind-Value:after="ClearLabel"
-                                   Min="0m" Step="0.001" Format="0.###" Immediate="true" ShowUpDown="false"
-                                   Disabled="_busy" class="pda-input pda-local-label-qty" />
+                    <RadzenLabel Component="LocalLabelQuantity" Text="Quantity" />
+                    <div class="pda-local-label-qty-field">
+                        <RadzenNumeric TValue="decimal?" Name="LocalLabelQuantity" @bind-Value="_quantity" @bind-Value:after="ClearLabel"
+                                       Min="0m" Step="0.001" Format="0.###" Immediate="true" ShowUpDown="false"
+                                       Disabled="_busy" class="pda-input pda-local-label-qty" />
+                        @if (Part is { } quantityPart)
+                        {
+                            <span class="pda-local-label-uom">@quantityPart.Unit.ToUpperInvariant()</span>
+                        }
+                    </div>
                 </div>
                 <div class="pda-fld">
                     <RadzenLabel Component="LocalLabelCount" Text="Label Count" />
@@ -76,7 +108,7 @@
                 }
                 else
                 {
-                    <RadzenButton Icon="add" Text="New Labels" Click="ClearLabel" Disabled="_busy" ButtonStyle="ButtonStyle.Secondary"
+                    <RadzenButton Icon="refresh" Text="Clear Preview" Click="ClearLabel" Disabled="_busy" ButtonStyle="ButtonStyle.Secondary"
                                   class="pda-label-primary" />
                 }
             </RadzenCard>
@@ -89,19 +121,14 @@
         {
             <RadzenCard class="pda-local-label-card">
                 <strong class="pda-label-section-title">Preview</strong>
-                <div class="pda-local-label-preview" @ref="_preview">
-                    <LocalUnitLabel Barcode="@PreviewLabel?.Barcode" PartNo="@(PreviewLabel?.PartNo ?? _partNo ?? "-")"
-                                    Vendor="@(PreviewLabel?.VendorName ?? Vendor?.VendorName ?? "-")"
-                                    Quantity="@QuantityText(PreviewLabel?.Quantity ?? _quantity, PreviewLabel?.Unit ?? Part?.Unit)"
-                                    PrintedAt="@(PreviewLabel?.IssuedOn ?? DateTime.Today)" DraftText="Create a label to preview its QR code." />
-                    @if (!_reprintMode && _created.Count > 1)
+                <div class="pda-local-label-previews" @ref="_preview" aria-label="Label previews" tabindex="@(_created.Count > 1 && !_reprintMode ? 0 : -1)">
+                    @foreach (var label in PreviewLabels)
                     {
-                        <div hidden>
-                            @foreach (var label in _created.Skip(1))
-                            {
-                                <LocalUnitLabel @key="label.Barcode" Barcode="@label.Barcode" PartNo="@label.PartNo" Vendor="@label.VendorName"
-                                                Quantity="@QuantityText(label.Quantity, label.Unit)" PrintedAt="@label.IssuedOn" />
-                            }
+                        <div class="pda-local-label-preview" @key="label?.Barcode">
+                            <LocalUnitLabel Barcode="@label?.Barcode" PartNo="@(label?.PartNo ?? _partNo ?? "-")"
+                                            Vendor="@(label?.VendorName ?? Vendor?.VendorName ?? "-")"
+                                            Quantity="@QuantityText(label?.Quantity ?? _quantity, label?.Unit ?? Part?.Unit)"
+                                            PrintedAt="@(label?.IssuedOn ?? DateTime.Today)" DraftText="Create a label to preview its QR code." />
                         </div>
                     }
                 </div>
@@ -188,15 +215,18 @@
     private int _sent;
     private bool _reprintMode, _reprintSent, _disposed;
     private string _lotBarcode = "";
+    private List<LocalLabelIssued> _lotMatches = [];
+    private CancellationTokenSource? _lotSearch;
     private DotNetObjectReference<WhLocalLabelPrint>? _scannerRef;
     private bool _busy, _error;
 
     private LocalLabelPart? Part => _options?.Parts.FirstOrDefault(part => part.PartNo == _partNo);
     private LocalLabelVendor? Vendor => _options?.Vendors.FirstOrDefault(vendor => vendor.VendorId == _vendorId);
-    private string QuantityLabel => Part is { } part ? $"Quantity per Label ({part.Unit})" : "Quantity per Label";
     private static string QuantityText(decimal? quantity, string? unit) => quantity is { } qty
         ? $"{qty.ToString("#,##0.###", CultureInfo.InvariantCulture)} {unit}".TrimEnd() : "-";
     private LocalLabelIssued? PreviewLabel => _reprintMode ? _reprintLabel : _created.FirstOrDefault();
+    private IReadOnlyList<LocalLabelIssued?> PreviewLabels => _reprintMode || _created.Count == 0
+        ? new LocalLabelIssued?[] { PreviewLabel } : _created;
     private bool CanIssue => !_busy && _created.Count == 0 && Part is not null && Vendor is not null
         && _quantity > 0 && _labelCount is >= 1 and <= LocalLabelRequest.MaxLabelCount;
     private int PendingLabels => _reprintMode ? (_reprintSent ? 0 : 1) : _created.Count - _sent;
@@ -316,6 +346,7 @@
     private void SwitchMode()
     {
         _reprintMode = !_reprintMode;
+        CancelLotSearch();
         _lotBarcode = "";
         ClearReprint();
     }
@@ -327,7 +358,52 @@
         _message = null;
     }
 
-    private Task OnLotKey(KeyboardEventArgs args) => args.Key == "Enter" ? FindLabel(_lotBarcode) : Task.CompletedTask;
+    private void CancelLotSearch()
+    {
+        _lotSearch?.Cancel();
+        _lotSearch = null;
+        _lotMatches = [];
+    }
+
+    private Task SearchLots() => SearchLots(selectExact: false);
+
+    private async Task SearchLots(bool selectExact)
+    {
+        if (!_reprintMode || _disposed || _busy) return;
+        CancelLotSearch();
+        ClearReprint();
+        var barcode = _lotBarcode.Trim();
+        if (barcode.Length == 0) return;
+
+        using var search = new CancellationTokenSource();
+        _lotSearch = search;
+        try
+        {
+            if (!selectExact) await Task.Delay(250, search.Token);
+            var matches = await Api.SearchLocalLabelsAsync(barcode, search.Token);
+            if (search.IsCancellationRequested) return;
+            _lotMatches = matches;
+            if (selectExact && matches.FirstOrDefault(lot => lot.Barcode.Equals(barcode, StringComparison.OrdinalIgnoreCase)) is { } exact)
+                SelectReprintLabel(exact);
+        }
+        catch (Exception ex)
+        {
+            if (search.IsCancellationRequested) return;
+            if (selectExact && barcode.StartsWith("UIT-LOCAL-", StringComparison.OrdinalIgnoreCase))
+                await FindLabel(barcode);
+            else
+                SetError(ex.Message);
+        }
+        finally { if (_lotSearch == search) _lotSearch = null; }
+    }
+
+    private void SelectReprintLabel(LocalLabelIssued label)
+    {
+        ClearReprint();
+        _reprintLabel = label;
+    }
+
+    private Task OnLotKey(KeyboardEventArgs args) => args.Key == "Enter" ? SearchLots(selectExact: true) : Task.CompletedTask;
     private void OnNativeScan(string barcode) => _ = OnHardwareScanAsync(barcode);
 
     [JSInvokable]
@@ -343,6 +419,7 @@
     private async Task FindLabel(string barcode)
     {
         if (!_reprintMode || _disposed || _busy || _picker != Picker.None || string.IsNullOrWhiteSpace(barcode)) return;
+        CancelLotSearch();
         ClearReprint();
         _lotBarcode = barcode.Trim();
         _busy = true;
@@ -370,6 +447,7 @@
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
+        CancelLotSearch();
         if (_scannerRef is not null) await StopScanner();
     }
 
