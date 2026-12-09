@@ -1,0 +1,34 @@
+@using AMES.Data.Services
+@*
+    DateNavPicker — INJ/IMG/PNT-MAIN 좌측 패널 머리글의 날짜 선택.
+    좌우 화살표로 하루씩 넘기고, 가운데 날짜 칸을 누르면 달력이 뜬다(타이핑 금지 — HID 스캔이 날짜 칸으로 새지 않게).
+    Max(보통 금일)보다 뒤로는 못 간다 — 오른쪽 화살표는 Max 에서 비활성. 버튼은 스캔 입력칸의 포커스를 뺏지 않는다(@onmousedown:preventDefault).
+
+        <DateNavPicker Value="ViewDate" Max="PopDay.Today" OnChange="SetDate" />
+*@
+
+<div class="datenav">
+    <button type="button" class="datenav-btn" title="@PopLang.T("DatePrev")" aria-label="@PopLang.T("DatePrev")"
+            @onmousedown:preventDefault="true" @onclick="Prev">◀</button>
+    <input type="date" class="imgm-date-input datenav-input" value="@Value.ToString("yyyy-MM-dd")"
+           max="@Max.ToString("yyyy-MM-dd")" @onchange="OnInput"
+           onclick="try { this.showPicker(); } catch (e) { }"
+           onkeydown="return false" onpaste="return false" ondrop="return false" />
+    <button type="button" class="datenav-btn" title="@PopLang.T("DateNext")" aria-label="@PopLang.T("DateNext")"
+            disabled="@(!CanNext)" @onmousedown:preventDefault="true" @onclick="Next">▶</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DateTime Value { get; set; }
+    /// <summary>고를 수 있는 마지막 날(보통 PopDay.Today).</summary>
+    [Parameter] public DateTime Max { get; set; } = PopDay.Today;
+    [Parameter] public EventCallback<DateTime> OnChange { get; set; }
+
+    private bool CanNext => Value.Date < Max.Date;
+
+    private Task Prev() => OnChange.InvokeAsync(Value.Date.AddDays(-1));
+    private Task Next() => CanNext ? OnChange.InvokeAsync(Value.Date.AddDays(1)) : Task.CompletedTask;
+
+    private Task OnInput(ChangeEventArgs e)
+        => DateTime.TryParse(e.Value as string, out var d) ? OnChange.InvokeAsync(d.Date) : Task.CompletedTask;
+}

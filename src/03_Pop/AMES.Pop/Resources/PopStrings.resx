@@ -372,4 +372,22 @@
   <data name="OffTimeIsNow" xml:space="preserve"><value>지금</value></data>
   <data name="OffTimeIsNext" xml:space="preserve"><value>다음</value></data>
   <data name="OffTimeMinutes" xml:space="preserve"><value>{0}분</value></data>
+  <data name="ScnResetTitle" xml:space="preserve"><value>스캐너 연결</value></data>
+  <data name="ScnResetStateOk" xml:space="preserve"><value>스캐너 연결됨</value></data>
+  <data name="ScnResetStateOff" xml:space="preserve"><value>스캐너 연결 안 됨</value></data>
+  <data name="ScnResetGuide" xml:space="preserve"><value>스캐너로 아래 바코드를 1 → 2 순서로 차례로 스캔하세요. 성공하면 삑(높음/낮음/높음/낮음) 소리가 납니다. 끝나면 스캐너 표시가 녹색이 되는지 확인하세요. 계속 안 되면 아래 「공장 초기화」 를 먼저 한 뒤 다시 1 → 2 를 하세요.</value></data>
+  <data name="ScnResetBtnTitleOk" xml:space="preserve"><value>스캐너 연결됨 — 이상이 있으면 눌러 다시 연결</value></data>
+  <data name="ScnResetBtnTitleOff" xml:space="preserve"><value>스캐너 연결 안 됨 — 눌러서 연결 방법 보기</value></data>
+  <data name="ScnResetStep1Desc" xml:space="preserve"><value>USB 시리얼(CDC)로 연결</value></data>
+  <data name="ScnResetStep2Desc" xml:space="preserve"><value>스캔 뒤 Enter 추가</value></data>
+  <data name="ScnFactoryBtn" xml:space="preserve"><value>공장 초기화</value></data>
+  <data name="ScnFactoryHide" xml:space="preserve"><value>공장 초기화 닫기</value></data>
+  <data name="ScnFactoryNote" xml:space="preserve"><value>스캐너 설정이 꼬여 1 → 2 로도 안 될 때만 스캔하세요. 모든 설정이 공장 값으로 돌아가므로 스캔 뒤 반드시 1 → 2 를 다시 하세요.</value></data>
+  <data name="DatePrev" xml:space="preserve"><value>전날</value></data>
+  <data name="DateNext" xml:space="preserve"><value>다음날</value></data>
+  <data name="WoPickTitle" xml:space="preserve"><value>그날 배정된 작업지시 — 고르면 해당 품번이 선택됩니다</value></data>
+  <data name="WoPickPlaceholder" xml:space="preserve"><value>WO 선택</value></data>
+  <data name="WoPickNone" xml:space="preserve"><value>배정된 WO 없음</value></data>
+  <data name="WoPickOffline" xml:space="preserve"><value>오프라인 — WO 목록 없음</value></data>
+  <data name="WoPickFailed" xml:space="preserve"><value>WO 목록을 읽지 못함</value></data>
 </root>

@@ -1,0 +1,81 @@
+@using AMES.Data.Connection
+@using AMES.Data.Repositories
+@*
+    WoPicker — 좌측 패널의 「그날 배정된 WO」 드롭박스. 고르면 그 WO 의 이 라인 단계 품번을 선택 품번으로 넘긴다(OnSelect).
+    날짜·라인이 바뀔 때 PP_LineSchedule(입력 WO 행)을 읽는다 — 품번 목록의 계획 수량과 같은 근거.
+    DB 가 끊겼으면 목록을 못 읽으므로 비활성으로 두고 오프라인임을 알린다.
+
+        <WoPicker LineId="@Session.LineId" Date="ViewDate" SelectedItemNo="@_selItemNo" OnSelect="SelectWo" />
+*@
+
+<select class="wopick-select" value="@CurrentValue" disabled="@(_rows.Count == 0)"
+        title="@PopLang.T("WoPickTitle")" aria-label="@PopLang.T("WoPickTitle")"
+        @onchange="OnPick" @onmousedown:preventDefault="false">
+    <option value="">@Placeholder</option>
+    @foreach (var w in _rows)
+    {
+        <option value="@w.WoId">@w.WoNumber · @w.ItemNo · @w.PlannedQty.ToString("0")</option>
+    }
+</select>
+
+@code {
+    [Parameter, EditorRequired] public string LineId { get; set; } = "";
+    [Parameter, EditorRequired] public DateTime Date { get; set; }
+    /// <summary>화면에서 지금 선택된 품번 — 이 품번의 WO 가 드롭박스에 선택돼 보인다.</summary>
+    [Parameter] public string? SelectedItemNo { get; set; }
+    [Parameter] public EventCallback<WorkOrderRepository.ScheduledWo> OnSelect { get; set; }
+
+    private List<WorkOrderRepository.ScheduledWo> _rows = new();
+    private string? _loadedKey;
+    private bool _failed, _offline;
+    private int? _picked;      // 같은 품번에 WO 가 여럿이면 사용자가 고른 WO 를 유지
+
+    private string Placeholder =>
+        _offline ? PopLang.T("WoPickOffline")
+      : _failed  ? PopLang.T("WoPickFailed")
+      : _rows.Count == 0 ? PopLang.T("WoPickNone")
+      : PopLang.T("WoPickPlaceholder");
+
+    private string CurrentValue
+    {
+        get
+        {
+            if (SelectedItemNo is null) return "";
+            bool Same(WorkOrderRepository.ScheduledWo w) =>
+                string.Equals(w.ItemNo, SelectedItemNo, StringComparison.OrdinalIgnoreCase);
+            var pick = _rows.FirstOrDefault(w => w.WoId == _picked && Same(w)) ?? _rows.FirstOrDefault(Same);
+            return pick?.WoId.ToString() ?? "";
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = $"{LineId}|{Date:yyyyMMdd}|{PopDb.IsOffline}";
+        if (key == _loadedKey) return;
+        _loadedKey = key;
+        _picked = null;
+        var (line, date) = (LineId, Date.Date);
+        _offline = PopDb.IsOffline;
+        _failed  = false;
+        if (_offline) { _rows = new(); return; }
+        try
+        {
+            _rows = await Task.Run(() => PopServices.WorkOrders.ListScheduledForDate(line, date));
+        }
+        catch (Exception ex) when (DbHealth.IsConnectionFailure(ex)) { _rows = new(); _offline = true; }
+        catch (Exception ex)
+        {
+            _rows = new(); _failed = true;
+            PopLog.Append("wopick", "WO", ex.Message);
+        }
+    }
+
+    private async Task OnPick(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value as string, out var id)) return;
+        var row = _rows.FirstOrDefault(w => w.WoId == id);
+        if (row is null) return;
+        _picked = id;
+        await OnSelect.InvokeAsync(row);
+    }
+}

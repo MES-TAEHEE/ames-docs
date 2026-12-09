@@ -1457,6 +1457,44 @@ public sealed class WorkOrderRepository
         });
     }
 
+    /// <summary>그날 이 라인에 배정된 WO 한 줄 — POP 좌측 패널의 「WO 선택」 드롭박스용. ItemNo 는 이 라인 단계의 품번(품번 목록 키와 같은 규칙).</summary>
+    public sealed record ScheduledWo(int WoId, string WoNumber, string ItemNo, string? ItemName, decimal PlannedQty, string? Status);
+
+    /// <summary>
+    /// <paramref name="date"/>(전기일) 라인 일정(PP_LineSchedule, 입력 WO 행)에 올라 있는 WO — 취소 WO 제외.
+    /// 품번은 SP_POP_*_GetDailyItemSummary 의 계획 수량과 같은 규칙(일정 품번 → 라인 단계 품번 → WO 품번)이라 선택하면 좌측 품번 행과 맞는다.
+    /// 같은 WO 가 하루에 여러 줄이면 수량을 합친다. WO 번호 순.
+    /// </summary>
+    public List<ScheduledWo> ListScheduledForDate(string lineId, DateTime date)
+    {
+        const string sql = """
+            SELECT w.WoID, w.WoNumber,
+                   COALESCE(s.ItemNo, st.ItemNo, w.ItemNo) AS ItemNo,
+                   MAX(i.ItemName)                          AS ItemName,
+                   SUM(ISNULL(s.PlannedQty,0))              AS PlannedQty,
+                   MAX(w.Status)                            AS Status
+            FROM   dbo.PP_LineSchedule s
+            JOIN   dbo.PP_WorkOrder    w ON w.WoID = s.WoID
+            OUTER  APPLY (SELECT TOP 1 r.ItemNo FROM dbo.PP_WorkOrderRouting r
+                          WHERE  r.WoID = s.WoID AND r.LineID = s.LineID ORDER BY r.StepSeq) st
+            LEFT   JOIN dbo.MD_Item i ON i.ItemNo = COALESCE(s.ItemNo, st.ItemNo, w.ItemNo)
+            WHERE  s.LineID = @Line AND s.ScheduleDate = @Date AND s.EntryType = 'WO'
+              AND  ISNULL(w.Status,'Draft') <> 'Cancelled'
+            GROUP  BY w.WoID, w.WoNumber, COALESCE(s.ItemNo, st.ItemNo, w.ItemNo)
+            ORDER  BY w.WoNumber;
+            """;
+        var list = new List<ScheduledWo>();
+        using var conn = _factory.OpenConnection();
+        using var cmd = new SqlCommand(sql, conn);
+        ColumnParams.AddFilter(cmd, "@Line", "PP_LineSchedule.LineID", lineId ?? "");
+        ColumnParams.AddFilter(cmd, "@Date", "PP_LineSchedule.ScheduleDate", date.Date);
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+            list.Add(new((int)r["WoID"], (string)r["WoNumber"], (string)r["ItemNo"], r["ItemName"] as string,
+                         Convert.ToDecimal(r["PlannedQty"]), r["Status"] as string));
+        return list;
+    }
+
     /// <summary>
     /// 공정 단계를 이 터미널에 접수. 단계·헤더 In Progress, 단계·헤더 TerminalLock (조회는 단계 값 기준). 체크리스트는 PR_WoAcceptance(WoID) 에 기록.
     /// Returns the new AcceptID. 단계가 없으면 SqlException(50001).

@@ -67,6 +67,8 @@ INJ-MAIN 은 HID(키보드 웨지) 외에 시리얼 스캔도 받는다. 호스�
 | PC 드라이버 | Zebra CDC 드라이버 권장, Windows 10/11 내장 `usbser` 도 동작 | 장치 관리자에 "Zebra CDC Scanner" 또는 "Symbol Bar Code Scanner::CDC" 로 보이면 정상 |
 
 ---
+- **스캐너 상태 버튼·초기화 팝업 (12-09)**: 상단바의 「🔌 스캐너」는 이제 버튼(`Common/ScannerStatusButton.razor`)이다 — 연결되면 녹색, 끊기면 붉게 보이고, 누르면 초기화 팝업이 열린다. 팝업은 Zebra 프로그래밍 바코드 3장을 1 → 2 → 3 순서로 스캔하게 안내한다: ① RETURN TO FACTORY DEFAULTS ② USB CDC HOST ③ ADD AN ENTER KEY. 이미지는 `wwwroot/images/scanner/{factory,cdc,enter}.png`(DS3678 퀵스타트 가이드에서 잘라냄 — 화면 바코드이므로 필터·축소 보간 금지). 로그인·INJ·IMG·PNT·REWORK 화면에 같이 들어 있다.
+- **날짜 좌우 이동·그날 WO 드롭박스 (12-09)**: INJ/IMG/PNT-MAIN 좌측 패널 머리글은 `DateNavPicker`(◀ 날짜 ▶, 금일 이후로는 못 감)와 `WoPicker`(그날 `PP_LineSchedule` 에 배정된 WO — `WorkOrderRepository.ListScheduledForDate`)로 되어 있다. WO 를 고르면 그 WO 의 이 라인 단계 품번이 선택된다(활성 WO 는 품번에서 해석 — 기존 규칙 그대로). 오프라인이면 드롭박스는 비활성이다.
 
 ## LOT 불량·REWORK — 배포 순서
 

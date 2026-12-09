@@ -1,0 +1,86 @@
+@*
+    ScannerStatusButton — 상단바의 「🔌 스캐너」 상태 버튼. 연결되면 녹색, 끊기면 붉게 강조.
+    눌러서 스캐너 연결 안내 팝업(바코드 2장 순서 스캔 + 필요할 때만 펼치는 공장 초기화)을 연다. 스캐너를 쓰지 않는 PC(IsEnabled=false)에서는 그리지 않는다.
+    눌러도 스캔 입력칸의 포커스는 그대로(@onmousedown:preventDefault).
+
+        <ScannerStatusButton />
+*@
+@using AMES.Pop.Pages.InjPopups
+@using AMES.Pop.Services
+@implements IDisposable
+@inject ScannerService Scanner
+
+@if (Scanner.IsEnabled)
+{
+    <button type="button" class="scn-btn @(_connected ? "on" : "off")"
+            title="@PopLang.T(_connected ? "ScnResetBtnTitleOk" : "ScnResetBtnTitleOff")"
+            @onmousedown:preventDefault="true" @onclick="@(() => _open = true)">
+        <svg class="scn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 7V5h3M17 5h3v2M20 17v2h-3M7 19H4v-2"/>
+            <path d="M8 9v6M11 9v6M14 9v6M16 9v6" />
+            <path class="scn-x" d="M5 5l14 14" stroke-width="2.4"/>
+        </svg>
+        <span>@PopLang.T("Scanner")</span>
+        <span class="scn-dot" aria-hidden="true"></span>
+    </button>
+
+    @if (_open)
+    {
+        <PopupShell Title="@PopLang.T("ScnResetTitle")" Width="min(1000px, 96vw)" CssClass="scn-pop" OnClose="@(() => { _open = false; _showFactory = false; })">
+            <div class="scn-state @(_connected ? "on" : "off")">
+                🔌 @PopLang.T(_connected ? "ScnResetStateOk" : "ScnResetStateOff")
+            </div>
+            <div class="scn-guide">@PopLang.T("ScnResetGuide")</div>
+            <div class="scn-steps">
+                <div class="scn-step">
+                    <div class="scn-step-h"><span class="scn-badge">1</span><span class="scn-step-n">USB CDC HOST</span></div>
+                    <div class="scn-code"><img src="images/scanner/cdc.png" alt="USB CDC HOST" draggable="false" /></div>
+                    <div class="scn-step-d">@PopLang.T("ScnResetStep1Desc")</div>
+                </div>
+                <div class="scn-step">
+                    <div class="scn-step-h"><span class="scn-badge">2</span><span class="scn-step-n">ADD AN ENTER KEY (CARRIAGE RETURN/LINE FEED)</span></div>
+                    <div class="scn-code"><img src="images/scanner/enter.png" alt="ADD AN ENTER KEY (CARRIAGE RETURN/LINE FEED)" draggable="false" /></div>
+                    <div class="scn-step-d">@PopLang.T("ScnResetStep2Desc")</div>
+                </div>
+            </div>
+            @if (_showFactory)
+            {
+                <div class="scn-factory">
+                    <div class="scn-code"><img src="images/scanner/factory.png" alt="RETURN TO FACTORY DEFAULTS" draggable="false" /></div>
+                    <div class="scn-factory-t">
+                        <div class="scn-step-n">RETURN TO FACTORY DEFAULTS</div>
+                        <div class="scn-step-d">@PopLang.T("ScnFactoryNote")</div>
+                    </div>
+                </div>
+            }
+            <div class="scn-foot">
+                <button type="button" class="nav-btn scn-factory-btn" @onmousedown:preventDefault="true" @onclick="@(() => _showFactory = !_showFactory)">@PopLang.T(_showFactory ? "ScnFactoryHide" : "ScnFactoryBtn")</button>
+                <button type="button" class="nav-btn" @onmousedown:preventDefault="true" @onclick="@(() => { _open = false; _showFactory = false; })">@PopLang.T("Close")</button>
+            </div>
+        </PopupShell>
+    }
+}
+
+@code {
+    private bool _open;
+    private bool _showFactory;   // 공장 초기화 바코드는 필요할 때만 펼친다(평소 연결 절차에는 넣지 않는다)
+    private bool _connected;
+
+    protected override void OnInitialized()
+    {
+        _connected = Scanner.IsConnected;
+        Scanner.ConnectionChanged += OnConnectionChanged;
+    }
+
+    // 리더 스레드에서 올라오므로 UI 스레드로 넘긴다.
+    private void OnConnectionChanged(bool connected)
+    {
+        _ = InvokeAsync(() =>
+        {
+            _connected = connected;
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose() => Scanner.ConnectionChanged -= OnConnectionChanged;
+}

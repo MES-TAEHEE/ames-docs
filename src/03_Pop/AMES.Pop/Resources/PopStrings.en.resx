@@ -372,4 +372,22 @@
   <data name="OffTimeIsNow" xml:space="preserve"><value>Now</value></data>
   <data name="OffTimeIsNext" xml:space="preserve"><value>Next</value></data>
   <data name="OffTimeMinutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="ScnResetTitle" xml:space="preserve"><value>Connect scanner</value></data>
+  <data name="ScnResetStateOk" xml:space="preserve"><value>Scanner connected</value></data>
+  <data name="ScnResetStateOff" xml:space="preserve"><value>Scanner not connected</value></data>
+  <data name="ScnResetGuide" xml:space="preserve"><value>Scan the barcodes below with the scanner in order 1 → 2. A successful scan beeps (high/low/high/low). When done, check that the scanner indicator turns green. If it still does not work, use "Factory reset" below first, then repeat 1 → 2.</value></data>
+  <data name="ScnResetBtnTitleOk" xml:space="preserve"><value>Scanner connected - tap to reconnect if something is wrong</value></data>
+  <data name="ScnResetBtnTitleOff" xml:space="preserve"><value>Scanner not connected - tap to see how to connect</value></data>
+  <data name="ScnResetStep1Desc" xml:space="preserve"><value>Connect as USB serial (CDC)</value></data>
+  <data name="ScnResetStep2Desc" xml:space="preserve"><value>Add Enter after each scan</value></data>
+  <data name="ScnFactoryBtn" xml:space="preserve"><value>Factory reset</value></data>
+  <data name="ScnFactoryHide" xml:space="preserve"><value>Hide factory reset</value></data>
+  <data name="ScnFactoryNote" xml:space="preserve"><value>Scan only if the scanner settings are broken and 1 → 2 does not work. All settings return to factory values, so repeat 1 → 2 afterwards.</value></data>
+  <data name="DatePrev" xml:space="preserve"><value>Previous day</value></data>
+  <data name="DateNext" xml:space="preserve"><value>Next day</value></data>
+  <data name="WoPickTitle" xml:space="preserve"><value>Work orders scheduled that day — pick one to select its part</value></data>
+  <data name="WoPickPlaceholder" xml:space="preserve"><value>Select WO</value></data>
+  <data name="WoPickNone" xml:space="preserve"><value>No WO scheduled</value></data>
+  <data name="WoPickOffline" xml:space="preserve"><value>Offline — no WO list</value></data>
+  <data name="WoPickFailed" xml:space="preserve"><value>Could not load WO list</value></data>
 </root>

@@ -36,7 +36,7 @@
             <span class="@(PopDb.IsOffline ? "stat-off" : _eqClass)">● @PopLang.EqStatus(PopDb.IsOffline ? "OFFLINE" : _eqStatus)</span>
             @if (Scanner.IsEnabled)
             {
-                <span class="@(_scannerOn ? "stat-on" : "stat-off")">🔌 @T("Scanner")</span>
+                <ScannerStatusButton />
             }
             <span>@Session?.EmployeeName · @PopLang.Shift(Session?.ShiftCode ?? "")</span>
             <span>@_now.ToString("yyyy-MM-dd HH:mm:ss")</span>
@@ -58,12 +58,12 @@
             <div class="pop-card injm-left">
                 <div class="pop-card-h imgm-date-h">
                     <span>▼ @T("PartNo")</span>
-                    @* 타이핑 금지 — 누르면 달력만 뜬다. 키 입력을 막아 HID 스캔이 날짜 칸으로 새지도 않는다. *@
-                    <input type="date" class="imgm-date-input" value="@ViewDate.ToString("yyyy-MM-dd")"
-                           max="@PopDay.Today.ToString("yyyy-MM-dd")" @onchange="OnDateChange"
-                           onclick="try { this.showPicker(); } catch (e) { }"
-                           onkeydown="return false" onpaste="return false" ondrop="return false" />
+                    <DateNavPicker Value="ViewDate" Max="PopDay.Today" OnChange="SetDate" />
                 </div>
+                @if (Session is not null)
+                {
+                    <div class="wopick-row"><WoPicker LineId="@Session.LineId" Date="ViewDate" SelectedItemNo="@_selItemNo" OnSelect="SelectWo" /></div>
+                }
                 @if (_refreshError is not null)
                 {
                     <div class="injm-refresh-err">⚠ @T("DataRefreshFailed", _refreshErrorAt.ToString("HH:mm:ss")) — @_refreshError</div>
@@ -507,10 +507,6 @@
         System.Diagnostics.Debug.WriteLine($"[InjMain refresh] {ex.Message}");
     }
 
-    private void OnDateChange(ChangeEventArgs e)
-    {
-        if (DateTime.TryParse(e.Value as string, out var d)) SetDate(d);
-    }
     private void SetDate(DateTime d)
     {
         _viewDate = d.Date >= PopDay.Today ? null : d.Date;
@@ -521,6 +517,14 @@
     private void SelectItem(InjItemDailyDto it)
     {
         _selItemNo = it.ItemNo;
+        _ = RefreshNowAsync();
+        _focusScan = true;
+    }
+
+    // 그날 배정된 WO 드롭박스 — 그 WO 의 이 라인 품번을 선택한다(활성 WO 는 품번에서 해석)
+    private void SelectWo(AMES.Data.Repositories.WorkOrderRepository.ScheduledWo wo)
+    {
+        _selItemNo = wo.ItemNo;
         _ = RefreshNowAsync();
         _focusScan = true;
     }

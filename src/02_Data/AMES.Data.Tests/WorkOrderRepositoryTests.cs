@@ -151,6 +151,40 @@ public class WorkOrderRepositoryTests
     }
 
     [SkippableFact]
+    public void ListScheduledForDate_returns_wo_of_that_day_with_line_step_item()
+    {
+        var f = TryFactory(); Skip.If(f is null, "AMES_DEV unreachable");
+        SeedCoreItems(f);
+        var day = new DateTime(2099, 1, 5);
+        try
+        {
+            var repo = new WorkOrderRepository(f);
+            var woId = CreateDraft(f, ItemFg);
+            repo.ReleaseWo(woId, StepsA("LINE-INJ-01", "LINE-IMG-01"), "itest");
+            Exec(f, """
+                DELETE FROM dbo.PP_LineSchedule WHERE WoID = @W;
+                INSERT INTO dbo.PP_LineSchedule (LineID, ScheduleDate, WoID, StartMin, EndMin, PlannedQty, EntryType, Status, CreatedBy, CreatedTS)
+                VALUES ('LINE-INJ-01', @D, @W, 480, 540, 30, 'WO', 'DRAFT', 'ITEST', SYSDATETIME()),
+                       ('LINE-INJ-01', @D, @W, 600, 660, 20, 'WO', 'DRAFT', 'ITEST', SYSDATETIME()),
+                       ('LINE-IMG-01', @D, @W, 480, 540, 50, 'WO', 'DRAFT', 'ITEST', SYSDATETIME());
+                """, ("@W", woId), ("@D", day));
+
+            // 사출 라인 → 이 라인 단계 품번(코어)으로, 같은 WO 두 줄은 수량을 합친다
+            var inj = repo.ListScheduledForDate("LINE-INJ-01", day).Single(x => x.WoId == woId);
+            Assert.Equal((ItemCore, 50m), (inj.ItemNo, inj.PlannedQty));
+            // 이미징 라인 → 완제품 품번
+            Assert.Equal(ItemFg, repo.ListScheduledForDate("LINE-IMG-01", day).Single(x => x.WoId == woId).ItemNo);
+            // 다른 날은 비어 있다
+            Assert.DoesNotContain(repo.ListScheduledForDate("LINE-INJ-01", day.AddDays(1)), x => x.WoId == woId);
+        }
+        finally
+        {
+            Exec(f, "DELETE FROM dbo.PP_LineSchedule WHERE CreatedBy = 'ITEST' AND ScheduleDate = @D;", ("@D", day));
+            CleanupCoreItems(f);
+        }
+    }
+
+    [SkippableFact]
     public void FindOpenForItem_with_null_step_item_still_matches_wo_item()
     {
         var f = TryFactory(); Skip.If(f is null, "AMES_DEV unreachable");
