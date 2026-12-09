@@ -46,10 +46,11 @@ public sealed partial class WarehouseRepository
     public List<StockCountDetail> ListStockCountDetails(bool finishedGoods)
         => Query($"""
             SELECT {StockCountColumns}, S.ScannedAt, S.ScannedBy, L.AreaCode,
-                COALESCE(A.CodeName,L.AreaCode) AS AreaName,M.ItemCategory,D.VendorID,
+                COALESCE(A.CodeName,L.AreaCode) AS AreaName,M.ItemCategory,COALESCE(LL.VendorID,D.VendorID) AS VendorID,
                 W.ReceivedAt,W.DeliveryNoteNo,W.InvoiceNo
             FROM dbo.WH_Inventory W
             LEFT JOIN dbo.MD_Location L ON L.LocationID=W.LocationNo
+            LEFT JOIN dbo.WH_LocalLabel LL ON LL.Barcode=W.LotNo AND LL.ItemNo=W.PartNo
             OUTER APPLY(SELECT TOP(1) CodeName FROM dbo.MD_CodeItem
                 WHERE GroupCode='WH_AREA' AND CodeValue=L.AreaCode ORDER BY CodeID) A
             OUTER APPLY(SELECT TOP(1) VendorID FROM dbo.SCM_DeliveryNote

@@ -137,6 +137,7 @@
                 <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="LotNo" Title='@L["Col.LotNo"].Value' Width="240px" MinWidth="110px"><Template Context="r"><span class="code" title="@r.LotNo">@r.LotNo</span></Template></RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="PartNo" Title='@L["Col.ItemNo"].Value' Width="180px" MinWidth="90px" TextAlign="TextAlign.Center"><Template Context="r"><span class="code">@r.PartNo</span></Template></RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="PartName" Title='@L["Col.ItemName"].Value' Width="240px" MinWidth="120px"><Template Context="r"><span title="@r.PartName">@r.PartName</span></Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="VendorCodes" Title='@L["Col.VendorId"].Value' Width="140px" MinWidth="80px"><Template Context="r"><span class="code" title="@r.VendorCodes">@Text(r.VendorCodes)</span></Template></RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="ReceivedAt" Title='@L["WH.Inventory.ReceivedAt"].Value' Width="180px" MinWidth="110px"><Template Context="r">@(r.ReceivedAt?.ToString(DateFmt.DateTimeSec) ?? "—")</Template></RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="ItemCategory" Title='@L["Col.Category"].Value' Width="110px" MinWidth="70px"><Template Context="r">@CodeName("ITEM_CATEGORY", r.ItemCategory)</Template></RadzenDataGridColumn>
                 <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="Unit" Title='@L["Col.Unit"].Value' Width="80px" MinWidth="60px" TextAlign="TextAlign.Center"><Template Context="r">@UomFmt.Sym(r.Unit)</Template></RadzenDataGridColumn>
@@ -152,7 +153,6 @@
                     <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="StoredQty" Title="Stored" Width="120px" MinWidth="75px" TextAlign="TextAlign.Right"><Template Context="r">@(r.StoredQty > 0 ? UomFmt.Qty(r.StoredQty, r.Unit) : "—")</Template></RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="FloorQty" Width="120px" MinWidth="75px" TextAlign="TextAlign.Right"><HeaderTemplate><span class="inventory-floor">Floor</span></HeaderTemplate><Template Context="r"><span class="inventory-floor">@(r.FloorQty > 0 ? UomFmt.Qty(r.FloorQty, r.Unit) : "—")</span></Template></RadzenDataGridColumn>
                 }
-                <RadzenDataGridColumn TItem="InventorySearchRows.LotRow" Property="VendorCodes" Title='@L["Col.VendorId"].Value' Width="140px" MinWidth="80px"><Template Context="r"><span class="code" title="@r.VendorCodes">@Text(r.VendorCodes)</span></Template></RadzenDataGridColumn>
             </Columns>
         </RadzenDataGrid>
     </section>;

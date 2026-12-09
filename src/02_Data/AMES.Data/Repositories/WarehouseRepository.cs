@@ -353,7 +353,7 @@ public sealed partial class WarehouseRepository
                 I.LotNo AS LOT_NO,
                 I.Qty AS QTY,
                 I.DefectQty AS DEFECT_QTY,
-                I.ReceivedAt AS RECEIVED_AT, DN.VendorID AS VENDOR_CODE,
+                I.ReceivedAt AS RECEIVED_AT, COALESCE(LL.VendorID, DN.VendorID) AS VENDOR_CODE,
                 I.DeliveryNoteNo AS NOTE_NO, I.InvoiceNo AS INVOICE_NO,
                 CASE WHEN EXISTS(SELECT 1 FROM dbo.FG_CustomerReturn R WHERE R.LotNo=I.LotNo AND R.Status IN('Open','Inspecting'))
                     THEN I.Qty ELSE 0 END AS INSPECTION_QTY,
@@ -371,6 +371,7 @@ public sealed partial class WarehouseRepository
             LEFT JOIN dbo.MD_Item M
                    ON M.ItemNo = I.PartNo
             LEFT JOIN dbo.SCM_DeliveryNote DN ON DN.NoteNumber=I.DeliveryNoteNo
+            LEFT JOIN dbo.WH_LocalLabel LL ON LL.Barcode=I.LotNo AND LL.ItemNo=I.PartNo
             WHERE I.PartNo IS NOT NULL
               AND (@IncludeFinishedGoods = 1 OR (@FinishedGoods = 1 AND L.AreaCode = 'FG_AREA')
                 OR (@FinishedGoods = 0 AND COALESCE(L.AreaCode, '') <> 'FG_AREA'))
