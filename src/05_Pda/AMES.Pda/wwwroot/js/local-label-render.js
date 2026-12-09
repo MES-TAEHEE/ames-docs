@@ -1,6 +1,7 @@
-export async function render(element, width, height, index = 0) {
-    const label = element.querySelectorAll(":scope > .pda-local-label-preview > svg")[index];
-    if (!label) throw new Error("The label preview is unavailable.");
+export async function render(element, width, height, barcode) {
+    const labels = Array.from(element.querySelectorAll(":scope > .pda-local-label-preview > svg"));
+    const label = labels.find(svg => svg.getAttribute("aria-label") === barcode);
+    if (!label) throw new Error(`The label preview for ${barcode} is unavailable.`);
     const svg = label.cloneNode(true);
     svg.setAttribute("width", String(height));
     svg.setAttribute("height", String(width));

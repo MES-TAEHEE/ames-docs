@@ -1,0 +1,45 @@
+using AMES.Pda.Services;
+using Xunit;
+
+namespace AMES.Api.Tests;
+
+public sealed class PhomemoM220PrinterTests
+{
+    [Fact]
+    public async Task Batch_writes_distinct_labels_in_order_to_one_stream()
+    {
+        using var output = new MemoryStream();
+        using var timeout = new CancellationTokenSource();
+        var sent = 0;
+
+        await PhomemoM220Printer.WriteLabelsAsync(output, [[0xA5], [0x5A]], () => sent++, timeout);
+
+        Assert.Equal(2, sent);
+        var bytes = output.ToArray();
+        Assert.Equal(56, bytes.Length);
+        Assert.Equal(0xA5, bytes[19]);
+        Assert.Equal(0x5A, bytes[47]);
+    }
+
+    [Fact]
+    public async Task Batch_stops_at_a_failed_label_without_marking_it_sent()
+    {
+        using var output = new FailOnSecondFlushStream();
+        using var timeout = new CancellationTokenSource();
+        var sent = 0;
+
+        await Assert.ThrowsAsync<IOException>(() =>
+            PhomemoM220Printer.WriteLabelsAsync(output, [[0xA5], [0x5A], [0xFF]], () => sent++, timeout));
+
+        Assert.Equal(1, sent);
+        Assert.Equal(56, output.Length);
+    }
+
+    private sealed class FailOnSecondFlushStream : MemoryStream
+    {
+        private int _flushes;
+
+        public override Task FlushAsync(CancellationToken cancellationToken)
+            => ++_flushes == 2 ? Task.FromException(new IOException("Connection closed.")) : base.FlushAsync(cancellationToken);
+    }
+}
