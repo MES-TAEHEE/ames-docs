@@ -137,7 +137,7 @@
                     </button>
 
                     <div class="input-label">@T("ImgScanCoreOrLabel")</div>
-                    <input @ref="_scanInput" @bind="_scanBuf" @bind:event="oninput"
+                    <input @ref="_scanInput" @bind="_scanBuf" @bind:event="oninput" readonly="@Scanner.ManualEntryLocked"
                            @onkeydown="OnScanKey" class="injm-scan-input"
                            placeholder="A94W10001" autocomplete="off" />
                     <div class="injm-banner @_bannerClass">

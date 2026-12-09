@@ -15,7 +15,7 @@
 
 <PopupShell Title='@($"❌ {T("DefectRegister")}")' Width="1200px" OnClose="OnClose">
     <div class="dfp-scan">
-        <input @ref="_scanInput" @bind="_scanBuf" @bind:event="oninput" @onkeydown="OnScanKey"
+        <input @ref="_scanInput" @bind="_scanBuf" @bind:event="oninput" readonly="@Scanner.ManualEntryLocked" @onkeydown="OnScanKey"
                class="injm-scan-input" placeholder="@T("DfScanPrompt")" autocomplete="off" />
         <div class="injm-banner @_bannerClass">
             <div class="injm-banner-t">@BannerTitle</div>

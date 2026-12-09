@@ -16,6 +16,12 @@ public sealed class ScannerService
 
     public bool IsConnected { get; private set; }
 
+    /// <summary>
+    /// 운영 모드(PopTerminal:DevWindowed 가 false 이거나 없음)에서 스캔 입력칸을 직접 입력하지 못하게 잠글지.
+    /// 시리얼 스캐너가 설정돼 있을 때만 잠근다 — 스캔 경로가 입력칸뿐인 터미널을 막으면 생산이 멈춘다.
+    /// </summary>
+    public bool ManualEntryLocked => IsEnabled && !AMES.Pop.Common.AppConfig.Current.DevWindowed;
+
     /// <summary>프레임 하나당 1회. 리더 스레드에서 발생 — 화면은 InvokeAsync 로 넘겨야 한다.</summary>
     public event Action<string>? OnScan;
 

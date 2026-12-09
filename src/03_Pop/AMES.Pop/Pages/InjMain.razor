@@ -123,7 +123,7 @@
             <div class="injm-right">
                 <div class="pop-card injm-scan">
                     <div class="pop-card-h">▼ @T("LotBarcodeScanConfirm") (@T("PartNo"): @(_selItemNo ?? "—") · @(_activeWo?.WoNumber ?? "—"))</div>
-                    <input @ref="_scanInput" @bind="_scanBuf" @bind:event="oninput"
+                    <input @ref="_scanInput" @bind="_scanBuf" @bind:event="oninput" readonly="@Scanner.ManualEntryLocked"
                            @onkeydown="OnScanKey" class="injm-scan-input"
                            placeholder="A91I10001" autocomplete="off" />
                     <div class="injm-banner @_bannerClass">
@@ -420,7 +420,7 @@
         string moldText = "—", moldClass = "ok";
         if (scr.Mold is { } m)
         {
-            moldText  = $"{m.CurrentShots:N0}/{m.RatedShots:N0}";
+            moldText  = $"{m.MoldName} · {m.CurrentShots:N0}/{m.RatedShots:N0}";
             moldClass = m.Severity is "warn" ? "warn" : m.Severity is "alert" or "hard" ? "bad" : "ok";
         }
         Apply(new RefreshSnapshot(
@@ -465,7 +465,7 @@
             mold = PopServices.Molds.GetById(moldId);
             if (mold is not null)
             {
-                moldText  = $"{mold.CurrentShots:N0}/{mold.RatedShots:N0}";
+                moldText  = $"{mold.MoldName} · {mold.CurrentShots:N0}/{mold.RatedShots:N0}";
                 moldClass = mold.Severity is "warn" ? "warn" : mold.Severity is "alert" or "hard" ? "bad" : "ok";
             }
         }

@@ -16,7 +16,7 @@
     그 칸은 작업자가 쓰는 칸이 아니라 화면 밖에 숨겨 둔다(display:none 이면 포커스를 못 받는다). *@
 
 <PopupShell Title='@($"⚖ {T("JudgeTitle")}")' Width="1100px" CloseOnBackdrop="false" OnClose="OnClose">
-    <input @ref="_scanInput" @bind="_scanBuf" @bind:event="oninput" @onkeydown="OnScanKey"
+    <input @ref="_scanInput" @bind="_scanBuf" @bind:event="oninput" readonly="@Scanner.ManualEntryLocked" @onkeydown="OnScanKey"
            class="jdg-scan-sink" autocomplete="off" aria-hidden="true" />
     <div class="dfp-lot">
         <span class="mono dfp-lot-code">@Lot.LotCode</span>
