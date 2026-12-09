@@ -90,10 +90,16 @@ public sealed class PhomemoM220Printer
         CancellationToken cancellationToken = default)
     {
 #if ANDROID
+        cancellationToken.ThrowIfCancellationRequested();
         if (!SparePartPrinter.IsValidAddress(address)) throw new InvalidOperationException("Select a paired M220 printer.");
         if (await MainThread.InvokeOnMainThreadAsync(() => Permissions.RequestAsync<SparePartPrinter.PrinterBluetoothPermission>()) != PermissionStatus.Granted)
             throw new InvalidOperationException("Allow Nearby devices permission.");
-        var rasters = await Task.Run(() => labels.Select(ToRaster).ToArray(), cancellationToken);
+        var rasters = await Task.Run(() => labels.Select(png =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return ToRaster(png);
+        }).ToArray(), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         var manager = (BluetoothManager?)Android.App.Application.Context.GetSystemService(Android.Content.Context.BluetoothService);
         var adapter = manager?.Adapter ?? throw new InvalidOperationException("Bluetooth is unavailable.");
         if (!adapter.IsEnabled) throw new InvalidOperationException("Turn on Bluetooth.");
@@ -119,6 +125,7 @@ public sealed class PhomemoM220Printer
             }
 
             var output = socket.OutputStream ?? throw new InvalidOperationException("M220 output stream is unavailable.");
+            timeout.Token.ThrowIfCancellationRequested();
             connected?.Invoke();
             await WriteLabelsAsync(output, rasters, labelSent, timeout);
             // Match the web label driver's drain window before closing the Phomemo connection.
@@ -138,6 +145,7 @@ public sealed class PhomemoM220Printer
     {
         foreach (var raster in rasters)
         {
+            timeout.Token.ThrowIfCancellationRequested();
             timeout.CancelAfter(OperationTimeout);
             await WriteLabelAsync(output, raster, timeout.Token);
             labelSent?.Invoke();

@@ -35,6 +35,49 @@ public sealed class PhomemoM220PrinterTests
         Assert.Equal(56, output.Length);
     }
 
+    [Fact]
+    public async Task Stop_between_labels_keeps_the_completed_label_and_sends_no_more_bytes()
+    {
+        using var output = new MemoryStream();
+        using var timeout = new CancellationTokenSource();
+        var sent = 0;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            PhomemoM220Printer.WriteLabelsAsync(output, [[0xA5], [0x5A]], () =>
+            {
+                sent++;
+                timeout.Cancel();
+            }, timeout));
+
+        Assert.Equal(1, sent);
+        Assert.Equal(28, output.Length);
+    }
+
+    [Fact]
+    public async Task Stop_during_a_label_does_not_mark_it_sent()
+    {
+        using var timeout = new CancellationTokenSource();
+        using var output = new CancelOnThirdWriteStream(timeout);
+        var sent = 0;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            PhomemoM220Printer.WriteLabelsAsync(output, [new byte[256]], () => sent++, timeout));
+
+        Assert.Equal(0, sent);
+        Assert.Equal(19 + 128, output.Length);
+    }
+
+    private sealed class CancelOnThirdWriteStream(CancellationTokenSource cancellation) : MemoryStream
+    {
+        private int _writes;
+
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await base.WriteAsync(buffer, cancellationToken);
+            if (++_writes == 3) cancellation.Cancel();
+        }
+    }
+
     private sealed class FailOnSecondFlushStream : MemoryStream
     {
         private int _flushes;

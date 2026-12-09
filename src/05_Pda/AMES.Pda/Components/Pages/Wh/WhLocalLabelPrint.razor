@@ -110,10 +110,10 @@
                         </small>
                     }
                 </div>
-                @if (_draft is null)
+                @if (_created.Count == 0)
                 {
-                    <RadzenButton Icon="qr_code_2" Text="@(LabelCount > 1 ? "Create Labels" : "Create Label")" Click="PreparePreview"
-                                  Disabled="@(!CanPreparePreview)" class="pda-label-primary" />
+                    <RadzenButton Icon="qr_code_2" Text="@(LabelCount > 1 ? "Create Labels" : "Create Label")" Click="CreateLabels"
+                                  Disabled="@(!CanCreate)" IsBusy="_busy" BusyText="Creating labels..." class="pda-label-primary" />
                 }
                 else
                 {
@@ -139,7 +139,7 @@
                             <LocalUnitLabel Barcode="@label?.Barcode" PartNo="@(label?.PartNo ?? _partNo ?? "-")"
                                             Vendor="@(label?.VendorName ?? Vendor?.VendorName ?? "-")"
                                             Quantity="@QuantityText(label?.Quantity ?? _quantity, label?.Unit ?? Part?.Unit)"
-                                            PrintedAt="@(label?.IssuedOn ?? DateTime.Today)" DraftText="LOT and QR code assigned when you print." />
+                                            PrintedAt="@(label?.IssuedOn ?? DateTime.Today)" DraftText="Create a label to see its LOT and QR code." />
                             @if (_reprintMode ? _reprintSent : index < _sent)
                             {
                                 <span class="pda-label-sent" role="img" aria-label="Sent to printer">
@@ -188,6 +188,10 @@
                 <div class="wh-modal-message" role="status">@_printStage</div>
                 <RadzenProgressBar Value="@SentLabelCount" Max="@PrintLabelCount" ShowValue="false" aria-label="Labels sent to printer" />
                 <strong>@SentLabelCount / @PrintLabelCount labels sent</strong>
+                <div class="wh-modal-actions">
+                    <RadzenButton class="wh-modal-btn secondary" Icon="stop" Text="Stop" Click="StopPrint"
+                                  Disabled="@(!CanStopPrint)" />
+                </div>
             </section>
         </div>
     }
@@ -257,14 +261,14 @@
     private const string RecentPartKey = "LocalLabelPrinter.RecentPart";
     private const string RecentVendorKey = "LocalLabelPrinter.RecentVendor";
     private LocalLabelOptions? _options;
-    private LocalLabelRequest? _draft;
     private List<LocalLabelIssued> _created = [];
     private LocalLabelIssued? _reprintLabel;
     private List<SparePartPrinter.Device> _printers = [];
     private ElementReference _preview, _printDialog;
     private string? _partNo, _vendorId, _address, _message;
     private string? _printStage;
-    private TaskCompletionSource? _issuedPreviewReady;
+    private CancellationTokenSource? _printCancellation;
+    private Task? _printCancellationTask;
     private decimal? _quantity;
     private string _labelCountInput = "1";
     private int _sent;
@@ -282,16 +286,17 @@
     private LocalLabelIssued? PreviewLabel => _reprintMode ? _reprintLabel : _created.FirstOrDefault();
     private IReadOnlyList<LocalLabelIssued?> PreviewLabels => _reprintMode
         ? new LocalLabelIssued?[] { _reprintLabel }
-        : _created.Count > 0 ? _created : new LocalLabelIssued?[_draft?.LabelCount ?? 1];
+        : _created.Count > 0 ? _created : new LocalLabelIssued?[1];
     private int? LabelCount => int.TryParse(_labelCountInput, NumberStyles.None, CultureInfo.InvariantCulture, out var count)
         ? count : null;
     private bool LabelCountInvalid => !string.IsNullOrEmpty(_labelCountInput)
         && LabelCount is not (>= 1 and <= LocalLabelRequest.MaxLabelCount);
-    private bool CanPreparePreview => !_busy && _draft is null && Part is not null && Vendor is not null
+    private bool CanCreate => !_busy && _created.Count == 0 && Part is not null && Vendor is not null
         && _quantity > 0 && LabelCount is >= 1 and <= LocalLabelRequest.MaxLabelCount;
-    private int PrintLabelCount => _reprintMode ? (_reprintLabel is null ? 0 : 1) : _draft?.LabelCount ?? 0;
+    private int PrintLabelCount => _reprintMode ? (_reprintLabel is null ? 0 : 1) : _created.Count;
     private int SentLabelCount => _reprintMode ? (_reprintSent ? 1 : 0) : _sent;
     private int PendingLabels => PrintLabelCount - SentLabelCount;
+    private bool CanStopPrint => PendingLabels > 0 && _printCancellation is { IsCancellationRequested: false };
     private string PrintButtonText => _reprintMode ? "Print Label" : PendingLabels > 1 ? $"Print {PendingLabels} Labels" : "Print Label";
 
     private enum Picker { None, Part, Vendor, Printer }
@@ -320,7 +325,6 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        _issuedPreviewReady?.TrySetResult();
         if (_reprintMode && _scannerRef is null)
         {
             _scannerRef = DotNetObjectReference.Create(this);
@@ -417,7 +421,6 @@
 
     private void ClearLabel()
     {
-        _draft = null;
         _created = [];
         _sent = 0;
         _message = null;
@@ -527,23 +530,29 @@
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
-        _issuedPreviewReady?.TrySetCanceled();
+        StopPrint();
         CancelLotSearch();
         if (_scannerRef is not null) await StopScanner();
     }
 
-    private void PreparePreview()
+    private async Task CreateLabels()
     {
-        if (!CanPreparePreview || Part is not { } part || Vendor is not { } vendor || _quantity is not { } quantity
+        if (!CanCreate || Part is not { } part || Vendor is not { } vendor || _quantity is not { } quantity
             || LabelCount is not { } count) return;
         if (decimal.Round(quantity, 3) != quantity)
         {
             SetError("Enter a quantity with up to three decimal places.");
             return;
         }
-        _draft = new(part.PartNo, vendor.VendorId, quantity, part.Unit, count);
+        _busy = true;
         _message = null;
         _error = false;
+        try
+        {
+            _created = await Api.IssueLocalLabelsAsync(new(part.PartNo, vendor.VendorId, quantity, part.Unit, count));
+        }
+        catch (Exception ex) { SetError(ex.Message); }
+        finally { _busy = false; }
     }
 
     private async Task FindPrinter()
@@ -583,6 +592,10 @@
     private async Task Print()
     {
         if (_busy || PendingLabels <= 0 || SelectedPrinter is not { } printer) return;
+        using var cancellation = new CancellationTokenSource();
+        _printCancellation = cancellation;
+        var token = cancellation.Token;
+        var sending = false;
         _busy = true;
         _focusPrintDialog = true;
         _printStage = "Preparing labels...";
@@ -590,27 +603,16 @@
         _error = false;
         try
         {
-            await using var renderer = await JS.InvokeAsync<IJSObjectReference>("import", "./js/local-label-render.js");
-            if (!_reprintMode && _created.Count == 0 && _draft is { } draft)
-            {
-                _printStage = "Assigning LOT numbers...";
-                StateHasChanged();
-                _created = await Api.IssueLocalLabelsAsync(draft);
-                if (_disposed) return;
-
-                _printStage = "Preparing barcodes...";
-                _issuedPreviewReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                StateHasChanged();
-                await _issuedPreviewReady.Task;
-            }
+            await using var renderer = await JS.InvokeAsync<IJSObjectReference>("import", token, "./js/local-label-render.js");
             var count = PrintLabelCount;
             var images = new List<byte[]>(PendingLabels);
             foreach (var label in PreviewLabels.Skip(SentLabelCount))
             {
                 if (label is null) throw new InvalidOperationException("This label has no assigned LOT number.");
-                var image = await renderer.InvokeAsync<string>("render", _preview, PhomemoM220Printer.Width, PhomemoM220Printer.Height, label.Barcode);
+                var image = await renderer.InvokeAsync<string>("render", token, _preview, PhomemoM220Printer.Width, PhomemoM220Printer.Height, label.Barcode);
                 images.Add(Convert.FromBase64String(image));
             }
+            token.ThrowIfCancellationRequested();
             _printStage = "Connecting to printer...";
             StateHasChanged();
             await _printer.PrintBatchAsync(printer.Address, images, () =>
@@ -618,8 +620,20 @@
                 if (_reprintMode) _reprintSent = true;
                 else _sent++;
                 ShowPrintProgress();
-            }, connected: ShowPrintProgress);
+            }, connected: () =>
+            {
+                sending = true;
+                ShowPrintProgress();
+            }, cancellationToken: token);
             _message = count == 1 ? "Label sent to printer." : $"{count} labels sent to printer.";
+        }
+        catch (Exception) when (token.IsCancellationRequested)
+        {
+            if (!_disposed)
+            {
+                var message = $"Print stopped. {SentLabelCount} / {PrintLabelCount} labels sent.";
+                SetError(sending ? message + " Check the last label before retrying." : message);
+            }
         }
         catch (Exception ex)
         {
@@ -630,15 +644,28 @@
         }
         finally
         {
-            _issuedPreviewReady = null;
-            _printStage = null;
-            _focusPrintDialog = false;
-            _busy = false;
+            try { if (_printCancellationTask is { } stopping) await stopping; }
+            finally
+            {
+                _printCancellationTask = null;
+                _printCancellation = null;
+                _printStage = null;
+                _focusPrintDialog = false;
+                _busy = false;
+            }
         }
+    }
+
+    private void StopPrint()
+    {
+        if (!CanStopPrint || _printCancellation is not { } cancellation) return;
+        _printStage = "Stopping...";
+        _printCancellationTask = cancellation.CancelAsync();
     }
 
     private void ShowPrintProgress()
     {
+        if (_disposed || _printCancellation is { IsCancellationRequested: true }) return;
         _printStage = PendingLabels > 0
             ? $"Sending label {SentLabelCount + 1} / {PrintLabelCount}..." : "Finishing print job...";
         StateHasChanged();
