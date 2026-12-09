@@ -5,9 +5,9 @@ using Microsoft.Data.SqlClient;
 
 namespace AMES.Data.Services.SapIf;
 
-public sealed record SapCollectResult(int Issues, int Receipts, int Rejects, int Closes, int Cancels, string? Error, int Deliveries = 0, int PoReceipts = 0, int Adjustments = 0)
+public sealed record SapCollectResult(int Issues, int Receipts, int Rejects, int Closes, int Cancels, string? Error, int Deliveries = 0, int PoReceipts = 0, int Adjustments = 0, int Moves = 0)
 {
-    public int Total => Issues + Receipts + Rejects + Closes + Cancels + Deliveries + PoReceipts + Adjustments;
+    public int Total => Issues + Receipts + Rejects + Closes + Cancels + Deliveries + PoReceipts + Adjustments + Moves;
 }
 
 /// <summary>
@@ -19,6 +19,7 @@ public sealed record SapCollectResult(int Issues, int Receipts, int Rejects, int
 /// 키 형식(≤30자): 투입 I{WoID}-{마지막 거래ID} · 실적 R{WoID}-{yyMMdd}{교대}-{마지막 ResultID} · 불량 D{WoID}-{마지막 DefectID}.
 /// PO 입고(IF-T05, 12-03)는 SAP 에서 받은 PO(B1DocEntry)의 PDA 입고를 납품(G{DeliveryID}) 또는 직접 LOT 입고(L{PoID}) 묶음으로 — SAP_IF_GRPO_FROM 을 넣어야 켜진다.
 /// 재고 조정(IF-T09, 12-04)은 사람이 한 수량 조정과 보관 재고 불량 처리를 거래 한 건씩(키 = A{거래ID}) — SAP_IF_ADJ_FROM 을 넣어야 켜진다.
+/// 재고 이동(IF-T06, 12-09)은 로케이션 이동·적치(WH_InventoryTransaction MOVE)를 거래 한 건씩(키 = M{거래ID}) — SAP_IF_MOVE_FROM 을 넣어야 켜진다.
 /// 출하(IF-T07, 11-25)는 WO 와 무관하게 출하 확정된 DCR 한 건을 B1 납품 한 건으로(키 = DCR 번호) — SAP_IF_DELIVERY_FROM 을 넣어야 켜진다.
 /// </summary>
 public sealed class SapOutCollector(AmesConnectionFactory f, SapIfLogRepository log)
@@ -32,7 +33,7 @@ public sealed class SapOutCollector(AmesConnectionFactory f, SapIfLogRepository 
 
     public SapCollectResult Collect(CancellationToken ct = default)
     {
-        int iss = 0, rec = 0, rej = 0, cls = 0, can = 0, dlv = 0, grpo = 0, adj = 0;
+        int iss = 0, rec = 0, rej = 0, cls = 0, can = 0, dlv = 0, grpo = 0, adj = 0, mov = 0;
         var errors = new List<string>();
         var runId = Guid.NewGuid();
         try
@@ -63,12 +64,13 @@ public sealed class SapOutCollector(AmesConnectionFactory f, SapIfLogRepository 
             dlv = CollectDeliveries(conn, runId, whs, errors, ct);
             grpo = CollectPoReceipts(conn, runId, whs, errors, ct);
             adj = CollectAdjustments(conn, runId, whs, errors, ct);
+            mov = CollectMoves(conn, runId, errors, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             errors.Add(SapIfRules.ErrorMessage(ex));
         }
-        return new SapCollectResult(iss, rec, rej, cls, can, errors.Count == 0 ? null : SapIfRules.Truncate(string.Join(" | ", errors), 1000), dlv, grpo, adj);
+        return new SapCollectResult(iss, rec, rej, cls, can, errors.Count == 0 ? null : SapIfRules.Truncate(string.Join(" | ", errors), 1000), dlv, grpo, adj, mov);
     }
 
     // ── IF-T07 출하: 출하 확정(트럭 출발)된 DCR 한 건 = B1 납품(ODLN) 한 건 ─────────────────────────────
@@ -655,6 +657,95 @@ public sealed class SapOutCollector(AmesConnectionFactory f, SapIfLogRepository 
         if (!string.IsNullOrEmpty(code)) hdr["DefectCode"] = code;
         Enqueue(conn, runId, "IF-T03", key, "C", SapOutPayload.ToJson(hdr), $"{wo.Number} 불량 {qty:0.###}");
         return 1;
+    }
+
+    // ── IF-T06 재고 이동: 로케이션 이동·적치 = B1 재고 이동 한 건(12-09 사용자 결정 — 창고 이동·로케이션 이동 모두, 코드는 MES 것 그대로) ──
+    /// <summary>T06 수집 시작일(yyyy-MM-dd). 없으면 재고 이동은 수집하지 않는다.</summary>
+    public const string MoveFromKey = "SAP_IF_MOVE_FROM";
+    /// <summary>이동 전 위치가 없는(미배정) 이동의 FromWhsCode — SAP 컬럼이 NOT NULL 이라 고정 코드를 쓴다.</summary>
+    public const string UnassignedCode = "NONE";
+    private const int MoveMaxAgeDays = 80;
+
+    internal sealed record Mv(long TxId, string ItemNo, decimal Qty, DateTime At, string From, string To, string? Lot, string? Actor);
+
+    /// <summary>이동 한 건 → T06 헤더·라인. FromWhsCode·ToWhsCode = MES 로케이션 코드(미배정이면 NONE), MoveType = 미배정→배정 PUTAWAY · 위치끼리 RELOCATE.</summary>
+    internal static (Dictionary<string, object?> Hdr, Dictionary<string, object?> Line) BuildMove(Mv m)
+    {
+        var from = string.IsNullOrWhiteSpace(m.From) || m.From.Trim().Equals("(unassigned)", StringComparison.OrdinalIgnoreCase)
+            ? UnassignedCode : SapIfRules.Truncate(m.From.Trim(), 8);
+        var to = SapIfRules.Truncate(m.To.Trim(), 8);
+        var type = from == UnassignedCode ? "PUTAWAY" : "RELOCATE";
+        var hdr = new Dictionary<string, object?>
+        {
+            ["MES_TR_NO"] = $"M{m.TxId}", ["PostDate"] = m.At.Date, ["MoveType"] = type,
+            ["FromWhsCode"] = from, ["ToWhsCode"] = to,
+            ["Remarks"] = SapIfRules.Truncate($"MES LOT {m.Lot}" + (string.IsNullOrWhiteSpace(m.Actor) ? "" : $" · {m.Actor.Trim()}"), 254),
+        };
+        var line = new Dictionary<string, object?>
+        {
+            ["ItemNo"] = m.ItemNo, ["Qty"] = m.Qty, ["FromWhsCode"] = from, ["ToWhsCode"] = to,
+        };
+        return (hdr, line);
+    }
+
+    /// <summary>
+    /// 보내는 것: 재고 거래 MOVE 중 메모가 「Moved from {이전} to {이후}」인 것 — PDA 적치·완제품 적치·수동 위치 변경. 거래 한 건 = 이동 한 건(키 M{거래ID}).
+    /// 수량 = 이동 뒤 LOT 수량(QtyAfter). SAP 품목(SAPFlag=1)·이동 뒤 위치가 있는 건만.
+    /// </summary>
+    private int CollectMoves(SqlConnection conn, Guid runId, List<string> errors, CancellationToken ct)
+    {
+        var fromText = ReadConfig(conn, MoveFromKey);
+        if (fromText is null) return 0;
+        if (!DateTime.TryParseExact(fromText, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var from))
+        {
+            errors.Add($"{MoveFromKey} 형식 오류(yyyy-MM-dd): {fromText}");
+            return 0;
+        }
+        var oldest = DbClock.Today.AddDays(-MoveMaxAgeDays);
+        if (from < oldest) from = oldest;
+
+        var rows = new List<Mv>();
+        using (var cmd = new SqlCommand($"""
+            SELECT TOP (500) t.TransactionID, t.PartNo, t.QtyAfter, t.TransactionTime, t.LocationNo, t.LotNo,
+                   COALESCE(NULLIF(t.CreatedBy, ''), t.OperatorID) AS Actor,
+                   LTRIM(RTRIM(SUBSTRING(t.Note, 12, CHARINDEX(N' to ', t.Note, 12) - 12))) AS FromLoc
+            FROM   dbo.WH_InventoryTransaction t
+            JOIN   dbo.MD_Item i ON i.ItemNo = t.PartNo AND i.SAPFlag = 1
+            WHERE  t.TransactionType = 'MOVE' AND t.Note LIKE N'Moved from % to %' AND CHARINDEX(N' to ', t.Note, 12) > 12
+              AND  NULLIF(LTRIM(RTRIM(t.LocationNo)), '') IS NOT NULL AND ISNULL(t.QtyAfter, 0) > 0
+              AND  t.TransactionTime >= @From
+              AND  t.TransactionTime < DATEADD(MINUTE, -{SettleMinutes}, SYSDATETIME())
+              AND  NOT EXISTS (SELECT 1 FROM dbo.SAP_IfOutbox o WHERE o.IfID = 'IF-T06' AND o.MesKey = CONCAT('M', t.TransactionID))
+            ORDER  BY t.TransactionID;
+            """, conn) { CommandTimeout = 30 })
+        {
+            cmd.Parameters.Add("@From", SqlDbType.DateTime2).Value = from;
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+                rows.Add(new Mv(Convert.ToInt64(r["TransactionID"]), (string)r["PartNo"], Convert.ToDecimal(r["QtyAfter"]),
+                    (DateTime)r["TransactionTime"], r["FromLoc"] as string ?? "", (string)r["LocationNo"],
+                    r["LotNo"] as string, r["Actor"] as string));
+        }
+
+        int n = 0;
+        foreach (var m in rows)
+        {
+            ct.ThrowIfCancellationRequested();
+            var key = $"M{m.TxId}";
+            try
+            {
+                var (hdr, line) = BuildMove(m);
+                Enqueue(conn, runId, "IF-T06", key, "C", SapOutPayload.ToJson(hdr, [line]), $"{m.ItemNo} {hdr["FromWhsCode"]}→{hdr["ToWhsCode"]} {m.Qty:0.######}");
+                n++;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                errors.Add($"{key}: {SapIfRules.ErrorMessage(ex)}");
+                log.Write(runId, "IF-T06", "OUT", key, null, "C", "FAIL", "아웃박스 적재 실패: " + SapIfRules.ErrorMessage(ex));
+            }
+        }
+        return n;
     }
 
     // ── IF-T01 종료(L)·취소(X) ───────────────────────────────────────────────────────────────────────
