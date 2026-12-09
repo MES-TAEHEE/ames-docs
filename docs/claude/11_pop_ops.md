@@ -69,6 +69,22 @@ INJ-MAIN 은 HID(키보드 웨지) 외에 시리얼 스캔도 받는다. 호스�
 ---
 - **스캐너 상태 버튼·초기화 팝업 (12-09)**: 상단바의 「🔌 스캐너」는 이제 버튼(`Common/ScannerStatusButton.razor`)이다 — 연결되면 녹색, 끊기면 붉게 보이고, 누르면 초기화 팝업이 열린다. 팝업은 Zebra 프로그래밍 바코드 3장을 1 → 2 → 3 순서로 스캔하게 안내한다: ① RETURN TO FACTORY DEFAULTS ② USB CDC HOST ③ ADD AN ENTER KEY. 이미지는 `wwwroot/images/scanner/{factory,cdc,enter}.png`(DS3678 퀵스타트 가이드에서 잘라냄 — 화면 바코드이므로 필터·축소 보간 금지). 로그인·INJ·IMG·PNT·REWORK 화면에 같이 들어 있다.
 - **날짜 좌우 이동·그날 WO 드롭박스 (12-09)**: INJ/IMG/PNT-MAIN 좌측 패널 머리글은 `DateNavPicker`(◀ 날짜 ▶, 금일 이후로는 못 감)와 `WoPicker`(그날 `PP_LineSchedule` 에 배정된 WO — `WorkOrderRepository.ListScheduledForDate`)로 되어 있다. WO 를 고르면 그 WO 의 이 라인 단계 품번이 선택된다(활성 WO 는 품번에서 해석 — 기존 규칙 그대로). 오프라인이면 드롭박스는 비활성이다.
+- **운영 모드에서는 스캔 입력칸 직접 입력 잠금 (12-09)**: `PopTerminal:DevWindowed` 가 `false` 이거나 없으면(운영) INJ·IMG·PNT·REWORK 메인과 불량·IMG 판정 팝업의 스캔 입력칸이 읽기 전용이다 — 시리얼 스캐너(CDC)로만 입력한다(`ScannerService.ManualEntryLocked`). `true`(개발)면 키보드로 입력할 수 있다. 시리얼 스캐너가 설정돼 있지 않은 터미널은 스캔 경로가 입력칸뿐이라 잠그지 않는다.
+
+## POP·InjAgent 설치·자동 업데이트 — Velopack (12-09)
+
+**구성**: 공용 프로젝트 `01_Shared/AMES.Updater`(`AppUpdater`·`AppPaths`)를 POP·InjAgent 가 쓴다. `Main` 첫 줄 `VelopackApp.Build().Run()`. 설치형이 아니거나(`dotnet run`·테스트) `Update:Source` 가 비면 아무것도 하지 않는다.
+
+**릴리스 만들기(개발 PC)**: `dotnet tool install -g vpk`(한 번) → `tools\publish-release.ps1 -App Pop|InjAgent|All -ServerUrl <현장 PC 가 접속할 주소> [-Upload <서버 폴더>]`. 결과 `publish\releases\<앱>\` = `…-win-Setup.exe`·`*.nupkg`·`releases.win.json`·`Install-<앱>.cmd`. 설정 파일은 작업 폴더가 아니라 커밋된 HEAD 판을 담는다. 버전은 기본 `1.0.<커밋 수>`.
+- 서버 위치는 **HTTP 폴더(IIS 정적) 또는 공유 폴더(`\\서버\공유\…`) 둘 다** 된다 — `ServerUrl`/`-Upload` 만 다르다(결정 대기, 확인사항 1-2).
+
+**현장 PC 설치**: `Install-pop.cmd` **한 파일만** 전달해 실행 → 서버에서 Setup 을 받아 설치(Velopack 에는 웹 설치 모드가 없어 이 작은 파일이 대신한다) + 서버 주소를 PC별 설정 `Update:Source` 에 적는다. 설치 위치 `%LocalAppData%\AMES.Pop\current`(업데이트 때 통째로 바뀜).
+
+**PC별 데이터는 `current` 밖**: `%LocalAppData%\AMES\Pop\`(InjAgent 는 `…\InjAgent\`) — `appsettings.local.json`(appsettings.json 위에 겹쳐 읽음: 고정 라인·스테이션, 프린터·COM 포트, `Update` 등 PC마다 다른 값), 라벨·로그 출력, 오프라인 사본(원래 이 폴더). 설치형일 때만 출력·로그가 이 폴더로 간다(개발 실행은 실행 폴더 그대로).
+
+**업데이트 흐름**: 시작 1분 뒤부터 `Update:CheckIntervalMinutes`(기본 30)마다 확인 → 새 버전은 **백그라운드로 받아 두기만** 한다. 적용(재시작)은 **POP = 로그인 화면이 열려 있을 때**(작업자 없음 — 로그아웃·유휴 자동 로그아웃·재시작 뒤), **InjAgent = `Update:ApplyHour`(기본 03시)**. 서버에 못 닿으면 로그만 남기고 계속 일한다 — 생산에 영향 없음. 로그 `update-yyyyMMdd.log`(POP).
+- 설정(모두 선택): `Update:Source`(주소 또는 폴더), `Update:CheckIntervalMinutes`, `Update:ApplyHour`, `Update:Channel`.
+- **한계**: exe 서명이 없어 SmartScreen·스마트 앱 컨트롤이 막을 수 있다. 현재 버전을 화면에 보이지 않는다.
 
 ## LOT 불량·REWORK — 배포 순서
 

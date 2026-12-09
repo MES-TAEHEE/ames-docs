@@ -15,7 +15,7 @@ public sealed class FileLog
 
     public FileLog(string dir) => _dir = dir;
 
-    public static FileLog Default { get; } = new(Path.Combine(AppContext.BaseDirectory, "logs"));
+    public static FileLog Default { get; } = new(Path.Combine(AMES.Updater.AppPaths.DataDir("InjAgent"), "logs"));   // 설치형은 업데이트로 지워지지 않는 PC별 폴더
 
     public void Write(string message, DateTime now)
     {

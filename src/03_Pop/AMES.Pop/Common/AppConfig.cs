@@ -1,3 +1,4 @@
+using AMES.Updater;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Json;
 
@@ -56,6 +57,9 @@ public sealed class AppConfig
 
     /// <summary>개발용 — true 면 전체 화면(테두리 없음·최대화) 대신 크기 조절 가능한 일반 창으로 연다.</summary>
     public bool DevWindowed { get; }
+
+    /// <summary>자동 업데이트 설정(Update 절) — Source 가 비면 끄기. 보통 PC별 appsettings.local.json 에 설치 파일이 적어 둔다.</summary>
+    public AppUpdateSettings Update { get; }
 
     /// <summary>
     /// DB 연결 대기(초). 0 이하·없음이면 접속문자열의 Connect Timeout 을 그대로 쓴다. DB 가 응답하지 않을 때
@@ -147,7 +151,11 @@ public sealed class AppConfig
         PrinterMode      = root["PopTerminal:Printer:Mode"]      ?? "File";
         PrinterHost      = root["PopTerminal:Printer:Host"]      ?? "127.0.0.1";
         PrinterPort      = int.TryParse(root["PopTerminal:Printer:Port"], out var pp) ? pp : 9100;
-        PrinterOutputDir = ResolveOutputDir(root["PopTerminal:Printer:OutputDir"], AppContext.BaseDirectory);
+        PrinterOutputDir = ResolveOutputDir(root["PopTerminal:Printer:OutputDir"], AppPaths.DataDir("Pop"));   // 설치형은 업데이트로 지워지지 않는 PC별 폴더
+        Update = new AppUpdateSettings(root["Update:Source"],
+            int.TryParse(root["Update:CheckIntervalMinutes"], out var uim) && uim > 0 ? uim : 30,
+            int.TryParse(root["Update:ApplyHour"], out var uah) && uah is >= 0 and <= 23 ? uah : null,
+            root["Update:Channel"]);
         PrinterName      = root["PopTerminal:Printer:Name"]      ?? "";
         PrinterPollMs      = int.TryParse(root["PopTerminal:Printer:PollMs"], out var pms) ? pms : 1000;
         PrinterMaxFailures = int.TryParse(root["PopTerminal:Printer:MaxFailures"], out var pmf) ? pmf : 3;
@@ -161,6 +169,19 @@ public sealed class AppConfig
     }
 
     private static volatile bool _initialLoadDone;
+
+    /// <summary>%LocalAppData%\AMES\Pop\appsettings.local.json — 없으면 무시. 고정 라인·스테이션, 프린터·스캐너, 업데이트 위치처럼 PC마다 다른 값을 둔다.</summary>
+    private static Action<JsonConfigurationSource> LocalSettings()
+    {
+        var file = AppPaths.LocalSettingsFile("Pop");
+        return s =>
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            s.FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(Path.GetDirectoryName(file)!);
+            s.Path = Path.GetFileName(file); s.Optional = true; s.ReloadOnChange = true;
+            s.OnLoadException = c => c.Ignore = _initialLoadDone;
+        };
+    }
 
     private static AppConfig Load()
     {
@@ -185,6 +206,7 @@ public sealed class AppConfig
             .SetBasePath(basePath)
             .AddJsonFile(s => Json(s, "appsettings.json", optional: false))
             .AddJsonFile(s => Json(s, $"appsettings.{env}.json", optional: true))
+            .AddJsonFile(LocalSettings())   // PC별 덮어쓰기(설치형: 업데이트로 지워지지 않음)
             .Build();
         _initialLoadDone = true;
         return new AppConfig(root);

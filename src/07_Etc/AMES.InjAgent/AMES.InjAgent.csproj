@@ -14,6 +14,10 @@
     <ProjectReference Include="..\..\02_Data\AMES.Data\AMES.Data.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\01_Shared\AMES.Updater\AMES.Updater.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="NModbus" Version="3.0.83" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.13" />
   </ItemGroup>

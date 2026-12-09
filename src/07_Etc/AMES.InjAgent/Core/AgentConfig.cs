@@ -1,4 +1,5 @@
 using AMES.InjAgent.Plc;
+using AMES.Updater;
 using Microsoft.Extensions.Configuration;
 
 namespace AMES.InjAgent.Core;
@@ -25,12 +26,18 @@ public sealed class AgentConfig
     /// <summary>스캔 확정 뒤에 온 로봇 NG 를 자동 불량 등록할 불량코드. 비우면 경고 로그만 남긴다.</summary>
     public string?             LateNgDefectCode { get; }
     public List<MachineConfig> Machines         { get; }
+    /// <summary>자동 업데이트(Update 절). ApplyHour 기본 3 — 생산 중 재시작을 피해 새벽에 적용한다. Source 가 비면 끔.</summary>
+    public AppUpdateSettings Update { get; }
 
     private static readonly Lazy<AgentConfig> _instance = new(Load);
     public static AgentConfig Current => _instance.Value;
 
     private AgentConfig(IConfigurationRoot root)
     {
+        Update = new AppUpdateSettings(root["Update:Source"],
+            int.TryParse(root["Update:CheckIntervalMinutes"], out var uim) && uim > 0 ? uim : 30,
+            int.TryParse(root["Update:ApplyHour"], out var uah) && uah is >= 0 and <= 23 ? uah : 3,
+            root["Update:Channel"]);
         ConnectionString = root.GetConnectionString("AMES")
             ?? throw new InvalidOperationException("ConnectionStrings:AMES is missing in appsettings.json");
         PollingMs = int.TryParse(root["Agent:PollingMs"], out var ms) ? ms : 100;
@@ -109,6 +116,17 @@ public sealed class AgentConfig
              : throw new InvalidOperationException($"Machines[].{key} must be true or false: '{v}'");
     }
 
+    private static Action<Microsoft.Extensions.Configuration.Json.JsonConfigurationSource> LocalSettings()
+    {
+        var file = AppPaths.LocalSettingsFile("InjAgent");
+        return s =>
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            s.FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(Path.GetDirectoryName(file)!);
+            s.Path = Path.GetFileName(file); s.Optional = true; s.ReloadOnChange = false;
+        };
+    }
+
     private static AgentConfig Load()
     {
         var basePath = Path.GetDirectoryName(AppContext.BaseDirectory)!;
@@ -119,6 +137,7 @@ public sealed class AgentConfig
             .SetBasePath(basePath)
             .AddJsonFile("appsettings.json", optional: false, reloadOnChange: false)
             .AddJsonFile($"appsettings.{env}.json", optional: true, reloadOnChange: false)
+            .AddJsonFile(LocalSettings())   // PC별 덮어쓰기 %LocalAppData%\AMES\InjAgent\appsettings.local.json (업데이트로 지워지지 않음)
             .Build();
         return new AgentConfig(root);
     }

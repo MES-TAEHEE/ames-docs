@@ -12,6 +12,8 @@ internal static class Program
     [STAThread]
     static void Main()
     {
+        Velopack.VelopackApp.Build().Run();   // 설치·업데이트 훅 — 반드시 첫 줄(설치형이 아니면 아무 일도 안 한다)
+
         // 중복 실행 방지 — 이미 떠 있으면 알림 후 종료. using 으로 프로세스 수명 동안 소유 유지.
         using var single = new Mutex(initiallyOwned: true,
             "AMES.InjAgent.9F3C2A11-SingleInstance", out bool isFirstInstance);
@@ -91,6 +93,11 @@ internal static class Program
         };
         Application.Idle += onIdle;
 
+        // 자동 업데이트 — 받아 두기만 하고, 적용은 설정한 시각(기본 03시)에 한 번 재시작한다(생산 중 재시작 방지).
+        using var updater = new AMES.Updater.AppUpdater(cfg.Update, MainForm.EnqueueLog);
+        updater.Start();
+        using var applyTimer = new System.Threading.Timer(_ => updater.ApplyIfDue(DbClock.Now), null,
+                                                          TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
         Application.Run(new MainForm(pollers, cfg.PollingMs));
     }
 }
