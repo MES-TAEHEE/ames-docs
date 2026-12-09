@@ -45,7 +45,7 @@ public sealed class StockCountQuantityTests
         Assert.DoesNotContain("decimal.Truncate(InventoryAfterQty)",page);
         Assert.DoesNotContain("{value:N0}",page);
         Assert.Contains("Math.Max(0,value):#,##0.###",page);
-        Assert.Contains("IsSpareParts || IsFinishedGoodsAdjust ? \"EA\"",page);
+        Assert.Contains("IsSpareParts || _invScan?.ReceiveType == \"FG\" ? \"EA\" : _invScan?.Unit",page);
     }
 
     private static string Root([System.Runtime.CompilerServices.CallerFilePath]string file="")

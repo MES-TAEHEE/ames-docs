@@ -249,8 +249,8 @@
             <RadzenCard class="wh03-work-card">
                 <div class="wh03-work-head">
                     <div>
-                        <span>@_workTab.ToUpperInvariant()</span>
-                        <strong>@(IsLineAdjust ? "Line Quantity Adjustment" : IsAdjustTab ? IsFinishedGoodsAdjust ? "Finished Goods Quantity Adjustment" : IsSpareParts ? "Spare Parts Quantity Adjustment" : "Warehouse Quantity Adjustment" : "Inventory Location Change")</strong>
+                        @if (!IsStockCount) { <span>@_workTab.ToUpperInvariant()</span> }
+                        <strong>@(IsStockCount ? PageTitle : IsLineAdjust ? "Line Quantity Adjustment" : IsAdjustTab ? IsSpareParts ? "Spare Parts Quantity Adjustment" : "Warehouse Quantity Adjustment" : "Inventory Location Change")</strong>
                     </div>
                     @if (!IsAdjustTab)
                     {
@@ -356,7 +356,20 @@
                 </RadzenCard>
             }
 
-            @if (IsAdjustTab)
+            @if (IsStockCount && !_adjustFormOpen)
+            {
+                <div class="@($"wh03-action-row {(_adjustedLabelLotNo is not null ? "has-reprint" : "")}")">
+                    <RadzenButton class="wh03-date-clear" Click="@ClearInventoryWork" Disabled="@InventoryBusy" Text="CLEAR" />
+                    <RadzenButton class="wh03-date-apply wh03-post-btn save ready" Click="@OpenStockCountAdjustment"
+                                  Disabled="@(!InventoryAlreadyReceived || InventoryBusy)" Text="Adjust" />
+                    @if (_adjustedLabelLotNo is not null)
+                    {
+                        <RadzenButton class="label-action wh03-reprint-btn" Click="@ConfirmAdjustedLabelReprint"
+                                      Disabled="@InventoryBusy" Text="REPRINT" />
+                    }
+                </div>
+            }
+            else if (IsAdjustTab)
             {
                 <RadzenCard class="@($"wh03-work-card wh03-action-card {(!InventoryAlreadyReceived ? "disabled" : "")}")">
                     <div class="wh03-section-title">ADJUSTMENT</div>
@@ -407,12 +420,19 @@
                         </div>
                         <div class="pda-fld wh03-form-wide">
                             <label>NOTE</label>
-                            <textarea class="pda-input wh03-work-note" rows="2" @bind="_invAdjustNote" disabled="@(!InventoryAlreadyReceived || InventoryBusy)"></textarea>
+                            <textarea class="pda-input wh03-work-note" rows="2" maxlength="500" @bind="_invAdjustNote" disabled="@(!InventoryAlreadyReceived || InventoryBusy)"></textarea>
                         </div>
                     </div>
 
                     <div class="@($"wh03-action-row {(_adjustedLabelLotNo is not null && !IsSpareParts ? "has-reprint" : "")}")">
-                        <RadzenButton class="wh03-date-clear" Click="@ClearInventoryWork" Disabled="@InventoryBusy" Text="CLEAR" />
+                        @if (IsStockCount)
+                        {
+                            <RadzenButton class="wh03-date-clear" Click="@ResetInventoryAdjust" Disabled="@InventoryBusy" Text="CANCEL" />
+                        }
+                        else
+                        {
+                            <RadzenButton class="wh03-date-clear" Click="@ClearInventoryWork" Disabled="@InventoryBusy" Text="CLEAR" />
+                        }
                         <RadzenButton class="@($"wh03-date-apply wh03-post-btn save {(DisableInventoryAdjust ? "blocked" : "ready")}")"
                                       Click="@PostInventoryAdjust" aria-disabled="@(DisableInventoryAdjust ? "true" : "false")" Text="SAVE" />
                     @if (_adjustedLabelLotNo is not null && !IsSpareParts)
@@ -948,9 +968,9 @@
 
     private List<PdaApi.CodeOption> AdjustReasons = [];
 
-    private string PageTitle => IsAdjustTab ? "Adjust" : "Inventory";
+    private string PageTitle => IsStockCount ? IsFgCountRoute ? "FG Stock Count" : "Material Stock Count" : IsAdjustTab ? "Adjust" : "Inventory";
     private bool IsSpareParts => Nav.ToAbsoluteUri(Nav.Uri).AbsolutePath.StartsWith("/sp/", StringComparison.OrdinalIgnoreCase);
-    private string ModuleHome => IsSpareParts ? "/sp" : "/wh";
+    private string ModuleHome => IsSpareParts ? "/sp" : IsFgCountRoute ? "/fg" : "/wh";
     private string _stockKind = "ALL";
     private string? AreaScope => IsSpareParts ? PdaApi.SparePartsAreaCode : null;
     private bool IsTestMode => !IsFinishedGoodsAdjust && !IsSpareParts
@@ -964,7 +984,8 @@
         && CurrentAdjustTestScenario.No == 20
         && _simulateAdjustApiFailure;
     private bool _detectedFinishedGoods;
-    private bool IsFinishedGoodsAdjust => !IsSpareParts && (IsAdjustTab ? _detectedFinishedGoods : _stockKind == "FG");
+    private bool IsFgCountRoute => Nav.ToAbsoluteUri(Nav.Uri).AbsolutePath.Equals("/fg/adjust",StringComparison.OrdinalIgnoreCase);
+    private bool IsFinishedGoodsAdjust => !IsSpareParts && (IsAdjustTab ? IsFgCountRoute || _detectedFinishedGoods : _stockKind == "FG");
     private async Task SetStockKind(string value)
     {
         if (InventoryBusy || _isLoading || value == _stockKind) return;
@@ -980,8 +1001,10 @@
     private bool HasDateFilter => DateFrom.HasValue || DateTo.HasValue;
     private bool IsSearchTab => string.Equals(_workTab, "Search", StringComparison.OrdinalIgnoreCase);
     private bool IsAdjustTab => string.Equals(_workTab, "Adjust", StringComparison.OrdinalIgnoreCase);
-    private bool IsLineAdjust => IsAdjustTab && !IsSpareParts && !IsFinishedGoodsAdjust
+    private bool IsLineAdjust => IsAdjustTab && !IsSpareParts && !IsFgCountRoute
         && Nav.ToAbsoluteUri(Nav.Uri).Query.Contains("scope=line", StringComparison.OrdinalIgnoreCase);
+    private bool IsStockCount => IsAdjustTab && !IsSpareParts && !IsLineAdjust;
+    private bool _adjustFormOpen;
     private List<string> _adjustLines = [];
     private string? _adjustLine;
 
@@ -1019,7 +1042,7 @@
     private bool DisableAdjustQtyPlus => DisableAdjustQtyControls || InventoryAfterQty >= 999999999m;
     private decimal InventoryBeforeQty => _invScan?.Qty ?? 0;
     private decimal InventoryAfterQty => InventoryBeforeQty + _invAdjustDelta;
-    private string? AdjustCountUnit => IsSpareParts || IsFinishedGoodsAdjust ? "EA" : _invScan?.Unit;
+    private string? AdjustCountUnit => IsSpareParts || _invScan?.ReceiveType == "FG" ? "EA" : _invScan?.Unit;
     private bool AllowAdjustFraction => StockCountQuantity.AllowsFraction(AdjustCountUnit);
     private string AdjustQuantityValidationMessage => AllowAdjustFraction
         ? "Enter a quantity from 0 to 999999999 with up to 3 decimal places."
@@ -1548,6 +1571,14 @@
     private void OnInventoryBarcodeInput(ChangeEventArgs e)
     {
         _invBarcode = Convert.ToString(e.Value) ?? "";
+        if (IsStockCount && _invScan is {} checkedLot &&
+            !string.Equals(checkedLot.Barcode,_invBarcode.Trim(),StringComparison.OrdinalIgnoreCase))
+        {
+            _invScan = null;
+            _adjustedLabelLotNo = null;
+            _invMsg = "";
+            ResetInventoryAdjust();
+        }
     }
 
     private void OnInventoryLocationInput(ChangeEventArgs e)
@@ -1988,12 +2019,18 @@
 
     private void ResetInventoryAdjust()
     {
+        _adjustFormOpen = false;
         _adjustQuantityInput = null;
         _adjustQuantityInvalid = false;
         _invAdjustReason = "";
         CloseQuantityPad();
         _invAdjustNote = "";
         _invAdjustDelta = 0;
+    }
+
+    private void OpenStockCountAdjustment()
+    {
+        if (InventoryAlreadyReceived && !InventoryBusy) _adjustFormOpen = true;
     }
 
     private async Task ScanInventoryLot()
@@ -2051,6 +2088,14 @@
             _invScan = row;
             _invBarcode = row.Barcode;
 
+            if (IsStockCount)
+            {
+                _invMsg = "Stock checked.";
+                _invCls = "ok";
+                ShowAlert("Checked", $"LOT: {row.LotNo}\n{row.PartNo} · {row.Qty:#,##0.###} {Uom.Symbol(row.Unit)}", "success");
+                return;
+            }
+
             if (!IsAdjustTab && InventoryAlreadyReceived && !string.IsNullOrWhiteSpace(row.ReceivedLocation))
                 _inventoryCurrentLocation = await Api.WhScanLocationAsync(row.ReceivedLocation, AreaScope);
 
@@ -2089,7 +2134,9 @@
             return row;
         }
 
-        var adjustRow = await Api.WhScanAdjustAsync(barcode, AreaScope, autoDetect:!IsSpareParts);
+        var adjustRow = IsStockCount
+            ? await Api.CheckStockCountAsync(IsFgCountRoute,barcode)
+            : await Api.WhScanAdjustAsync(barcode, AreaScope, autoDetect:!IsSpareParts);
         ApplyDetectedMode(adjustRow);
         return adjustRow;
     }
@@ -2104,7 +2151,7 @@
 
         _invMode = IsSpareParts
             ? "SP"
-            : IsFinishedGoodsAdjust
+            : _detectedFinishedGoods
             ? "FG"
             : string.Equals(row.ReceiveType, "CKD", StringComparison.OrdinalIgnoreCase) ? "CKD" : "LOCAL";
     }
@@ -2189,7 +2236,9 @@
 
         try
         {
-            var result = IsFinishedGoodsAdjust
+            var result = IsStockCount
+                ? await SaveCountAdjustment(request)
+                : IsFinishedGoodsAdjust
                 ? await FgApi.FgSaveAdjustQtyAsync(request)
                 : IsSpareParts
                     ? await SpApi.SpSaveAdjustQtyAsync(request)
@@ -2211,7 +2260,7 @@
             _invBarcode = adjusted.Barcode;
             _adjustedLabelLotNo = IsSpareParts || adjusted.Qty <= 0 ? null : adjusted.LotNo;
             _adjustedBoxLabel = false;
-            if (_adjustedLabelLotNo is not null && !IsFinishedGoodsAdjust)
+            if (_adjustedLabelLotNo is not null && adjusted.ReceiveType != "FG")
             {
                 try { _adjustedBoxLabel = (await Api.WhBoxReprintAsync(_adjustedLabelLotNo)).BoxNo == _adjustedLabelLotNo; }
                 catch { } // Non-box LOTs keep the existing warehouse label route.
@@ -2236,10 +2285,19 @@
         }
     }
 
+    private async Task<PdaApi.InboundReceiveResult> SaveCountAdjustment(PdaApi.AdjustSaveReq request)
+    {
+        var expectedQty = request.ExpectedQty!.Value;
+        var row = await Api.SaveStockCountAsync(IsFgCountRoute,new AMES.Contracts.Dto.StockCountAdjustment(
+            request.Barcode,expectedQty+request.DeltaQty,request.ReasonCode,request.ReasonNote,
+            expectedQty,request.ExpectedLocation));
+        return new(true,"Adjustment saved.",_invScan! with { Qty = row.Qty });
+    }
+
     private void ConfirmAdjustedLabelReprint()
     {
         if (_adjustedLabelLotNo is null) return;
-        var source = IsFinishedGoodsAdjust ? "fg" : "wh";
+        var source = _invScan?.ReceiveType == "FG" ? "fg" : "wh";
         var target = _adjustedBoxLabel
             ? $"/wh/adjust-box-label?lot={Uri.EscapeDataString(_adjustedLabelLotNo)}"
             : $"/wh/label-print?source={source}&lot={Uri.EscapeDataString(_adjustedLabelLotNo)}";

@@ -1,0 +1,244 @@
+@using Microsoft.Data.SqlClient
+@using ReceiptNote = AMES.Data.Repositories.ScmRepository.WarehouseReceiptNote
+@inject ScmRepository Scm
+@inject MasterDataRepository Master
+@inject AuthenticationStateProvider Authentication
+@inject PermissionService Permissions
+@inject AuditLogger Audit
+@inject UomFormat Uom
+@inject IStringLocalizer<SharedResources> L
+@inject ILogger<WarehouseDeliveryReceipt> Logger
+
+<div class="ames-card">
+    <div class="ames-card-h master-list-toolbar">
+        <span>@L["WH.InboundReceive.ShippedNotes"] · @_notes.Count</span>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap" Gap=".5rem">
+            <RadzenLabel Text='@L["WH.InboundReceive.Barcode"]' Component="WarehouseReceiptBarcode" />
+            <RadzenTextBox Name="WarehouseReceiptBarcode" @bind-Value="_barcode" Immediate="true" @onkeydown="LookupKey"
+                           Placeholder='@L["WH.PdaTest.Lbl.ScanBarcode"]' MaxLength="50" Disabled="_busy"
+                           InputSize="InputSize.Small" class="ames-rz-input" Style="width:min(330px,76vw)" />
+            <RadzenButton Text='@L["Btn.Search"]' Icon="search" Click="Lookup"
+                          Disabled="@(_busy || string.IsNullOrWhiteSpace(_barcode))" Size="ButtonSize.Small" class="ames-rz-btn" />
+            <RadzenButton Text='@L["Btn.Refresh"]' Icon="refresh" Click="ReloadNotes" Disabled="_busy"
+                          ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
+        </RadzenStack>
+    </div>
+
+    @if (_selection is null && _message.Length > 0)
+    {
+        <RadzenAlert AlertStyle="@(_error ? AlertStyle.Danger : AlertStyle.Success)" Variant="Variant.Flat">@_message</RadzenAlert>
+    }
+
+    <RadzenDataGrid TItem="ReceiptNote" Data="_notes" IsLoading="_busy && _selection is null"
+                    AllowSorting="true" AllowColumnResize="true" AllowPaging="true" PageSize="15"
+                    Class="ames-rz-grid compact-record-grid" RowClick="e => e.Data is {} note ? Lookup(note.Number) : Task.CompletedTask">
+        <Columns>
+            <RadzenDataGridColumn TItem="ReceiptNote" Property="Number" Title='@L["Scm.Text.DeliveryNote"]' MinWidth="150px">
+                <Template Context="note">
+                    <span @onclick:stopPropagation>
+                        <RadzenButton Text="@note.Number" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.Small"
+                                      class="ames-rz-btn" Click="() => Lookup(note.Number)" />
+                    </span>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="ReceiptNote" Property="Vendor" Title='@L["Scm.Text.Supplier"]' MinWidth="90px" />
+            <RadzenDataGridColumn TItem="ReceiptNote" Property="ShipDate" Title='@L["Scm.Text.ShipDate"]' MinWidth="115px">
+                <Template Context="note">@(note.ShipDate?.ToString(DateFmt.Date) ?? "—")</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="ReceiptNote" Property="ReceivedItems" Title='@L["SCM.DeliveryProgress.ReceivedLabels"]' TextAlign="TextAlign.Right" MinWidth="115px">
+                <Template Context="note">@note.ReceivedItems / @note.UnitItems</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="ReceiptNote" Property="UnassignedItems" Title='@L["WH.InboundReceive.PendingLocation"]' TextAlign="TextAlign.Right" MinWidth="115px">
+                <Template Context="note">
+                    @if (note.UnassignedItems > 0) { <span class="pill warn">@note.UnassignedItems</span> }
+                    else { <span>—</span> }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="ReceiptNote" Title='@L["Col.Status"]' TextAlign="TextAlign.Center" MinWidth="130px">
+                <Template Context="note">
+                    <span class="pill @(note.ReceivedItems == note.UnitItems ? "ok" : note.ReceivedItems > 0 ? "warn" : "info")">
+                        @L[note.ReceivedItems == note.UnitItems ? "WH.InboundTracking.Received" : note.ReceivedItems > 0 ? "WH.InboundTracking.Partial" : "Scm.Text.Shipped"]
+                    </span>
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+</div>
+
+@if (_selection is {} selection)
+{
+    <div class="ames-modal-bg" @onclick="CloseDetail">
+      <div class="ames-modal ames-modal-wide ames-movable" role="dialog" aria-modal="true"
+           aria-labelledby="warehouse-receipt-title" @onclick:stopPropagation>
+        <div class="ames-modal-h">
+            <span id="warehouse-receipt-title">@L["Scm.Text.DeliveryNote"] · @selection.NoteNumber</span>
+            <RadzenButton Icon="close" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn"
+                          aria-label='@L["Btn.Close"].Value' Click="CloseDetail" Disabled="_busy" />
+        </div>
+        <div class="ames-modal-body">
+        @if (_message.Length > 0)
+        {
+            <RadzenAlert AlertStyle="@(_error ? AlertStyle.Danger : AlertStyle.Success)" Variant="Variant.Flat">@_message</RadzenAlert>
+        }
+        <RadzenDataGrid @key="selection.Barcode" TItem="ScmRepository.WarehouseReceiptItem" Data="selection.Items" AllowColumnResize="true"
+                        AllowPaging="true" PageSize="20" Class="ames-rz-grid">
+            <Columns>
+                <RadzenDataGridColumn TItem="ScmRepository.WarehouseReceiptItem" Property="Barcode" Title='@L["WH.InboundTracking.UnitItem"]' MinWidth="185px" />
+                <RadzenDataGridColumn TItem="ScmRepository.WarehouseReceiptItem" Property="PartNo" Title='@L["Col.ItemNo"]' MinWidth="100px" />
+                <RadzenDataGridColumn TItem="ScmRepository.WarehouseReceiptItem" Property="PartName" Title='@L["Col.ItemName"]' MinWidth="140px" />
+                <RadzenDataGridColumn TItem="ScmRepository.WarehouseReceiptItem" Title='@L["Col.Qty"]' TextAlign="TextAlign.Right" Width="110px">
+                    <Template Context="item">@Uom.OperQtyUnit(item.PartNo,item.Quantity,item.Unit)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScmRepository.WarehouseReceiptItem" Property="Location" Title='@L["Col.Location"]' MinWidth="105px">
+                    <Template Context="item">@(string.IsNullOrWhiteSpace(item.Location) ? "—" : item.Location)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="ScmRepository.WarehouseReceiptItem" Title='@L["Col.Status"]' MinWidth="135px">
+                    <Template Context="item">
+                        <span class="pill @(item.NeedsLocation ? "warn" : item.Received ? "ok" : "info")">
+                            @L[item.NeedsLocation ? "WH.InboundReceive.PendingLocation" : item.Received ? "WH.InboundTracking.Received" : "WH.InboundTracking.NotReceived"]
+                        </span>
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+        </div>
+
+        @if (HasPendingReceipt || HasPendingLocation)
+        {
+            <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" AlignItems="AlignItems.Center"
+                         Wrap="FlexWrap.Wrap" Gap=".5rem" class="ames-modal-footer">
+                <RadzenLabel Text='@L["Col.Location"]' Component="WarehouseReceiptLocation" />
+                <RadzenDropDown TValue="string" Name="WarehouseReceiptLocation" @bind-Value="_location"
+                                Data="_locations" TextProperty="Text" ValueProperty="Id" AllowClear="true" AllowFiltering="true"
+                                AllowVirtualization="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                Placeholder='@L["WH.InboundReceive.NoLocation"]' Disabled="_busy"
+                                InputSize="InputSize.Small" class="ames-rz-input" Style="width:min(260px,76vw)" />
+                @if (HasPendingLocation)
+                {
+                    <RadzenButton Text='@L["WH.InboundReceive.SetLocation"]' Icon="place" Click="AssignLocation"
+                                  Disabled="@(_busy || string.IsNullOrWhiteSpace(_location))" Size="ButtonSize.Small"
+                                  ButtonStyle="@(HasPendingReceipt ? ButtonStyle.Base : ButtonStyle.Primary)" class="ames-rz-btn" />
+                }
+                @if (HasPendingReceipt)
+                {
+                    <RadzenButton Text='@L[string.IsNullOrWhiteSpace(_location) ? "WH.PdaTest.Btn.Receive" : "WH.InboundReceive.ReceiveToLocation"]'
+                                  Icon="move_to_inbox" Click="Receive" Disabled="_busy"
+                                  Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Primary" class="ames-rz-btn" />
+                }
+            </RadzenStack>
+        }
+      </div>
+    </div>
+}
+
+@code {
+    const string Route = "wh/inbound-tracking";
+    sealed record LocationOption(string Id, string Text);
+    List<ReceiptNote> _notes = [];
+    List<LocationOption>? _locations;
+    ScmRepository.WarehouseReceipt? _selection;
+    string _barcode = "", _message = "";
+    string? _location;
+    bool _busy, _error;
+
+    [Parameter] public EventCallback Received { get; set; }
+
+    bool HasPendingReceipt => _selection?.Items.Any(item=>!item.Received) == true;
+    bool HasPendingLocation => _selection?.Items.Any(item=>item.NeedsLocation) == true;
+
+    protected override Task OnInitializedAsync() => ReloadNotes();
+    Task LookupKey(KeyboardEventArgs e) => e.Key == "Enter" ? Lookup() : Task.CompletedTask;
+    Task Lookup() => Lookup(_barcode);
+
+    async Task ReloadNotes()
+    {
+        if (_busy || !Permissions.IsVisible(Route)) return;
+        _busy = true;
+        _message = "";
+        try { _notes = await Task.Run(Scm.ListWarehouseReceiptNotes); }
+        catch (Exception ex) { Logger.LogError(ex,"Warehouse receipt list failed"); SetError("Unavailable"); }
+        finally { _busy = false; }
+    }
+
+    async Task Lookup(string barcode)
+    {
+        if (_busy || string.IsNullOrWhiteSpace(barcode) || !Permissions.IsVisible(Route)) return;
+        _busy = true;
+        _message = "";
+        _location = null;
+        try
+        {
+            var selection = await Task.Run(()=>Scm.FindWarehouseReceipt(barcode.Trim()));
+            if (selection is null) { SetError("NotFound"); return; }
+            _locations ??= await Task.Run(()=>Master.ListLocations()
+                .Where(location=>location.ActiveFlag && location.LocationLevel>1 && !string.Equals(location.AreaCode,"FG_AREA",StringComparison.OrdinalIgnoreCase)
+                    && (location.LocationType?.ToUpperInvariant() is not ("FG" or "BLOCKED" or "HOLD" or "QUARANTINE" or "INACTIVE")))
+                .Select(location=>new LocationOption(location.LocationID,string.IsNullOrWhiteSpace(location.LocationName)
+                    ? location.LocationID : $"{location.LocationID} · {location.LocationName}")).ToList());
+            _selection = selection;
+        }
+        catch (ArgumentException) { SetError("NotFound"); }
+        catch (Exception ex) { Logger.LogError(ex,"Warehouse receipt lookup failed"); SetError("Unavailable"); }
+        finally { _busy = false; }
+    }
+
+    void CloseDetail()
+    {
+        if (_busy) return;
+        _selection = null;
+        _message = "";
+    }
+
+    Task Receive() => HasPendingReceipt ? Save(assignLocation:false) : Task.CompletedTask;
+    Task AssignLocation() => HasPendingLocation && !string.IsNullOrWhiteSpace(_location)
+        ? Save(assignLocation:true) : Task.CompletedTask;
+
+    async Task Save(bool assignLocation)
+    {
+        if (_busy || _selection is not {} selection) return;
+        _busy = true;
+        _error = false;
+        _message = "";
+        try
+        {
+            if (!await Permissions.RecheckEditAsync(Authentication,Route) || !Permissions.IsVisible(Route))
+            {
+                _error = true;
+                _message = L["WH.InboundTracking.Denied"];
+                return;
+            }
+            var actor = ActorCode.Of((await Authentication.GetAuthenticationStateAsync()).User);
+            var location = _location;
+            var count = await Task.Run(()=>assignLocation
+                ? Scm.AssignWarehouseReceiptLocation(selection.NoteNumber,
+                    selection.Items.Where(item=>item.NeedsLocation).Select(item=>item.Barcode).ToArray(),location!,actor)
+                : Scm.ReceiveWarehouseDelivery(selection.Barcode,selection.IsDeliveryNote,actor,location));
+            Audit.Log("WH-04",assignLocation ? "SET_LOCATION" : "RECEIVE","SCM_DeliveryNote",selection.NoteNumber,null,
+                new { selection.Barcode, UnitItems = count, Location = location },actor:actor);
+            _message = L[assignLocation ? "WH.InboundReceive.LocationSaved" : "WH.InboundReceive.Saved",count,selection.NoteNumber];
+            try
+            {
+                _selection = await Task.Run(()=>Scm.FindWarehouseReceipt(selection.Barcode));
+                _notes = await Task.Run(Scm.ListWarehouseReceiptNotes);
+                await Received.InvokeAsync();
+            }
+            catch (Exception ex) { Logger.LogWarning(ex,"Warehouse receipt saved but reload failed for {Note}",selection.NoteNumber); }
+        }
+        catch (SqlException ex) when (ex.Number is 51406 or 51408 or 51413 or 51416 or 51418 or 51419 or 51420 or 51421 or 51423 or 51426 or 51428 or 51429 or 51430 or 51440 or 51442 or 52614)
+        {
+            SetError(ex.Number switch
+            {
+                51406 or 51413 or 51418 or 51423 or 51429 or 51430 => "InvalidLocation",
+                51416 => "AlreadyReceived",
+                51419 or 51428 => "Capacity",
+                51408 or 51420 or 51421 or 51426 or 52614 => "Changed",
+                _ => "NotFound"
+            });
+        }
+        catch (InvalidOperationException) { SetError("Changed"); }
+        catch (Exception ex) { Logger.LogError(ex,"Warehouse receipt failed"); SetError("Unavailable"); }
+        finally { _busy = false; }
+    }
+
+    void SetError(string key) { _error = true; _message = L[$"WH.InboundReceive.{key}"]; }
+}

@@ -241,14 +241,16 @@ public sealed class WarehouseHistoryDisplayTests
                     CAST(V.SourceType AS varchar(30)) SourceType,V.SourceID,V.LotNo,
                     CASE WHEN V.TransactionID=10 THEN 'SUBPART' ELSE 'PART' END PartNo,
                     CAST(NULL AS varchar(50)) LocationNo,CONVERT(decimal(18,3),V.QtyChange) QtyChange,
-                    CONVERT(decimal(18,3),0) QtyBefore,CONVERT(decimal(18,3),V.QtyChange) QtyAfter,
-                    'USER' OperatorID,CAST(NULL AS nvarchar(300)) Note,
-                    CAST(CASE WHEN V.TransactionID=9 THEN 'RELEASE_PICK' END AS varchar(50)) ReasonCode
+                    CONVERT(decimal(18,3),CASE WHEN V.TransactionID=11 THEN 6.45 ELSE 0 END) QtyBefore,
+                    CONVERT(decimal(18,3),CASE WHEN V.TransactionID=11 THEN 6 ELSE V.QtyChange END) QtyAfter,
+                    'USER' OperatorID,CAST(CASE WHEN V.TransactionID=11 THEN 'Counted on floor' END AS nvarchar(300)) Note,
+                    CAST(CASE WHEN V.TransactionID=9 THEN 'RELEASE_PICK' WHEN V.TransactionID=11 THEN 'COUNT_DIFF' END AS varchar(50)) ReasonCode
                 FROM (VALUES(1,'IN',NULL,NULL,'LOT-A',1),(2,'OUT',NULL,NULL,'LOT-B',-1),
                     (3,'IN','FG_PUTAWAY',NULL,'LOT-C',1),(4,'IN','PALLET_RETURN',NULL,'PALLET-1',0),
                     (5,'IN','FG_RETURN',1,'LOT-R',1),(6,'OUT','FG_OUTBOUND',1,'LOT-S',-1),
                     (7,'OUT','PICK_SLIP',101,'LOT-PICK',-2),(8,'OUT','DIRECT_OUTGOING',NULL,'LOT-DIRECT',-3),
-                    (9,'OUT',NULL,NULL,'LOT-LEGACY-PICK',-1),(10,'MOVE','WH_Inventory',NULL,'LOT-SUB',0))
+                    (9,'OUT',NULL,NULL,'LOT-LEGACY-PICK',-1),(10,'MOVE','WH_Inventory',NULL,'LOT-SUB',0),
+                    (11,'ADJ','LOT',NULL,'LOT-COUNT',-.45))
                     V(TransactionID,TransactionType,SourceType,SourceID,LotNo,QtyChange)
             ), TestItems AS (SELECT 'PART' ItemNo,'Part' ItemName,'EA' DefaultUOM,'MATERIAL' ItemType
                 UNION ALL SELECT 'SUBPART','Semi-finished','EA','SUB'),
@@ -281,7 +283,7 @@ public sealed class WarehouseHistoryDisplayTests
         using var reader=cmd.ExecuteReader();
         var rows=new Dictionary<string,(string Event,decimal Qty,bool NoLocation)>();
         while(reader.Read())rows.Add((string)reader["RowKey"],((string)reader["EventType"],(decimal)reader["Qty"],reader["LocationID"] is DBNull));
-        Assert.Equal(10,rows.Count);
+        Assert.Equal(11,rows.Count);
         Assert.Equal("RECEIVE",rows["TX:1"].Event);
         Assert.Equal("OUTBOUND",rows["TX:2"].Event);
         Assert.Equal("MOVE_LOCATION",rows["TX:3"].Event);
@@ -296,6 +298,18 @@ public sealed class WarehouseHistoryDisplayTests
         Assert.False(rows.ContainsKey("REQUEST:102"));
 
         reader.Close();
+        cmd.Parameters["@OperationType"].Value="ADJUSTMENT";
+        cmd.Parameters["@Like"].Value="%COUNT_DIFF%";
+        using(var adjustments=cmd.ExecuteReader())
+        {
+            Assert.True(adjustments.Read());
+            Assert.Equal("COUNT_DIFF",adjustments["ReasonCode"]);
+            Assert.Equal("Counted on floor",adjustments["Note"]);
+            Assert.Equal(6.45m,adjustments["QtyBefore"]);
+            Assert.Equal(6m,adjustments["QtyAfter"]);
+            Assert.False(adjustments.Read());
+        }
+        cmd.Parameters["@Like"].Value=DBNull.Value;
         cmd.Parameters["@OperationType"].Value="PICKING_REQUEST";
         using(var requests=cmd.ExecuteReader())
         {
@@ -340,7 +354,7 @@ public sealed class WarehouseHistoryDisplayTests
             while(scoped.Read()) keys.Add((string)scoped["RowKey"]);
             string[] expected=finished
                 ? ["RETURN:1","TX:10","TX:3","TX:4"]
-                : ["REQUEST:101","TX:1","TX:2","TX:7","TX:8","TX:9"];
+                : ["REQUEST:101","TX:1","TX:11","TX:2","TX:7","TX:8","TX:9"];
             Assert.Equal(expected,keys.Order(StringComparer.Ordinal));
         }
     }
@@ -367,7 +381,9 @@ public sealed class WarehouseHistoryDisplayTests
         Assert.Contains("N'Picking Orders','WH-02',2,1",sql);
         Assert.Contains("N'History','WH-03',3,1",sql);
         Assert.Contains("N'Location Map','WH-MAP',99,0",sql);
-        foreach(var (path, code) in new[]{("wh/inventory","WH-01"),("wh/picking-orders","WH-03"),("wh/inbound-tracking","WH-04"),("wh/log-history","WH-05")})
+        foreach(var (path, code) in new[]{("wh/inventory","WH-01"),("wh/picking-orders","WH-03"),("wh/inbound-tracking","WH-04"),
+            ("wh/local-label-print","WH-05"),("wh/stock-count","WH-06"),("wh/log-history","WH-07"),
+            ("fg/stock-count","FG-05"),("fg/history","FG-06")})
             Assert.Contains($"\"{path}\" => \"{code}\"",catalog);
         Assert.Contains("DisplayCode(s.HRef!)",catalog);
         Assert.Contains("MenuCatalog.DisplayCode(href)",Read("src/06_Web/AMES.Web/Components/Layout/AmesPageHeader.razor"));

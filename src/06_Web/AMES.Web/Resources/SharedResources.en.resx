@@ -16776,6 +16776,18 @@ Late = not shipped and past the requested date
   <data name="SYS.PdaBuild.Download" xml:space="preserve">
     <value>Download APK</value>
   </data>
+  <data name="SYS.PdaBuild.DownloadPreparing" xml:space="preserve">
+    <value>Preparing download…</value>
+  </data>
+  <data name="SYS.PdaBuild.Downloading" xml:space="preserve">
+    <value>Downloading APK…</value>
+  </data>
+  <data name="SYS.PdaBuild.DownloadStarted" xml:space="preserve">
+    <value>APK received. Check your browser’s downloads.</value>
+  </data>
+  <data name="SYS.PdaBuild.DownloadError" xml:space="preserve">
+    <value>Could not download the APK. Refresh the page and try again.</value>
+  </data>
   <data name="SYS.PdaBuild.Empty" xml:space="preserve">
     <value>No PDA build is available for download.</value>
   </data>
@@ -16917,4 +16929,54 @@ Late = not shipped and past the requested date
   <data name="SYS.Interfaces.SapIn.Ok" xml:space="preserve"><value>Received from SAP — read {0}, applied {1}, failed {2}.</value></data>
   <data name="SYS.Interfaces.SapIn.Dry" xml:space="preserve"><value>(Dry-run: nothing was applied.)</value></data>
   <data name="SYS.Interfaces.SapIn.Denied" xml:space="preserve"><value>Approval permission is required.</value></data>
+  <data name="WH.InboundReceive.Title" xml:space="preserve"><value>Receive</value></data>
+  <data name="WH.InboundReceive.Barcode" xml:space="preserve"><value>Delivery Note / Unit Item Barcode</value></data>
+  <data name="WH.InboundReceive.AddScan" xml:space="preserve"><value>Mark scanned</value></data>
+  <data name="WH.InboundReceive.ScanRequired" xml:space="preserve"><value>Scan required</value></data>
+  <data name="WH.InboundReceive.Scanned" xml:space="preserve"><value>Scanned</value></data>
+  <data name="WH.InboundReceive.WaitingForScan" xml:space="preserve"><value>Waiting for {0} individual scans</value></data>
+  <data name="WH.InboundReceive.NoLocation" xml:space="preserve"><value>Unassigned (optional)</value></data>
+  <data name="WH.InboundReceive.ReceiveToLocation" xml:space="preserve"><value>Receive and set location</value></data>
+  <data name="WH.InboundReceive.NotFound" xml:space="preserve"><value>Scan a Unit Item or Delivery Note barcode from a shipped delivery.</value></data>
+  <data name="WH.InboundReceive.WrongItem" xml:space="preserve"><value>This Unit Item is not on the selected Delivery Note.</value></data>
+  <data name="WH.InboundReceive.AlreadyReceived" xml:space="preserve"><value>This Unit Item has already been received. Refresh the scan to review its status.</value></data>
+  <data name="WH.InboundReceive.Changed" xml:space="preserve"><value>The delivery or receipt balance changed. Scan again and review the pending items.</value></data>
+  <data name="WH.InboundReceive.InvalidLocation" xml:space="preserve"><value>Select an active detail location that can store warehouse materials.</value></data>
+  <data name="WH.InboundReceive.Capacity" xml:space="preserve"><value>The selected location has insufficient capacity.</value></data>
+  <data name="WH.InboundReceive.Unavailable" xml:space="preserve"><value>Unable to process the warehouse receipt. Refresh and retry.</value></data>
+  <data name="WH.InboundReceive.Saved" xml:space="preserve"><value>Received {0} unit item(s) for {1}.</value></data>
+  <data name="WH.LocalLabel.Title" xml:space="preserve"><value>Local Label Print</value></data>
+  <data name="WH.LocalLabel.Create" xml:space="preserve"><value>Create Label</value></data>
+  <data name="WH.LocalLabel.Sending" xml:space="preserve"><value>Sending label to Phomemo…</value></data>
+  <data name="WH.LocalLabel.Sent" xml:space="preserve"><value>Label sent to Phomemo.</value></data>
+  <data name="WH.LocalLabel.Unsupported" xml:space="preserve"><value>Pair Phomemo in Windows, then open this page in Chrome or Edge over HTTPS or localhost.</value></data>
+  <data name="WH.LocalLabel.PrinterError" xml:space="preserve"><value>Printing failed. Check the printer before retrying.</value></data>
+  <data name="WH.LocalLabel.LoadFailed" xml:space="preserve"><value>Could not load parts or vendors. Refresh and try again.</value></data>
+  <data name="WH.LocalLabel.QuantityPrecision" xml:space="preserve"><value>Enter a quantity with up to three decimal places.</value></data>
+  <data name="WH.LocalLabel.PartNo" xml:space="preserve"><value>Part No</value></data>
+  <data name="WH.LocalLabel.Bluetooth" xml:space="preserve"><value>Bluetooth</value></data>
+  <data name="WH.LocalLabel.Draft" xml:space="preserve"><value>Create the label to generate its QR code.</value></data>
+  <data name="WH.LocalLabel.IssueFailed" xml:space="preserve"><value>Could not generate a label number. Try again.</value></data>
+  <data name="WH.LocalLabel.WaitingForPrinter" xml:space="preserve"><value>Waiting for the printer…</value></data>
+  <data name="WH.InboundReceive.ShippedNotes" xml:space="preserve"><value>Shipped delivery notes</value></data>
+  <data name="WH.InboundReceive.PendingLocation" xml:space="preserve"><value>Location pending</value></data>
+  <data name="WH.InboundReceive.SetLocation" xml:space="preserve"><value>Set Location</value></data>
+  <data name="WH.InboundReceive.LocationSaved" xml:space="preserve"><value>Set location for {0} unit item(s) on {1}.</value></data>
+  <data name="StockCount.MaterialTitle" xml:space="preserve"><value>Material Stock Count</value></data>
+  <data name="StockCount.FgTitle" xml:space="preserve"><value>FG Stock Count</value></data>
+  <data name="StockCount.LastScan" xml:space="preserve"><value>Last scanned at</value></data>
+  <data name="StockCount.ScannedBy" xml:space="preserve"><value>Scanned by</value></data>
+  <data name="StockCount.HideZero" xml:space="preserve"><value>Hide zero quantity</value></data>
+  <data name="StockCount.Empty" xml:space="preserve"><value>No LOTs match the current filters.</value></data>
+  <data name="StockCount.Adjust" xml:space="preserve"><value>Adjust quantity</value></data>
+  <data name="StockCount.Quantity" xml:space="preserve"><value>New quantity</value></data>
+  <data name="StockCount.Reason" xml:space="preserve"><value>Reason</value></data>
+  <data name="StockCount.Note" xml:space="preserve"><value>Note</value></data>
+  <data name="StockCount.Denied" xml:space="preserve"><value>You do not have permission for Stock Count.</value></data>
+  <data name="StockCount.InvalidQuantity" xml:space="preserve"><value>Enter a valid non-negative quantity for this unit.</value></data>
+  <data name="StockCount.Saved" xml:space="preserve"><value>Saved the quantity for LOT {0}.</value></data>
+  <data name="StockCount.Changed" xml:space="preserve"><value>Stock quantity or location changed. Close and refresh the list.</value></data>
+  <data name="StockCount.Unavailable" xml:space="preserve"><value>Stock Count is unavailable. Refresh and retry.</value></data>
+  <data name="StockCount.AdjustmentHistory" xml:space="preserve"><value>Quantity adjustment history</value></data>
+  <data name="StockCount.NoAdjustments" xml:space="preserve"><value>No quantity adjustments for this LOT.</value></data>
 </root>

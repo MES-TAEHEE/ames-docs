@@ -64,6 +64,22 @@ public sealed class PdaBuildRepository(AmesConnectionFactory factory)
         return await cmd.ExecuteScalarAsync(ct) as byte[];
     }
 
+    public async Task<bool> CopyApkAsync(int versionCode, Stream destination, Action<long> prepare, CancellationToken ct)
+    {
+        await using var conn = factory.CreateConnection();
+        await conn.OpenAsync(ct);
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT DATALENGTH(Apk), Apk FROM dbo.SYS_PdaBuild WHERE VersionCode = @Code";
+        cmd.Parameters.Add("@Code", SqlDbType.Int).Value = versionCode;
+        await using var reader = await cmd.ExecuteReaderAsync(CommandBehavior.SequentialAccess | CommandBehavior.SingleRow, ct);
+        if (!await reader.ReadAsync(ct)) return false;
+
+        prepare(reader.GetInt64(0));
+        await using var apk = reader.GetStream(1);
+        await apk.CopyToAsync(destination, ct);
+        return true;
+    }
+
     public async Task<bool> DeleteAsync(BuildRow build, CancellationToken ct = default)
     {
         await using var conn = factory.CreateConnection();

@@ -31,6 +31,7 @@
         <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="wwwroot\brand\eos_mark.png" ForegroundScale="0.65" Color="#f6f8fb" />
         <MauiSplashScreen Include="wwwroot\brand\eos_logo.png" Color="#f6f8fb" BaseSize="160,37" Resize="true" />
         <MauiImage Include="Resources\Images\*" />
+        <RazorComponent Include="../../06_Web/AMES.Web/Components/Shared/LocalUnitLabel.razor" Link="Components/Shared/LocalUnitLabel.razor" />
         <MauiImage Update="Resources\Images\dotnet_bot.svg" BaseSize="168,208" />
         <MauiFont Include="Resources\Fonts\*" />
         <MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
