@@ -34,9 +34,39 @@ internal static class LocalLabelEndpoints
             }
         });
 
-        labels.MapPost("", async (HttpContext context, LocalLabelRequest request, ILogger<WarehouseRepository> logger) =>
+        labels.MapGet("/reprint", (HttpContext context, string barcode, ILogger<WarehouseRepository> logger) =>
         {
             if (context.GetSession() is null) return Results.Unauthorized();
+            barcode = barcode.Trim().ToUpperInvariant();
+            if (barcode.Length > 50 || !barcode.StartsWith("UIT-LOCAL-", StringComparison.Ordinal))
+                return Results.Problem("Scan or enter a local label LOT starting with UIT-LOCAL-.", statusCode: 400);
+
+            try
+            {
+                var label = warehouse.FindLocalLabel(barcode);
+                return label is null
+                    ? Results.Problem("No local label was found for this LOT.", statusCode: 404)
+                    : Results.Ok(label);
+            }
+            catch (SqlException ex)
+            {
+                logger.LogError(ex, "Could not look up a local label for reprint");
+                return Results.Problem("Local label lookup is unavailable.", statusCode: 503);
+            }
+        });
+
+        labels.MapPost("", (HttpContext context, LocalLabelRequest request, ILogger<WarehouseRepository> logger) =>
+            Issue(context, request, logger, batch: false));
+        labels.MapPost("/batch", (HttpContext context, LocalLabelRequest request, ILogger<WarehouseRepository> logger) =>
+            Issue(context, request, logger, batch: true));
+
+        async Task<IResult> Issue(HttpContext context, LocalLabelRequest request, ILogger<WarehouseRepository> logger, bool batch)
+        {
+            if (context.GetSession() is null) return Results.Unauthorized();
+
+            var labelCount = batch ? request.LabelCount : 1;
+            if (labelCount is < 1 or > LocalLabelRequest.MaxLabelCount)
+                return Results.Problem($"Enter a label count from 1 to {LocalLabelRequest.MaxLabelCount}.", statusCode: 400);
 
             var partNo = request.PartNo?.Trim();
             var vendorId = request.VendorId?.Trim();
@@ -59,15 +89,17 @@ internal static class LocalLabelEndpoints
                 if (!TryStockQuantity(request.Quantity, units.Factor(unit, stockUnit), out var stockQty))
                     return Results.Problem("Enter a positive quantity with up to three decimal places.", statusCode: 400);
 
-                var issued = await warehouse.IssueLocalLabelAsync(part.ItemNo, vendor.VendorID, request.Quantity, unit, stockQty, stockUnit);
-                return Results.Ok(new LocalLabelIssued(issued.Barcode, issued.IssuedOn, part.ItemNo, VendorName(vendor), request.Quantity, unit));
+                var numbers = await warehouse.IssueLocalLabelsAsync(part.ItemNo, vendor.VendorID, request.Quantity, unit, stockQty, stockUnit, labelCount);
+                var issued = numbers.Select(number => new LocalLabelIssued(number.Barcode, number.IssuedOn, part.ItemNo,
+                    VendorName(vendor), request.Quantity, unit)).ToArray();
+                return batch ? Results.Ok(issued) : Results.Ok(issued[0]);
             }
             catch (SqlException ex)
             {
                 logger.LogError(ex, "Could not issue a local label");
                 return Results.Problem("Local label issuance is unavailable.", statusCode: 503);
             }
-        });
+        }
     }
 
     private static bool CanReceive(MasterDataRepository.ItemRow part) => part.ActiveFlag
