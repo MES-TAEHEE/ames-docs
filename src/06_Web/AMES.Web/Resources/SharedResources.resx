@@ -16776,6 +16776,18 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SYS.PdaBuild.Download" xml:space="preserve">
     <value>APK 다운로드</value>
   </data>
+  <data name="SYS.PdaBuild.DownloadPreparing" xml:space="preserve">
+    <value>Preparing download…</value>
+  </data>
+  <data name="SYS.PdaBuild.Downloading" xml:space="preserve">
+    <value>Downloading APK…</value>
+  </data>
+  <data name="SYS.PdaBuild.DownloadStarted" xml:space="preserve">
+    <value>APK received. Check your browser’s downloads.</value>
+  </data>
+  <data name="SYS.PdaBuild.DownloadError" xml:space="preserve">
+    <value>Could not download the APK. Refresh the page and try again.</value>
+  </data>
   <data name="SYS.PdaBuild.Empty" xml:space="preserve">
     <value>현재 다운로드할 수 있는 PDA 빌드가 없습니다.</value>
   </data>
