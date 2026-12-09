@@ -31,19 +31,20 @@ public sealed class LocalLabelTests
                     StockUnitCode varchar(10) NOT NULL, IssuedOn date NOT NULL);
                 CREATE TABLE dbo.MD_Vendor(VendorID varchar(20) PRIMARY KEY, VendorName nvarchar(100));
                 INSERT dbo.MD_Vendor VALUES ('V1', N'Vendor One');
+                INSERT dbo.WH_LocalLabelNumberSequence VALUES (CONVERT(date, SYSDATETIME()), 9994);
                 """, connection))
                 await setup.ExecuteNonQueryAsync();
 
-            var first = repository.IssueLocalLabelsAsync("RESIN-1", "V1", 1.25m, "KG", 1250m, "G", 5);
+            var first = repository.IssueLocalLabelsAsync("RESIN-1", "V1", 1.25m, "KG", 1250m, "G", 10);
             var second = repository.IssueLocalLabelAsync("RESIN-1", "V1", 2m, "KG", 2000m, "G");
             await Task.WhenAll(first, second);
 
             var batch = await first;
             var single = await second;
-            Assert.Equal(5, batch.Count);
+            Assert.Equal(10, batch.Count);
             var start = Sequence(batch[0].Barcode);
-            Assert.Equal(Enumerable.Range(start, 5), batch.Select(label => Sequence(label.Barcode)));
-            Assert.Equal(Enumerable.Range(1, 6), batch.Select(label => Sequence(label.Barcode)).Append(Sequence(single.Barcode)).Order());
+            Assert.Equal(Enumerable.Range(start, 10), batch.Select(label => Sequence(label.Barcode)));
+            Assert.Equal(Enumerable.Range(9995, 11), batch.Select(label => Sequence(label.Barcode)).Append(Sequence(single.Barcode)).Order());
 
             foreach (var label in batch)
             {
@@ -55,13 +56,14 @@ public sealed class LocalLabelTests
             }
             Assert.Null(repository.FindLocalLabel("UIT-LOCAL-NOT-FOUND"));
             var matches = repository.SearchLocalLabels("LOCAL-");
-            Assert.Equal(Enumerable.Range(1, 6).Reverse(), matches.Select(label => Sequence(label.Barcode)));
-            Assert.Equal("0004", Assert.Single(repository.SearchLocalLabels("0004")).Barcode.Split('-')[^1]);
+            Assert.Equal(Enumerable.Range(9995, 11).Reverse(), matches.Select(label => Sequence(label.Barcode)));
+            Assert.EndsWith("-9999", Assert.Single(repository.SearchLocalLabels("-9999")).Barcode);
+            Assert.EndsWith("-10000", Assert.Single(repository.SearchLocalLabels("-10000")).Barcode);
             Assert.Empty(repository.SearchLocalLabels("%"));
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-                repository.IssueLocalLabelsAsync("RESIN-1", "V1", 1m, "KG", 1000m, "G", 6));
+                repository.IssueLocalLabelsAsync("RESIN-1", "V1", 1m, "KG", 1000m, "G", 11));
             await using var count = new SqlCommand("SELECT COUNT(*) FROM dbo.WH_LocalLabel;", connection);
-            Assert.Equal(6, (int)(await count.ExecuteScalarAsync())!);
+            Assert.Equal(11, (int)(await count.ExecuteScalarAsync())!);
         }
         finally
         {
