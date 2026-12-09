@@ -143,7 +143,7 @@
     [Parameter] public bool FinishedGoods { get; set; }
 
     private string Href => FinishedGoods ? "fg/lot-tracking" : "wh/lot-tracking";
-    private string Code => FinishedGoods ? "FG-02" : "WH-02";
+    private string Code => FinishedGoods ? "FG-03" : "WH-03";
     private string TitleKey => FinishedGoods ? "LotTracking.FgTitle" : "LotTracking.WhTitle";
     private string _lot = "", _part = "", _origin = "";
     private (string? Lot, string? Part, string? Origin) _filters;

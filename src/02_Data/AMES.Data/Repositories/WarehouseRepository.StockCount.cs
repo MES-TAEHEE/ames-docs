@@ -10,6 +10,8 @@ public sealed partial class WarehouseRepository
 {
     public sealed record StockCountAdjustmentLog(DateTime? At, string? Worker, decimal? QtyBefore,
         decimal? QtyAfter, string? ReasonCode, string? Note);
+    public sealed record StockCountDetail(StockCountRow Count, string AreaCode, string AreaName, string ItemCategory,
+        string? VendorCode, DateTime? ReceivedAt, string? NoteNo, string? InvoiceNo);
 
     const string CountableStock = """
         INNER JOIN dbo.MD_Item M ON M.ItemNo COLLATE DATABASE_DEFAULT=W.PartNo COLLATE DATABASE_DEFAULT
@@ -40,6 +42,27 @@ public sealed partial class WarehouseRepository
         while (reader.Read()) rows.Add(ReadStockCount(reader, reader[7] as DateTime?, reader[8] as string));
         return rows;
     }
+
+    public List<StockCountDetail> ListStockCountDetails(bool finishedGoods)
+        => Query($"""
+            SELECT {StockCountColumns}, S.ScannedAt, S.ScannedBy, L.AreaCode,
+                COALESCE(A.CodeName,L.AreaCode) AS AreaName,M.ItemCategory,COALESCE(LL.VendorID,D.VendorID) AS VendorID,
+                W.ReceivedAt,W.DeliveryNoteNo,W.InvoiceNo
+            FROM dbo.WH_Inventory W
+            LEFT JOIN dbo.MD_Location L ON L.LocationID=W.LocationNo
+            LEFT JOIN dbo.WH_LocalLabel LL ON LL.Barcode=W.LotNo AND LL.ItemNo=W.PartNo
+            OUTER APPLY(SELECT TOP(1) CodeName FROM dbo.MD_CodeItem
+                WHERE GroupCode='WH_AREA' AND CodeValue=L.AreaCode ORDER BY CodeID) A
+            OUTER APPLY(SELECT TOP(1) VendorID FROM dbo.SCM_DeliveryNote
+                WHERE NoteNumber=W.DeliveryNoteNo ORDER BY NoteID) D
+            OUTER APPLY(SELECT TOP(1) ScannedAt,ScannedBy FROM dbo.WH_StockCountScan
+                WHERE LotNo=W.LotNo ORDER BY ScanID DESC) S
+            {CountableStock}
+            ORDER BY S.ScannedAt DESC,W.PartNo,W.LotNo;
+            """, r => new StockCountDetail(ReadStockCount(r, r[7] as DateTime?, r[8] as string),
+                GetString(r,"AreaCode") ?? "", GetString(r,"AreaName") ?? "", GetString(r,"ItemCategory") ?? "",
+                GetString(r,"VendorID"), GetDateTime(r,"ReceivedAt"), GetString(r,"DeliveryNoteNo"), GetString(r,"InvoiceNo")),
+            ("@FinishedGoods", null, finishedGoods));
 
     public List<StockCountAdjustmentLog> ListStockCountAdjustments(string lot, string part)
         => Query("""

@@ -564,6 +564,37 @@ html[data-pda-theme="light"] body #app :is(.wh02-type-chip, .wh02-status-chip, .
     .wh03-section-title, .wh08-detail-close, .wh03-location-modal-head, .supplier-delivery-receipt, .label-printer-row > label) {
     color: var(--pda-accent) !important;
 }
+
+/* Inbound scan cards also contain legacy dark values and status colors. */
+html[data-pda-theme="light"] body #app .wh02-shell:not(.sp-screen)
+    :is(.wh02-part-name, .wh02-info span, .wh02-box-row small) { color: var(--pda-muted) !important; }
+html[data-pda-theme="light"] body #app .wh02-shell:not(.sp-screen)
+    :is(.wh02-part-no, .wh02-info strong, .wh02-box-row > span, .wh02-box-row strong) { color: var(--pda-text) !important; }
+html[data-pda-theme="light"] body #app .wh02-shell:not(.sp-screen)
+    :is(.wh02-part, .wh02-document-head, .wh02-document-lines, .wh02-shipping-unit, .wh02-box-row) {
+    border-color: var(--pda-border) !important;
+}
+html[data-pda-theme="light"] body #app .wh02-shell:not(.sp-screen) .wh02-box-row {
+    background: var(--pda-surface) !important;
+}
+html[data-pda-theme="light"] body #app .wh02-shell:not(.sp-screen) .wh02-type-chip {
+    background: var(--pda-selected) !important;
+    border-color: var(--pda-border) !important;
+}
+html[data-pda-theme="light"] body #app .wh02-shell:not(.sp-screen)
+    :is(.wh02-status-chip.ready, .wh02-box-row.scanned) {
+    background: var(--pda-success-bg) !important;
+    color: var(--pda-success) !important;
+    border-color: var(--pda-success) !important;
+}
+html[data-pda-theme="light"] body #app .wh02-shell:not(.sp-screen)
+    :is(.wh02-lot-card.received, .wh02-status-chip.received) {
+    background: var(--pda-danger-bg) !important;
+    color: var(--pda-danger) !important;
+    border-color: var(--pda-danger) !important;
+}
+html[data-pda-theme="light"] body #app .wh02-shell:not(.sp-screen) .wh02-box-row.scanned
+    :is(span, strong, small) { color: var(--pda-success) !important; }
 html[data-pda-theme="light"] body #app .wh03-pin-dialog .pda-key.del { color: var(--pda-danger) !important; }
 html[data-pda-theme="light"] body #app :is(.wh03-pin-dialog .pda-key.ok) { color: #fff !important; background: #00763d !important; }
 html[data-pda-theme="light"] body #app :is(.label-printer-choice, .wh08-kpi) {

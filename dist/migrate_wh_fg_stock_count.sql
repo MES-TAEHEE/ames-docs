@@ -21,8 +21,8 @@ END;
 DECLARE @Screens TABLE(ScreenCode varchar(20),ProcessCode varchar(10),Href varchar(100),
     LidLabel varchar(10),SortOrder int,ScreenName nvarchar(120),ScreenNameEn nvarchar(120));
 INSERT @Screens VALUES
-    ('WH-COUNT','WH','wh/stock-count','WH-06',6,N'자재 재고 실사',N'Material Stock Count'),
-    ('FG-COUNT','FG','fg/stock-count','FG-05',5,N'완반제품 재고 실사',N'FG Stock Count');
+    ('WH-COUNT','WH','wh/stock-count','WH-02',2,N'자재 재고 실사',N'Material Stock Count'),
+    ('FG-COUNT','FG','fg/stock-count','FG-02',2,N'완반제품 재고 실사',N'FG Stock Count');
 
 IF EXISTS(SELECT 1 FROM dbo.SYS_Screen s WITH(UPDLOCK,HOLDLOCK) JOIN @Screens v
     ON s.ScreenCode=v.ScreenCode OR (s.ModuleCode='WEB' AND TRIM('/' FROM s.HRef)=v.Href)
@@ -50,14 +50,20 @@ UPDATE s SET LidLabel=v.LidLabel,SortOrder=v.SortOrder,IsVisible=1
 FROM dbo.SYS_Screen s JOIN @Screens v ON v.ScreenCode=s.ScreenCode
 WHERE ISNULL(s.LidLabel,'')<>v.LidLabel OR ISNULL(s.SortOrder,-1)<>v.SortOrder OR ISNULL(s.IsVisible,0)<>1;
 
-UPDATE dbo.SYS_Screen
-SET LidLabel=CASE TRIM('/' FROM HRef) WHEN 'wh/log-history' THEN 'WH-07' ELSE 'FG-06' END,
-    SortOrder=CASE TRIM('/' FROM HRef) WHEN 'wh/log-history' THEN 7 ELSE 6 END
-WHERE ModuleCode='WEB' AND TRIM('/' FROM HRef) IN('wh/log-history','fg/history');
-
--- Older copies still have the pre-merge FG menu order.
-UPDATE dbo.SYS_Screen SET LidLabel='FG-04',SortOrder=4
-WHERE ModuleCode='WEB' AND ProcessCode='FG' AND TRIM('/' FROM HRef)='fg/customer-returns'
-  AND LidLabel='FG-05' AND SortOrder=5;
+UPDATE s SET LidLabel=v.LidLabel, SortOrder=v.SortOrder
+FROM dbo.SYS_Screen s
+JOIN (VALUES
+    ('WH','wh/lot-tracking','WH-03',3),
+    ('WH','wh/picking-orders','WH-04',4),
+    ('WH','wh/inbound-tracking','WH-05',5),
+    ('WH','wh/local-label-print','WH-06',6),
+    ('WH','wh/log-history','WH-07',7),
+    ('FG','fg/lot-tracking','FG-03',3),
+    ('FG','fg/shipping-orders','FG-04',4),
+    ('FG','fg/customer-returns','FG-05',5),
+    ('FG','fg/history','FG-06',6)
+) v(ProcessCode,Href,LidLabel,SortOrder)
+    ON s.ProcessCode=v.ProcessCode AND TRIM('/' FROM s.HRef)=v.Href
+WHERE s.ModuleCode='WEB' AND (ISNULL(s.LidLabel,'')<>v.LidLabel OR ISNULL(s.SortOrder,-1)<>v.SortOrder);
 
 COMMIT TRANSACTION;

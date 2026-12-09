@@ -15,7 +15,9 @@
     table-layout: fixed !important;
 }
 
-.inventory-summary-panel ::deep .inventory-stock-grid .rz-data-row > td { height: 32px; }
+.inventory-summary-panel ::deep .inventory-lot-grid .rz-data-row > td { height: 32px; }
+.inventory-summary-panel ::deep .inventory-count-row { cursor: pointer; }
+.inventory-summary-panel ::deep .inventory-count-zero .rz-cell-data { color: var(--ames-tx-red-400); }
 .inventory-summary-panel ::deep .inventory-stock-grid .inventory-stock-subtotal > td {
     background: color-mix(in srgb, var(--ames-tx-blue-300) 18%, var(--ames-surface));
     font-weight: 700;
