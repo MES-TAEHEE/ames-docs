@@ -16755,6 +16755,18 @@ Late = not shipped and past the requested date
   <data name="SYS.PdaBuild.Download" xml:space="preserve">
     <value>Download APK</value>
   </data>
+  <data name="SYS.PdaBuild.DownloadPreparing" xml:space="preserve">
+    <value>Preparing download…</value>
+  </data>
+  <data name="SYS.PdaBuild.Downloading" xml:space="preserve">
+    <value>Downloading APK…</value>
+  </data>
+  <data name="SYS.PdaBuild.DownloadStarted" xml:space="preserve">
+    <value>APK received. Check your browser’s downloads.</value>
+  </data>
+  <data name="SYS.PdaBuild.DownloadError" xml:space="preserve">
+    <value>Could not download the APK. Refresh the page and try again.</value>
+  </data>
   <data name="SYS.PdaBuild.Empty" xml:space="preserve">
     <value>No PDA build is available for download.</value>
   </data>

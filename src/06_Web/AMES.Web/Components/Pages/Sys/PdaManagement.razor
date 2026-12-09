@@ -10,7 +10,6 @@
 @inject AuthenticationStateProvider Authentication
 @inject AuditLogger Audit
 @inject DialogService Dialog
-@inject NavigationManager Nav
 @inject ILogger<PdaManagement> Logger
 
 <PageTitle>SYS-011 @L["SYS.PdaBuild.Title"] · AMES</PageTitle>
@@ -23,7 +22,7 @@
     </RadzenAlert>
 }
 
-<div class="ames-card pda-build-management">
+<div class="ames-card pda-build-management" data-pda-downloads>
     <div class="ames-card-h master-list-toolbar">
         <span>▼ @L["SYS.PdaBuild.List"] · @_builds.Count</span>
         @if (_canEdit)
@@ -31,6 +30,28 @@
             <RadzenButton Text="@L["SYS.PdaBuild.Upload"]" Icon="upload" ButtonStyle="ButtonStyle.Base"
                           Size="ButtonSize.Small" class="ames-rz-btn" Disabled="@_busy" Click="@(() => _uploadOpen = true)" />
         }
+    </div>
+    <div class="pda-download-overlay" data-pda-download-pending hidden>
+        <section class="pda-download-progress">
+            <span class="pda-download-icon" aria-hidden="true"><RadzenIcon Icon="file_download" /></span>
+            <h2 id="pda-download-title" role="status">
+                <span data-pda-download-preparing>@L["SYS.PdaBuild.DownloadPreparing"]</span>
+                <span data-pda-download-transferring hidden>@L["SYS.PdaBuild.Downloading"]</span>
+            </h2>
+            <progress max="100" aria-labelledby="pda-download-title" data-pda-download-bar></progress>
+            <div class="pda-download-stats">
+                <span data-pda-download-bytes></span>
+                <strong data-pda-download-percent aria-hidden="true"></strong>
+            </div>
+        </section>
+    </div>
+    <div role="status" aria-live="polite">
+        <div data-pda-download-saved hidden>
+            <RadzenAlert AlertStyle="AlertStyle.Success" Variant="Variant.Flat" AllowClose="false">@L["SYS.PdaBuild.DownloadStarted"]</RadzenAlert>
+        </div>
+        <div data-pda-download-error hidden>
+            <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" AllowClose="false">@L["SYS.PdaBuild.DownloadError"]</RadzenAlert>
+        </div>
     </div>
     <RadzenDataGrid TItem="Build" Data="@_builds" Class="ames-rz-grid pda-build-desktop" EmptyText="@L["SYS.PdaBuild.Empty"]"
                     AllowPaging="true" PageSize="15" PagerHorizontalAlign="HorizontalAlign.Center">
@@ -57,7 +78,8 @@
             <RadzenDataGridColumn TItem="Build" Title="@L["SYS.PdaBuild.Download"]" TextAlign="TextAlign.Center" Width="190px">
                 <Template Context="build">
                     <RadzenButton Text="@L["SYS.PdaBuild.Download"]" Icon="download" ButtonStyle="ButtonStyle.Primary"
-                                  Size="ButtonSize.Small" class="ames-rz-btn" Click="@(() => Download(build.VersionCode))" />
+                                  Size="ButtonSize.Small" class="ames-rz-btn" data-no-busy="true"
+                                  data-pda-download="@build.VersionCode" data-pda-download-size="@build.Size" />
                 </Template>
             </RadzenDataGridColumn>
             @if (_canEdit)
@@ -97,7 +119,7 @@
                 <RadzenButton Text="@L["SYS.PdaBuild.Download"]" Icon="download" ButtonStyle="ButtonStyle.Primary"
                               Size="ButtonSize.Small" class="ames-rz-btn pda-build-download"
                               aria-label="@($"{L["SYS.PdaBuild.Download"]} {selected.VersionName}")"
-                              Click="@(() => Download(selected.VersionCode))" />
+                              data-no-busy="true" data-pda-download="@selected.VersionCode" data-pda-download-size="@selected.Size" />
                 @if (_canEdit)
                 {
                     <RadzenButton Text="@L["Btn.Delete"]" Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Text"
@@ -293,7 +315,4 @@
         _mobileBuildCode = code;
         await _mobileBuildCard.FocusAsync();
     }
-
-    private void Download(int code) =>
-        Nav.NavigateTo($"{PdaBuildDownload.ManagementPath}/apk/{code}", forceLoad: true);
 }

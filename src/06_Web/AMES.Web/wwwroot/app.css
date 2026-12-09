@@ -4697,6 +4697,48 @@ html[data-theme="light"] .wh-location-directory-card:hover { background: rgba(37
 .master-list-toolbar > span { white-space: nowrap; }
 .pda-build-mobile { display: none; }
 
+.pda-download-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    pointer-events: none;
+}
+.pda-download-overlay[hidden] { display: none; }
+.pda-download-progress {
+    width: min(360px, 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 24px;
+    border-radius: 12px;
+    border: 1px solid var(--ames-bd-white-a12);
+    background: var(--ames-sf-0d1b2e);
+    box-shadow: 0 12px 38px var(--ames-bd-black-a40, #0006);
+}
+.pda-download-icon {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    color: var(--rz-primary);
+    background: color-mix(in srgb, var(--rz-primary) 13%, transparent);
+}
+.pda-download-progress h2 { margin: 0; font-size: 18px; text-align: center; }
+.pda-download-progress progress { width: 100%; height: 10px; accent-color: var(--rz-primary); }
+.pda-download-stats {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+.pda-download-stats strong { color: var(--rz-primary); }
+
 @media (max-width: 900px) {
     .ames-shell:has(.pda-build-management) { height: 100dvh; }
     .ames-shell:has(.pda-build-management) .ames-side,
