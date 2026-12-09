@@ -1,5 +1,7 @@
-export async function render(element, width, height) {
-    const svg = element.querySelector("svg").cloneNode(true);
+export async function render(element, width, height, index = 0) {
+    const label = element.querySelectorAll(":scope > svg, :scope > [hidden] > svg")[index];
+    if (!label) throw new Error("The label preview is unavailable.");
+    const svg = label.cloneNode(true);
     svg.setAttribute("width", String(height));
     svg.setAttribute("height", String(width));
     const content = new XMLSerializer().serializeToString(svg);

@@ -944,3 +944,120 @@ html[data-pda-theme] body #app .wh07-release-shell .wh07-order-head button {
     background: var(--pda-panel);
     color: var(--pda-accent);
 }
+
+#app .wh-local-label .pda-local-label-body {
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    padding: 12px 12px 24px;
+    overflow-y: auto;
+}
+#app .wh-local-label :is(.pda-local-label-card, .pda-label-sheet) {
+    background: var(--pda-surface) !important;
+    color: var(--pda-text) !important;
+    border: 1px solid var(--pda-border) !important;
+}
+#app .wh-local-label .pda-local-label-card {
+    display: grid;
+    gap: 12px;
+    padding: 14px;
+    border-radius: 14px;
+}
+#app .wh-local-label .pda-fld {
+    display: grid;
+    gap: 5px;
+    margin: 0;
+}
+#app .wh-local-label :is(.pda-fld label, .pda-label-section-title) {
+    color: var(--pda-muted) !important;
+    font-weight: 700;
+}
+#app .wh-local-label :is(.pda-label-picker-trigger, .pda-label-option) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-height: 48px;
+    background: var(--pda-panel) !important;
+    color: var(--pda-text) !important;
+    border: 1px solid var(--pda-border) !important;
+    border-radius: 10px;
+    padding: 8px 12px;
+    text-align: left;
+}
+#app .wh-local-label :is(.pda-label-picker-trigger, .pda-label-option) .rz-button-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+#app .wh-local-label .pda-label-picker-value {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+    line-height: 1.25;
+    text-align: left;
+}
+#app .wh-local-label .pda-label-picker-value :is(strong, small) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#app .wh-local-label .pda-label-picker-value small { color: var(--pda-muted) !important; }
+#app .wh-local-label :is(.pda-local-label-qty, .pda-label-picker-search) {
+    width: 100%;
+    min-height: 46px;
+    background: var(--pda-input-bg) !important;
+    border-color: var(--pda-border) !important;
+    color: var(--pda-text) !important;
+}
+#app .wh-local-label .pda-local-label-qty input {
+    background: var(--pda-input-bg) !important;
+    color: var(--pda-text) !important;
+}
+#app .wh-local-label .pda-label-picker-search::placeholder { color: var(--pda-muted) !important; }
+#app .wh-local-label .pda-label-primary { width: 100%; min-height: 44px; }
+#app .wh-local-label .pda-local-label-preview {
+    width: min(100%, 330px);
+    aspect-ratio: 8 / 7;
+    margin-inline: auto;
+    overflow: hidden;
+    background: #fff;
+    border-radius: 8px;
+}
+#app .wh-local-label .pda-label-sheet {
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+}
+#app .wh-local-label .pda-label-sheet .wh08-sheet-head { align-items: center; }
+#app .wh-local-label .pda-label-sheet .wh08-sheet-head strong { color: var(--pda-text) !important; }
+#app .wh-local-label .pda-label-sheet .wh08-sheet-close {
+    background: var(--pda-panel) !important;
+    color: var(--pda-text) !important;
+}
+#app .wh-local-label .pda-label-options {
+    min-height: 0;
+    max-height: min(52dvh, 380px);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+}
+#app .wh-local-label .pda-label-sheet-searchable {
+    height: min(460px, 74dvh);
+    overflow: hidden;
+}
+#app .wh-local-label .pda-label-sheet-searchable :is(.wh08-sheet-head, .pda-label-picker-search) {
+    flex: 0 0 auto;
+}
+#app .wh-local-label .pda-label-sheet-searchable .pda-label-options {
+    flex: 1 1 0;
+    max-height: none;
+    overflow-anchor: none;
+    scrollbar-gutter: stable;
+}
+#app .wh-local-label .pda-label-option { height: 54px; margin-bottom: 6px; }
+#app .wh-local-label .pda-label-option[aria-pressed="true"] {
+    background: var(--pda-selected) !important;
+    border-color: var(--pda-accent) !important;
+}
