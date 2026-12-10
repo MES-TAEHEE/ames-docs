@@ -69,7 +69,7 @@ INJ-MAIN 은 HID(키보드 웨지) 외에 시리얼 스캔도 받는다. 호스�
 ---
 - **스캐너 상태 버튼·초기화 팝업 (12-09)**: 상단바의 「🔌 스캐너」는 이제 버튼(`Common/ScannerStatusButton.razor`)이다 — 연결되면 녹색, 끊기면 붉게 보이고, 누르면 초기화 팝업이 열린다. 팝업은 Zebra 프로그래밍 바코드 3장을 1 → 2 → 3 순서로 스캔하게 안내한다: ① RETURN TO FACTORY DEFAULTS ② USB CDC HOST ③ ADD AN ENTER KEY. 이미지는 `wwwroot/images/scanner/{factory,cdc,enter}.png`(DS3678 퀵스타트 가이드에서 잘라냄 — 화면 바코드이므로 필터·축소 보간 금지). 로그인·INJ·IMG·PNT·REWORK 화면에 같이 들어 있다.
 - **날짜 좌우 이동·그날 WO 드롭박스 (12-09)**: INJ/IMG/PNT-MAIN 좌측 패널 머리글은 `DateNavPicker`(◀ 날짜 ▶, 금일 이후로는 못 감)와 `WoPicker`(그날 `PP_LineSchedule` 에 배정된 WO — `WorkOrderRepository.ListScheduledForDate`)로 되어 있다. WO 를 고르면 그 WO 의 이 라인 단계 품번이 선택된다(활성 WO 는 품번에서 해석 — 기존 규칙 그대로). 오프라인이면 드롭박스는 비활성이다.
-- **운영 모드에서는 스캔 입력칸 직접 입력 잠금 (12-09)**: `PopTerminal:DevWindowed` 가 `false` 이거나 없으면(운영) INJ·IMG·PNT·REWORK 메인과 불량·IMG 판정 팝업의 스캔 입력칸이 읽기 전용이다 — 시리얼 스캐너(CDC)로만 입력한다(`ScannerService.ManualEntryLocked`). `true`(개발)면 키보드로 입력할 수 있다. 시리얼 스캐너가 설정돼 있지 않은 터미널은 스캔 경로가 입력칸뿐이라 잠그지 않는다.
+- **운영 모드에서는 스캔 입력칸 직접 입력 잠금 (12-09)**: `PopTerminal:DevWindowed` 가 `false` 이거나 없으면(운영) INJ·IMG·PNT·REWORK 메인과 불량·IMG 판정 팝업의 스캔 입력칸이 **화면에 나오지 않는다** — 시리얼 스캐너(CDC)로만 입력한다(`ScannerService.ManualEntryLocked`). `true`(개발)면 키보드로 입력할 수 있다. 시리얼 스캐너가 설정돼 있지 않은 터미널은 스캔 경로가 입력칸뿐이라 잠그지 않는다.
 
 ## POP·InjAgent 설치·자동 업데이트 — Velopack (12-09)
 

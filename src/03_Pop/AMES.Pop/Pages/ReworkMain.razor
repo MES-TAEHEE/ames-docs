@@ -95,8 +95,12 @@
                 @if (_tab == Tab.Verdict)
                 {
                 <div class="pop-card injm-scan rwk-verdict">
-                    <input @ref="_scanInput" @bind="_scanBuf" @bind:event="oninput" readonly="@Scanner.ManualEntryLocked" @onkeydown="OnScanKey"
+                    @* 운영 모드(시리얼 스캐너 설정 + DevWindowed 아님)에서는 직접 입력칸을 보이지 않는다 — 스캔은 시리얼로만 *@
+                    @if (!Scanner.ManualEntryLocked)
+                    {
+                    <input @ref="_scanInput" @bind="_scanBuf" @bind:event="oninput" @onkeydown="OnScanKey"
                            class="injm-scan-input" placeholder="@T("DfScanPrompt")" autocomplete="off" />
+                    }
                     <div class="injm-banner @_bannerClass">
                         <div class="injm-banner-t">@BannerTitle</div>
                         @if (_bannerDetail.Length > 0) { <div class="injm-banner-s">@_bannerDetail</div> }

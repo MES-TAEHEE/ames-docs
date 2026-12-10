@@ -59,6 +59,13 @@ foreach ($name in $targets) {
         foreach ($f in $a.Cfg) {
             $text = git show "HEAD:$($a.Dir)/$f"
             if ($LASTEXITCODE -ne 0) { throw "git show 실패: $f" }
+            # 설치본은 운영 모드가 기본 — 전체 화면 + 스캔 입력칸 직접 입력 잠금(POP). 저장소의 설정 파일은 건드리지 않고 패키지 사본만 바꾼다.
+            if ($name -eq 'Pop' -and $f -eq 'appsettings.json') {
+                $joined = ($text -join "`n")
+                if ($joined -match '"DevWindowed"') { $joined = $joined -replace '("DevWindowed"\s*:\s*)true', '${1}false' }
+                else { $joined = $joined -replace '("PopTerminal"\s*:\s*\{)', "`${1}`n    `"DevWindowed`": false," }   # 값이 없으면 운영 값을 명시
+                $text = $joined -split "`n"
+            }
             [System.IO.File]::WriteAllText((Join-Path $build $f), ($text -join "`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding($true)))
         }
     } finally { Pop-Location }
