@@ -16,9 +16,9 @@
 .purchase-plan-body ::deep .purchase-plan-materials { --purchase-plan-type-width:32px; }
 .purchase-plan-body ::deep .purchase-plan-materials.purchase-plan-has-details { --purchase-plan-type-width:154px; }
 .purchase-plan-body ::deep .purchase-plan-materials .purchase-plan-summary-row>td,.purchase-plan-body ::deep .purchase-plan-materials .purchase-plan-expanded-row>td { border-block:4px solid #fff !important; }
-.purchase-plan-body ::deep .purchase-plan-materials tr>td:nth-child(n+6) { padding:0 !important; }
-.purchase-plan-body ::deep .purchase-plan-materials tr>td:nth-child(5),.purchase-plan-body ::deep .purchase-plan-materials tr>th:nth-child(5) { background:#fff !important; padding:0 !important; border:0 !important; }
-.purchase-plan-body ::deep .purchase-plan-materials col:nth-child(6),.purchase-plan-body ::deep .purchase-plan-type-cell,.purchase-plan-body ::deep .purchase-plan-type-header { width:var(--purchase-plan-type-width) !important; min-width:var(--purchase-plan-type-width) !important; max-width:var(--purchase-plan-type-width) !important; }
+.purchase-plan-body ::deep .purchase-plan-materials tr>td:nth-child(n+8) { padding:0 !important; }
+.purchase-plan-body ::deep .purchase-plan-materials .purchase-plan-divider { background:#fff !important; padding:0 !important; border:0 !important; }
+.purchase-plan-body ::deep .purchase-plan-materials col:nth-child(8),.purchase-plan-body ::deep .purchase-plan-type-cell,.purchase-plan-body ::deep .purchase-plan-type-header { width:var(--purchase-plan-type-width) !important; min-width:var(--purchase-plan-type-width) !important; max-width:var(--purchase-plan-type-width) !important; }
 .purchase-plan-body ::deep .purchase-plan-materials:not(.purchase-plan-has-details) .purchase-plan-type-header .rz-column-title { visibility:hidden; }
 .purchase-plan-body ::deep .purchase-plan-date-summary { height:108px; max-height:108px; overflow:hidden; display:flex; flex-direction:column; justify-content:center; padding:0 8px; opacity:1; transition:max-height .18s ease,opacity .18s ease; }
 .purchase-plan-body ::deep .purchase-plan-date-details { height:308px; max-height:0; overflow:hidden; opacity:0; visibility:hidden; transition:max-height .18s ease,opacity .18s ease,visibility .18s; }
@@ -40,8 +40,8 @@
 .purchase-plan-body ::deep thead .rz-column-title-content { white-space:normal !important; overflow:visible; line-height:1.35; overflow-wrap:anywhere; }
 .purchase-plan-body ::deep .purchase-plan-materials .code,.purchase-plan-name { display:block; white-space:normal; overflow-wrap:anywhere; line-height:1.45; }
 .purchase-plan-name { font-size:11px; margin-top:3px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
-.purchase-plan-car,.purchase-plan-line-price { display:block; font-size:10px; margin-top:5px; color:var(--rz-text-secondary-color); overflow-wrap:anywhere; }
-.purchase-plan-line-price { text-align:right; font-variant-numeric:tabular-nums; }
+.purchase-plan-car { display:block; font-size:10px; margin-top:5px; color:var(--rz-text-secondary-color); overflow-wrap:anywhere; }
+.purchase-plan-body ::deep .purchase-plan-unit-price .rz-numeric-input { padding-right:5px !important; }
 .purchase-plan-body ::deep .rz-numeric-input { text-align:right !important; font-variant-numeric:tabular-nums; padding-left:5px !important; padding-right:26px !important; }
 .purchase-plan-body ::deep td.rz-text-align-right { font-variant-numeric:tabular-nums; }
 .purchase-plan-body ::deep .purchase-plan-shortage { color:var(--ames-tx-red-300); font-weight:700; }
