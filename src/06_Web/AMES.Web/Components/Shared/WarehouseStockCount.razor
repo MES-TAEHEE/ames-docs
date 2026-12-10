@@ -4,6 +4,7 @@
 @using Microsoft.Data.SqlClient
 @using AdjustmentLog = AMES.Data.Repositories.WarehouseRepository.StockCountAdjustmentLog
 @inject WarehouseRepository Warehouse
+@inject AMES.Web.Services.AuditLogger Audit
 @inject MasterDataRepository Master
 @inject ScmRepository Scm
 @inject PermissionService Permissions
@@ -279,6 +280,8 @@ else if (_loaded)
             var actor = ActorCode.Of((await Authentication.GetAuthenticationStateAsync()).User);
             var adjustment = new StockCountAdjustment(row.LotNo,qty,_reason,_note,row.Qty,row.Location);
             var saved = await Task.Run(()=>Warehouse.SaveStockCount(FinishedGoods,adjustment,actor));
+            Audit.Updated(FinishedGoods ? "FG-COUNT" : "WH-COUNT", "StockCount", saved.LotNo,
+                new { row.Qty, row.Location }, new { saved.Qty, adjustment.ReasonCode, adjustment.Note });
             _counts[row.LotNo] = row with { Qty = saved.Qty };
             _inventory = _inventory.Select(item => string.Equals(item.LotNo, row.LotNo, StringComparison.OrdinalIgnoreCase)
                 ? item with { Qty = saved.Qty } : item).ToList();

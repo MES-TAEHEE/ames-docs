@@ -1,5 +1,6 @@
 @inject AMES.Data.Repositories.WorkOrderRepository Wos
 @inject AMES.Data.Repositories.PpRepository Pp
+@inject AMES.Web.Services.AuditLogger Audit
 @inject AuthenticationStateProvider AuthPrvd
 @inject DialogService Dialog
 @inject IStringLocalizer<SharedResources> L
@@ -87,6 +88,7 @@
             var actor = AMES.Web.Services.ActorCode.Of(auth.User, "system");
             var wo = Wos.CreateManualWo(_item, _qty, _due, actor);
             if (string.IsNullOrEmpty(wo)) { _err = L["PP.WorkOrder.Err.NoRouting"]; _busy = false; return; }
+            Audit.Created("PP-004", "PP_WorkOrder", wo, new { ItemNo = _item, Qty = _qty, Due = _due });
             Dialog.Close(new Result(wo));
         }
         catch (Exception ex) { _err = ex.Message; _busy = false; }

@@ -279,7 +279,9 @@
                 _error = L["WH.Picking.Err.NoPermission"].Value;
                 return;
             }
-            await Task.Run(() => WH.GenerateLinePickingOrders());
+            var made = await Task.Run(() => WH.GenerateLinePickingOrders());
+            if (made.Orders > 0 || made.Lines > 0)   // 만든 것이 없는 새로 고침은 남기지 않는다
+                Audit.Log("WH-003", "GENERATE", "WH_PickSlip", null, null, made);
             Load();
             await LoadReleases();
         }

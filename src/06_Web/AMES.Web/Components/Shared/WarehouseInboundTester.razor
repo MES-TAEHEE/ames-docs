@@ -1,5 +1,6 @@
 @using AMES.Data.Connection
 @inject AmesConnectionFactory Factory
+@inject AMES.Web.Services.AuditLogger Audit
 @inject DialogService Dialog
 @inject UomFormat UomFmt
 @inject IStringLocalizer<SharedResources> L
@@ -105,6 +106,7 @@
         {
             if(await Dialog.Confirm(L["WH.PdaTest.Msg.ConfirmReceive",scan.Barcode].Value,L["WH.PdaTest.Title.ConfirmReceipt"].Value)!=true)return;
             var scanned=_scanned.ToArray();await Task.Run(()=>Repo.Receive(UserId,Actor,_mode,scan,scanned));
+            Audit.Log("WH-PDA-TEST","RECEIVE","Incoming",scan.Barcode,null,new{Mode=_mode,Boxes=scanned});
             Reset();await Dialog.Alert(L["WH.PdaTest.Ok.Received"].Value,L["WH.PdaTest.Lbl.Received"].Value);
         }
         catch(Exception ex){await Dialog.Alert(ex.Message,L["WH.PdaTest.Title.ReceiveFailed"].Value);}
@@ -116,7 +118,7 @@
         try
         {
             if(await Dialog.Confirm(L["WH.PdaTest.Msg.ConfirmCancelIncoming",scan.Barcode].Value,L["WH.PdaTest.Btn.CancelIncoming"].Value)!=true)return;
-            await Task.Run(()=>Repo.CancelIncoming(UserId,Actor,_mode,scan.Barcode));Reset();await Dialog.Alert(L["WH.PdaTest.Ok.Cancelled"].Value,L["WH.PdaTest.Title.Cancelled"].Value);
+            await Task.Run(()=>Repo.CancelIncoming(UserId,Actor,_mode,scan.Barcode));Audit.Log("WH-PDA-TEST","CANCEL","Incoming",scan.Barcode,null,new{Mode=_mode});Reset();await Dialog.Alert(L["WH.PdaTest.Ok.Cancelled"].Value,L["WH.PdaTest.Title.Cancelled"].Value);
         }
         catch(Exception ex){await Dialog.Alert(ex.Message,L["WH.PdaTest.Title.CancelFailed"].Value);}
         finally{_busy=false;}

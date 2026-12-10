@@ -8,6 +8,7 @@
 @implements IAsyncDisposable
 @inject MasterDataRepository Master
 @inject WarehouseRepository Warehouse
+@inject AMES.Web.Services.AuditLogger Audit
 @inject PermissionService Permissions
 @inject AuthenticationStateProvider Authentication
 @inject UomFormat Uom
@@ -440,6 +441,9 @@
                 part.Unit, stockQty, stockUnit, count);
             _issued = numbers.Select(number => new LocalLabelIssued(number.Barcode, number.IssuedOn,
                 part.PartNo, VendorName(vendor), quantity, part.Unit)).ToArray();
+            if (_issued.Count > 0)
+                Audit.Created("WH-06", "LocalLabel", _issued[0].Barcode, new { part.PartNo, vendor.VendorID, Qty = quantity, part.Unit, StockQty = stockQty, StockUnit = stockUnit,
+                    Count = _issued.Count, Barcodes = _issued.Select(x => x.Barcode).ToList() });
         }
         catch (Exception ex)
         {

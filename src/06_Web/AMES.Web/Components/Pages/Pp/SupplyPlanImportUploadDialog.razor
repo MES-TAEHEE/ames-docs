@@ -1,4 +1,5 @@
 @inject AMES.Data.Repositories.PpRepository Pp
+@inject AMES.Web.Services.AuditLogger Audit
 @inject AuthenticationStateProvider AuthPrvd
 @inject DialogService Dialog
 @inject IStringLocalizer<SharedResources> L
@@ -362,6 +363,9 @@
                 cancelled = Pp.CancelOrders(_cancelCandidates.Select(c => c.SoId).ToList(), actor);
             var dues = rows.Where(r => r.RequestedDeliveryDate.HasValue).Select(r => DateOnly.FromDateTime(r.RequestedDeliveryDate!.Value)).ToList();
             var batch = "PO" + DbClock.Now.ToString("yyyyMMddHHmmssfff");
+            Audit.Log("PP-002", "IMPORT", "PP_CustomerOrder", batch, null,
+                new { CustomerId = _upCustomer, FileName = _fileName, Rows = rows.Count, Inserted = ins, Updated = upd, Cancelled = cancelled,
+                      CancelledSoIds = cancelled > 0 ? _cancelCandidates.Select(c => c.SoId).ToList() : null });
             Pp.InsertPoImportBatch(_upCustomer, batch, _fileName,
                 dues.Count > 0 ? dues.Min() : null, dues.Count > 0 ? dues.Max() : null,
                 rows.Count, rows.Select(r => r.ItemNo).Distinct().Count(), ins, upd, cancelled, actor);

@@ -8,6 +8,7 @@
 @attribute [Authorize]
 
 @inject PpRepository Pp
+@inject AMES.Web.Services.AuditLogger Audit
 @inject AMES.Web.Services.PermissionService PermSvc
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -471,7 +472,8 @@ else
         _running = true;
         try
         {
-            await Task.Run(() => Pp.RunMrp(_actor));
+            var runId = await Task.Run(() => Pp.RunMrp(_actor));
+            Audit.Log("PP-005", "RUN", "PP_MrpRun", runId, null, null);
             Reload();
             ShowMsg(string.Format(L["PP.Mrp.Ok.Run"].Value, Materials.Count, ShortCount, BlockedWoCount), false);
         }
@@ -537,6 +539,8 @@ else
         {
             var requests = SelectedRows.Select(r => new PpRepository.MrpPrRequest(r.ItemNo, _prQty[r.ItemNo])).ToList();
             var created = Pp.CreateShortagePrs(_snap.Run.MrpRunId, requests, _actor);
+            if (created.Count > 0)
+                Audit.Log("PP-005", "CREATE", "PP_PurchaseRequest", _snap.Run.MrpRunId, null, new { Created = created.Count, Requests = requests });
             CloseModal();
             _selected.Clear();
             Reload();

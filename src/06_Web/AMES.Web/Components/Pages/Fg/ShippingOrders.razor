@@ -1,6 +1,7 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using AMES.Contracts.Dto
 @inject FinishedGoodsRepository Fg
+@inject AMES.Web.Services.AuditLogger Audit
 @inject AuthenticationStateProvider AuthPrvd
 @inject PermissionService PermSvc
 @inject DialogService Dialog
@@ -173,6 +174,7 @@
         {
             var ids=_selected.ToList();
             var no=await Task.Run(()=>Fg.CreateShippingDelivery(ids,null,_actor));
+            Audit.Created("FG-05","FG_Delivery",no,new{OrderIds=ids});
             _deliveryModal=false;_message=L["FG.ShipOrders.Ok.DcrCreatedFmt",no].Value;
             await Reload();
         }

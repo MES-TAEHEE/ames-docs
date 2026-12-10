@@ -388,7 +388,9 @@ else
     void SaveVendor()
     {
         if (_sel is null || !_canEdit) return;
-        Run(() => Pp.UpdatePrVendor(_sel.PrId, _actVendor, _actor), () => L["PP.PurchaseReq.Ok.Vendor"].Value);
+        var before = new { _sel.VendorId };
+        Run(() => { Pp.UpdatePrVendor(_sel.PrId, _actVendor, _actor); Audit.Updated("PP-006", "PP_PurchaseRequest", _sel.PrId, before, new { VendorId = _actVendor }); },
+            () => L["PP.PurchaseReq.Ok.Vendor"].Value);
     }
 
     void OpenBatch()
