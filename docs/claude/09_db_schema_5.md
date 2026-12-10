@@ -23,3 +23,11 @@ APS 생산계획(PP-APS)의 결과 테이블·설정(`MD_Item.BoxQty` 는 10-13 
 PP-001 일별 구매계획(고객사 SRM MM30011)의 저장 테이블·APS 실행 플래그·자동수집 설정(`PP_DemandPlan`(고객×품번×일자 예정량, `ScheduledQty`·`PoQty`·`PackQty`, 유니크 `(CustomerID, ItemNo, PlanDate)`) · `PP_DemandPlanBatch`(업로드/수집 1건 헤더 — 예약어라 대괄호 필수인 `[RowCount]` 포함) · `PP_ApsRun.IncludeDailyPlan`(bit, 기존 실행은 0) · 공통코드 `SW_DPSYNC`·`SW_DPSYNC_SOURCE`·`SW_DPSYNC_URL`·`SW_DPSYNC_AUTH`(PO Sync 와 같은 형식, `WINDOW` 없음))은 `dist/migrate_demand_plan.sql` — `migrate_aps.sql`(`PP_ApsRun`) 뒤 전제, 재실행 안전, `sqlcmd -f 65001 -I -b`. 이 마이그레이션 없이 신 Web 을 올리면 PP-APS 는 `Invalid column name 'IncludeDailyPlan'`, PP-001 일별 탭은 `PP_DemandPlan`·`PP_DemandPlanBatch` 테이블이 없어 `Invalid object name` 으로 매번 예외다. dev 는 `dist/seed_demand_plan_dev.sql`(운영 금지: DPSYNC 소스 `SEMS`, URL 자리표시자 — MD-26 에서 `SW_DPSYNC_URL`·`SW_DPSYNC_AUTH` 를 실제 값으로 바꿔야 호출된다)을 `seed_aps_dev.sql` 뒤에 적용한다.
 
 ---
+
+## 인력 TEST 샘플 (운영 DB, 12-08 투입 — 확정 전 확인용, 확인 끝나면 지운다)
+
+- 운영 DB(`172.29.3.21\MES` / `AMES`)에 `tools/seed_hr_test_prod.py` 로 인력 TEST 샘플을 **넣어 둔 상태**다(작업자 9·포지션 8·필요 인원 8·채용 8·투입 388). 인력 확정 전에 MD-036~039 를 이것저것 보려는 용도.
+- 인력 테이블 5개(`MD_Worker`·`MD_LaborPosition`·`MD_LaborRequirement`·`HR_HirePlan`·`HR_Attendance`)와 MD-038 배치도 영역 `MD_MapZone`(12-09 추가 — 스테이션 16개, 이미지 `eos-layout-10292026`, `CreatedBy='TEST-HR'`; `--zones` 로 영역만 다시 넣고, `--clean` 이 영역도 지운다)만 건드린다. 모든 행 `CreatedBy='TEST-HR'`, 사번 `TEST-xxxx`·이름 `TEST …`, 포지션 ID `TEST-…`. 라인 INJ-02~04 에 붙는다. 생산 실적·불량·고장은 없어 UPH 지표는 비어 있다.
+- **지우기**: `python tools/seed_hr_test_prod.py --clean > clean.sql` → `sqlcmd -S 172.29.3.21\MES -U ames_app -d AMES -C -f 65001 -I -b -i clean.sql`. 표식(`TEST-HR`·`TEST-%`)에 걸린 행만 지우고 실제 인원은 건드리지 않는다. 끝에 TEST 행 수가 전부 0 인지 확인한다.
+- 운영 인력 데이터는 당시 실제 작업자 6명뿐이고 포지션·필요 인원·채용·투입은 0 이었다 — 지금 인력 화면에 보이는 값은 전부 TEST.
+- 사용자가 지우라고 하기 전에는 지우지 말고, 이 TEST 행을 실제 데이터로 오해해 마이그레이션·집계에 쓰지 않는다.
