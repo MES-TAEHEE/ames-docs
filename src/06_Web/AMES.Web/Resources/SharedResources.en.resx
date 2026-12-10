@@ -15758,7 +15758,7 @@ Late = not shipped and past the requested date
     <value>Next day</value>
   </data>
   <data name="MD.Attend.Map.Today" xml:space="preserve">
-    <value>Now</value>
+    <value>Today</value>
   </data>
   <data name="MD.Attend.Map.IgnoreWo" xml:space="preserve">
     <value>Ignore WO (show full headcount)</value>
@@ -17003,4 +17003,39 @@ Late = not shipped and past the requested date
   <data name="WH.LocalLabel.PreviousPreview" xml:space="preserve"><value>Previous label</value></data>
   <data name="WH.LocalLabel.NextPreview" xml:space="preserve"><value>Next label</value></data>
   <data name="WH.LocalLabel.Creating" xml:space="preserve"><value>Creating labels…</value></data>
+  <data name="PP.SupplyPlanImport.Err.DueBeforeStart" xml:space="preserve">
+    <value>{0} row(s) have a due date (ArrReq. Date) earlier than the start date (Order Date) — upload blocked.
+{1}
+Fix those rows in the Excel file (due date on or after the start date) and upload again.</value>
+  </data>
+  <data name="PP.SupplyPlanImport.Err.DueBeforeStart.Row" xml:space="preserve">
+    <value>{0}-{1}: start {2} → due {3}</value>
+  </data>
+  <data name="MD.Attend.Map.Unit.Day" xml:space="preserve">
+    <value>Day</value>
+  </data>
+  <data name="MD.Attend.Map.Unit.Month" xml:space="preserve">
+    <value>Month</value>
+  </data>
+  <data name="MD.Attend.Map.Unit.Year" xml:space="preserve">
+    <value>Year</value>
+  </data>
+  <data name="MD.Attend.Map.Unit.Range" xml:space="preserve">
+    <value>Range</value>
+  </data>
+  <data name="MD.Attend.Map.AllShifts" xml:space="preserve">
+    <value>All shifts</value>
+  </data>
+  <data name="MD.Attend.Map.PeriodNote" xml:space="preserve">
+    <value>{0} ~ {1} · {2} shift-days · numbers = person-shift totals (staffed/required)</value>
+  </data>
+  <data name="MD.Attend.Map.RangeTooLong" xml:space="preserve">
+    <value>The range can be at most 366 days.</value>
+  </data>
+  <data name="MD.Attend.Map.PeriodDetailHint" xml:space="preserve">
+    <value>Period view shows totals per position instead of the roster. Use the Day view for names.</value>
+  </data>
+  <data name="MD.Attend.Map.PeriodNoData" xml:space="preserve">
+    <value>No shifts to total in this period (not started or no shift hours).</value>
+  </data>
 </root>

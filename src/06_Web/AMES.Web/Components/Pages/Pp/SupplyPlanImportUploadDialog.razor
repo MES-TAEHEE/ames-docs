@@ -128,7 +128,7 @@
     <UploadDiffView Diff="_diff" />
     @if (!string.IsNullOrEmpty(_modalErr))
     {
-        <div class="ames-alert bad">@_modalErr</div>
+        <div class="ames-alert bad" style="white-space:pre-line;">@_modalErr</div>
     }
 
     <div class="ames-modal-footer">
@@ -195,6 +195,16 @@
             var rows = parsed.Where(r => r.OrderQty >= 0).ToList();
             if (rows.Count == 0)
                 throw new FormatException(L["PP.SupplyPlanImport.Err.AllNegative"].Value);
+
+            // 납기(ArrReq. Date)가 시작일(Order Date)보다 빠른 줄이 있으면 올리지 않는다 — 고쳐서 다시 올리도록 어느 줄인지 알린다
+            var badDates = rows.Where(r => r.OrderDate.HasValue && r.RequestedDeliveryDate.HasValue && r.RequestedDeliveryDate.Value.Date < r.OrderDate.Value.Date).ToList();
+            if (badDates.Count > 0)
+            {
+                var list = string.Join(", ", badDates.Take(5).Select(r => string.Format(L["PP.SupplyPlanImport.Err.DueBeforeStart.Row"].Value,
+                    r.SoNumber, r.SoLineNo, r.OrderDate!.Value.ToString(DateFmt.Date), r.RequestedDeliveryDate!.Value.ToString(DateFmt.Date))));
+                _modalErr = string.Format(L["PP.SupplyPlanImport.Err.DueBeforeStart"].Value, badDates.Count, list + (badDates.Count > 5 ? " …" : ""));
+                return;
+            }
 
             var tooLong = rows.FirstOrDefault(r => r.ItemNo.Length > 20 || r.SoNumber.Length > 20);
             if (tooLong is not null)

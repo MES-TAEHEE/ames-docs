@@ -79,4 +79,17 @@ public class LaborFloorCalcTests
         var t = Sum(new[] { new Cell(2, 2, 0, 2, 0, false), new Cell(1, 1, 3, 0, 2, false) });
         Assert.Equal((3, 3, 2, 2), (t.Required, t.Staffed, t.Short, t.Over));
     }
+
+    [Fact]
+    public void Period_sum_nets_over_and_short_across_days()
+    {
+        // 이틀: 둘째 날 부족 2, 첫째 날 초과 1 → 기간 합계는 필요 6 · 투입 5 · 부족 1 · 초과 0
+        var d1 = new Cell(3, 3, 4, 0, 1, false);
+        var d2 = new Cell(3, 3, 1, 2, 0, false);
+        var s = SumPeriod(new[] { d1, d2 });
+        Assert.Equal((6, 5, 1, 0, false), (s.Required, s.Staffed, s.Short, s.Over, s.Idle));
+        // 모두 WO 없음이면 Idle, 빈 목록은 0
+        Assert.True(SumPeriod(new[] { new Cell(0, 2, 0, 0, 0, true), new Cell(0, 2, 0, 0, 0, true) }).Idle);
+        Assert.Equal(0, SumPeriod(Array.Empty<Cell>()).Required);
+    }
 }

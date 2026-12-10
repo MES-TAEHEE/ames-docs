@@ -22,25 +22,53 @@
 
 @* ── 날짜·교대 ── *@
 <div class="lf-bar">
-    <RadzenButton Icon="chevron_left" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" Click="@(() => MoveDay(-1))" class="ames-rz-btn" title="@L["MD.Attend.Map.PrevDay"]" />
-    <RadzenDatePicker TValue="DateOnly" Value="@_day" ValueChanged="@(v => { _day = v; Reload(); })" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px;" />
-    <RadzenButton Icon="chevron_right" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" Click="@(() => MoveDay(1))" class="ames-rz-btn" title="@L["MD.Attend.Map.NextDay"]" />
+    @if (Mode == "map")
+    {
+        <RadzenSelectBar TValue="string" Value="@_unit" ValueChanged="@SetUnit" Size="ButtonSize.Small">
+            <Items>
+                <RadzenSelectBarItem Text="@L["MD.Attend.Map.Unit.Day"]" Value="@("day")" />
+                <RadzenSelectBarItem Text="@L["MD.Attend.Map.Unit.Month"]" Value="@("month")" />
+                <RadzenSelectBarItem Text="@L["MD.Attend.Map.Unit.Year"]" Value="@("year")" />
+                <RadzenSelectBarItem Text="@L["MD.Attend.Map.Unit.Range"]" Value="@("range")" />
+            </Items>
+        </RadzenSelectBar>
+    }
+    @if (_unit == "range" && Mode == "map")
+    {
+        <RadzenDatePicker TValue="DateOnly" Value="@_from" ValueChanged="@(v => { _from = v; ApplyRange(); })" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px;" />
+        <span class="dim">~</span>
+        <RadzenDatePicker TValue="DateOnly" Value="@_to" ValueChanged="@(v => { _to = v; ApplyRange(); })" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px;" />
+    }
+    else
+    {
+        <RadzenButton Icon="chevron_left" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" Click="@(() => Move(-1))" class="ames-rz-btn" title="@L["MD.Attend.Map.PrevDay"]" />
+        @if (!IsPeriod)
+        {
+            <RadzenDatePicker TValue="DateOnly" Value="@_day" ValueChanged="@(v => { _day = v; Reload(); })" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" class="ames-rz-input" Style="width:130px;" />
+        }
+        else
+        {
+            <span class="lf-shift">@(_unit == "year" ? _from.Year.ToString() : _from.ToString("yyyy-MM"))</span>
+        }
+        <RadzenButton Icon="chevron_right" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" Click="@(() => Move(1))" class="ames-rz-btn" title="@L["MD.Attend.Map.NextDay"]" />
+    }
     <RadzenButton Text="@L["MD.Attend.Map.Today"]" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" Click="@GoNow" class="ames-rz-btn" />
     @if (Mode == "map")
     {
         <RadzenSelectBar TValue="string" Value="@_shift" ValueChanged="@(v => { _shift = v; _selected = null; Recalc(); })" Size="ButtonSize.Small">
             <Items>
+                @if (IsPeriod) { <RadzenSelectBarItem Text="@L["MD.Attend.Map.AllShifts"]" Value="@("*")" /> }
                 @foreach (var s in _shiftCodes)
                 {
-                    <RadzenSelectBarItem Text="@($"{s}{(PhaseOf(s) == LaborFloorCalc.Phase.Running ? " ●" : "")}")" Value="@s" />
+                    <RadzenSelectBarItem Text="@($"{s}{(!IsPeriod && PhaseOf(s) == LaborFloorCalc.Phase.Running ? " ●" : "")}")" Value="@s" />
                 }
             </Items>
         </RadzenSelectBar>
-        <span class="lf-phase @PhaseOf(_shift).ToString().ToLowerInvariant()">@PhaseText(PhaseOf(_shift))</span>
+        @if (!IsPeriod) { <span class="lf-phase @PhaseOf(_shift).ToString().ToLowerInvariant()">@PhaseText(PhaseOf(_shift))</span> }
     }
     <label class="lf-check" title="@L["MD.Attend.Map.IgnoreWoHint"]"><RadzenCheckBox TValue="bool" Value="@_ignoreWo" ValueChanged="@(v => { _ignoreWo = v; Recalc(); })" /> @L["MD.Attend.Map.IgnoreWo"]</label>
     <span class="lf-gap"></span>
-    <span class="dim lf-upd">@L["MD.Attend.Map.Updated"] @_loadedAt.ToString("HH:mm:ss")@(IsToday ? " · ⟳30s" : "")</span>
+    <span class="dim lf-upd">@L["MD.Attend.Map.Updated"] @_loadedAt.ToString("HH:mm:ss")@(IsLive ? " · ⟳30s" : "")</span>
     <RadzenButton Icon="refresh" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" Click="@Reload" class="ames-rz-btn" title="@L["Btn.Refresh"]" />
 </div>
 
@@ -52,10 +80,18 @@
 @if (Mode == "map")
 {
     var tot = LaborFloorCalc.Sum(_cells.Values);
-    var phase = PhaseOf(_shift);
+    var phase = IsPeriod ? LaborFloorCalc.Phase.Running : PhaseOf(_shift);
     @* ── 요약 한 줄 ── *@
     <div class="lf-strip">
-        <span class="lf-shift">@_day.ToString(DateFmt.Date) · @_shift</span>
+        @if (IsPeriod)
+        {
+            <span class="lf-shift">@string.Format(L["MD.Attend.Map.PeriodNote"].Value, _from.ToString(DateFmt.Date), _to.ToString(DateFmt.Date), _pDays)</span>
+            @if (_pDays == 0) { <span class="dim">@L["MD.Attend.Map.PeriodNoData"]</span> }
+        }
+        else
+        {
+            <span class="lf-shift">@_day.ToString(DateFmt.Date) · @_shift</span>
+        }
         <span>@L["MD.Attend.Map.Required"] <b>@tot.Required</b></span>
         <span>@L["MD.Attend.Map.Staffed"] <b>@tot.Staffed</b></span>
         @if (phase == LaborFloorCalc.Phase.Before)
@@ -173,6 +209,7 @@
                 <div class="lf-detail-sum @StatusCls(sc, phase)">
                     @L["MD.Attend.Map.Required"] <b>@sc.Required</b> · @L["MD.Attend.Map.Staffed"] <b>@sc.Staffed</b> @Mark(sc, phase)
                 </div>
+                @if (IsPeriod) { <div class="dim lf-empty">@L["MD.Attend.Map.PeriodDetailHint"]</div> }
                 @foreach (var p in detail)
                 {
                     var c = _cells[p.PositionID];
@@ -189,7 +226,7 @@
                                 @if (r.Source == LaborRepository.SourceLogin) { <small class="dim">@L["MD.Attend.Map.ByLogin"]</small> }
                             </div>
                         }
-                        @for (var i = people.Count; i < c.Required; i++)
+                        @for (var i = people.Count; !IsPeriod && i < c.Required; i++)
                         {
                             <div class="lf-person empty">○ @L["MD.Attend.Map.Vacant"]</div>
                         }
@@ -301,7 +338,9 @@ else
     string _actor = "system", _err = "", _zoneErr = "";
     string? _selected;   // StationCode 또는 "SUP:공정"
 
-    DateOnly _day;
+    DateOnly _day, _from, _to;
+    string _unit = "day";   // day · month · year · range (월·년·기간 = 기간 합계 보기, 맵만)
+    int _pDays;             // 기간 합계에 들어간 (근무일 × 교대) 칸 수
     string _shift = "A";
     TimeSpan _cutoff;
     DateTime _loadedAt;
@@ -325,6 +364,8 @@ else
     static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
     static string Pct(decimal v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
     bool IsToday => _day == CurrentWorkDate();
+    bool IsPeriod => Mode == "map" && _unit != "day";
+    bool IsLive => IsPeriod ? _to >= CurrentWorkDate() : IsToday;
     string PosName(LaborRepository.PositionRow p) => MasterDataRepository.LocalName(p.PositionName, p.PositionNameEn);
     string ProcessName(string code) => _processes.FirstOrDefault(p => Same(p.CodeValue, code)) is { } p ? MasterDataRepository.LocalName(p) : "";
     LaborRepository.StationRow? StationOf(string? code) => _stations.FirstOrDefault(s => Same(s.StationCode, code));
@@ -374,15 +415,67 @@ else
         {
             while (await _timer.WaitForNextTickAsync(_cts.Token))
             {
-                if (!IsToday || _zoneEdit is not null) continue;
+                if (!IsLive || _zoneEdit is not null) continue;
                 await InvokeAsync(() => { Reload(); StateHasChanged(); });
             }
         }
         catch (OperationCanceledException) { }
     }
 
-    void MoveDay(int d) { _day = _day.AddDays(d); _selected = null; Reload(); }
-    void GoNow() { _day = CurrentWorkDate(); _shift = CurrentShift(); _selected = null; Reload(); }
+    // 단위 바꾸기 — 월·년은 보던 날짜가 속한 달·해, 기간은 보던 날짜까지 최근 7일에서 시작
+    void SetUnit(string u)
+    {
+        _unit = u;
+        if (u == "range") { _to = _day; _from = _day.AddDays(-6); }
+        else if (u == "day" && _shift == "*") _shift = CurrentShift();
+        SetBounds();
+        _selected = null;
+        Reload();
+    }
+
+    void SetBounds()
+    {
+        if (_unit == "month") { _from = new DateOnly(_day.Year, _day.Month, 1); _to = _from.AddMonths(1).AddDays(-1); }
+        else if (_unit == "year") { _from = new DateOnly(_day.Year, 1, 1); _to = new DateOnly(_day.Year, 12, 31); }
+    }
+
+    void Move(int dir)
+    {
+        switch (_unit)
+        {
+            case "month": _day = _day.AddMonths(dir); break;
+            case "year": _day = _day.AddYears(dir); break;
+            case "range":
+                var len = _to.DayNumber - _from.DayNumber + 1;
+                _from = _from.AddDays(dir * len); _to = _to.AddDays(dir * len); _day = _to;
+                break;
+            default: _day = _day.AddDays(dir); break;
+        }
+        SetBounds();
+        _selected = null;
+        Reload();
+    }
+
+    void ApplyRange()
+    {
+        if (_to < _from) (_from, _to) = (_to, _from);
+        if (_to.DayNumber - _from.DayNumber > 365) { _err = L["MD.Attend.Map.RangeTooLong"]; return; }
+        _day = _to;
+        _selected = null;
+        Reload();
+    }
+
+    // 금일 — 보던 단위 그대로 오늘 기준으로(월·년 = 이번 달·올해, 기간 = 오늘까지 같은 길이)
+    void GoNow()
+    {
+        var today = CurrentWorkDate();
+        if (_unit == "range") { var len = _to.DayNumber - _from.DayNumber; _to = today; _from = today.AddDays(-len); }
+        _day = today;
+        if (_shift != "*") _shift = CurrentShift();
+        SetBounds();
+        _selected = null;
+        Reload();
+    }
 
     void Reload()
     {
@@ -393,8 +486,10 @@ else
             _positions = Labor.ListPositions().Where(p => p.ActiveFlag && ShopProcesses.Contains(p.ProcessCode, StringComparer.OrdinalIgnoreCase))
                 .OrderBy(p => Array.IndexOf(ShopProcesses, p.ProcessCode.ToUpperInvariant())).ThenBy(p => p.StationCode ?? "~").ThenBy(p => p.SortOrder).ThenBy(p => p.PositionID).ToList();
             _reqs = Labor.ListRequirements().Select(r => r.ToCalc()).ToList();
-            _dayRows = Labor.ListAttendance(_day, _day);
-            _slots = Labor.ListWoSlots(_day, _day.AddDays(1));
+            var from = IsPeriod ? _from : _day;
+            var to = IsPeriod ? _to : _day;
+            _dayRows = Labor.ListAttendance(from, to);
+            _slots = Labor.ListWoSlots(from, to.AddDays(1));
             _stations = Labor.ListStations();
             _zones = Labor.ListMapZones(LaborRepository.MapLayerLabor, ImageKey);
         }
@@ -410,10 +505,41 @@ else
     void Recalc()
     {
         _allCells = null;
+        if (IsPeriod) { RecalcPeriod(); return; }
         _shiftRows = _dayRows.Where(r => Same(r.ShiftCode, _shift)).ToList();
         var rows = _shiftRows.Select(r => new LaborFloorCalc.Att(r.PositionID, r.WorkerID, r.OutTS is null)).ToList();
         var active = LaborFloorCalc.ActiveLines(_slots, LaborFloorCalc.ShiftSpan(_day, WindowOf(_shift), _cutoff));
         _cells = _positions.ToDictionary(p => p.PositionID, p => CellFor(p, _shift, rows, active), StringComparer.OrdinalIgnoreCase);
+        _idleLines = _positions.Where(p => _cells[p.PositionID].Idle && _cells[p.PositionID].BaseRequired > 0).Select(p => p.LineID).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+    }
+
+    // 기간 합계 — 기간 안의 (근무일 × 교대) 칸마다 하루 보기와 같은 규칙으로 계산해 포지션별로 인·교대 단위로 더한다.
+    // 시작 전(미래) 교대는 빼고, 진행 중 교대는 지금 투입 중 인원으로 센다. 부족·초과는 합계끼리의 차이(LaborFloorCalc.SumPeriod).
+    void RecalcPeriod()
+    {
+        _shiftRows = new();
+        var shifts = _shift == "*" ? _shiftCodes : new List<string> { _shift };
+        var byKey = _dayRows.GroupBy(r => (r.WorkDate, (r.ShiftCode ?? "").ToUpperInvariant()))
+            .ToDictionary(g => g.Key, g => g.Select(r => new LaborFloorCalc.Att(r.PositionID, r.WorkerID, r.OutTS is null)).ToList());
+        var acc = _positions.ToDictionary(p => p.PositionID, _ => new List<LaborFloorCalc.Cell>(), StringComparer.OrdinalIgnoreCase);
+        _pDays = 0;
+        for (var d = _from; d <= _to; d = d.AddDays(1))
+        {
+            foreach (var s in shifts)
+            {
+                var span = LaborFloorCalc.ShiftSpan(d, WindowOf(s), _cutoff);
+                var phase = LaborFloorCalc.PhaseOf(span, DbClock.Now);
+                if (phase == LaborFloorCalc.Phase.Before) continue;
+                byKey.TryGetValue((d, s.ToUpperInvariant()), out var rows);
+                rows ??= new();
+                var active = LaborFloorCalc.ActiveLines(_slots, span);
+                foreach (var p in _positions)
+                    acc[p.PositionID].Add(LaborFloorCalc.CellOf(new(p.PositionID, p.ProcessCode, p.LineID, p.StationCode),
+                        StaffingPlanCalc.RequiredOn(_reqs, p.PositionID, s, d), rows, phase, active, _ignoreWo));
+                _pDays++;
+            }
+        }
+        _cells = acc.ToDictionary(kv => kv.Key, kv => LaborFloorCalc.SumPeriod(kv.Value), StringComparer.OrdinalIgnoreCase);
         _idleLines = _positions.Where(p => _cells[p.PositionID].Idle && _cells[p.PositionID].BaseRequired > 0).Select(p => p.LineID).Distinct(StringComparer.OrdinalIgnoreCase).Count();
     }
 

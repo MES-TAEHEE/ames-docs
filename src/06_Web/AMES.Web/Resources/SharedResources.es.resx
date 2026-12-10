@@ -15758,7 +15758,7 @@ Tardío = no enviado y con fecha vencida
     <value>Día siguiente</value>
   </data>
   <data name="MD.Attend.Map.Today" xml:space="preserve">
-    <value>Ahora</value>
+    <value>Hoy</value>
   </data>
   <data name="MD.Attend.Map.IgnoreWo" xml:space="preserve">
     <value>Ignorar OT (ver plantilla completa)</value>
@@ -17003,4 +17003,39 @@ Tardío = no enviado y con fecha vencida
   <data name="WH.LocalLabel.PreviousPreview" xml:space="preserve"><value>Etiqueta anterior</value></data>
   <data name="WH.LocalLabel.NextPreview" xml:space="preserve"><value>Etiqueta siguiente</value></data>
   <data name="WH.LocalLabel.Creating" xml:space="preserve"><value>Creando etiquetas…</value></data>
+  <data name="PP.SupplyPlanImport.Err.DueBeforeStart" xml:space="preserve">
+    <value>{0} fila(s) tienen fecha de entrega (ArrReq. Date) anterior a la fecha de inicio (Order Date) — carga bloqueada.
+{1}
+Corrija esas filas en el archivo Excel (entrega igual o posterior al inicio) y vuelva a cargarlo.</value>
+  </data>
+  <data name="PP.SupplyPlanImport.Err.DueBeforeStart.Row" xml:space="preserve">
+    <value>{0}-{1}: inicio {2} → entrega {3}</value>
+  </data>
+  <data name="MD.Attend.Map.Unit.Day" xml:space="preserve">
+    <value>Día</value>
+  </data>
+  <data name="MD.Attend.Map.Unit.Month" xml:space="preserve">
+    <value>Mes</value>
+  </data>
+  <data name="MD.Attend.Map.Unit.Year" xml:space="preserve">
+    <value>Año</value>
+  </data>
+  <data name="MD.Attend.Map.Unit.Range" xml:space="preserve">
+    <value>Rango</value>
+  </data>
+  <data name="MD.Attend.Map.AllShifts" xml:space="preserve">
+    <value>Todos los turnos</value>
+  </data>
+  <data name="MD.Attend.Map.PeriodNote" xml:space="preserve">
+    <value>{0} ~ {1} · {2} turnos-día · números = totales persona-turno (asignado/requerido)</value>
+  </data>
+  <data name="MD.Attend.Map.RangeTooLong" xml:space="preserve">
+    <value>El rango puede ser de 366 días como máximo.</value>
+  </data>
+  <data name="MD.Attend.Map.PeriodDetailHint" xml:space="preserve">
+    <value>La vista por periodo muestra totales por puesto en lugar de la lista. Use la vista Día para ver nombres.</value>
+  </data>
+  <data name="MD.Attend.Map.PeriodNoData" xml:space="preserve">
+    <value>No hay turnos para totalizar en este periodo (sin iniciar o sin horario de turno).</value>
+  </data>
 </root>

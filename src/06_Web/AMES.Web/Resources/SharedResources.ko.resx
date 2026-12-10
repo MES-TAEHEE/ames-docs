@@ -15758,7 +15758,7 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
     <value>다음 날</value>
   </data>
   <data name="MD.Attend.Map.Today" xml:space="preserve">
-    <value>지금</value>
+    <value>금일</value>
   </data>
   <data name="MD.Attend.Map.IgnoreWo" xml:space="preserve">
     <value>WO 무시(정원으로 보기)</value>
@@ -17003,4 +17003,39 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="WH.LocalLabel.PreviousPreview" xml:space="preserve"><value>이전 라벨</value></data>
   <data name="WH.LocalLabel.NextPreview" xml:space="preserve"><value>다음 라벨</value></data>
   <data name="WH.LocalLabel.Creating" xml:space="preserve"><value>라벨 생성 중…</value></data>
+  <data name="PP.SupplyPlanImport.Err.DueBeforeStart" xml:space="preserve">
+    <value>{0}개 줄의 납기(ArrReq. Date)가 시작일(Order Date)보다 빠릅니다 — 업로드할 수 없습니다.
+{1}
+엑셀 파일에서 해당 줄의 납기를 시작일 이후로 고치거나 시작일을 바로잡은 뒤 다시 올려 주세요.</value>
+  </data>
+  <data name="PP.SupplyPlanImport.Err.DueBeforeStart.Row" xml:space="preserve">
+    <value>{0}-{1}: 시작 {2} → 납기 {3}</value>
+  </data>
+  <data name="MD.Attend.Map.Unit.Day" xml:space="preserve">
+    <value>일</value>
+  </data>
+  <data name="MD.Attend.Map.Unit.Month" xml:space="preserve">
+    <value>월</value>
+  </data>
+  <data name="MD.Attend.Map.Unit.Year" xml:space="preserve">
+    <value>년</value>
+  </data>
+  <data name="MD.Attend.Map.Unit.Range" xml:space="preserve">
+    <value>기간</value>
+  </data>
+  <data name="MD.Attend.Map.AllShifts" xml:space="preserve">
+    <value>전체 교대</value>
+  </data>
+  <data name="MD.Attend.Map.PeriodNote" xml:space="preserve">
+    <value>{0} ~ {1} · {2}개 교대일 · 숫자 = 인·교대 합계(투입/필요)</value>
+  </data>
+  <data name="MD.Attend.Map.RangeTooLong" xml:space="preserve">
+    <value>기간은 최대 366일까지 볼 수 있습니다.</value>
+  </data>
+  <data name="MD.Attend.Map.PeriodDetailHint" xml:space="preserve">
+    <value>기간 보기에서는 사람 명단 대신 포지션별 합계를 보여 줍니다. 명단은 「일」 보기에서 확인하세요.</value>
+  </data>
+  <data name="MD.Attend.Map.PeriodNoData" xml:space="preserve">
+    <value>이 기간에 집계할 교대가 없습니다(시작 전이거나 교대 시간이 없음).</value>
+  </data>
 </root>

@@ -96,6 +96,7 @@ tools\publish-pop.ps1 [-Zip]                                            # POP �
 
 **화면(Web)**
 - 화면 읽기 권한은 `MainLayout` 이 `SYS_Screen`(HRef 키) 기준으로 검사한다. 권한은 **R·E·A 3자리**(수정=E, 승인=A) — 새 화면은 SYS-003 에서 기본 권한을 정하고, 저장·삭제 핸들러 첫 줄에서도 권한을 다시 확인한다.
+- 일정 업로드(수주·구매오더 등)는 **납기가 시작일보다 빠른 줄이 있으면 올리지 못하게** 막고, 알림에 해당 줄을 보여 고쳐서 다시 올리도록 안내한다(`docs/claude/05_web_pp.md`).
 - 등록·수정·삭제 성공 직후 `AuditLogger` 한 줄(`Audit.Created/Updated/Deleted/Log`). 날짜 표시는 `DateFmt`, 수량 표시는 `UomFmt`, 새 문구는 resx 4개 파일(`SharedResources`·`.ko`·`.en`·`.es`)에.
 - 품번 글자에 `data-item="@품번"` 을 붙이면 BOM 미리보기가 뜬다. WO·수주·출하 오더 번호는 `WoLink`·`SoLink`·`ShipOrderLink` 컴포넌트로.
 - 다크가 기본 테마 — 새 스타일은 고정 색 대신 `--ames-*` 토큰을 쓴다. 팝업은 모든 화면 공통 `modal-drag.js`(끌어 이동·배경 클릭 닫기 가드)를 따른다.

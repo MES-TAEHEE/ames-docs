@@ -75,4 +75,17 @@ public static class LaborFloorCalc
         return new Cell(l.Sum(c => c.Required), l.Sum(c => c.BaseRequired), l.Sum(c => c.Staffed), l.Sum(c => c.Short), l.Sum(c => c.Over),
                         l.Count > 0 && l.All(c => c.Idle));
     }
+
+    /// <summary>
+    /// 기간 합계(12-09) — 같은 포지션의 (근무일 × 교대) 칸들을 인·교대 단위로 더한다. 필요·투입은 합, 부족·초과는 <b>합계끼리의 차이</b>
+    /// (기간 안에서 한 날의 초과가 다른 날의 부족을 메운다 — 소계와 달리 기간은 평균 수준을 보는 용도).
+    /// </summary>
+    public static Cell SumPeriod(IEnumerable<Cell> cells)
+    {
+        var l = cells.ToList();
+        var req = l.Sum(c => c.Required);
+        var staffed = l.Sum(c => c.Staffed);
+        return new Cell(req, l.Sum(c => c.BaseRequired), staffed, Math.Max(0, req - staffed), Math.Max(0, staffed - req),
+                        l.Count > 0 && l.All(c => c.Idle));
+    }
 }
