@@ -80,13 +80,13 @@
                         <PurchasePlanCachedView Active="@(_periodLevel==view.Level)" Version="@($"{_materialViewVersion}:{_windowVersion}:{_busy}:{_loading}")" Layout="view.Columns">
                     <RadzenDataGrid @ref="_materialGrid" TItem="DisplayLine" Data="_windowRows" KeyProperty="Key" AllowColumnResize="true" AllowPaging="false" AllowSorting="false" AllowVirtualization="false" RowRender="PaintMaterial" CellRender="PaintDateFor" CellClick="SelectCell" Class='@($"ames-rz-grid purchase-plan-materials {(_brief?"purchase-plan-brief":"purchase-plan-detailed")} {(HasDetails?"purchase-plan-has-details":"")}")' Density="Density.Compact" EmptyText='@L["Grid.Empty"]'>
                         <Columns>
-                            <RadzenDataGridColumn TItem="DisplayLine" Title='@($"{L["Col.ItemNo"]} / {L["Col.ItemName"]}")' Width="11cqw" Frozen="true"><Template Context="r">
+                            <RadzenDataGridColumn TItem="DisplayLine" Title='@($"{L["Col.ItemNo"]} / {L["Col.ItemName"]}")' Width="10cqw" Frozen="true"><Template Context="r">
                                 @if(r.IsSummary){<strong class="code">@r.Line.ItemNo</strong><span class="purchase-plan-name">@r.Line.ItemName</span>}
                             </Template></RadzenDataGridColumn>
-                            <RadzenDataGridColumn TItem="DisplayLine" Title='@($"{L["Col.Supplier"]} / {L["Col.CarType"]}")' Width="8cqw" Frozen="true"><Template Context="r">
+                            <RadzenDataGridColumn TItem="DisplayLine" Title='@($"{L["Col.Supplier"]} / {L["Col.CarType"]}")' Width="7cqw" Frozen="true"><Template Context="r">
                                 @if(r.IsSummary){<span class="purchase-plan-name">@r.Line.Supplier</span><small class="purchase-plan-car">@r.Line.CarType</small>}
                             </Template></RadzenDataGridColumn>
-                            <RadzenDataGridColumn TItem="DisplayLine" Title='@L["SCM.Plan.BriefQty"]' Width="12cqw" Frozen="true" TextAlign="TextAlign.Right"><Template Context="r">
+                            <RadzenDataGridColumn TItem="DisplayLine" Title='@L["SCM.Plan.BriefQty"]' Width="9cqw" Frozen="true" TextAlign="TextAlign.Right"><Template Context="r">
                                 @if(r.IsSummary)
                                 {<PurchasePlanCachedView Active="true" Layout="r.Line" Version="@($"{r.Line.Revision}:{_busy}:{_loading}")">
                                     <RadzenButton Click="()=>OpenIncoming(r.Line)" Disabled="@(_busy||_loading)" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.ExtraSmall" class="ames-rz-btn purchase-incoming-summary"><span class="purchase-incoming-stages">
@@ -102,15 +102,36 @@
 
                                 </PurchasePlanCachedView>}
                             </Template></RadzenDataGridColumn>
-                            <RadzenDataGridColumn TItem="DisplayLine" Title='@L["SCM.Plan.OrderQty"]' Width="max(80px, calc(9cqw - 8px))" Frozen="true" TextAlign="TextAlign.Right"><Template Context="r">
+                            <RadzenDataGridColumn TItem="DisplayLine" Title='@L["SCM.Plan.OrderQty"]' Width="max(80px, 5cqw)" Frozen="true" TextAlign="TextAlign.Right"><Template Context="r">
                                 @if(r.IsSummary)
                                 {<PurchasePlanCachedView Active="true" Layout="r.Line" Version="@($"{r.Line.Revision}:{_busy}:{_loading}")">
-                                    @if(r.Line.Data.Purchasable){<RadzenNumeric @key='@($"Order-{r.Line.ItemNo}")' TValue="decimal?" Name='@($"Order-{r.Line.ItemNo}")' Value="r.Line.EnteredQuantity" ValueChanged="@(value=>SetQuantity(r.Line,value))" Min="0" Max="999999999.999999m" Step="1" Format="@r.Line.QuantityFormat" Immediate="true" Disabled="@(_busy||_loading)" aria-label='@($"{L["SCM.Plan.OrderQty"]} {r.Line.ItemNo}")' InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" />}
-                                    else{<span class="pill bad" title='@L["SCM.Plan.NotPurchasable"]'>@L["SCM.Plan.CheckItem"]</span>}
-                                    <small class="purchase-plan-line-price">@L["SCM.Plan.Price"] @r.Line.Amount.ToString("N2")</small>
+                                    @if(r.Line.Data.Purchasable)
+                                    {
+                                        <RadzenNumeric @key='@($"Order-{r.Line.ItemNo}")' TValue="decimal?" Name='@($"Order-{r.Line.ItemNo}")' Value="r.Line.EnteredQuantity" ValueChanged="@(value=>SetQuantity(r.Line,value))" Min="0" Max="999999999.999999m" Step="1" Format="@r.Line.QuantityFormat" Immediate="true" Disabled="@(_busy||_loading)" aria-label='@($"{L["SCM.Plan.OrderQty"]} {r.Line.ItemNo}")' InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%" />
+                                    }
+                                    else
+                                    {
+                                        <span class="pill bad" title='@L["SCM.Plan.NotPurchasable"]'>@L["SCM.Plan.CheckItem"]</span>
+                                    }
                                 </PurchasePlanCachedView>}
                             </Template></RadzenDataGridColumn>
-                            <RadzenDataGridColumn TItem="DisplayLine" Title="" Width="8px" MinWidth="8px" MaxWidth="8px" Resizable="false" Frozen="true"><Template><span aria-hidden="true"></span></Template></RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="DisplayLine" Title='@L["Scm.Text.UnitPrice"]' Width="max(84px, 5cqw)" Frozen="true" TextAlign="TextAlign.Right"><Template Context="r">
+                                @if(r.IsSummary && r.Line.Data.Purchasable)
+                                {
+                                    var priceName = $"UnitPrice-{r.Line.ItemNo}";
+                                    <RadzenNumeric @key="priceName" TValue="decimal" Name="@priceName" Value="r.Line.Price" ValueChanged="@(price=>SetPrice(r.Line,price))"
+                                                   Min="0" Max="9999999999.99999999m" Step="0.01" Format="#,##0.00######" ShowUpDown="false"
+                                                   Disabled="@(_busy||_loading)" aria-label='@($"{L["Scm.Text.UnitPrice"]} {r.Line.ItemNo}")'
+                                                   InputSize="InputSize.Small" class="ames-rz-input purchase-plan-unit-price" Style="width:100%" />
+                                }
+                            </Template></RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="DisplayLine" Title='@L["Scm.Text.Amount"]' Width="max(76px, calc(4cqw - 8px))" Frozen="true" TextAlign="TextAlign.Right"><Template Context="r">
+                                @if(r.IsSummary && r.Line.Data.Purchasable)
+                                {
+                                    @r.Line.Amount.ToString("N2")
+                                }
+                            </Template></RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="DisplayLine" Title="" Width="8px" MinWidth="8px" MaxWidth="8px" Resizable="false" Frozen="true" CssClass="purchase-plan-divider" HeaderCssClass="purchase-plan-divider"><Template><span aria-hidden="true"></span></Template></RadzenDataGridColumn>
                             <RadzenDataGridColumn TItem="DisplayLine" Title='@L["Col.Type"]' Width="32px" MinWidth="32px" Resizable="false" Frozen="true" CssClass="purchase-plan-type-cell" HeaderCssClass="purchase-plan-type-header"><Template Context="r">
                                 @if(r.IsSummary){<div class="purchase-plan-type-content" @onclick:stopPropagation="true">
                                     <RadzenButton Icon='@(IsDetailed(r.Line)?"keyboard_arrow_up":"keyboard_arrow_down")' Click="()=>ToggleRowView(r.Line)" Disabled="@(_busy||_loading)" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.ExtraSmall" class="ames-rz-btn purchase-plan-row-toggle" aria-expanded="@IsDetailed(r.Line)" aria-label='@L[IsDetailed(r.Line)?"SCM.Plan.HideDetails":"SCM.Plan.ShowDetails"]' data-show-details='@L["SCM.Plan.ShowDetails"]' data-hide-details='@L["SCM.Plan.HideDetails"]' title='@L[IsDetailed(r.Line)?"SCM.Plan.HideDetails":"SCM.Plan.ShowDetails"]' />
@@ -124,11 +145,11 @@
                                     }
                                 </div>}
                             </Template></RadzenDataGridColumn>
-                            @if(_columnStart>0){<RadzenDataGridColumn TItem="DisplayLine" Title="" OrderIndex="6" Width="@($"{_columnStart*_columnWidth}px")" Resizable="false" CssClass="purchase-plan-window-padding" />}
+                            @if(_columnStart>0){<RadzenDataGridColumn TItem="DisplayLine" Title="" OrderIndex="8" Width="@($"{_columnStart*_columnWidth}px")" Resizable="false" CssClass="purchase-plan-window-padding" />}
                             @foreach(var column in _windowColumns)
                             {
                                 var period=column;
-                                <RadzenDataGridColumn @key="period.Key" TItem="DisplayLine" Title='@_days[period.End].Through.ToString("yyyy-MM-dd")' OrderIndex="@(7+period.Start)" Width="@($"{_columnWidth}px")" MinWidth="75px" Resizable="false" TextAlign="TextAlign.Right">
+                                <RadzenDataGridColumn @key="period.Key" TItem="DisplayLine" Title='@_days[period.End].Through.ToString("yyyy-MM-dd")' OrderIndex="@(9+period.Start)" Width="@($"{_columnWidth}px")" MinWidth="75px" Resizable="false" TextAlign="TextAlign.Right">
                                     <HeaderTemplate>
                                         <span class="purchase-plan-period-heading">
                                         @foreach(var parent in period.Parents.Where(p=>p.Start==period.Start))
@@ -376,6 +397,12 @@
         if(_busy||_loading||quantity is <0 or >999999999.999999m)return;
         row.Quantity=quantity??0;row.CoverageSelected=quantity>0;row.SelectedThrough=null;Recalculate(row);
     }
+    void SetPrice(MaterialLine row,decimal price)
+    {
+        if(_busy||_loading||price is <0 or >9999999999.99999999m||row.Price==price)return;
+        row.Price=price;
+        _windowVersion++;
+    }
     void Recalculate(MaterialLine row)
     {
         if(row.Original is null)return;
@@ -541,8 +568,10 @@
         if(_disposed)return;
         _search=_vendor=_carType=_error="";_shortageOnly=false;_brief=true;_fullScreen=false;
         _periodLevel=0;_expandedDates.Clear();_rowViews.Clear();_due=DbClock.Today.AddDays(7);_destination="EOS";
-        foreach(var row in _lines.Where(row=>row.Quantity!=0||row.CoverageSelected))
+        foreach(var row in _lines)
         {
+            row.Price=row.Data.UnitCost;
+            if(row.Quantity==0&&!row.CoverageSelected)continue;
             row.Quantity=0;row.CoverageSelected=false;row.SelectedThrough=null;Recalculate(row);
         }
         _visibleLines=Rows.ToList();BuildDisplayRows();
