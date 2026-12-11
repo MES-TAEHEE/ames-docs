@@ -16951,6 +16951,6 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.Plan.CheckOrderQty" xml:space="preserve"><value>{0}의 발주 수량을 확인하세요.</value></data>
   <data name="SCM.Plan.CheckPrice" xml:space="preserve"><value>{0}의 단가를 확인하세요.</value></data>
   <data name="SCM.Plan.CheckSupplierItems" xml:space="preserve"><value>{0}의 공급사 연결을 확인하세요.</value></data>
-  <data name="SCM.Label.LargeQr" xml:space="preserve"><value>대형 QR (Letter 한 장에 하나)</value></data>
-  <data name="SCM.Label.LargeMedia" xml:space="preserve"><value>Letter 크기로 출력하려면 해당 폭을 지원하는 프린터와 8.5 × 11인치 용지를 사용하세요. 다른 용지는 실제 크기를 입력하세요.</value></data>
+  <data name="SCM.Label.LargeQr" xml:space="preserve"><value>대형 QR</value></data>
+  <data name="SCM.Label.LargeMedia" xml:space="preserve"><value>기본 라벨 크기는 8.5 × 5.4인치입니다. Zebra 프린터에 장착한 용지 크기를 입력하세요.</value></data>
 </root>

@@ -15,6 +15,7 @@ public sealed class ShippingLabelZplTests
     [InlineData(300,5,3,false)]
     [InlineData(203,4,2,false)]
     [InlineData(203,8.5,11,true)]
+    [InlineData(203,8.5,5.4,true)]
     [InlineData(203,5,3,true)]
     public void Zebra_QR_and_text_fit_the_selected_label_layout(int dpi,decimal width,decimal height,bool large)
     {
@@ -53,9 +54,9 @@ public sealed class ShippingLabelZplTests
                 Assert.True(x>layout.Dots(layout.QrCenterXMm(large)+layout.QrSideMm(large)/2));
         }
         if(large)Assert.Equal(layout.WidthMm/2,layout.QrCenterXMm(large));
-        Assert.DoesNotContain(TextHex(Example.Fifo),zpl);
         Assert.Contains($"^FD{TextHex("LOT "+Example.Barcode)}^FS",zpl);
         Assert.DoesNotContain($"^FD{TextHex("LOT "+Example.Lot)}^FS",zpl);
+        Assert.DoesNotContain(TextHex(Example.Fifo),zpl);
         if(!large && width==5 && height==3)Assert.True(layout.QrSideMm(large)>=48m);
     }
 
@@ -63,7 +64,7 @@ public sealed class ShippingLabelZplTests
     public void Large_print_shows_only_vendor_part_name_lot_and_quantity()
     {
         var label=Example with{Barcode="UIT-V1007-20261208-0001",Vendor="Daeha ^XZ",Lot="20261208"};
-        var zpl=ShippingLabelZpl.Build(label,new(203,8.5m,11m),true,_=>Matrix(21));
+        var zpl=ShippingLabelZpl.Build(label,new(203,UnitItemQrLayout.LetterLabelWidthInches,UnitItemQrLayout.LetterLabelHeightInches),true,_=>Matrix(21));
         Assert.Equal(new[]{"Daeha ^XZ","T/SCREW-FLANGE HEAD","LOT UIT-V1007-20261208-0001","QUANTITY 10 EA"},
             UnitItemQrLayout.TextLines(label,true));
         Assert.Equal(4,Regex.Matches(zpl,@"\^A0N,").Count);

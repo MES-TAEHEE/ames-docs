@@ -16951,6 +16951,6 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.Plan.CheckOrderQty" xml:space="preserve"><value>Check order quantity for {0}.</value></data>
   <data name="SCM.Plan.CheckPrice" xml:space="preserve"><value>Check unit price for {0}.</value></data>
   <data name="SCM.Plan.CheckSupplierItems" xml:space="preserve"><value>Check supplier and item mapping for {0}.</value></data>
-  <data name="SCM.Label.LargeQr" xml:space="preserve"><value>Large QR (one per Letter sheet)</value></data>
-  <data name="SCM.Label.LargeMedia" xml:space="preserve"><value>Use 8.5 × 11 in media with a compatible printhead, or set the actual media dimensions below.</value></data>
+  <data name="SCM.Label.LargeQr" xml:space="preserve"><value>Large QR</value></data>
+  <data name="SCM.Label.LargeMedia" xml:space="preserve"><value>Default label size: 8.5 × 5.4 in. Set the dimensions of the media loaded in your Zebra printer.</value></data>
 </root>

@@ -42,19 +42,21 @@ public sealed class ScmShippingUnitUiTests
     }
 
     [Fact]
-    public void Unit_item_label_follows_supplier_sample_without_changing_scan_values()
+    public void Unit_item_label_prints_the_scannable_lot_and_compact_fields()
     {
         var page=Read("src/06_Web/AMES.Web/Components/Shared/BoxLabelSheet.razor");
-        Assert.Contains(">@b.VendorName</strong>",page);
-        Assert.Contains("<dt>FIFO</dt><dd>@LabelDate(b.ProductionDate)</dd>",page);
-        Assert.Contains("@b.VendorLotNo</dd>",page);
+        Assert.Contains("<dt>LOT No</dt>",page);
+        Assert.Contains(">@b.Number</dd>",page);
+        Assert.DoesNotContain("@b.VendorLotNo",page);
+        Assert.Contains(">@b.Item</strong>",page);
+        Assert.Contains(">@b.Name</span>",page);
         Assert.Contains("@QuantityText(b.Quantity,b.Unit)",page);
         Assert.Contains("@b.Sequence / @b.BoxCount",page);
-        Assert.Contains("readonly DateTime _printedAt=DbClock.Now",page);
         Assert.Contains("<RadzenQRCode Value=\"@b.Number\"",page);
         Assert.DoesNotContain("<Code128Barcode Value=\"@b.Number\"",page);
         Assert.Contains("<RadzenQRCode Value=\"@b.Item\"",page);
         Assert.Contains("<LargeUnitItemLabel Label=\"label\"",page);
+        Assert.Contains("class=\"letter-label-page\"",page);
         Assert.Contains("Boxes.Chunk(3)",page);
     }
 
