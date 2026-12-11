@@ -1,8 +1,9 @@
 // 라벨만 담은 숨은 인쇄 프레임에서 브라우저 인쇄 창을 연다 — 본 창에서 인쇄하면 다른 화면의 @page 규칙(Letter·100×50mm 등)이
 // 용지 크기를 덮는다. 프레임에는 app.css(라벨 모양)와 이 라벨의 용지 규칙만 둔다. 프린터·용지는 이 PC 의 인쇄 설정을 따른다
 // (Zebra Browser Print 가 없는 PC 용 — MD-034 출력 창에서 고른다).
-window.amesPrintLabels = function (selector, pageSize, includeComponentStyles = false) {
-    const src = typeof selector === "string" ? document.querySelector(selector) : selector;
+window.amesPrintLabels = function (selector, pageSize, includeComponentStyles = false, childSelector = null) {
+    const root = typeof selector === "string" ? document.querySelector(selector) : selector;
+    const src = childSelector ? root?.querySelector(childSelector) : root;
     if (!src) return false;
     const css = [...document.querySelectorAll('link[rel="stylesheet"]')]
         .map(l => l.href).filter(h => includeComponentStyles || /\/app(\.[\w-]+)?\.css/.test(h));

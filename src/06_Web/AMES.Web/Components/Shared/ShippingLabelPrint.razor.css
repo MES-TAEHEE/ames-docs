@@ -11,4 +11,7 @@
 .shipping-preview-item:last-child { margin-bottom:0; }
 .shipping-preview-item-title { display:block; margin-bottom:8px; }
 .shipping-preview-pair { display:grid; grid-template-columns:repeat(2,max-content); gap:12px; }
+.shipping-zebra-preview-large .shipping-preview-pair { grid-template-columns:max-content; gap:0; }
+.shipping-zebra-preview-large .shipping-preview-item + .shipping-preview-item { border-top:1px solid var(--ames-tx-slate-400); padding-top:12px; }
+.shipping-zebra-preview-large .shipping-preview-pair ::deep .unit-item-qr-label + .unit-item-qr-label { border-top:1px solid #64748b; }
 @media print { .shipping-print-method-modal-bg { display:none!important; } }

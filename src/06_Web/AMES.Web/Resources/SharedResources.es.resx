@@ -16934,4 +16934,6 @@ Tardío = no enviado y con fecha vencida
   <data name="WH.LocalLabel.PreviousPreview" xml:space="preserve"><value>Etiqueta anterior</value></data>
   <data name="WH.LocalLabel.NextPreview" xml:space="preserve"><value>Etiqueta siguiente</value></data>
   <data name="WH.LocalLabel.Creating" xml:space="preserve"><value>Creando etiquetas…</value></data>
+  <data name="SCM.Label.LargeQr" xml:space="preserve"><value>QR grande (uno por hoja Carta)</value></data>
+  <data name="SCM.Label.LargeMedia" xml:space="preserve"><value>Use papel de 8.5 × 11 pulgadas con un cabezal compatible o indique las dimensiones reales del papel.</value></data>
 </root>

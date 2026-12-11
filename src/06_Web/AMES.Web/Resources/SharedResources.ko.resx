@@ -16934,4 +16934,6 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="WH.LocalLabel.PreviousPreview" xml:space="preserve"><value>이전 라벨</value></data>
   <data name="WH.LocalLabel.NextPreview" xml:space="preserve"><value>다음 라벨</value></data>
   <data name="WH.LocalLabel.Creating" xml:space="preserve"><value>라벨 생성 중…</value></data>
+  <data name="SCM.Label.LargeQr" xml:space="preserve"><value>대형 QR (Letter 한 장에 하나)</value></data>
+  <data name="SCM.Label.LargeMedia" xml:space="preserve"><value>Letter 크기로 출력하려면 해당 폭을 지원하는 프린터와 8.5 × 11인치 용지를 사용하세요. 다른 용지는 실제 크기를 입력하세요.</value></data>
 </root>

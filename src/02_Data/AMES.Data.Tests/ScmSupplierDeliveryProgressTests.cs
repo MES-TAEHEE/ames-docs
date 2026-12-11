@@ -253,8 +253,8 @@ public sealed class ScmSupplierDeliveryProgressTests
         Assert.Contains("_document is not null && !IsScheduledDelivery",inbound);
         Assert.Contains("This box does not belong to the scanned document.",inbound);
         var labels=Read("src/06_Web/AMES.Web/Components/Shared/BoxLabelSheet.razor");
-        Assert.Contains("Code128Barcode Value=\"@b.Number\"",labels);
-        Assert.Contains("Code128Barcode Value=\"@b.Item\"",labels);
+        Assert.Contains("RadzenQRCode Value=\"@b.Number\"",labels);
+        Assert.Contains("RadzenQRCode Value=\"@b.Item\"",labels);
     }
 
     [Fact]

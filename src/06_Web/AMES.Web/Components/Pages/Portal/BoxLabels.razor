@@ -12,13 +12,14 @@
 <div class="label-tools portal-print-toolbar">
     <a href="/portal/deliveries">@L["Portal.Text.BackToDeliveryManagement"]</a>
     @if(_boxes.Count>0){
-        <ShippingLabelPrint LoadLabels="ReloadLabels" BrowserPrint="PrintBrowser" AllowZebra="true">
-            <BrowserPreview><BoxLabelSheet Boxes="_boxes" QuantityText="EnglishPrint.ShippingNumber" /></BrowserPreview>
+        <ShippingLabelPrint LoadLabels="ReloadLabels" BrowserPrint="PrintBrowser" AllowZebra="true" LargeLabelChanged="@(large=>_largeLabels=large)">
+            <BrowserPreview><BoxLabelSheet Boxes="_boxes" QuantityText="EnglishPrint.ShippingNumber" Large="_largeLabels" /></BrowserPreview>
         </ShippingLabelPrint>
     }
     @if(_message.Length>0){<p role="alert">@_message</p>}
 </div>
 @code {
+    bool _largeLabels;
     [SupplyParameterFromQuery(Name="delivery")] public string? Delivery {get;set;}
     [SupplyParameterFromQuery(Name="ids")] public string? Ids {get;set;}
     List<ScmRepository.DeliveryBox> _boxes=[];
