@@ -13,7 +13,7 @@ public partial class Location
     List<WarehouseRepository.WarehouseAreaRow> _gridAreas=[];
     IEnumerable<DropDownItem> GridWarehouses => _gridWarehouses.Select(w=>new DropDownItem{Value=w.WhCode,Text=$"{w.WhCode} · {w.WhName}"});
     IEnumerable<DropDownItem> GridAreas => _gridAreas.Where(a=>a.UseYn && a.WhCode==_createWh && a.StorageMode!="OPEN").Select(a=>new DropDownItem{Value=a.AreaCode,Text=$"{a.AreaCode} · {a.AreaName}"});
-    IEnumerable<DropDownItem> GridTypes => new[]{new DropDownItem{Value="RACK",Text=L["MD.Location.Grid.Material"]},new DropDownItem{Value="FG",Text=L["MD.Location.Grid.Finished"]}};
+    IEnumerable<DropDownItem> GridTypes => new[]{new DropDownItem{Value="RACK",Text=L["MD.Location.Grid.Material"]},new DropDownItem{Value="FG",Text=L["MD.Location.Grid.Finished"]},new DropDownItem{Value="QUARANTINE",Text=L["MD.Location.Grid.Defect"]}};
     IEnumerable<MasterDataRepository.LocationRow> ChildrenOf(string parent) => _allRows.Where(r=>r.ParentLocationID==parent);
     int GridRemovalCount => _sel is null ? 0 : ChildrenOf(_sel.LocationID).Count(r=>!LocationMapNaming.InGrid(r.Aisle,r.Bay,_gridY,_gridX) || LocationMapNaming.FloorNumber(r.Slot)>_gridF);
     void LoadGridFor(MasterDataRepository.LocationRow parent)

@@ -8,16 +8,23 @@ public sealed class PdaFgDefectTests
 {
     private static PdaFgDefectLot Stock => new("LOT-TEST", "ASSY-1", "Assembly", 1, "EA", "FG-1", "PALLET-1", 1, "IMG", "CONFIRMED");
 
-    [Fact]
-    public void Confirmed_serialized_assy_is_eligible_even_without_a_location()
+    [Theory]
+    [InlineData("ASSY", "IMG")]
+    [InlineData("SUB", "INJ")]
+    public void Confirmed_serialized_goods_are_eligible_even_without_a_location(string type, string process)
     {
-        FinishedGoodsRepository.ValidatePdaDefectStock(Stock, "ASSY", false, false);
-        FinishedGoodsRepository.ValidatePdaDefectStock(Stock with { LocationNo = null, PalletNo = null }, "assy", false, false);
+        var stock = Stock with { ProcessCode = process };
+        FinishedGoodsRepository.ValidatePdaDefectStock(stock, type, false, false);
+        FinishedGoodsRepository.ValidatePdaDefectStock(stock with { LocationNo = null, PalletNo = null }, type.ToLowerInvariant(), false, false);
     }
 
+    [Fact]
+    public void A_semi_finished_lot_already_used_in_production_is_rejected()
+        => Assert.Contains("IMG-OUTPUT", Assert.Throws<InvalidOperationException>(() =>
+            FinishedGoodsRepository.ValidatePdaDefectStock(Stock, "SUB", false, false, "IMG-OUTPUT")).Message);
+
     [Theory]
-    [InlineData("SUB", false, false, "Only ASSY")]
-    [InlineData("MATERIAL", false, false, "Only ASSY")]
+    [InlineData("MATERIAL", false, false, "ASSY finished product or SUB")]
     [InlineData("ASSY", true, false, "Customer Returns")]
     [InlineData("ASSY", false, true, "dispatch/trailer loading")]
     public void Rejects_ineligible_stock_with_specific_reason(string type, bool inspection, bool loaded, string message)

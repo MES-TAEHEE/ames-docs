@@ -1,3 +1,4 @@
+@page "/qc/defect"
 @page "/fg/defect"
 @inject FinishedGoodsApi Api
 @inject NavigationManager Nav
@@ -6,7 +7,7 @@
 
 <div class="pda-shell wh wh02-shell fg-defect-shell">
     <div class="pda-tbar">
-        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo("/fg"))' Icon="chevron_left" aria-label="Back" />
+        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo("/qc"))' Icon="chevron_left" aria-label="Back" />
         <span class="pda-tbar-brand">Defect Registration</span>
     </div>
     <div class="pda-bd wh02-body">
@@ -25,38 +26,77 @@
         @if (_lot is { } lot)
         {
             <RadzenCard class="wh02-lot-card">
-                <div class="fg-return-product-head">
-                    <div><span>PRODUCT LOT</span><strong>@lot.LotNo</strong></div>
-                    <RadzenBadge class="wh02-status-chip" Text="@(lot.DefectId.HasValue ? "AWAITING DISPOSITION" : "1 EA")" />
+                <div class="defect-product-head">
+                    <div class="defect-product-id">
+                        <span>@ProductType(lot.ItemType)</span>
+                        <strong>@lot.PartNo</strong>
+                        <div>@Display(lot.PartName)</div>
+                    </div>
+                    @if (!lot.DefectId.HasValue)
+                    {
+                        <RadzenBadge class="wh02-status-chip" Text='@($"{lot.Qty:0.###} {lot.Unit}")' />
+                    }
                 </div>
-                <div class="fg-return-detail-rows">
-                    <div class="fg-return-detail-row"><span>PART NO</span><strong>@lot.PartNo</strong></div>
-                    <div class="fg-return-detail-row"><span>PART NAME</span><strong>@Display(lot.PartName)</strong></div>
-                    <div class="fg-return-detail-row"><span>LOCATION</span><strong>@Display(lot.LocationNo)</strong></div>
-                    <div class="fg-return-detail-row"><span>PALLET</span><strong>@Display(lot.PalletNo)</strong></div>
-                </div>
+                <dl class="defect-lot-grid">
+                    <div><dt>LOT No</dt><dd>@lot.LotNo</dd></div>
+                    <div><dt>Production Line</dt><dd>@Display(lot.LineId)</dd></div>
+                    <div><dt>Produced At</dt><dd>@Display(lot.ProducedAt?.ToString("MM/dd/yyyy HH:mm"))</dd></div>
+                    <div><dt>Shift</dt><dd>@Display(lot.ShiftCode)</dd></div>
+                    <div><dt>Location</dt><dd>@Display(lot.LocationNo)</dd></div>
+                    <div><dt>Pallet</dt><dd>@Display(lot.PalletNo)</dd></div>
+                </dl>
             </RadzenCard>
             @if (lot.DefectId.HasValue)
             {
                 <RadzenCard class="wh03-action-card">
-                    <div class="pda-fld"><label>DEFECT REASON</label><strong>@Display(lot.Reason)</strong></div>
-                    <div class="pda-status dim">Defect #@lot.DefectId · Awaiting disposition</div>
-                    @if (_savedPhoto is not null) { <img src="@_savedPhoto" class="defect-photo" alt="Registered defect evidence" /> }
+                    <div class="defect-section-head">
+                        <strong>Defect #@lot.DefectId</strong>
+                        <RadzenBadge class="wh02-status-chip" Text="Awaiting disposition" />
+                    </div>
+                    <div class="pda-fld"><label>Defect Reason</label><strong>@Display(lot.Reason)</strong></div>
+                    @if (_savedPhotos.Count > 0)
+                    {
+                        <div class="defect-photo-strip" tabindex="0" role="group" aria-label="Registered defect photos">
+                            @for (var index = 0; index < _savedPhotos.Count; index++)
+                            {
+                                <div class="defect-photo-tile">
+                                    <img src="@_savedPhotos[index]" alt="@($"Registered defect photo {index + 1}")" />
+                                </div>
+                            }
+                        </div>
+                    }
                 </RadzenCard>
             }
             else
             {
                 <RadzenCard class="wh03-action-card fg-form-card">
                     <div class="pda-fld">
-                        <label>DEFECT PHOTO</label>
-                        <div class="defect-photo-actions">
-                            <RadzenButton Icon="photo_camera" Text="TAKE PHOTO" Click="@(() => PickPhoto(true))" Disabled="_busy" class="wh02-clear-btn" />
-                            <RadzenButton Icon="photo_library" Text="SELECT PHOTO" Click="@(() => PickPhoto(false))" Disabled="_busy" class="wh02-clear-btn" />
+                        <div class="defect-section-head">
+                            <label>Defect Photos</label>
+                            <span aria-live="polite">@_photos.Count / @_maxPhotos</span>
                         </div>
-                        @if (_photo is not null) { <img src="@_photo.Preview" class="defect-photo" alt="Defect photo preview" /> }
+                        <div class="defect-photo-actions">
+                            <RadzenButton Icon="photo_camera" Text="Take Photo" Click="@(() => PickPhoto(true))" Disabled="@(!CanAddPhoto)" class="wh02-clear-btn" />
+                            <RadzenButton Icon="photo_library" Text="Select Photo" Click="@(() => PickPhoto(false))" Disabled="@(!CanAddPhoto)" class="wh02-clear-btn" />
+                        </div>
+                        @if (_photos.Count > 0)
+                        {
+                            <div class="defect-photo-strip" tabindex="0" role="group" aria-label="Defect photo previews">
+                                @for (var index = 0; index < _photos.Count; index++)
+                                {
+                                    var position = index;
+                                    var photo = _photos[index];
+                                    <div class="defect-photo-tile" @key="photo">
+                                        <img src="@photo.Preview" alt="@($"Defect photo {position + 1}")" />
+                                        <RadzenButton Icon="close" Click="() => RemovePhoto(position)" Disabled="_busy"
+                                                      aria-label="@($"Remove photo {position + 1}")" class="defect-photo-remove" />
+                                    </div>
+                                }
+                            </div>
+                        }
                     </div>
                     <div class="pda-fld">
-                        <label>DEFECT REASON</label>
+                        <label>Defect Reason</label>
                         <RadzenTextArea @bind-Value="_reason" Rows="3" MaxLength="500" Disabled="_busy"
                                         Placeholder="Enter defect reason" class="pda-input defect-reason" />
                     </div>
@@ -69,6 +109,14 @@
                           class="pda-btn-pri wh02-receive-btn" />
         </div>
     </div>
+    @if (_progress is not null && !_modal)
+    {
+        <div class="wh-modal-backdrop">
+            <RadzenCard class="wh-modal-card">
+                <PdaPageLoading Text="@_progress" />
+            </RadzenCard>
+        </div>
+    }
     @if (_modal)
     {
         <div class="wh-modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="fg-defect-modal-title">
@@ -76,9 +124,46 @@
                 <div class="wh-modal-mark">@(_kind == "success" ? "OK" : "!")</div>
                 <div class="wh-modal-title" id="fg-defect-modal-title">@_title</div>
                 <div class="wh-modal-message">@_message</div>
+                @if (_progress is not null)
+                {
+                    <PdaPageLoading Text="@_progress" />
+                }
+                @if (_qcDecision == PdaQcAction.Scrap && _qcOptions is { } options)
+                {
+                    <div class="pda-fld">
+                        <label for="defect-scrap-cause">Scrap Cause</label>
+                        <select id="defect-scrap-cause" @bind="_scrapCause" class="pda-input" disabled="@_busy">
+                            <option value="">Select cause</option>
+                            @foreach (var cause in options.Causes)
+                            {
+                                <option value="@cause.CauseCode">@FinishedGoodsApi.QcCauseLabel(cause)</option>
+                            }
+                        </select>
+                    </div>
+                }
                 <div class="wh-modal-actions">
+                    @if (_qcDecision is not null)
+                    {
+                        <RadzenButton Text="CONFIRM" Click="SaveQcDecision" Disabled="@(_busy || (_qcDecision == PdaQcAction.Scrap && _scrapCause.Length == 0))" class="wh-modal-btn primary" />
+                    }
+                    else if (_qcLot is { } qcLot && !_busy)
+                    {
+                        @if (!qcLot.ReworkRequested)
+                        {
+                            <RadzenButton Text="Pass" Click="@(() => ConfirmQcDecision(PdaQcAction.Pass))" class="wh-modal-btn primary" />
+                            <RadzenButton Text="Send to Rework" Click="@(() => ConfirmQcDecision(PdaQcAction.SendToRework))" class="wh-modal-btn primary" />
+                        }
+                        @if (_qcOptions?.CanScrap == true)
+                        {
+                            <RadzenButton Text="Scrap" Click="@(() => ConfirmQcDecision(PdaQcAction.Scrap))" ButtonStyle="ButtonStyle.Danger" class="wh-modal-btn" />
+                        }
+                    }
+                    @if (_registeredLot is not null)
+                    {
+                        <RadzenButton Text="SET LOCATION" Click="OpenLocation" class="wh-modal-btn primary" />
+                    }
                     @if (_confirm) { <RadzenButton Text="CONFIRM" Click="Register" Disabled="_busy" class="wh-modal-btn primary" /> }
-                    <RadzenButton Text="@(_confirm ? "CANCEL" : "OK")" Click="CloseModal" Disabled="_busy" class="wh-modal-btn primary" />
+                    <RadzenButton Text="@(_confirm || _qcLot is not null ? "CANCEL" : "OK")" Click="CloseModal" Disabled="_busy" class="wh-modal-btn primary" />
                 </div>
             </RadzenCard>
         </div>
@@ -87,16 +172,29 @@
 
 @code {
     private PdaFgDefectLot? _lot;
-    private PdaDefectPhoto? _photo;
-    private string? _savedPhoto;
+    private readonly List<PdaDefectPhoto> _photos = [];
+    private IReadOnlyList<string> _savedPhotos = [];
+    private int _maxPhotos = 1;
+    private bool CanAddPhoto => !_busy && _photos.Count < _maxPhotos;
     private string _barcode = "", _reason = "", _title = "", _message = "", _kind = "info";
     private bool _busy, _allowed, _modal, _confirm;
     private Guid _requestId;
+    private string? _progress;
+    private PdaFgDefectResult? _registeredLot;
+    private PdaQcLot? _qcLot;
+    private PdaQcReworkOptions? _qcOptions;
+    private PdaQcAction? _qcDecision;
+    private string _scrapCause = "";
     private DotNetObjectReference<FgDefect>? _scanner;
 
     protected override async Task OnInitializedAsync()
     {
-        try { await Api.FgDefectAccessAsync(); _allowed = true; }
+        try
+        {
+            var access = await Api.FgDefectAccessAsync();
+            _allowed = access.CanRegister;
+            _maxPhotos = Math.Clamp(access.MaxPhotos, 1, PdaFgDefectPhoto.MaxCount);
+        }
         catch (Exception ex) { Show("Defect Registration Unavailable", ex.Message, "fail"); }
     }
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -120,15 +218,26 @@
     {
         if (_busy || _modal || !_allowed) return;
         if (string.IsNullOrWhiteSpace(_barcode)) { Show("Barcode Required", "Scan Barcode first.", "warn"); return; }
-        _busy = true; _lot = null; _photo = null; _savedPhoto = null; _reason = "";
+        _busy = true;
+        ClearScannedLot();
         try
         {
             _lot = await Api.FgDefectScanAsync(_barcode.Trim());
             _barcode = _lot.LotNo; _requestId = Guid.NewGuid();
             if (_lot.DefectId is int id)
             {
-                _savedPhoto = await Api.FgDefectPhotoAsync(id);
-                Show("Already Registered", "This LOT is already awaiting defect disposition.", "warn");
+                if (_maxPhotos > 1)
+                {
+                    var photos = await Api.FgDefectPhotosAsync(id);
+                    _savedPhotos = photos.Select(photo => new PdaDefectPhoto(photo.Bytes, photo.ContentType).Preview).ToArray();
+                }
+                else if (await Api.FgDefectPhotoAsync(id) is { } photo)
+                    _savedPhotos = [photo];
+                var status = await Api.QcLotsAsync(PdaQcView.Status, PdaQcFilter.Registered, _lot.LotNo, exact: true);
+                _qcLot = status.Lots.FirstOrDefault(row => row.DefectId == id);
+                _qcOptions ??= await Api.QcReworkOptionsAsync();
+                Show("Already Registered", _qcLot is null ? "The LOT changed. Scan again to check its status."
+                    : _qcLot.ReworkRequested ? "This LOT is in the rework queue." : "Choose a quality decision for this LOT.", "warn");
             }
         }
         catch (Exception ex) { Show("LOT Scan Failed", ex.Message, "fail"); }
@@ -136,39 +245,140 @@
     }
     private async Task PickPhoto(bool capture)
     {
-        if (_busy || _lot is null || _lot.DefectId.HasValue) return;
+        if (!CanAddPhoto || _lot is null || _lot.DefectId.HasValue) return;
         _busy = true;
-        try { var photo = await PdaDefectPhoto.PickAsync(capture); if (photo is not null) { _photo = photo; _requestId = Guid.NewGuid(); } }
+        try
+        {
+            await ShowPhotoProgress(capture ? "Opening camera…" : "Opening photo library…");
+            var photos = await PdaDefectPhoto.PickAsync(capture, _maxPhotos - _photos.Count,
+                () => ShowPhotoProgress("Preparing photo preview…"));
+            if (photos.Count == 0) return;
+            _photos.AddRange(photos);
+            _requestId = Guid.NewGuid();
+        }
         catch (Exception ex) { Show("Photo Unavailable", ex.Message, "warn"); }
-        finally { _busy = false; }
+        finally { _busy = false; _progress = null; }
     }
+
+    private async Task ShowPhotoProgress(string message)
+    {
+        _progress = message;
+        await InvokeAsync(StateHasChanged);
+        await JS.InvokeVoidAsync("pdaAfterPaint");
+    }
+
+    private void RemovePhoto(int index)
+    {
+        if (_busy || index < 0 || index >= _photos.Count) return;
+        _photos.RemoveAt(index);
+        _requestId = Guid.NewGuid();
+    }
+
     private void AskRegister()
     {
         if (_busy || !_allowed || _lot is null || _lot.DefectId.HasValue) return;
-        if (_photo is null) { Show("Photo Required", "Take or select a defect photo.", "warn"); return; }
+        if (_photos.Count == 0) { Show("Photo Required", "Take or select a defect photo.", "warn"); return; }
         if (string.IsNullOrWhiteSpace(_reason)) { Show("Reason Required", "Enter the defect reason.", "warn"); return; }
         _confirm = true;
         Show("Confirm Defect Registration", $"{_lot.LotNo}\n{_lot.PartNo} · 1 EA\nRegister this LOT for defect disposition? It will be removed from available stock.", "warn");
     }
     private async Task Register()
     {
-        if (_busy || !_confirm || _lot is null || _photo is null) return;
+        if (_busy || !_confirm || _lot is null || _photos.Count == 0) return;
         _busy = true; _confirm = false;
+        _progress = "Uploading photos and saving defect…";
         try
         {
+            var first = _photos[0];
+            var additional = _photos.Count > 1
+                ? _photos.Skip(1).Select(photo => new PdaFgDefectPhoto(photo.Bytes, photo.ContentType)).ToArray() : null;
             var result = await Api.RegisterFgDefectAsync(new(_requestId, _lot.LotNo, _lot.PartNo, _lot.Qty,
-                _lot.LocationNo, _lot.PalletNo, _reason.Trim(), _photo.Bytes, _photo.ContentType));
+                _lot.LocationNo, _lot.PalletNo, _reason.Trim(), first.Bytes, first.ContentType, additional));
             Clear();
+            _registeredLot = result;
             Show("Defect Registered", $"{result.LotNo}\nDefect #{result.DefectId} · {result.Status}", "success");
         }
         catch (Exception ex) { Show("Defect Registration Failed", ex.Message, "fail"); }
-        finally { _busy = false; }
+        finally { _busy = false; _progress = null; }
     }
-    private void Clear() { _lot = null; _photo = null; _savedPhoto = null; _barcode = ""; _reason = ""; _requestId = Guid.Empty; _ = Focus(); }
+
+    private void ConfirmQcDecision(PdaQcAction action)
+    {
+        if (_qcLot is null || _busy) return;
+        _qcDecision = action;
+        _scrapCause = "";
+        var question = action switch
+        {
+            PdaQcAction.Pass => "Pass this LOT and return it to normal stock?",
+            PdaQcAction.SendToRework => "Send this LOT to rework?",
+            _ => "Scrap this LOT?"
+        };
+        Show("Confirm QC Decision", question, "warn");
+    }
+
+    private async Task SaveQcDecision()
+    {
+        if (_busy || _qcLot is not { } lot || _qcDecision is not { } action) return;
+        _busy = true;
+        _progress = "Saving QC decision…";
+        try
+        {
+            await Api.SaveQcDecisionAsync(lot.DefectId, new(lot.LotNo, action, _scrapCause));
+            _qcLot = null;
+            _qcDecision = null;
+            Clear();
+            if (action != PdaQcAction.SendToRework)
+                _registeredLot = new(lot.DefectId, lot.LotNo, action == PdaQcAction.Pass ? "PASSED" : "SCRAPPED");
+            Show("QC Decision Saved", action switch
+            {
+                PdaQcAction.Pass => "LOT passed. Scan a normal stock location.",
+                PdaQcAction.SendToRework => "LOT sent to Rework.",
+                _ => "LOT scrapped. Scan a defect location."
+            }, "success");
+        }
+        catch (Exception ex) { Show("QC Decision Failed", ex.Message, "fail"); }
+        finally { _busy = false; _progress = null; }
+    }
+
+    private void OpenLocation()
+    {
+        if (_registeredLot is { } lot)
+            Nav.NavigateTo($"/qc/location/{lot.DefectId}?lot={Uri.EscapeDataString(lot.LotNo)}");
+    }
+
+    private void Clear()
+    {
+        ClearScannedLot();
+        _barcode = "";
+        _ = Focus();
+    }
+
+    private void ClearScannedLot()
+    {
+        _lot = null;
+        _photos.Clear();
+        _savedPhotos = [];
+        _reason = "";
+        _requestId = Guid.Empty;
+    }
     private void Show(string title, string message, string kind) { _title = title; _message = message; _kind = kind; _modal = true; }
-    private void CloseModal() { _modal = false; _confirm = false; _ = Focus(); }
+    private void CloseModal()
+    {
+        _modal = false;
+        _confirm = false;
+        _registeredLot = null;
+        _qcLot = null;
+        _qcDecision = null;
+        _ = Focus();
+    }
     private async Task Focus() { if (!_modal && _allowed) try { await JS.InvokeVoidAsync("pdaScan.focus", ".fg-defect-shell .pda-scan-input"); } catch { } }
-    private static string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "-" : value;
+    private static string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
+    private static string ProductType(string? itemType) => itemType?.Trim().ToUpperInvariant() switch
+    {
+        "ASSY" => "Finished Product",
+        "SUB" => "Semi-finished Product",
+        _ => "Product LOT"
+    };
     public async ValueTask DisposeAsync()
     {
         PdaBarcodeHub.Scanned -= NativeScan;

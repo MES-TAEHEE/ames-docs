@@ -5,9 +5,8 @@ namespace AMES.Web.Services;
 public sealed record DeliveryPrintBundle(ScmRepository.DeliveryNote Note,
     IReadOnlyList<ScmRepository.DeliveryCase> ShippingUnits,IReadOnlyList<ScmRepository.DeliveryBox> UnitItems)
 {
-    public IReadOnlyList<ShippingLabel> UnitLabels => ShippingUnits.Select(EnglishPrint.ShippingUnit).ToArray();
     public IReadOnlyList<ShippingLabel> ItemLabels => UnitItems.Select(EnglishPrint.UnitItem).ToArray();
-    public IReadOnlyList<ShippingLabel> AllLabels => new[] { EnglishPrint.DeliveryNote(Note) }.Concat(UnitLabels).Concat(ItemLabels).ToArray();
+    public IReadOnlyList<ShippingLabel> AllLabels => new[] { EnglishPrint.DeliveryNote(Note) }.Concat(ItemLabels).ToArray();
 
     public static DeliveryPrintBundle Load(ScmRepository repository,string number,string user)
     {

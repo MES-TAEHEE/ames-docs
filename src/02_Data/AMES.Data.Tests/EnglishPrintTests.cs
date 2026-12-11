@@ -45,7 +45,7 @@ public sealed class EnglishPrintTests
         var note=new DeliveryNote("DLN-1","PO-1","V-1","Vendor","EOS","Warehouse",now,now,"USER",[new(1,a.Item,a.Name,a.Unit,a.Quantity+b.Quantity)]);
         // A loose Unit Item must be printed too, rather than only the SHU children.
         var bundle=new DeliveryPrintBundle(note,[unit],[a,b]);
-        Assert.Equal(new[]{"DLN-1","SHU-001","UIT-001","UIT-002"},bundle.AllLabels.Select(l=>l.Barcode));
+        Assert.Equal(new[]{"DLN-1","UIT-001","UIT-002"},bundle.AllLabels.Select(l=>l.Barcode));
         Assert.Equal("120.5 G",bundle.AllLabels[0].Quantity);
         Assert.Equal("EOS · Warehouse",bundle.AllLabels[0].PartName);
         Assert.Equal("DELIVERY NOTE",bundle.AllLabels[0].Kind);
@@ -58,7 +58,7 @@ public sealed class EnglishPrintTests
         var zpl=string.Concat(bundle.ItemLabels.Select(l=>ShippingLabelZpl.Build(l,new(),false,_=>new bool[21,21])));
         Assert.DoesNotContain("^PQ1",zpl);
         Assert.Equal(2,zpl.Split("^PQ2").Length-1);
-        Assert.Equal(6,bundle.AllLabels.Sum(label=>label.Copies));
+        Assert.Equal(5,bundle.AllLabels.Sum(label=>label.Copies));
         Assert.Equal(2,zpl.Split("^XZ").Length-1);
     }
 
@@ -80,7 +80,7 @@ public sealed class EnglishPrintTests
     [Fact]
     public void Individual_previews_have_one_print_action_and_only_boxes_offer_Zebra()
     {
-        foreach(var name in new[]{"DeliveryNote","CaseLabel","BoxLabels"})
+        foreach(var name in new[]{"DeliveryNote","BoxLabels"})
         {
             var page=Read($"src/06_Web/AMES.Web/Components/Pages/Portal/{name}.razor");
             Assert.Equal(1,System.Text.RegularExpressions.Regex.Matches(page,"<ShippingLabelPrint\\b").Count);
@@ -106,7 +106,7 @@ public sealed class EnglishPrintTests
         Assert.Contains("PortalAuth.IsPortalUser",packet);
         Assert.Contains("DeliveryPrintBundle.Load",packet);
         Assert.Contains("<DeliveryNoteDocument",packet);
-        Assert.Contains("Labels=\"bundle.UnitLabels\"",packet);
+        Assert.DoesNotContain("bundle.UnitLabels",packet);
         Assert.Contains("<BoxLabelSheet Boxes=\"bundle.UnitItems\"",packet);
         Assert.Contains("await ReloadLabels(); _printRequested=true",packet);
         Assert.DoesNotContain("AllowZebra=\"true\"",packet);

@@ -157,7 +157,8 @@
         {
             <RadzenDataGrid AllowColumnResize="true" @ref="_deliveryGrid" TItem="ScmPreviewStore.Delivery" Data="@DeliveryRows" AllowPaging="true" PageSize="@_pageRows" PagerHorizontalAlign="HorizontalAlign.Center" AllowSorting="true"
                             PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="true" PagingSummaryFormat="@PagerSummary" PageSizeText="@PagerSize"
-                            RowClick="@(args => { if (args.Data is not null) SelectDelivery(args.Data); })" RowRender="@RowLinkDelivery" EmptyText="@Empty" PageSizeChanged="@(s => _pageRows = s)" Style="@($"--ames-page-rows:{_pageRows}")" Class="ames-rz-grid ames-grid-fixed">
+                            RowClick="@(args => { if (!IsPortal && args.Data is not null) SelectDelivery(args.Data); })"
+                            RowDoubleClick="@(args => { if (IsPortal && args.Data is not null) SelectDelivery(args.Data); })" RowRender="@RowLinkDelivery" EmptyText="@Empty" PageSizeChanged="@(s => _pageRows = s)" Style="@($"--ames-page-rows:{_pageRows}")" Class="ames-rz-grid ames-grid-fixed">
                 <Columns>
                     <RadzenDataGridColumn TItem="ScmPreviewStore.Delivery" Width="60px" Title='@L["Col.RowNo"]' MinWidth="60px" TextAlign="TextAlign.Center" Sortable="false" Filterable="false">
                         <Template Context="d"><span class="dim">@GridRowNo.Of(_deliveryGrid, d)</span></Template>
@@ -206,10 +207,10 @@
         {
             <RadzenDataGrid AllowColumnResize="true" @ref="_orderGrid" TItem="OrderItemRow" Data="@OrderItems" KeyProperty="PoId" AllowPaging="@(!IsInternalOrder)" PageSize="@_pageRows" PagerHorizontalAlign="HorizontalAlign.Center" AllowSorting="true"
                 PageSizeOptions="@_pageSizeOptions" ShowPagingSummary="true" PagingSummaryFormat="@PagerSummary" PageSizeText="@PagerSize"
-                RowClick="e=>ClickOrderRow(e.Data)" RowRender="RowLinkOrder" EmptyText="@Empty" PageSizeChanged="s=>_pageRows=s" Style="@($"--ames-page-rows:{_pageRows};--scm-order-min-width:{(ShowOrderProgress?1545:1445)}px;"+(IsInternalOrder?"height:100%;min-height:0;":""))" Class='@($"ames-rz-grid scm-order-items-grid{(IsInternalOrder?"":" ames-grid-fixed")}")'>
+                RowClick="e=>ClickOrderRow(e.Data)" RowDoubleClick="e=>DoubleClickOrderRow(e.Data)" RowRender="RowLinkOrder" EmptyText="@Empty" PageSizeChanged="s=>_pageRows=s" Style="@($"--ames-page-rows:{_pageRows};--scm-order-min-width:{(ShowOrderProgress?1545:1445)}px;"+(IsInternalOrder?"height:100%;min-height:0;":""))" Class='@($"ames-rz-grid scm-order-items-grid{(IsInternalOrder?"":" ames-grid-fixed")}")'>
                 <Columns>
                         <RadzenDataGridColumn TItem="OrderItemRow" Visible="@(IsPortal && _choosingCreationPo)" OrderIndex="0" Frozen="true" FrozenPosition="FrozenColumnPosition.Left" Width="55px" MinWidth="55px" Sortable="false" Filterable="false">
-                            <Template Context="row"><div @onclick:stopPropagation="true"><RadzenCheckBox @key="row.Line.PoID" TValue="bool" Value="@_creationPos.Contains(row.Line.PoID)" Change="value=>ToggleCreationPo(row,value)" Disabled="@(!CanSelectDeliveryLine(row))" aria-label='@(L["Scm.Text.Select"]+" "+row.Number+" "+row.Line.Item)' /></div></Template>
+                            <Template Context="row"><div @onclick:stopPropagation="true" @ondblclick:stopPropagation="true"><RadzenCheckBox @key="row.Line.PoID" TValue="bool" Value="@_creationPos.Contains(row.Line.PoID)" Change="value=>ToggleCreationPo(row,value)" Disabled="@(!CanSelectDeliveryLine(row))" aria-label='@(L["Scm.Text.Select"]+" "+row.Number+" "+row.Line.Item)' /></div></Template>
                         </RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="OrderItemRow" Title='@L["Col.RowNo"]' Width='@(IsPortal ? "60px" : "50px")' Sortable="false"><Template Context="r">@GridRowNo.Of(_orderGrid,r)</Template></RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="OrderItemRow" Property="Number" Title='@L["SCM.Preview.Col.PoNo"]' Width='@(IsPortal ? "175px" : "150px")' />
@@ -282,17 +283,6 @@
                             </tr>
                         </tbody></table>
                         @if(!string.IsNullOrEmpty(_message)){<RadzenAlert AlertStyle="AlertStyle.Info">@_message</RadzenAlert>}
-                    </section>
-                    <section class="scm-print-section">
-                        <h3>@L["SCM.Preview.Print.CaseBarcode"]</h3>
-                        @if(_printingError.Length>0){<RadzenAlert AlertStyle="AlertStyle.Warning">@_printingError</RadzenAlert>}
-                        <table class="ames-table scm-print-table"><thead><tr><th>@L["SCM.Preview.Col.CaseNo"]</th><th>@L["Portal.Text.Boxes.fb6660"]</th><th>@L["SCM.Preview.Col.Action"]</th></tr></thead><tbody>
-                            @foreach(var item in _printingCases)
-                            {
-                                <tr><td class="code">@item.Number</td><td>@item.Boxes.Count</td><td><RadzenButton Text='@L["Btn.Print"]' Icon="print" Size="ButtonSize.Small" class="ames-rz-btn" Click="@(()=>OpenCasePreview(item.Number))" /></td></tr>
-                            }
-                            @if(_printingCases.Count==0){<tr><td colspan="3" class="dim">@L["SCM.Preview.Print.NoCases"]</td></tr>}
-                        </tbody></table>
                     </section>
                     <section class="scm-print-section">
                         <h3>@L["SCM.Preview.Print.BoxBarcode"]</h3>
@@ -563,15 +553,15 @@
                 <RadzenRow Gap="8px">
                     <RadzenColumn Size="4">
                         <RadzenLabel Text='@L["Scm.Text.Supplier"]' />
-                        <RadzenDropDown Name="ScmEditDropDownVendor" @bind-Value="_edit.Vendor" @bind-Value:after="ChangeVendor" Data="@VendorEditOptions" TextProperty="Text" ValueProperty="Value" Placeholder='@L["Scm.Text.SelectVendor"]' AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+                        <RadzenDropDown Name="ScmEditDropDownVendor" @bind-Value="_edit.Vendor" @bind-Value:after="ChangeVendor" Data="@VendorEditOptions" TextProperty="Text" ValueProperty="Value" Placeholder='@L["Scm.Text.SelectVendor"]' AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" InputSize="InputSize.Small" class="@ManualField(string.IsNullOrWhiteSpace(_edit.Vendor))" Style="width:100%;" />
                     </RadzenColumn>
                     <RadzenColumn Size="3">
                         <RadzenLabel Text='@L["Scm.Text.DueDate"]' />
-                        <RadzenDatePicker NavigationMode="DatePickerNavigationMode.DropDown" TValue="DateTime" @bind-Value="_edit.Due" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+                        <RadzenDatePicker NavigationMode="DatePickerNavigationMode.DropDown" TValue="DateTime" @bind-Value="_edit.Due" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" class="@ManualField(_edit.Due.Date<_edit.Ordered.Date)" Style="width:100%;" />
                     </RadzenColumn>
                     <RadzenColumn Size="5">
                         <RadzenLabel Text='@L["Scm.Text.Destination"]' />
-                        <RadzenTextBox @bind-Value="_edit.Destination" MaxLength="200" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+                        <RadzenTextBox @bind-Value="_edit.Destination" MaxLength="200" InputSize="InputSize.Small" class="@ManualField(string.IsNullOrWhiteSpace(_edit.Destination))" Style="width:100%;" />
                     </RadzenColumn>
                 </RadzenRow>
                 <div class="scm-dsub scm-line-toolbar">
@@ -598,14 +588,14 @@
                                         Data="@_materialOptions" TextProperty="Text" ValueProperty="Value" AllowFiltering="true" AllowVirtualization="true" Disabled="@(_materials.Count == 0)"
                                         FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" AllowClear="true"
                                         Placeholder='@L["SCM.Preview.Ph.ItemSearch"]'
-                                        InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+                                        InputSize="InputSize.Small" class="@ManualField(string.IsNullOrWhiteSpace(line.Item))" Style="width:100%;" />
                                     <div class="dim">@line.Name</div>
                                 </td>
                                 <td class="scm-unit" data-label='@L["Scm.Text.Unit"]'>@UomFmt.Sym(line.Unit)</td>
                                 @{ var moq = LineMoq(line); var low = moq > 0 && line.Quantity > 0 && decimal.Round(line.Quantity / line.OperFactor, 6) < MaterialMoq(line.Item); }
                                 <td class="num scm-moq @(moq > 0 ? "" : "dim")" data-label='@L["SCM.Plan.Minimum"]'>@(moq > 0 ? UomFormat.Plain(moq) : "—")</td>
-                                <td title="@(low ? string.Format(L["PP.Mrp.Po.BelowMoq"].Value, UomFormat.Plain(moq)) : null)"><RadzenNumeric TValue="decimal" @bind-Value="line.Quantity" Min="0.001m" Step="1" aria-label='@($"{L["Col.Quantity"]} {line.Id}")' InputSize="InputSize.Small" class='@($"ames-rz-input {(low ? "scm-qty-low" : "")}")' Style="width:100px;" /></td>
-                                <td><RadzenNumeric TValue="decimal" @bind-Value="line.Price" Min="0" Step="0.01" Format="#,##0.00##" aria-label='@($"{L["Scm.Text.UnitPrice"]} {line.Id}")' InputSize="InputSize.Small" class="ames-rz-input" Style="width:100px;" /></td>
+                                <td title="@(low ? string.Format(L["PP.Mrp.Po.BelowMoq"].Value, UomFormat.Plain(moq)) : null)"><RadzenNumeric TValue="decimal" @bind-Value="line.Quantity" Min="0.001m" Step="1" aria-label='@($"{L["Col.Quantity"]} {line.Id}")' InputSize="InputSize.Small" class='@($"{ManualField(line.Quantity<=0)} {(low ? "scm-qty-low" : "")}")' Style="width:100px;" /></td>
+                                <td><RadzenNumeric TValue="decimal" @bind-Value="line.Price" Min="0" Step="0.01" Format="#,##0.00##" aria-label='@($"{L["Scm.Text.UnitPrice"]} {line.Id}")' InputSize="InputSize.Small" class="@ManualField(line.Price<0)" Style="width:100px;" /></td>
                                 <td class="num">@line.Amount.ToString("N2")</td>
                                 <td><RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Text" Size="ButtonSize.Small" Click="@(() => RemoveLine(line))" Disabled="@(_edit.Lines.Count == 1)" title='@L["Scm.Text.Remove"]' class="ames-rz-btn" /></td>
                             </tr>
@@ -749,23 +739,15 @@
     bool _showMismatch;
     ScmPreviewStore.Delivery? _printingDelivery;
     string? _previewUrl;
-    List<ScmRepository.DeliveryCase> _printingCases=[];
-    string _printingError="";
     Task OpenPrinting(ScmPreviewStore.Delivery delivery) => OpenPrintingGroup(new PortalNoteRow(NoteNumber(delivery.Number),[delivery]));
-    async Task OpenPrintingGroup(PortalNoteRow note)
+    Task OpenPrintingGroup(PortalNoteRow note)
     {
-        if(!IsPortal || Mode!="Deliveries" || !_isExternalPortalUser || string.IsNullOrEmpty(_portalUserId))return;
-        var first=note.Deliveries.FirstOrDefault(d=>d.Status!="Cancelled");
-        if(first is null)return;
-        _printingDelivery=first;_printingNote=note;_printingCases=[];_printingError="";_message="";_previewUrl=null;
-        try
+        if(IsPortal && Mode=="Deliveries" && _isExternalPortalUser && !string.IsNullOrEmpty(_portalUserId)
+            && note.Deliveries.FirstOrDefault(d=>d.Status!="Cancelled") is {} first)
         {
-            var cases=await Task.Run(()=>note.Deliveries.Where(d=>d.Status!="Cancelled")
-                .SelectMany(d=>Scm.ListDeliveryCases(null,_portalUserId!,delivery:d.Number)).DistinctBy(c=>c.Number)
-                .OrderBy(c=>c.CreatedAt).ThenBy(c=>c.Number).ToList());
-            if(_printingNote==note)_printingCases=cases;
+            _printingDelivery=first;_printingNote=note;_message="";_previewUrl=null;
         }
-        catch(Exception ex) { Logger.LogWarning(ex,"Print case list failed"); if(_printingNote==note)_printingError=L["SCM.Preview.Err.LoadCases"]; }
+        return Task.CompletedTask;
     }
     string? PrintDocumentNumber => _printingNote is {} n && _printingDelivery is {} d && n.Number!=d.Number ? n.Number
         : _printingDelivery is {} current && _noteDeliveries.TryGetValue(current.Number,out var choice) ? choice.NoteNumber : null;
@@ -780,7 +762,6 @@
         catch(Exception ex){Logger.LogError(ex,"Delivery label packet load failed");throw new InvalidOperationException(L["Portal.Note.Unavailable"]);}
     }
     void OpenPreview(string url) => _previewUrl=url;
-    void OpenCasePreview(string number) => OpenPreview("/portal/case-label/"+Uri.EscapeDataString(number));
     void OpenNote(string number) => OpenPreview("/portal/delivery-note/"+Uri.EscapeDataString(number));
     void LoadNotes()
     {
@@ -888,11 +869,14 @@
     async Task ClickOrderRow(OrderItemRow? row)
     {
         if (row is null || _orderBusy) return;
-        if (IsPortal && _choosingCreationPo)
-        {
-            ToggleCreationPo(row,!_creationPos.Contains(row.Line.PoID));
-            return;
-        }
+        if(!IsPortal)await OpenOrderRow(row);
+    }
+
+    Task DoubleClickOrderRow(OrderItemRow? row)
+        => IsPortal && !_choosingCreationPo && !_orderBusy && row is not null ? OpenOrderRow(row) : Task.CompletedTask;
+
+    async Task OpenOrderRow(OrderItemRow row)
+    {
         Select(row.Order);
         await ShowExistingOrderLinkOptions();
     }
@@ -1158,11 +1142,13 @@
         foreach (var line in order.Lines)
         {
             var item = _materials.Find(x => x.ItemNo == line.Item);
-            if (item is null || !item.ActiveFlag || line.Quantity <= 0 || line.Price < 0)
+            if (item is null || !item.ActiveFlag)
             {
-                _error = $"{order.Lines.IndexOf(line) + 1}: " + L["Scm.Text.CheckVendorLinkedMATERIALItemPositiveQuantityAndNon"];
+                _error = $"{order.Lines.IndexOf(line) + 1}: " + L["Scm.Text.OrderItemMATERIAL"];
                 return false;
             }
+            if(line.Quantity<=0){_error=L["SCM.Plan.CheckOrderQty",line.Item];return false;}
+            if(line.Price<0){_error=L["SCM.Plan.CheckPrice",line.Item];return false;}
             var dbUnit=string.IsNullOrEmpty(line.BaseUnit)?line.Unit:line.BaseUnit;
             if (!string.Equals(dbUnit,item.DefaultUOM,StringComparison.OrdinalIgnoreCase))
             { _error=L["SCM.Preview.Err.UnitChangedFmt", line.Item, dbUnit, item.DefaultUOM ?? ""]; return false; }
@@ -1171,8 +1157,8 @@
         return true;
     }
     void NewOrder() { if (!CanEdit || IsPortal || _orderBusy) return; _selected=null;_purchasePlanOpened=true;_showPurchasePlan=true; }
-    async Task ManualOrder() { if (!CanEdit || IsPortal || _orderBusy) return; _showPurchasePlan=false;_edit = new() { Vendor = "" }; _materials.Clear(); _materialOptions.Clear(); _error=L["Scm.Text.SelectAVendorFirst"]; await Task.Run(LoadVendors); }
-    async Task EditOrder() { if (!CanEdit || IsPortal || _selected?.Status != "Draft" || _selected.DataIssue is not null || _orderBusy) return; _edit = _selected.Copy(); _error=""; await LoadEditorMaterials(); }
+    async Task ManualOrder() { if (!CanEdit || IsPortal || _orderBusy) return; _showPurchasePlan=false;_edit = new() { Vendor = "" }; _validateManual=false; _materials.Clear(); _materialOptions.Clear(); _error=L["Scm.Text.SelectAVendorFirst"]; await Task.Run(LoadVendors); }
+    async Task EditOrder() { if (!CanEdit || IsPortal || _selected?.Status != "Draft" || _selected.DataIssue is not null || _orderBusy) return; _edit = _selected.Copy(); _validateManual=false; _error=""; await LoadEditorMaterials(); }
     async Task ChangeVendor()
     {
         if (_edit is null) return;
@@ -1215,7 +1201,8 @@
         _deliveryQuantity = line is null ? 0 : Store.Remaining(_selected!, line);
     }
     readonly HashSet<ScmPreviewStore.OrderLine> _priceLoading=[];
-    bool _orderBusy, _materialLoading;
+    bool _orderBusy, _materialLoading, _validateManual;
+    string ManualField(bool invalid)=>invalid && _validateManual?"ames-rz-input scm-field-invalid":"ames-rz-input";
     async Task SaveOrder()
     {
         if (_orderBusy || _materialLoading || _priceLoading.Count>0) return;
@@ -1227,8 +1214,12 @@
     {
         if (!await Permissions.RecheckEditAsync(Authentication,Href) || IsPortal || _edit is null) return;
         _error = "";
-        if (string.IsNullOrWhiteSpace(_edit.Destination) || _edit.Due.Date < _edit.Ordered.Date)
-        { _error = L["Scm.Text.CheckItemDestinationQuantityPriceAndDueDate"]; return; }
+        _validateManual=true;
+        var missing=new List<string>();
+        if(string.IsNullOrWhiteSpace(_edit.Vendor))missing.Add(L["Scm.Text.SelectAVendorFirst"]);
+        if(string.IsNullOrWhiteSpace(_edit.Destination))missing.Add(L["SCM.Plan.EnterDestination"]);
+        if(_edit.Due.Date<_edit.Ordered.Date)missing.Add(L["SCM.Plan.CheckDueDate"]);
+        if(missing.Count>0){_error=string.Join(" · ",missing);return;}
         string number;
         var previous = _selected?.Copy();
         try
@@ -1344,7 +1335,7 @@
     ScmRepository.PurchaseOrderFilter? CurrentFilter() => IsPortal ? null : new(_search,_vendor,_creator,_from,_to,ByOrderDate:IsInternalOrder);
     (List<ScmRepository.PurchaseOrder> Orders,List<ScmRepository.SupplierDelivery> Deliveries,Dictionary<int,decimal> Prepared) ReadOrderData(ScmRepository.PurchaseOrderFilter? filter=null)
     {
-        var orders=Scm.ListPurchaseOrders(IsPortal,_portalUserId,filter:filter);
+        var orders=Scm.ListPurchaseOrders(IsPortal,_portalUserId,filter:filter,hideConfiguredPortalOrders:IsPortal && Mode=="Orders");
         var deliveries=Scm.ListSupplierDeliveries(IsPortal,_portalUserId,orders.SelectMany(o=>o.Lines).Select(l=>l.PoID).ToArray());
         var prepared=IsPortal && Mode=="Due" && _isExternalPortalUser
             ? Scm.ListDeliveryCases(null,_portalUserId!).Where(c=>c.Status=="Prepared" && c.NoteNumber.Length==0 && c.Delivery is null)

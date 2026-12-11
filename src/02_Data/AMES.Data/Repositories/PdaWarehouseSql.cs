@@ -668,6 +668,8 @@ public static class PdaWarehouseSql
                     @PortalItemNo varchar(20),
                     @PortalPartName nvarchar(200),
                     @PortalQty decimal(21,6),
+                    @PortalLineQty decimal(21,6),
+                    @PortalLineReceived decimal(21,6),
                     @PortalPoID int,
                     @PortalPoNumber varchar(20),
                     @PortalNoteNo nvarchar(50);
@@ -677,6 +679,8 @@ public static class PdaWarehouseSql
                     @PortalItemNo = B.ItemNo,
                     @PortalPartName = B.ItemName,
                     @PortalQty = B.Quantity,
+                    @PortalLineQty = DL.Quantity,
+                    @PortalLineReceived = COALESCE(DL.ReceivedQty, 0),
                     @PortalPoID = DL.PoID,
                     @PortalPoNumber = PO.PoNumber,
                     @PortalNoteNo = N.NoteNumber
@@ -705,19 +709,15 @@ public static class PdaWarehouseSql
                 IF @PortalExistingQty <> 0
                     THROW 51416, 'LOT is already received.', 1;
 
-                -- Legacy cancellations may retain a zero-quantity row; depleted stock is not a cancelled receipt.
-                IF @PortalExistingQty = 0 AND NOT EXISTS
-                (
-                    SELECT 1 FROM
-                    (
-                        SELECT TOP(1) ReasonCode,SourceType,SourceID
-                        FROM dbo.WH_InventoryTransaction WITH (UPDLOCK, HOLDLOCK)
-                        WHERE LotNo=@Barcode AND (TransactionType='IN' OR ReasonCode='INBOUND_CANCEL')
-                        ORDER BY TransactionID DESC
-                    ) LastReceipt
-                    WHERE ReasonCode='INBOUND_CANCEL'
-                      AND SourceType='SCM_DeliveryLine' AND SourceID=@PortalDeliveryLineID
-                )
+                -- A receipt still counts after stock is depleted or its row is removed.
+                DECLARE @PortalHasReceipt bit=0, @PortalReceiptCancelled bit=0;
+                SELECT TOP(1) @PortalHasReceipt=1,
+                    @PortalReceiptCancelled=CASE WHEN ReasonCode='INBOUND_CANCEL'
+                        AND SourceType='SCM_DeliveryLine' AND SourceID=@PortalDeliveryLineID THEN 1 ELSE 0 END
+                FROM dbo.WH_InventoryTransaction WITH (UPDLOCK, HOLDLOCK)
+                WHERE LotNo=@Barcode AND (TransactionType='IN' OR ReasonCode='INBOUND_CANCEL')
+                ORDER BY TransactionID DESC;
+                IF (@PortalExistingQty=0 OR @PortalHasReceipt=1) AND @PortalReceiptCancelled=0
                     THROW 51416, 'This barcode was already received. Zero stock does not cancel a receipt. Check its transaction history.', 1;
 
                 IF EXISTS
@@ -737,14 +737,24 @@ public static class PdaWarehouseSql
                 )
                     THROW 51419, 'Location capacity would be exceeded.', 1;
 
-                IF EXISTS
-                (
-                    SELECT 1
-                    FROM dbo.SCM_DeliveryLine
-                    WHERE DeliveryLineID = @PortalDeliveryLineID
-                      AND COALESCE(ReceivedQty, 0) + @PortalQty > Quantity
-                )
-                    THROW 51420, 'Portal delivery received quantity would exceed the remaining quantity.', 1;
+                DECLARE @RestorePortalReceipt bit=0;
+                IF @PortalLineReceived + @PortalQty > @PortalLineQty
+                BEGIN
+                    -- A fully credited line covers each of its active labels only when they add up to the exact line quantity.
+                    IF @PortalExistingQty IS NOT NULL OR @PortalHasReceipt=1
+                       OR @PortalQty<=0 OR @PortalLineReceived<>@PortalLineQty
+                       OR EXISTS(SELECT 1 FROM dbo.WH_InventoryTransaction WITH(UPDLOCK,HOLDLOCK) WHERE LotNo=@Barcode)
+                       OR @PortalLineQty<>COALESCE((SELECT SUM(B.Quantity) FROM dbo.SCM_DeliveryBox B WITH(HOLDLOCK)
+                            WHERE B.DeliveryLineID=@PortalDeliveryLineID AND B.ActiveFlag=1),0)
+                       OR NOT EXISTS(
+                            SELECT 1 FROM dbo.WH_PurchaseOrder PO WITH(UPDLOCK,HOLDLOCK)
+                            WHERE PO.PoID=@PortalPoID
+                              AND PO.ReceivedQty>=(SELECT SUM(L.ReceivedQty) FROM dbo.SCM_DeliveryLine L
+                                  JOIN dbo.SCM_Delivery D ON D.DeliveryID=L.DeliveryID
+                                  WHERE L.PoID=PO.PoID AND D.Status NOT IN('Cancelled','Canceled')))
+                        THROW 51420, 'Portal delivery received quantity would exceed the remaining quantity.', 1;
+                    SET @RestorePortalReceipt=1;
+                END;
 
                 IF @PortalExistingQty IS NULL
                     INSERT dbo.WH_Inventory
@@ -761,38 +771,41 @@ public static class PdaWarehouseSql
                         ReceivedAt=SYSDATETIME(),UpdatedAt=SYSDATETIME()
                     WHERE LotNo=@Barcode AND Qty=0;
 
-                UPDATE dbo.WH_PurchaseOrder
-                   SET ReceivedQty = COALESCE(ReceivedQty, 0) + @PortalQty,
-                       Status = CASE
-                           WHEN COALESCE(ReceivedQty, 0) + @PortalQty >= COALESCE(OrderQty, 0) THEN 'Received'
-                           ELSE 'Partial'
-                       END,
-                       ModifiedBy = LEFT(@User, 20),
-                       ModifiedTS = SYSDATETIME()
-                 WHERE PoID = @PortalPoID;
+                IF @RestorePortalReceipt=0
+                BEGIN
+                    UPDATE dbo.WH_PurchaseOrder
+                       SET ReceivedQty = COALESCE(ReceivedQty, 0) + @PortalQty,
+                           Status = CASE
+                               WHEN COALESCE(ReceivedQty, 0) + @PortalQty >= COALESCE(OrderQty, 0) THEN 'Received'
+                               ELSE 'Partial'
+                           END,
+                           ModifiedBy = LEFT(@User, 20),
+                           ModifiedTS = SYSDATETIME()
+                     WHERE PoID = @PortalPoID;
 
-                UPDATE dbo.SCM_DeliveryLine
-                   SET ReceivedQty = COALESCE(ReceivedQty, 0) + @PortalQty
-                 WHERE DeliveryLineID = @PortalDeliveryLineID;
+                    UPDATE dbo.SCM_DeliveryLine
+                       SET ReceivedQty = COALESCE(ReceivedQty, 0) + @PortalQty
+                     WHERE DeliveryLineID = @PortalDeliveryLineID;
 
-                UPDATE D
-                   SET Status = 'Received',
-                       ModifiedBy = LEFT(@User, 20),
-                       ModifiedTS = SYSDATETIME()
-                FROM dbo.SCM_Delivery D
-                WHERE D.DeliveryID =
-                (
-                    SELECT DeliveryID
-                    FROM dbo.SCM_DeliveryLine
-                    WHERE DeliveryLineID = @PortalDeliveryLineID
-                )
-                  AND NOT EXISTS
-                  (
-                      SELECT 1
-                      FROM dbo.SCM_DeliveryLine Remaining
-                      WHERE Remaining.DeliveryID = D.DeliveryID
-                        AND Remaining.ReceivedQty < Remaining.Quantity
-                  );
+                    UPDATE D
+                       SET Status = 'Received',
+                           ModifiedBy = LEFT(@User, 20),
+                           ModifiedTS = SYSDATETIME()
+                    FROM dbo.SCM_Delivery D
+                    WHERE D.DeliveryID =
+                    (
+                        SELECT DeliveryID
+                        FROM dbo.SCM_DeliveryLine
+                        WHERE DeliveryLineID = @PortalDeliveryLineID
+                    )
+                      AND NOT EXISTS
+                      (
+                          SELECT 1
+                          FROM dbo.SCM_DeliveryLine Remaining
+                          WHERE Remaining.DeliveryID = D.DeliveryID
+                            AND Remaining.ReceivedQty < Remaining.Quantity
+                      );
+                END;
 
                 INSERT dbo.WH_InventoryTransaction
                     (TransactionType, PartNo, LocationNo, LotNo, QtyBefore, QtyChange, QtyAfter,
@@ -800,7 +813,8 @@ public static class PdaWarehouseSql
                 VALUES
                     ('IN', @PortalItemNo, @Location, @Barcode, 0, @PortalQty, @PortalQty,
                      'INBOUND_RECEIVE', 'SCM_DeliveryLine', @PortalDeliveryLineID, @User,
-                     CONCAT('PDA delivery note inbound ', @PortalNoteNo, ' / ', @Barcode),
+                     CONCAT(CASE WHEN @RestorePortalReceipt=1 THEN 'Restored already counted delivery receipt '
+                                 ELSE 'PDA delivery note inbound ' END, @PortalNoteNo, ' / ', @Barcode),
                      LEFT(@User, 20), SYSDATETIME());
 
                 IF @SimulateFailure = 1
@@ -1269,7 +1283,8 @@ public static class PdaWarehouseSql
                     THROW 51404, 'Only boxes from a shipped delivery note can be received.', 1;
 
                 SELECT TOP (1)
-                    @ResultMode AS RECEIVE_TYPE, CASE WHEN W.LotNo IS NULL THEN N'Y' ELSE N'N' END AS YN,
+                    @ResultMode AS RECEIVE_TYPE,
+                    CASE WHEN W.LotNo IS NOT NULL OR Receipt.TransactionType='IN' THEN N'N' ELSE N'Y' END AS YN,
                     COALESCE(NULLIF(DL.VendorLotNo, N''), B.BoxNumber) AS LOTNO,
                     B.BoxNumber AS BARCODE, N'dbo.SCM_DeliveryBox' AS SOURCE_TABLE,
                     N.NoteNumber AS NOTENO, CAST(NULL AS nvarchar(50)) AS CASE_BARCODE,
@@ -1282,7 +1297,7 @@ public static class PdaWarehouseSql
                     DL.ProductionDate AS PROD_DATE, D.DeliveryDate AS DELI_DATE,
                     D.DeliveryDate AS ARRIV_DATE, D.ShipDate AS SHIP_DATE,
                     CAST(NULL AS date) AS PACK_DATE, W.LocationNo AS RECEIVED_LOCATION,
-                    CASE WHEN W.LotNo IS NULL THEN N'Open' ELSE N'Received' END AS RECEIVED_STATUS
+                    CASE WHEN W.LotNo IS NOT NULL OR Receipt.TransactionType='IN' THEN N'Received' ELSE N'Open' END AS RECEIVED_STATUS
                 FROM dbo.SCM_DeliveryBox B
                 JOIN dbo.SCM_DeliveryLine DL ON DL.DeliveryLineID = B.DeliveryLineID
                 JOIN dbo.SCM_Delivery D ON D.DeliveryID = DL.DeliveryID
@@ -1291,6 +1306,9 @@ public static class PdaWarehouseSql
                 LEFT JOIN dbo.WH_PurchaseOrder PO ON PO.PoID = DL.PoID
                 LEFT JOIN dbo.MD_Vendor V ON V.VendorID = D.VendorID
                 LEFT JOIN dbo.WH_Inventory W ON W.LotNo = B.BoxNumber AND W.Qty > 0
+                OUTER APPLY(SELECT TOP(1) T.TransactionType FROM dbo.WH_InventoryTransaction T
+                    WHERE T.LotNo=B.BoxNumber AND (T.TransactionType='IN' OR T.ReasonCode='INBOUND_CANCEL')
+                    ORDER BY T.TransactionID DESC) Receipt
                 WHERE B.BoxNumber = @ResultBarcode AND B.ActiveFlag = 1
                 ORDER BY N.NoteID DESC;
                 RETURN;

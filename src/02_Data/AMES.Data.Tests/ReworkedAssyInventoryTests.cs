@@ -60,18 +60,32 @@ public sealed class ReworkedAssyInventoryTests
         Assert.True(confirm < restore && restore < close && close < commit);
         var stock = File.ReadAllText(Path.Combine(Root(), "src/02_Data/AMES.Data/Repositories/PalletStockRepository.cs"));
         Assert.Contains("if (Convert.ToInt32(cmd.ExecuteScalar()) == 0) return;", stock);
-        Assert.Contains("WriteTxn(conn, tx, \"IN\", ReworkSourceType", stock);
+        Assert.Contains("WriteTxn(conn, tx, \"IN\", passedInspection ? \"PROD_QC_PASS\" : ReworkSourceType", stock);
         Assert.Equal("PROD_REWORK", PalletStockRepository.ReworkSourceType);
     }
 
-    private static SqlCommand FixtureCommand(SqlConnection conn, string part, int qty)
+    [SkippableTheory]
+    [InlineData(false, false, 0)]
+    [InlineData(true, false, 1)]
+    [InlineData(false, true, 1)]
+    public void Semi_finished_stock_is_restored_for_QC_decisions_or_PDA_registered_defects(bool fromQc, bool pdaHistory, int expected)
     {
-        var sql = PalletStockRepository.RestoreReworkedAssySql.Replace("dbo.WH_Inventory", "@Stock").Replace("dbo.MD_Item", "@Items");
+        using var conn = FixtureConnection();
+        using var cmd = FixtureCommand(conn, "SEMI", -1, fromQc, pdaHistory);
+        Assert.Equal(expected, Convert.ToInt32(cmd.ExecuteScalar()));
+    }
+
+    private static SqlCommand FixtureCommand(SqlConnection conn, string part, int qty, bool fromQc = false, bool pdaHistory = false)
+    {
+        var sql = PalletStockRepository.RestoreReworkedAssySql
+            .Replace("dbo.WH_InventoryTransaction", "@Movements").Replace("dbo.WH_Inventory", "@Stock").Replace("dbo.MD_Item", "@Items");
         sql = Regex.Replace(sql, @" WITH\(UPDLOCK,HOLDLOCK\)", "");
         Assert.DoesNotContain("dbo.", sql);
         var cmd = new SqlCommand("""
             DECLARE @Items TABLE(ItemNo varchar(20),ItemType varchar(20),ActiveFlag bit,ItemName nvarchar(200));
-            INSERT @Items VALUES('ASSEMBLY','ASSY',1,N'Assembly'),('MATERIAL','MATERIAL',1,N'Material'),('INACTIVE','ASSY',0,N'Inactive');
+            INSERT @Items VALUES('ASSEMBLY','ASSY',1,N'Assembly'),('MATERIAL','MATERIAL',1,N'Material'),('INACTIVE','ASSY',0,N'Inactive'),('SEMI','SUB',1,N'Semi-finished');
+            DECLARE @Movements TABLE(LotNo nvarchar(50),SourceType varchar(30),QtyChange decimal(18,3));
+            IF @PdaHistory=1 INSERT @Movements VALUES(@L,'FG_DEFECT_REG',-1);
             DECLARE @Stock TABLE(LotNo nvarchar(50) PRIMARY KEY,UnitType varchar(10),PartNo varchar(20),PartName nvarchar(200),
                 ParentLotNo nvarchar(50),PalletNo varchar(50),LocationNo varchar(20),Qty decimal(18,3),ReceivedAt datetime2,CreatedAt datetime2,UpdatedAt datetime2);
             IF @Existing<>-1
@@ -81,6 +95,8 @@ public sealed class ReworkedAssyInventoryTests
         cmd.Parameters.AddWithValue("@L", "REPAIRED-LOT");
         cmd.Parameters.AddWithValue("@I", part);
         cmd.Parameters.AddWithValue("@Existing", qty);
+        cmd.Parameters.AddWithValue("@RestoreSub", fromQc);
+        cmd.Parameters.AddWithValue("@PdaHistory", pdaHistory);
         return cmd;
     }
 

@@ -542,6 +542,16 @@ public sealed class ScmDeliveryCaseTests
                 Assert.Single(repo.ListNoteDeliveries("case-user").Where(d=>d.NoteNumber==partOnly.Number)).Number,"case-user")).Number);
             Assert.Throws<InvalidOperationException>(()=>repo.CreateDeliveryNoteFromDraftCases([],DateTime.Today,"case-user","case-user",
                 [new("PO-LOOSE",7,5,false)]));
+            var caseCount=Count("SELECT COUNT(*) FROM SCM_DeliveryCase");
+            var unitOnly=repo.CreateDeliveryNoteFromDraftCases([],DateTime.Today,"case-user","case-user",
+                [new("PO-LOOSE",7,2,false),new("PO-LOOSE",7,1,false)]);
+            Assert.Equal(3m,Assert.Single(unitOnly.Lines).Quantity);
+            var unitDelivery=Assert.Single(repo.ListNoteDeliveries("case-user"),d=>d.NoteNumber==unitOnly.Number);
+            var unitLabels=repo.ListDeliveryBoxes(unitDelivery.Number,"case-user");
+            Assert.Equal(2,unitLabels.Select(b=>b.Number).Distinct().Count());
+            Assert.All(unitLabels,b=>Assert.StartsWith("UIT-",b.Number));
+            Assert.Equal(caseCount,Count("SELECT COUNT(*) FROM SCM_DeliveryCase"));
+            Assert.Equal(2,Count($"SELECT COUNT(*) FROM SCM_DeliveryBox WHERE CaseNo IS NULL AND DeliveryLineID IN (SELECT l.DeliveryLineID FROM SCM_DeliveryLine l JOIN SCM_Delivery d ON d.DeliveryID=l.DeliveryID WHERE d.DeliveryNumber='{unitDelivery.Number}')"));
             // Check arrival and confirmation against the same document that supplies the PDA's receipt labels.
             Sql("""
                 CREATE TABLE SYS_Screen(ScreenCode varchar(20) PRIMARY KEY,ModuleCode varchar(20),ProcessCode varchar(20),

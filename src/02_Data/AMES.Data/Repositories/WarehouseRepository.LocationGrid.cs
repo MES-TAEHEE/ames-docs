@@ -30,7 +30,7 @@ public sealed partial class WarehouseRepository
         if (string.IsNullOrWhiteSpace(setup.ParentId) || setup.ParentId.Length>20 || string.IsNullOrWhiteSpace(setup.Name)
             || setup.Name.Length>60 || string.IsNullOrWhiteSpace(setup.Warehouse) || setup.Warehouse.Length>20
             || string.IsNullOrWhiteSpace(setup.Area) || setup.Area.Length>20 || setup.LocationType.Length>20
-            || create && setup.LocationType is not ("RACK" or "FG" or "LINE")
+            || create && setup.LocationType is not ("RACK" or "FG" or "LINE" or "QUARANTINE")
             || string.IsNullOrWhiteSpace(actor) || actor.Length>20 || create && single)
             throw new ArgumentException("Select a warehouse and area, and enter a parent location code and name.");
         using var conn=_factory.OpenConnection();
@@ -46,7 +46,7 @@ public sealed partial class WarehouseRepository
         PlanLocationGrid("AA",columns,rows,floors);
         if(string.IsNullOrWhiteSpace(name) || name.Length>60 || string.IsNullOrWhiteSpace(actor) || actor.Length>20
             || string.IsNullOrWhiteSpace(warehouse) || warehouse.Length>20 || string.IsNullOrWhiteSpace(area) || area.Length>20
-            || type is not("RACK" or "FG" or "LINE")) throw new ArgumentException("Select a warehouse, area and location name.");
+            || type is not("RACK" or "FG" or "LINE" or "QUARANTINE")) throw new ArgumentException("Select a warehouse, area and location name.");
         using var conn=_factory.OpenConnection();
         using var tx=conn.BeginTransaction(IsolationLevel.Serializable);
         LockLinePicking(conn,tx);
@@ -126,9 +126,11 @@ public sealed partial class WarehouseRepository
         IF @Create=1
         BEGIN
             SELECT @Line=MIN(LineID) FROM dbo.MD_Line WITH(HOLDLOCK) WHERE LotPrefix=@Area AND @Wh='EOS';
+            IF @Line IS NOT NULL AND @Type='QUARANTINE'
+                THROW 52082,'Choose a non-line area for defect locations.',1;
             IF @Line IS NOT NULL AND @Prefix<>@Area THROW 52082,'Line locations must use the registered line prefix.',1;
             IF @Line IS NOT NULL SET @Type='LINE';
-            IF UPPER(@Area)='FG_AREA' SET @Type='FG';
+            IF UPPER(@Area)='FG_AREA' AND @Type<>'QUARANTINE' SET @Type='FG';
             INSERT dbo.MD_Location(LocationID,LocationName,WhCode,AreaCode,LocationLevel,LocationType,LineID,ActiveFlag,CreatedBy)
             VALUES(@Parent,@Name,@Wh,@Area,1,@Type,@Line,1,@Actor);
         END;
@@ -153,6 +155,25 @@ public sealed partial class WarehouseRepository
             WHERE L.ParentLocationID=@Parent AND L.ActiveFlag=1 AND NOT EXISTS(SELECT 1 FROM @Wanted W WHERE W.Id=L.LocationID);
         IF EXISTS(SELECT 1 FROM @Removing R JOIN dbo.WH_Inventory I WITH(UPDLOCK,HOLDLOCK) ON I.LocationNo=R.Id WHERE I.Qty<>0)
             THROW 52085,'Cannot reduce the grid: a removed location contains stock. Move its stock first.',1;
+        IF @Type='QUARANTINE' AND EXISTS(SELECT 1 FROM @Removing)
+            AND COL_LENGTH(N'dbo.PR_DefectDetail', N'QcLocationID') IS NOT NULL
+        BEGIN
+            DECLARE @RemovingQcJson nvarchar(max)=(SELECT Id FROM @Removing FOR JSON PATH);
+            EXEC sys.sp_executesql N'IF EXISTS(
+                SELECT 1 FROM OPENJSON(@Ids) WITH(Id varchar(20)) R
+                JOIN dbo.PR_DefectDetail D WITH(UPDLOCK,HOLDLOCK) ON D.QcLocationID=R.Id
+                JOIN dbo.tbl_Lot LT ON LT.LotID=D.LotID
+                WHERE NOT EXISTS(SELECT 1 FROM dbo.PR_DefectDetail N WHERE N.LotID=D.LotID AND N.DefectID>D.DefectID)
+                    AND (NULLIF(D.Disposition,'''') IS NULL OR D.Disposition=''SCRAPPED''
+                        OR D.Disposition IN(''REWORKED'',''PASSED'') AND EXISTS(SELECT 1 FROM dbo.WH_Inventory W
+                            WHERE W.LotNo=LT.LotCode COLLATE DATABASE_DEFAULT AND W.Qty>0 AND NULLIF(W.LocationNo,'''') IS NULL
+                                AND NULLIF(W.PalletNo,'''') IS NULL)
+                            AND NOT EXISTS(SELECT 1 FROM dbo.WH_InventoryTransaction T
+                                WHERE T.LotNo=LT.LotCode COLLATE DATABASE_DEFAULT AND T.TransactionType=''MOVE''
+                                    AND NULLIF(T.LocationNo,'''') IS NOT NULL AND T.TransactionTime>D.QcPlacedAt)))
+                THROW 52085,''Cannot reduce the grid: a removed location contains defect stock.'',1;',
+                N'@Ids nvarchar(max)',@RemovingQcJson;
+        END;
         IF EXISTS(SELECT 1 FROM @Removing R JOIN dbo.MNT_SparePartItem S WITH(UPDLOCK,HOLDLOCK) ON S.LocationID=R.Id)
             THROW 52085,'Cannot reduce the grid: a removed location has linked spare parts.',1;
         IF EXISTS(SELECT 1 FROM @Removing R JOIN dbo.WH_PickSlip P WITH(UPDLOCK,HOLDLOCK) ON P.ReqLocation=R.Id

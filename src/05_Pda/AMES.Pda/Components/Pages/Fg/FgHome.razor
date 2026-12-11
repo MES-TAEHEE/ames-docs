@@ -1,6 +1,5 @@
 @page "/fg"
 @inject AuthState Auth
-@inject FinishedGoodsApi Api
 @inject NavigationManager Nav
 
 <div class="pda-shell wh wh-home-shell fg-home-shell">
@@ -41,30 +40,6 @@
                 <div class="wh-home-tile-copy"><div class="pda-tile-cap">FG Transactions</div></div>
                 <span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
             </button>
-            @if (_canRegisterDefect)
-            {
-                <button class="pda-tile sm wh-home-tile defect" @onclick='@(() => Nav.NavigateTo("/fg/defect"))'>
-                    <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="report_problem" /></span><div class="wh-home-tile-copy"><div class="pda-tile-cap">Defect Registration</div></div><span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
-                </button>
-            }
         </div>
     </div>
 </div>
-
-@code {
-    private bool _canRegisterDefect;
-
-    protected override async Task OnInitializedAsync()
-    {
-        if (Auth.Session is null) return;
-        try
-        {
-            await Api.FgDefectAccessAsync();
-            _canRegisterDefect = true;
-        }
-        catch (InvalidOperationException) { /* Keep the action hidden when access cannot be verified. */ }
-        catch (HttpRequestException) { }
-        catch (OperationCanceledException) { }
-        catch (System.Text.Json.JsonException) { }
-    }
-}

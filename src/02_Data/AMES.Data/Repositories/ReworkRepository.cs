@@ -12,7 +12,7 @@ namespace AMES.Data.Repositories;
 /// 대기열은 전 라인 공용이다. 판정은 PR_DefectDetail 행을 잠그고 Disposition 을 재검증해 두 터미널이
 /// 같은 LOT 을 동시에 처리하지 못하게 한다(2차 방어선은 UX_PR_DefectDetail_OpenLot).
 /// </summary>
-public sealed class ReworkRepository
+public sealed partial class ReworkRepository
 {
     private readonly AmesConnectionFactory _factory;
     public ReworkRepository(AmesConnectionFactory f) => _factory = f;
@@ -121,12 +121,12 @@ public sealed class ReworkRepository
     }
 
     private static void CloseRow(SqlConnection conn, SqlTransaction tx, int defectId, string disposition,
-                                 string causeCode, string? note, string operatorId, string employeeNo, DateTime? at)
+                                 string? causeCode, string? note, string operatorId, string employeeNo, DateTime? at)
     {
         using var cmd = new SqlCommand("dbo.SP_POP_RWK_CloseRow", conn, tx) { CommandType = System.Data.CommandType.StoredProcedure };
         cmd.Parameters.Add("@D",     SqlDbType.Int          ).Value = defectId;
         cmd.Parameters.Add("@Disp",  SqlDbType.VarChar,  20 ).Value = disposition;
-        cmd.Parameters.Add("@Cause", SqlDbType.VarChar,  16 ).Value = causeCode;
+        cmd.Parameters.Add("@Cause", SqlDbType.VarChar,  16 ).Value = (object?)causeCode ?? DBNull.Value;
         cmd.Parameters.Add("@Note",  SqlDbType.NVarChar, 500).Value = string.IsNullOrWhiteSpace(note) ? DBNull.Value : note.Trim();
         cmd.Parameters.Add("@By",    SqlDbType.VarChar,  20 ).Value = employeeNo;
         cmd.Parameters.Add("@Op",    SqlDbType.VarChar,   20).Value = operatorId;
@@ -152,7 +152,7 @@ public sealed class ReworkRepository
     /// <param name="backflush">확정된 적 없는 LOT(RAW → DEFECT → 수리)만 실제로 빠진다 — 이미 확정됐던 LOT 은 Apply 가 멱등으로 건너뛴다.</param>
     public ReworkOutcome Rework(int defectId, string causeCode, string? note,
                                 string reworkLineId, string operatorId, int? sessionId, string employeeNo,
-                                out BackflushResult backflush, DateTime? occurredAt = null)
+                                out BackflushResult backflush, DateTime? occurredAt = null, bool restoreSemiFinished = false)
     {
         backflush = BackflushResult.None;
         using var conn = _factory.OpenConnection();
@@ -202,7 +202,8 @@ public sealed class ReworkRepository
             if (LotDefectRules.WasNeverConfirmed(priorStatus))
                 backflush = BackflushRepository.Apply(conn, tx, lotId, ReadLotCode(conn, tx, lotId), itemNo, lineId, operatorId, employeeNo,
                                                       BackflushRules.IncludesInjection(processCode));
-            PalletStockRepository.RestoreReworkedAssy(conn, tx, lotId, ReadLotCode(conn, tx, lotId), itemNo, operatorId, employeeNo);
+            PalletStockRepository.RestoreReworkedAssy(conn, tx, lotId, ReadLotCode(conn, tx, lotId), itemNo,
+                operatorId, employeeNo, restoreSemiFinished);
             CloseRow(conn, tx, defectId, LotDefectRules.DispositionReworked, causeCode, note, operatorId, employeeNo, occurredAt);
 
             tx.Commit();

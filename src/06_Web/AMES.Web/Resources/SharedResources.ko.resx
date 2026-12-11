@@ -11946,7 +11946,7 @@
     <value>이 납품에 넣을 부품을 체크하세요.</value>
   </data>
   <data name="Portal.Create.Step2Hint.Boxes" xml:space="preserve">
-    <value>출하 묶음에 담을 단위 품목을 선택하세요.</value>
+    <value>납품서에 포함할 단위 품목을 선택하세요.</value>
   </data>
   <data name="Portal.Create.Step2Empty.Parts" xml:space="preserve">
     <value>1단계에서 수량을 입력하면 여기에 부품이 보입니다.</value>
@@ -14488,6 +14488,9 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   </data>
   <data name="MD.Location.Grid.Material" xml:space="preserve">
     <value>자재 위치</value>
+  </data>
+  <data name="MD.Location.Grid.Defect" xml:space="preserve">
+    <value>불량 전용</value>
   </data>
   <data name="MD.Location.Grid.Finished" xml:space="preserve">
     <value>완반제품 위치 (FG)</value>
@@ -17044,6 +17047,20 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="MD.Attend.Map.PeriodNoData" xml:space="preserve">
     <value>이 기간에 집계할 교대가 없습니다(시작 전이거나 교대 시간이 없음).</value>
   </data>
+  <data name="SCM.Plan.SaveDraft" xml:space="preserve"><value>임시저장</value></data>
+  <data name="SCM.Plan.SavedDrafts" xml:space="preserve"><value>임시저장 목록</value></data>
+  <data name="SCM.Plan.SavedAt" xml:space="preserve"><value>저장 시각</value></data>
+  <data name="SCM.Plan.ResumeDraft" xml:space="preserve"><value>불러오기</value></data>
+  <data name="SCM.Plan.DraftSaved" xml:space="preserve"><value>임시저장했어요.</value></data>
+  <data name="SCM.Plan.DraftStorageError" xml:space="preserve"><value>이 브라우저에서 임시저장 목록에 접근할 수 없습니다.</value></data>
+  <data name="SCM.Plan.DraftItemsChanged" xml:space="preserve"><value>단위 또는 사용 상태가 바뀐 품목을 확인하세요: {0}</value></data>
+  <data name="SCM.Plan.IssuedDraftCleanupFailed" xml:space="preserve"><value>발주가 완료됐어요. 임시저장본을 지우지 못했습니다.</value></data>
+  <data name="SCM.Plan.CheckDueDate" xml:space="preserve"><value>오늘 이후의 납기일을 선택하세요.</value></data>
+  <data name="SCM.Plan.EnterDestination" xml:space="preserve"><value>납품처를 입력하세요.</value></data>
+  <data name="SCM.Plan.EnterOrderQty" xml:space="preserve"><value>발주할 품목의 수량을 입력하세요.</value></data>
+  <data name="SCM.Plan.CheckOrderQty" xml:space="preserve"><value>{0}의 발주 수량을 확인하세요.</value></data>
+  <data name="SCM.Plan.CheckPrice" xml:space="preserve"><value>{0}의 단가를 확인하세요.</value></data>
+  <data name="SCM.Plan.CheckSupplierItems" xml:space="preserve"><value>{0}의 공급사 연결을 확인하세요.</value></data>
   <data name="SCM.Label.LargeQr" xml:space="preserve"><value>대형 QR (Letter 한 장에 하나)</value></data>
   <data name="SCM.Label.LargeMedia" xml:space="preserve"><value>Letter 크기로 출력하려면 해당 폭을 지원하는 프린터와 8.5 × 11인치 용지를 사용하세요. 다른 용지는 실제 크기를 입력하세요.</value></data>
 </root>

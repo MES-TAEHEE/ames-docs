@@ -48,6 +48,87 @@ public sealed class PdaApprovedFlowDbTests
     }
 
     [SkippableFact]
+    public void Fully_credited_supplier_boxes_can_restore_missing_stock_without_counting_again()
+    {
+        var factory = Factory();
+        using var conn = factory.OpenConnection();
+        using var tx = conn.BeginTransaction();
+        try
+        {
+            var receipt = CreateReceipt(conn, tx);
+            var second = AddSecondReceiptBox(conn, tx, receipt);
+            Receive(conn, tx, receipt);
+            Receive(conn, tx, second);
+            Balance(conn, tx, receipt, 30, 60);
+            var orderModified = Value(conn, tx, "SELECT ModifiedTS FROM dbo.WH_PurchaseOrder WHERE PoID=@Po", ("@Po", receipt.Po));
+            var deliveryModified = Value(conn, tx, "SELECT ModifiedTS FROM dbo.SCM_Delivery WHERE DeliveryID=@Delivery", ("@Delivery", receipt.Delivery));
+
+            Run(conn, tx, """
+                DELETE dbo.WH_InventoryTransaction WHERE LotNo IN(@First,@Second);
+                DELETE dbo.WH_Inventory WHERE LotNo IN(@First,@Second);
+                """, ("@First", receipt.Box), ("@Second", second.Box));
+            Balance(conn, tx, receipt, 0, 60);
+
+            Receive(conn, tx, receipt);
+            Balance(conn, tx, receipt, 30, 60);
+            Balance(conn, tx, second, 0, 60);
+            Receive(conn, tx, second);
+            Balance(conn, tx, second, 30, 60);
+            Assert.Equal(2, Convert.ToInt32(Value(conn, tx, """
+                SELECT COUNT(*) FROM dbo.WH_InventoryTransaction
+                WHERE LotNo IN(@First,@Second) AND TransactionType='IN' AND ReasonCode='INBOUND_RECEIVE'
+                  AND SourceType='SCM_DeliveryLine' AND SourceID=@Line AND QtyChange=30
+                  AND Note LIKE 'Restored already counted delivery receipt %'
+                """, ("@First", receipt.Box), ("@Second", second.Box), ("@Line", receipt.Line))));
+            Assert.Equal(orderModified, Value(conn, tx, "SELECT ModifiedTS FROM dbo.WH_PurchaseOrder WHERE PoID=@Po", ("@Po", receipt.Po)));
+            Assert.Equal(deliveryModified, Value(conn, tx, "SELECT ModifiedTS FROM dbo.SCM_Delivery WHERE DeliveryID=@Delivery", ("@Delivery", receipt.Delivery)));
+
+            // A missing stock row alone does not make an uncancelled receipt eligible again.
+            Run(conn, tx, "DELETE dbo.WH_Inventory WHERE LotNo=@Box;", ("@Box", receipt.Box));
+            using (var scan = Command(conn, tx, PdaWarehouseSql.InboundScan,
+                ("@ReceiveMode", "LOCAL"), ("@LotBarcode", receipt.Box)))
+            using (var reader = scan.ExecuteReader())
+            {
+                Assert.True(reader.Read());
+                Assert.Equal("N", reader["YN"]);
+                Assert.Equal("Received", reader["RECEIVED_STATUS"]);
+            }
+            Assert.Equal(51416, Assert.Throws<SqlException>(() => Receive(conn, tx, receipt)).Number);
+        }
+        finally { if (tx.Connection is not null) tx.Rollback(); }
+    }
+
+    [SkippableTheory]
+    [InlineData(45, 45, true, false)]
+    [InlineData(60, 30, true, false)]
+    [InlineData(60, 60, false, false)]
+    [InlineData(60, 60, true, true)]
+    public void Over_receipt_stays_blocked_when_credit_or_missing_history_cannot_be_verified(
+        int deliveryReceived, int poReceived, bool completeLabels, bool existingMovement)
+    {
+        var factory = Factory();
+        using var conn = factory.OpenConnection();
+        using var tx = conn.BeginTransaction();
+        try
+        {
+            var receipt = CreateReceipt(conn, tx);
+            if (completeLabels) AddSecondReceiptBox(conn, tx, receipt);
+            Run(conn, tx, """
+                UPDATE dbo.SCM_DeliveryLine SET ReceivedQty=@DeliveryReceived WHERE DeliveryLineID=@Line;
+                UPDATE dbo.WH_PurchaseOrder SET ReceivedQty=@PoReceived WHERE PoID=@Po;
+                IF @ExistingMovement=1
+                    INSERT dbo.WH_InventoryTransaction(TransactionType,LotNo,PartNo,QtyBefore,QtyChange,QtyAfter,CreatedBy,CreatedTS)
+                    SELECT 'OUT',BoxNumber,ItemNo,30,-30,0,@Actor,SYSDATETIME() FROM dbo.SCM_DeliveryBox WHERE BoxNumber=@Box;
+                """, ("@DeliveryReceived", deliveryReceived), ("@PoReceived", poReceived),
+                ("@Line", receipt.Line), ("@Po", receipt.Po), ("@ExistingMovement", existingMovement),
+                ("@Actor", receipt.Actor), ("@Box", receipt.Box));
+
+            Assert.Equal(51420, Assert.Throws<SqlException>(() => Receive(conn, tx, receipt)).Number);
+        }
+        finally { if (tx.Connection is not null) tx.Rollback(); }
+    }
+
+    [SkippableFact]
     public async Task Two_receivers_of_the_same_box_cannot_duplicate_stock_or_po_receipts()
     {
         var factory = Factory();
@@ -283,6 +364,17 @@ public sealed class PdaApprovedFlowDbTests
         using var reader = cmd.ExecuteReader();
         Assert.True(reader.Read());
         return new(key, key + "-BOX", key + "-LOC", reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetInt32(3));
+    }
+
+    static Receipt AddSecondReceiptBox(SqlConnection conn, SqlTransaction tx, Receipt first)
+    {
+        var second = first with { Box = first.Box + "-2" };
+        Run(conn, tx, """
+            INSERT dbo.SCM_DeliveryBox(IssuedBoxNumber,DeliveryLineID,BoxSeq,ItemNo,ItemName,UnitCode,Quantity,ActiveFlag)
+            SELECT @Second,DeliveryLineID,2,ItemNo,ItemName,UnitCode,Quantity,1
+            FROM dbo.SCM_DeliveryBox WHERE BoxNumber=@First;
+            """, ("@Second", second.Box), ("@First", first.Box));
+        return second;
     }
 
     static void Receive(SqlConnection conn, SqlTransaction? tx, Receipt f) => Run(conn, tx, PdaWarehouseSql.InboundReceive,

@@ -96,7 +96,7 @@ public class PdaDirectSqlTests
         Assert.Contains("SELECT @PortalExistingQty=Qty",sql);
         Assert.Contains("FROM dbo.WH_Inventory WITH (UPDLOCK, HOLDLOCK)\n",sql.Replace("\r\n","\n"));
         Assert.Contains("IF @PortalExistingQty <> 0",sql);
-        Assert.Contains("IF @PortalExistingQty = 0 AND NOT EXISTS",sql);
+        Assert.Contains("IF (@PortalExistingQty=0 OR @PortalHasReceipt=1) AND @PortalReceiptCancelled=0",sql);
         Assert.Contains("TransactionType='IN' OR ReasonCode='INBOUND_CANCEL'",sql);
         Assert.Contains("SourceType='SCM_DeliveryLine' AND SourceID=@PortalDeliveryLineID",sql);
         Assert.Contains("IF @PortalExistingQty IS NULL\n",sql.Replace("\r\n","\n"));

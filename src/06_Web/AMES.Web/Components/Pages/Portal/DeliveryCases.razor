@@ -24,52 +24,18 @@
 {
     <p><a href="@($"/portal/delivery-note/{Uri.EscapeDataString(_createdNote)}")" target="_blank" rel="noopener">@L["Portal.Create.PrintNote"] · @_createdNote</a></p>
 }
-@if(_allowed && _draftCases.Count>0)
-{
-    <section class="ames-card case-completed">
-        <div class="ames-card-h master-list-toolbar"><span><RadzenIcon Icon="check_circle" class="case-completed-mark" /> @L["Portal.Create.CompletedUnits",_draftCases.Count,NoteBoxCount]</span>
-            <RadzenButton Text='@L["Portal.Create.AddCase"]' Icon="add_box" Click="AddShippingUnit" Disabled="@(_busy || _editingCase)" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />
-        </div>
-        <div class="case-completed-list">
-            <RadzenDataGrid TItem="List<DraftBox>" Data="_draftCases" AllowPaging="false" AllowSorting="false" RowClick="e=>SelectDraftCase(e.Data)" Class="ames-rz-grid">
-                <Columns>
-                    <RadzenDataGridColumn TItem="List<DraftBox>" Title='@L["SCM.Preview.Lbl.Case"]' Width="130px"><Template Context="unit"><span class="case-completed-number"><RadzenIcon Icon="check_circle" /> SHU @(_draftCases.IndexOf(unit)+1)</span></Template></RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="List<DraftBox>" Title='@L["SCM.Preview.Col.PoNo"]' Width="190px"><Template Context="unit">@string.Join(", ",unit.Select(b=>b.Row.Order).Distinct())</Template></RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="List<DraftBox>" Title='@L["SCM.Preview.Col.PartNoName"]' MinWidth="250px"><Template Context="unit">@foreach(var part in unit.GroupBy(b=>new{b.Row.Part.Item,b.Row.Part.Unit})){<div class="case-completed-part"><strong>@part.Key.Item</strong><span>@QtyWithContents(part.Sum(b=>b.Quantity),part.First().Row.Part)</span></div>}</Template></RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="List<DraftBox>" Title='@L["Portal.Create.Col.BoxesParts"]' Width="110px"><Template Context="unit">@unit.Count</Template></RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="List<DraftBox>" Width="55px"><Template Context="unit"><div @onclick:stopPropagation="true"><RadzenButton Icon="delete" aria-label='@L["Portal.Create.RemoveCase"]' Click="()=>RemoveDraftCase(unit)" Disabled="_busy" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" /></div></Template></RadzenDataGridColumn>
-                </Columns>
-            </RadzenDataGrid>
-        </div>
-        @if(_activeCase is {} detail)
-        {
-            <div class="case-completed-detail"><table class="ames-table"><thead><tr><th>@L["Portal.Create.Col.BoxesParts"]</th><th>@L["SCM.Preview.Col.PoNo"]</th><th>@L["SCM.Preview.Col.PartNoName"]</th><th>@L["Col.Qty"]</th></tr></thead><tbody>
-                @foreach(var box in detail){<tr><td>@(detail.IndexOf(box)+1)</td><td>@box.Row.Order</td><td>@box.Row.Part.Item<div class="dim">@box.Row.Part.Name</div></td><td>@QtyWithContents(box.Quantity,box.Row.Part)</td></tr>}
-            </tbody></table></div>
-        }
-    </section>
-}
-@if(_allowed && !_editingCase)
-{
-    <div class="case-toolbar case-create-footer">
-        @if(_draftCases.Count==0){<RadzenButton Text='@L["Portal.Create.AddCase"]' Icon="add_box" Click="AddShippingUnit" Disabled="_busy" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn" />}
-        <RadzenLabel Text='@L["Scm.Text.DeliveryDate.246618"]' Component="PortalDeliveryDate" />
-        <RadzenDatePicker Name="PortalDeliveryDate" TValue="DateTime" @bind-Value="_deliveryDate" DateFormat="@DateFmt.Date" Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" />
-        <RadzenButton Text='@L["SCM.Preview.Btn.CreateNote"]' Icon="description" Click="CreateNote" Disabled="@(_busy || _draftCases.Count==0)" Size="ButtonSize.Small" class="ames-rz-btn" />
-    </div>
-}
-@if(_allowed && _editingCase)
+@if(_allowed && _createdNote.Length==0)
 {
     <section class="ames-card">
-        <div class="ames-card-h master-list-toolbar"><span>@L["Portal.Create.AddHeadFmt", L["SCM.Preview.Lbl.Case"]]</span><RadzenButton Text='@L["Btn.Refresh"]' Icon="refresh" Click="RefreshPackingParts" Disabled="_busy" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" /></div>
+        <div class="ames-card-h master-list-toolbar"><span>@L["SCM.Preview.Print.BoxBarcode"]</span><RadzenButton Text='@L["Btn.Refresh"]' Icon="refresh" Click="RefreshPackingParts" Disabled="_busy" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" class="ames-rz-btn" /></div>
         <div class="case-po-scroll"><table class="ames-table">
             <thead><tr><th></th><th>@L["SCM.Preview.Col.PoNo"]</th><th>@L["Scm.Text.OrderDate"] ↑</th><th>@L["Scm.Text.Supplier"]</th><th>@L["Scm.Text.Destination"]</th><th>@L["Scm.Text.DueDate"]</th><th>@L["Col.Status"]</th></tr></thead>
             <tbody>@foreach(var order in _orders.OrderBy(o=>o.Ordered).ThenBy(o=>o.Number))
             {
                 var expanded=_expandedOrders.Contains(order.Number);
                 var boxes=_draft.Where(b=>b.Row.Order==order.Number).ToList();
-                <tr class="case-po-row @(expanded?"case-po-open":"")" @onclick="()=>ToggleOrder(order.Number)">
-                    <td><button type="button" class="case-expand" aria-label='@L["Portal.Create.ExpandFmt", order.Number]' aria-expanded="@expanded" disabled="@_busy">@(expanded?"▾":"▸")</button></td>
+                <tr class="case-po-row @(expanded?"case-po-open":"")" @ondblclick="()=>ToggleOrder(order.Number)">
+                    <td><RadzenButton Icon='@(expanded?"keyboard_arrow_down":"keyboard_arrow_right")' ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall" Click="()=>ToggleOrder(order.Number)" @ondblclick:stopPropagation="true" aria-label='@L["Portal.Create.ExpandFmt", order.Number]' aria-expanded="@expanded" Disabled="_busy" /></td>
                     <td><strong class="case-po-code">@order.Number</strong></td><td>@order.Ordered.ToString(DateFmt.Date)</td><td>@order.VendorName</td><td>@order.Destination</td><td>@order.Due.ToString(DateFmt.Date)</td><td><span class="case-confirmed">@L["Scm.Text.Published"]</span></td>
                 </tr>
                 @if(expanded)
@@ -90,8 +56,6 @@
                                             @if(documents.Length>0){<div class="case-allocation">@string.Join(", ",documents) · @L["Portal.Create.AlreadyRegistered"]</div>}
                                             @foreach(var item in VisibleCases.Where(c=>c.Boxes.Any(b=>b.PoID==row.Part.PoID)))
                                             {<div class="case-allocation">@item.Number · @L["Portal.Create.AlreadyPacked"]</div>}
-                                            @foreach(var draftCase in _draftCases.Where(c=>c.Any(b=>b.Row.Part.PoID==row.Part.PoID)))
-                                            {<div class="case-allocation">@L["SCM.Preview.Lbl.Case"] @(_draftCases.IndexOf(draftCase)+1) · @L["Portal.Create.AddedToNote"]</div>}
                                             @if(documents.Length==0 && row.Part.Prepared==0){<div class="dim">@(row.Part.Received>0?L["Portal.Create.AlreadyReceived"]:L["Portal.Create.NothingLeft"])</div>}
                                         }
                                     </td>
@@ -125,13 +89,13 @@
                         else
                         {
                         <div class="case-toolbar case-box-actions">
-                            <label><input type="checkbox" checked="@(boxes.Count>0 && boxes.All(b=>b.Selected))" @onchange="e=>SelectOrderBoxes(order,e.Value is true)" disabled="@(_busy || boxes.Count==0 || !CanSelectOrder(order))" /> @L["Portal.Text.SelectAll"]</label>
+                            <label><input type="checkbox" checked="@(boxes.Count>0 && boxes.All(b=>b.Selected))" @onchange="e=>SelectOrderBoxes(order,e.Value is true)" disabled="@(_busy || boxes.Count==0)" /> @L["Portal.Text.SelectAll"]</label>
                             <span>@L["Portal.Create.SelectedFmt", boxes.Count(b=>b.Selected), boxes.Count, SelectedQuantityText(boxes)]</span>
                         </div>
                         <div class="case-table-scroll case-box-table"><table class="ames-table"><thead><tr><th>@L["Scm.Text.Select"]</th><th>@L["Portal.Create.Col.BoxesParts"]</th><th>@L["SCM.Preview.Col.PartNoName"]</th><th>@L["Col.Qty"]</th></tr></thead>
                             <tbody>@foreach(var box in boxes)
                             {
-                                <tr><td><input type="checkbox" checked="@box.Selected" @onchange="e=>SelectBox(box,e.Value is true)" disabled="@(_busy || !CanSelectOrder(order))" aria-label='@(L["Scm.Text.Select"] + " " + order.Number + " " + box.Row.Part.Item + " " + box.Sequence)' /></td>
+                                <tr><td><input type="checkbox" checked="@box.Selected" @onchange="e=>SelectBox(box,e.Value is true)" disabled="@_busy" aria-label='@(L["Scm.Text.Select"] + " " + order.Number + " " + box.Row.Part.Item + " " + box.Sequence)' /></td>
                                     <td>@box.Sequence</td><td>@box.Row.Part.Item<div class="dim">@box.Row.Part.Name</div></td><td>@QtyWithContents(box.Quantity,box.Row.Part)</td></tr>
                             }</tbody>
                         </table></div>
@@ -147,7 +111,7 @@
     @if(_draft.Any(b=>b.Selected))
     {
         <section class="ames-card case-review">
-            <div class="ames-card-h">@L["Portal.Create.SelectedForFmt", L["SCM.Preview.Lbl.Case"]]</div>
+            <div class="ames-card-h">@L["SCM.Preview.Print.BoxBarcode"]</div>
             <div class="case-table-scroll"><table class="ames-table">
                 <thead><tr><th>@L["SCM.Preview.Col.PoNo"]</th><th>@L["SCM.Preview.Col.PartNoName"]</th><th>@L["Portal.Create.Col.QtyToAdd"]</th><th>@L["Portal.Create.Col.BoxesParts"]</th></tr></thead>
                 <tbody>@foreach(var item in _draft.Where(b=>b.Selected).GroupBy(b=>new { b.Row.Order, b.Row.Part.Item, b.Row.Part.Name, b.Row.Part.Unit }))
@@ -159,12 +123,15 @@
         </section>
     }
 }
-@if(_allowed && _editingCase)
+@if(_allowed && _createdNote.Length==0)
 {
     <div class="case-toolbar case-create-footer">
         <span>@L["Portal.Create.FooterFmt", _draft.Count(b=>b.Selected), _draft.Where(b=>b.Selected).Select(b=>b.Row.Part.Item).Distinct().Count()]</span>
-        <RadzenButton Text='@L["Btn.Cancel"]' ButtonStyle="ButtonStyle.Light" Click="CancelCase" Disabled="@_busy" />
-        <RadzenButton Text='@L["Portal.Create.Btn.Done"]' Icon="check" Click="CompleteCase" Disabled="@(_busy || _quantityError || HasSupplierItemIssues || !_draft.Any(b=>b.Selected))" />
+        <RadzenLabel Text='@L["Scm.Text.DeliveryDate.246618"]' Component="PortalDeliveryDate" />
+        <RadzenDatePicker Name="PortalDeliveryDate" TValue="DateTime" @bind-Value="_deliveryDate" DateFormat="@DateFmt.Date" Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" />
+        <RadzenButton Text='@L["Btn.Cancel"]' ButtonStyle="ButtonStyle.Light" Click="CancelCreation" Disabled="_busy" />
+        <RadzenButton Text='@L["SCM.Preview.Btn.CreateNote"]' Icon="description" Click="CreateNote"
+                      Disabled="@(_busy || _quantityError || HasSupplierItemIssues || !_draft.Any(b=>b.Selected))" Size="ButtonSize.Small" class="ames-rz-btn" />
     </div>
 }
 
@@ -206,17 +173,13 @@
         && c.Boxes.Any(b=>_selectedOrders.Contains(b.Order))).OrderBy(c=>c.CreatedAt).ThenBy(c=>c.Number);
     DateTime _deliveryDate=DbClock.Today;
     string _user="",_actor="",_error="",_message="",_createdNote="";
-    List<List<DraftBox>> _draftCases=[];
-    int NoteBoxCount => _draftCases.Sum(c=>c.Count);
     string SelectedQuantityText(IEnumerable<DraftBox> boxes)
     {
         var quantities=boxes.Where(b=>b.Selected).GroupBy(b=>b.Row.Part.Unit)
             .Select(g=>$"{QtyFormat.Text(g.Sum(b=>b.Quantity),g.Key)} {UomFmt.Sym(g.Key)}");
         return string.Join(" / ",quantities) is { Length: >0 } text ? text : "0";
     }
-    List<DraftBox>? _activeCase;
-    bool _editingCase;
-    decimal Available(PartEdit row)=>Math.Max(0,row.Part.Available-_draftCases.SelectMany(c=>c).Where(b=>b.Row.Part.PoID==row.Part.PoID).Sum(b=>b.Quantity));
+    decimal Available(PartEdit row)=>Math.Max(0,row.Part.Available);
     decimal PackSize(PartEdit row)=>row.Part.PackingQty;
     string BoxCapacityText(PartEdit row)=>L["Portal.Create.PerBoxFmt", $"{QtyFormat.Text(PackSize(row),row.Part.Unit)} {UomFmt.Sym(row.Part.Unit)}"];
     // 저장소 SQL 이 영어 문장으로 넘기는 품목 문제(CasePart.Issue) — 비교 코드로도 쓰여 그대로 두고 표시만 바꾼다
@@ -239,7 +202,6 @@
         if(!_allowed||_user.Length==0){_allowed=false;_error=L["Portal.Text.YouDoNotHavePermissionToViewThisPage"];return;}
         var order=InitialOrder??Order??OrderNumber??"";
         var key=$"{_user}|{order}|{string.Join("|",AllowedOrders ?? [])}|{string.Join(",",(AllowedPoIds ?? new HashSet<int>()).Order())}";if(_loadedKey==key)return;_loadedKey=key;
-        _editingCase=true;
         InitializeOrderSelection(order);
         await Reload();
         await RequireDeliverySetup();
@@ -261,13 +223,6 @@
             await LoadParts();
         }
         catch(Exception ex){_orders=[];_cases=[];_deliveries=[];_parts=[];_draft=[];Fail(ex,L["Portal.Create.Err.Load"]);}
-    }
-    bool CanSelectOrder(ScmRepository.PurchaseOrder order)
-    {
-        var selectedOrder=_draftCases.SelectMany(c=>c).FirstOrDefault()?.Row.Order
-            ?? _draft.FirstOrDefault(b=>b.Selected)?.Row.Order;
-        var first=_orders.FirstOrDefault(o=>o.Number==selectedOrder);
-        return first is null||(first.Vendor==order.Vendor && first.Destination==order.Destination);
     }
     async Task ToggleOrder(string order)
     {
@@ -350,7 +305,7 @@
             (p.Quantity==0||(PackSize(p)>0&&CanPack(p)));
         _quantityError=_parts.Any(p=>!Valid(p));
         if(_quantityError)_error=L["Portal.Create.Err.Quantities"];
-        if(_parts.Where(Valid).Sum(p=>PackSize(p)>0?decimal.Ceiling(p.Quantity/PackSize(p)):0)+_draftCases.Sum(c=>c.Count)>1000)
+        if(_parts.Where(Valid).Sum(p=>PackSize(p)>0?decimal.Ceiling(p.Quantity/PackSize(p)):0)>1000)
         {_quantityError=true;_error=L["Portal.Create.Err.MaxBoxes"];return;}
         foreach(var row in _parts.Where(p=>Valid(p)&&p.Quantity>0))
         {
@@ -365,11 +320,11 @@
     void SelectBox(DraftBox box,bool value)
     {
         if(_busy)return;
-        if(!value || _orders.Any(o=>o.Number==box.Row.Order&&CanSelectOrder(o)))box.Selected=value;
+        box.Selected=value;
     }
     void SelectOrderBoxes(ScmRepository.PurchaseOrder order,bool value)
     {
-        if(_busy || (value&&!CanSelectOrder(order)))return;
+        if(_busy)return;
         foreach(var box in _draft.Where(b=>b.Row.Order==order.Number))box.Selected=value;
     }
     void InitializeOrderSelection(string? initial=null)
@@ -382,55 +337,38 @@
         }
         else if(!string.IsNullOrWhiteSpace(initial)){_selectedOrders.Add(initial);_expandedOrders.Add(initial);}
     }
-    async Task AddShippingUnit()
-    {
-        if(_busy)return;
-        _error="";_message="";_draft=[];_parts=[];InitializeOrderSelection();
-        _editingCase=true;_quantityError=false;_busy=true;
-        try{await LoadParts();await RequireDeliverySetup();}catch(Exception ex){Fail(ex,L["Portal.Create.Err.LoadItems"]);}
-        finally{_busy=false;}
-    }
-    async Task CancelCase()
+    async Task CancelCreation()
     {
         if(_busy)return;
         ++_partsLoadId;
         if(OnCancel.HasDelegate)await OnCancel.InvokeAsync();
         else Nav.NavigateTo("/portal/orders");
     }
-    void FinishEditingCase(){++_partsLoadId;_editingCase=false;_draft=[];_parts=[];_error="";}
-    void CompleteCase()
-    {
-        if(_busy||!_allowed||_quantityError||HasSupplierItemIssues||!_draft.Any(b=>b.Selected))return;
-        var completed=_draft.Where(b=>b.Selected).ToList();_draftCases=[.._draftCases,completed];_activeCase=null;
-        FinishEditingCase();
-    }
-    void RemoveDraftCase(List<DraftBox> item)
-    {
-        if(_busy)return;
-        _draftCases=_draftCases.Where(unit=>!ReferenceEquals(unit,item)).ToList();_activeCase=null;
-        if(_editingCase)RebuildBoxes();
-    }
-    void SelectDraftCase(List<DraftBox>? item){if(item is not null)_activeCase=_activeCase==item?null:item;}
     async Task CreateNote()
     {
-        if(_busy||!_allowed||_editingCase||_draftCases.Count==0)return;_busy=true;_createdNote="";
+        if(_busy || !_allowed || _quantityError || HasSupplierItemIssues)return;
+        var items=_draft.Where(b=>b.Selected).Select(b=>new ScmRepository.LooseItemInput(
+            b.Row.Order,b.Row.Part.PoID,b.Quantity/b.Row.Factor,false)).ToArray();
+        if(items.Length==0)return;
+        if(AllowedOrders is not null && items.Any(i=>!AllowedOrders.Contains(i.Order,StringComparer.OrdinalIgnoreCase))
+           || AllowedPoIds is not null && items.Any(i=>!AllowedPoIds.Contains(i.PoID)))
+        {
+            _error=L["Portal.Create.SelectPurchaseOrders"];
+            return;
+        }
+
+        _busy=true;_error="";
         try
         {
-            var currentParts=await Task.Run(()=>_draftCases.SelectMany(c=>c).Select(b=>b.Row.Order)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
+            var currentParts=await Task.Run(()=>items.Select(i=>i.Order).Distinct(StringComparer.OrdinalIgnoreCase)
                 .SelectMany(order=>Scm.ListCaseParts(order,_user).Select(part=>(Order:order,Part:part))).ToList());
             if(await RequireDeliverySetup(currentParts))return;
-            var cases=_draftCases.Select(boxes=>new ScmRepository.CaseDraftInput(
-                boxes.Select(b=>b.Row.Order).Distinct().ToArray(),
-                boxes.Select(b=>new ScmRepository.CaseBoxInput(b.Row.Part.PoID,b.Quantity/b.Row.Factor)).ToArray())).ToArray();
-            if(AllowedOrders is not null && cases.Any(c=>c.Orders.Any(n=>!AllowedOrders.Contains(n,StringComparer.OrdinalIgnoreCase))))
-                throw new InvalidOperationException(L["Portal.Create.SelectPurchaseOrders"]);
-            if(AllowedPoIds is not null && cases.Any(c=>c.Boxes.Any(b=>!AllowedPoIds.Contains(b.PoID))))
-                throw new InvalidOperationException(L["Portal.Create.SelectPurchaseOrders"]);
             var date=_deliveryDate;
-            var note=await Task.Run(()=>Scm.CreateDeliveryNoteFromDraftCases(cases,date,_user,_actor));
-            _draftCases=[];_activeCase=null;await Reload();_createdNote=note.Number;_message=L["Portal.Create.Ok.CreatedFmt", note.Number];
-            LogCreated(note);await Changed.InvokeAsync();
+            var note=await Task.Run(()=>Scm.CreateDeliveryNoteFromDraftCases([],date,_user,_actor,items));
+            _draft=[];_parts=[];
+            _createdNote=note.Number;_message=L["Portal.Create.Ok.CreatedFmt",note.Number];
+            LogCreated(note);
+            await Changed.InvokeAsync();
         }
         catch(Exception ex){Fail(ex,L["Portal.Create.Err.Create"]);}
         finally{_busy=false;}

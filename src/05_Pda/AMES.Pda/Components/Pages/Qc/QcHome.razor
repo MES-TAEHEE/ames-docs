@@ -1,0 +1,64 @@
+@page "/qc"
+@inject AuthState Auth
+@inject FinishedGoodsApi Api
+@inject NavigationManager Nav
+
+<div class="pda-shell wh wh-home-shell">
+    <div class="pda-tbar">
+        <button class="pda-tbar-back" @onclick='@(() => Nav.NavigateTo("/home"))' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
+        <div class="wh-home-title">
+            <span class="pda-tbar-brand">QC</span>
+            <span>@Auth.Session?.EmployeeNo</span>
+        </div>
+    </div>
+    <div class="pda-bd">
+        @if (_loading)
+        {
+            <div class="pda-empty" role="status">Loading QC…</div>
+        }
+        else if (_error is not null)
+        {
+            <div class="pda-empty" role="alert">@_error</div>
+        }
+        else
+        {
+            <div class="pda-tile-grid wh-home-grid">
+                @foreach (var (path, title, icon, color) in Menus)
+                {
+                    <button class="@($"pda-tile sm wh-home-tile {color}")" @onclick="@(() => Nav.NavigateTo(path))">
+                        <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="@icon" /></span>
+                        <span class="wh-home-tile-copy"><span class="pda-tile-cap">@title</span></span>
+                        <span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
+                    </button>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private static readonly (string Path, string Title, string Icon, string Color)[] Menus =
+    [
+        ("/qc/defect", "Defect Registration", "report_problem", "inbound"),
+        ("/qc/rework", "Rework", "build", "release"),
+        ("/qc/location", "Move QC LOT", "place", "adjust"),
+        ("/qc/inventory", "Defect Inventory", "inventory_2", "inventory"),
+        ("/qc/status", "Defect Status", "fact_check", "transactions")
+    ];
+
+    private bool _loading = true;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Auth.Session is null)
+        {
+            Nav.NavigateTo("/login", replace: true);
+            return;
+        }
+
+        try { await Api.CheckQcAccessAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _loading = false; }
+    }
+}

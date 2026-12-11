@@ -144,3 +144,8 @@
 .scm-moq { color: var(--ames-tx-amber-300); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .scm-moq.dim { color: var(--ames-text-dim); }
 ::deep .scm-qty-low input, ::deep .scm-qty-low.rz-numeric { border-color: var(--ames-tx-red-300) !important; color: var(--ames-tx-red-300); }
+
+.ames-modal ::deep .scm-field-invalid, .ames-modal ::deep .scm-field-invalid input {
+    border-color: var(--ames-tx-red-500, #cf3333);
+    box-shadow: 0 0 0 1px var(--ames-tx-red-500, #cf3333);
+}

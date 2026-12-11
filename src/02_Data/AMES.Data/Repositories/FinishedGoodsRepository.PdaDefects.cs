@@ -41,21 +41,24 @@ public sealed partial class FinishedGoodsRepository
     internal static void ValidatePdaDefectLotNo(string lotNo)
     {
         if (string.IsNullOrWhiteSpace(lotNo) || lotNo.Length > 40 || lotNo.Any(char.IsControl))
-            throw new ArgumentException("Scan a finished-goods LOT barcode within 40 characters.");
+            throw new ArgumentException("Scan a product LOT barcode within 40 characters.");
     }
 
     internal static void ValidatePdaDefectStock(PdaFgDefectLot row, string? itemType,
-        bool returnPending, bool onDelivery)
+        bool returnPending, bool onDelivery, string? usedByLot = null)
     {
-        if (!string.Equals(itemType, "ASSY", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Only ASSY finished-goods LOTs can be registered here. Scan an individual product LOT, not a pallet.");
+        if (!string.Equals(itemType?.Trim(), "ASSY", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(itemType?.Trim(), "SUB", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Scan an individual ASSY finished product or SUB semi-finished product LOT.");
         if (row.DefectId.HasValue) return;
+        if (usedByLot is not null)
+            throw new InvalidOperationException($"This LOT was used in production LOT {usedByLot}. Check the consuming LOT before registering a defect.");
         if (returnPending)
             throw new InvalidOperationException("This customer return is awaiting inspection. Record its decision in Customer Returns.");
         if (onDelivery)
             throw new InvalidOperationException("This LOT is prepared for dispatch or loaded on a DCR. Remove it from dispatch/trailer loading before registering a defect.");
         if (row.Qty != 1)
-            throw new InvalidOperationException("This LOT does not have one available finished product in inventory. Check its shipment and inventory history.");
+            throw new InvalidOperationException("This LOT does not have one available product in inventory. Check its shipment and inventory history.");
         if (row.ProcessCode is not ("INJ" or "IMG" or "PNT") || row.ConfirmStatus != LotDefectRules.Confirmed)
             throw new InvalidOperationException("This LOT is not a confirmed production LOT eligible for defect registration.");
     }
@@ -85,7 +88,9 @@ public sealed partial class FinishedGoodsRepository
                 CASE WHEN P.LotID IS NOT NULL THEN 'PNT' WHEN M.LotID IS NOT NULL THEN 'IMG'
                      WHEN N.LotID IS NOT NULL THEN 'INJ' ELSE '' END ProcessCode,
                 COALESCE(P.ConfirmStatus,M.ConfirmStatus,N.ConfirmStatus,'') ConfirmStatus,
-                D.DefectID,D.ReasonNote,
+                D.DefectID,D.ReasonNote,L.LineID,COALESCE(L.ProducedAt,RH.EntryAt) ProducedAt,RH.ShiftCode,
+                (SELECT TOP(1) Child.LotCode FROM dbo.tbl_Lot Child WITH(UPDLOCK,HOLDLOCK)
+                    WHERE Child.ParentLotID=L.LotID AND Child.ProcessCode='IMG' ORDER BY Child.LotID) UsedByLot,
                 CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.FG_CustomerReturn R WITH(HOLDLOCK)
                     WHERE R.LotNo=L.LotCode COLLATE DATABASE_DEFAULT AND R.Status IN('Open','Inspecting')) THEN 1 ELSE 0 END AS bit) ReturnPending,
                 CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.FG_DeliveryLoad X WITH(UPDLOCK,HOLDLOCK)
@@ -96,6 +101,8 @@ public sealed partial class FinishedGoodsRepository
             LEFT JOIN dbo.PR_ImgLot M WITH(UPDLOCK,HOLDLOCK) ON M.LotID=L.LotID
             LEFT JOIN dbo.PR_InjLot N WITH(UPDLOCK,HOLDLOCK) ON N.LotID=L.LotID
             LEFT JOIN dbo.WH_Inventory W WITH(UPDLOCK,HOLDLOCK) ON W.LotNo=L.LotCode COLLATE DATABASE_DEFAULT
+            OUTER APPLY(SELECT TOP(1) EntryAt,ShiftCode FROM dbo.PR_ProductionResult
+                WHERE LotID=L.LotID AND GoodQty>0 ORDER BY EntryAt,ResultID) RH
             OUTER APPLY(SELECT TOP(1) DefectID,ReasonNote FROM dbo.PR_DefectDetail WITH(HOLDLOCK)
                 WHERE LotID=L.LotID AND Disposition IS NULL ORDER BY DefectID DESC) D
             WHERE L.LotCode=@Lot;
@@ -104,12 +111,13 @@ public sealed partial class FinishedGoodsRepository
         using var cmd = new SqlCommand(sql, conn, tx);
         ColumnParams.AddFilter(cmd, "@Lot", "tbl_Lot.LotCode", lotNo);
         using var r = cmd.ExecuteReader();
-        if (!r.Read()) throw new InvalidOperationException("Production LOT was not found. Scan an individual ASSY LOT barcode.");
+        if (!r.Read()) throw new InvalidOperationException("Production LOT was not found. Scan an individual ASSY or SUB LOT barcode.");
         var row = new PdaFgDefectLot(r.GetString(1), r["ItemNo"] as string ?? "", r["ItemName"] as string,
             r["Qty"] is decimal qty ? qty : 0, r["DefaultUOM"] as string ?? "EA",
             r["LocationNo"] as string, r["PalletNo"] as string, r.GetInt32(0), r["ProcessCode"] as string ?? "",
-            r["ConfirmStatus"] as string ?? "", r["DefectID"] as int?, r["ReasonNote"] as string);
-        ValidatePdaDefectStock(row, r["ItemType"] as string, (bool)r["ReturnPending"], (bool)r["OnDelivery"]);
+            r["ConfirmStatus"] as string ?? "", r["DefectID"] as int?, r["ReasonNote"] as string,
+            r["ItemType"] as string, r["LineID"] as string, r["ProducedAt"] as DateTime?, r["ShiftCode"] as string);
+        ValidatePdaDefectStock(row, row.ItemType, (bool)r["ReturnPending"], (bool)r["OnDelivery"], r["UsedByLot"] as string);
         return row;
     }
 
@@ -118,9 +126,11 @@ public sealed partial class FinishedGoodsRepository
         ValidatePdaDefectLotNo(input.LotNo);
         var reason = ValidateDefectReason(input.Reason);
         CheckActor(employeeNo);
-        if (input.RequestId == Guid.Empty || input.Photo is not { Length: > 0 and <= 3145728 }
-            || input.PhotoType is not ("image/jpeg" or "image/png"))
-            throw new ArgumentException("Select the defect photo again.");
+        var attachments = input.AdditionalPhotos ?? [];
+        if (input.RequestId == Guid.Empty || !ValidDefectPhoto(input.Photo, input.PhotoType)
+            || attachments.Count >= PdaFgDefectPhoto.MaxCount
+            || attachments.Any(photo => photo is null || !ValidDefectPhoto(photo.Bytes, photo.ContentType)))
+            throw new ArgumentException($"Add 1 to {PdaFgDefectPhoto.MaxCount} JPEG or PNG defect photos.");
         using var conn = _factory.OpenConnection();
         using var tx = conn.BeginTransaction(IsolationLevel.Serializable);
         Gate(conn, tx);
@@ -130,7 +140,7 @@ public sealed partial class FinishedGoodsRepository
         // A retry after a lost response returns the original registration without reversing production twice.
         using (var retry = new SqlCommand("""
             SELECT D.DefectID,L.LotCode,D.RegisteredBy,COALESCE(NULLIF(D.Disposition,''),'PENDING') Status,
-                D.ReasonNote,P.ContentType,P.Photo
+                D.ReasonNote
             FROM dbo.FG_DefectPhoto P WITH(UPDLOCK,HOLDLOCK)
             JOIN dbo.PR_DefectDetail D ON D.DefectID=P.DefectID
             JOIN dbo.tbl_Lot L ON L.LotID=D.LotID WHERE P.RequestID=@Request;
@@ -141,11 +151,18 @@ public sealed partial class FinishedGoodsRepository
             if (r.Read())
             {
                 if (r.GetString(1) != input.LotNo || r["RegisteredBy"] as string != employeeNo
-                    || r["ReasonNote"] as string != reason || r["ContentType"] as string != input.PhotoType
-                    || !((byte[])r["Photo"]).AsSpan().SequenceEqual(input.Photo))
+                    || r["ReasonNote"] as string != reason)
                     throw new InvalidOperationException("This photo request has already been used. Scan the LOT again.");
                 var result = new PdaFgDefectResult(r.GetInt32(0), input.LotNo, r.GetString(3));
-                r.Close(); tx.Commit(); return result;
+                r.Close();
+                var savedPhotos = ReadPdaDefectPhotos(conn, tx, result.DefectId);
+                if (savedPhotos.Count != attachments.Count + 1
+                    || !MatchesPhoto(savedPhotos[0], input.Photo, input.PhotoType)
+                    || attachments.Where((photo, index) =>
+                        !MatchesPhoto(savedPhotos[index + 1], photo.Bytes, photo.ContentType)).Any())
+                    throw new InvalidOperationException("This photo request has already been used. Scan the LOT again.");
+                tx.Commit();
+                return result;
             }
         }
         var row = ReadPdaDefectLot(conn, tx, input.LotNo);
@@ -154,14 +171,8 @@ public sealed partial class FinishedGoodsRepository
             || (row.LocationNo ?? "") != (input.ExpectedLocation ?? "") || (row.PalletNo ?? "") != (input.ExpectedPallet ?? ""))
             throw new InvalidOperationException("LOT quantity, pallet or location changed. Scan the LOT again before registering the defect.");
 
-        string line;
-        using (var cmd = new SqlCommand("SELECT LineID FROM dbo.tbl_Lot WHERE LotID=@Id;", conn, tx))
-        {
-            ColumnParams.AddFilter(cmd, "@Id", "tbl_Lot.LotID", row.LotId);
-            line = cmd.ExecuteScalar() as string ?? "";
-        }
         var (resultId, reversalId, woId) = LotDefectWriter.ReverseConfirmedResult(conn, tx, row.LotId,
-            line, employeeNo, sessionId, employeeNo);
+            row.LineId ?? "", employeeNo, sessionId, employeeNo);
         using var insert = new SqlCommand("""
             INSERT dbo.PR_DefectDetail(ResultID,WoID,LotID,ProcessCode,Qty,ReasonNote,
                 PriorStatus,ReversalResultID,DetectedAt,RegisteredBy,StationCode,CreatedBy,CreatedTS)
@@ -194,6 +205,9 @@ public sealed partial class FinishedGoodsRepository
             ColumnParams.Add(image, "@Actor", "PR_DefectDetail.CreatedBy", employeeNo);
             image.ExecuteNonQuery();
         }
+        if (attachments.Count > 0)
+            SavePdaDefectAttachments(conn, tx, id, employeeNo, attachments);
+
         PalletStockRepository.Unload(conn, tx, row.LotId, row.LotNo, row.PartNo,
             "FG_DEFECT_REG", $"Defect #{id} awaiting disposition", employeeNo, employeeNo, transactionType: "ADJ");
         using var audit = new SqlCommand("""
@@ -209,6 +223,54 @@ public sealed partial class FinishedGoodsRepository
         audit.ExecuteNonQuery();
         tx.Commit();
         return new(id, row.LotNo, "PENDING");
+    }
+
+    private static bool ValidDefectPhoto(byte[]? bytes, string? contentType) =>
+        bytes is { Length: >= 20 and <= PdaFgDefectPhoto.MaxBytes } && contentType is "image/jpeg" or "image/png";
+
+    private static bool MatchesPhoto(PdaFgDefectPhoto saved, byte[] bytes, string type) =>
+        saved.ContentType == type && saved.Bytes.AsSpan().SequenceEqual(bytes);
+
+    private static void SavePdaDefectAttachments(SqlConnection conn, SqlTransaction tx, int id, string actor,
+        IReadOnlyList<PdaFgDefectPhoto> photos)
+    {
+        using var cmd = new SqlCommand("""
+            INSERT dbo.FG_DefectPhotoAttachment(DefectID,PhotoNo,ContentType,Photo,CreatedBy)
+            VALUES(@Id,@No,@Type,@Photo,@Actor);
+            """, conn, tx);
+        ColumnParams.Add(cmd, "@Id", "FG_DefectPhoto.DefectID", id);
+        ColumnParams.Add(cmd, "@Actor", "FG_DefectPhoto.CreatedBy", actor);
+        var number = cmd.Parameters.Add("@No", SqlDbType.TinyInt);
+        var type = cmd.Parameters.Add("@Type", SqlDbType.VarChar, 20);
+        var bytes = cmd.Parameters.Add("@Photo", SqlDbType.VarBinary, -1);
+        for (var index = 0; index < photos.Count; index++)
+        {
+            number.Value = (byte)(index + 2);
+            type.Value = photos[index].ContentType;
+            bytes.Value = photos[index].Bytes;
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    public IReadOnlyList<PdaFgDefectPhoto> PdaDefectPhotos(int id)
+    {
+        using var conn = _factory.OpenConnection();
+        return ReadPdaDefectPhotos(conn, null, id);
+    }
+
+    private static IReadOnlyList<PdaFgDefectPhoto> ReadPdaDefectPhotos(SqlConnection conn, SqlTransaction? tx, int id)
+    {
+        using var cmd = new SqlCommand("""
+            SELECT 1 AS PhotoNo,Photo,ContentType FROM dbo.FG_DefectPhoto WHERE DefectID=@Id
+            UNION ALL
+            SELECT PhotoNo,Photo,ContentType FROM dbo.FG_DefectPhotoAttachment WHERE DefectID=@Id
+            ORDER BY PhotoNo;
+            """, conn, tx);
+        ColumnParams.AddFilter(cmd, "@Id", "PR_DefectDetail.DefectID", id);
+        using var r = cmd.ExecuteReader();
+        var photos = new List<PdaFgDefectPhoto>();
+        while (r.Read()) photos.Add(new((byte[])r[1], r.GetString(2)));
+        return photos;
     }
 
     public (byte[] Bytes, string ContentType)? PdaDefectPhoto(int id)

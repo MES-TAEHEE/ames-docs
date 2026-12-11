@@ -16,7 +16,6 @@
 {
     <div class="portal-delivery-packet">
         <DeliveryNoteDocument Note="bundle.Note" ShippingUnits="bundle.ShippingUnits" />
-        @if(bundle.UnitLabels.Count>0){<section class="delivery-label-group"><h2>SHIPPING UNIT LABELS</h2><ShippingLabelSheet Labels="bundle.UnitLabels" A4Sheet="true" /></section>}
         @if(bundle.UnitItems.Count>0){<BoxLabelSheet Boxes="bundle.UnitItems" QuantityText="EnglishPrint.ShippingNumber" />}
     </div>
 }

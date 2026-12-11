@@ -186,6 +186,8 @@ body #app .wh-home-shell .wh-home-title span:last-child { color: var(--pda-muted
 .pda-tile.wh { --pda-icon: var(--pda-accent); }
 .pda-tile.sp, .sp-screen, .sp-home-shell, .wh-home-tile.inbound { --pda-icon: #86efac; }
 .pda-tile.fg, .wh-home-tile.inventory { --pda-icon: #fcd34d; }
+.pda-tile.qc { --pda-icon: #c4b5fd; }
+html[data-pda-theme="light"] .pda-tile.qc { --pda-icon: #633c9b; }
 .wh-home-tile:is(.release, .defect, .delivery-check) { --pda-icon: #fda4af; }
 .wh-home-tile.adjust { --pda-icon: #5eead4; }
 .mnt-home .mnt-work { --pda-icon: #fdba74; }
