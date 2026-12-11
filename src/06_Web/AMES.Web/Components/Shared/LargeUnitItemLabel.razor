@@ -1,0 +1,22 @@
+<article class="unit-item-qr-label @(Large ? "unit-item-qr-label-large" : "")" lang="en" style="@Dimensions">
+    <div class="unit-item-qr">
+        <RadzenQRCode Value="@Label.Barcode" Size="100%" QuietZone="4" Ecc="RadzenQREcc.Low" Foreground="#000" Background="#fff" />
+    </div>
+    @{var lines=UnitItemQrLayout.TextLines(Label,Large);}
+    @for(var index=0;index<lines.Length;index++)
+    {
+        <div class="unit-item-qr-text" style="@TextStyle(lines[index],index,lines.Length)">@lines[index]</div>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired] public ShippingLabel Label {get;set;}=default!;
+    [Parameter] public bool Large {get;set;}=true;
+    [Parameter] public int Dpi {get;set;}=203;
+    [Parameter] public decimal WidthInches {get;set;}=8.5m;
+    [Parameter] public decimal HeightInches {get;set;}=11m;
+    UnitItemQrLayout Layout=>new(Dpi,WidthInches,HeightInches);
+    string Dimensions=>FormattableString.Invariant($"--label-width:{Layout.WidthMm}mm;--label-height:{Layout.HeightMm}mm;--qr-center-x:{Layout.QrCenterXMm(Large)}mm;--qr-center-y:{Layout.QrCenterYMm(Large)}mm;--qr-side:{Layout.QrSideMm(Large)}mm;--label-text-left:{Layout.TextLeftMm(Large)}mm;--label-text-width:{Layout.TextWidthMm(Large)}mm;");
+    string TextStyle(string value,int index,int lineCount)=>
+        FormattableString.Invariant($"--line-top:{Layout.TextTopMm(index,lineCount,Large)}mm;--line-font:{Layout.TextFontMm(value,index,Large)}mm;");
+}

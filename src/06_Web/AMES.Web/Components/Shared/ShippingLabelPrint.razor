@@ -12,9 +12,14 @@
         </div>
         <div class="ames-modal-body">
         @if (_error.Length > 0) { <RadzenAlert AlertStyle="AlertStyle.Danger">@_error</RadzenAlert> }
+        @if(AllowZebra && LargeLabelChanged.HasDelegate)
+        {
+            <RadzenCheckBox TValue="bool" Name="LargeUnitLabel" Value="_large" ValueChanged="ChangeLabelSize" Disabled="_busy" />
+            <RadzenLabel Component="LargeUnitLabel" Text='@L["SCM.Label.LargeQr"]' />
+        }
         <AmesTabs ActiveIndexChanged="PrinterTabChanged" PanelClass="shipping-printer-panel">
         <AmesTab Title='@L["Print.GeneralPrinter"]'>
-            <div class="shipping-browser-preview">
+            <div class="shipping-browser-preview" @ref="Element">
                 @if(BrowserPreview is not null){@BrowserPreview}
                 else{<ShippingLabelSheet Labels="_previewLabels" A4Sheet="true" />}
             </div>
@@ -42,13 +47,14 @@
             <RadzenLabel Text='@L["SCM.Label.HeightInches"]' Component="ZebraHeight" />
             <RadzenNumeric TValue="decimal" Name="ZebraHeight" @bind-Value="_heightInches" Change="@(_=>SaveSettings())" Min="1" Max="12" Step="0.1" Format="0.0##" Immediate="true" Disabled="_busy" InputSize="InputSize.Small" class="ames-rz-input" Style="width:90px" />
         </RadzenStack>
+        @if(_large){<p class="shipping-printer-hint">@L["SCM.Label.LargeMedia"]</p>}
         @if (_layoutError.Length > 0) { <RadzenAlert AlertStyle="AlertStyle.Warning">@_layoutError</RadzenAlert> }
         @if(_previewLabels.Count>0)
         {
             <p class="shipping-printer-hint">@L["SCM.Label.BoxBothSides"]</p>
             @if(_layoutError.Length==0)
             {
-                <div class="shipping-zebra-preview">
+                <div class="shipping-zebra-preview @(_large ? "shipping-zebra-preview-large" : "")">
                     @for(var index=0;index<_previewLabels.Count;index++)
                     {
                         var label=_previewLabels[index];
@@ -57,7 +63,7 @@
                             <div class="shipping-preview-pair">
                                 @for(var copy=0;copy<label.Copies;copy++)
                                 {
-                                    <CompactQrLabelSheet Label="label" Dpi="LabelDpi" WidthInches="_widthInches" HeightInches="_heightInches" />
+                                    <LargeUnitItemLabel Label="label" Large="_large" Dpi="LabelDpi" WidthInches="_widthInches" HeightInches="_heightInches" />
                                 }
                             </div>
                         </section>
@@ -86,7 +92,22 @@
     [Parameter, EditorRequired] public EventCallback BrowserPrint {get;set;}
     [Parameter] public string? Text {get;set;}
     [Parameter] public bool Disabled {get;set;}
+    public ElementReference Element {get;private set;}
     [Parameter] public bool AllowZebra {get;set;}
+    [Parameter] public EventCallback<bool> LargeLabelChanged {get;set;}
+    bool _large;
+    PrinterSettings _standardSettings=new();
+    PrinterSettings _largeSettings=new(8.5m,11m);
+    async Task ChangeLabelSize(bool large)
+    {
+        _large=large;
+        var size=large?_largeSettings:_standardSettings;
+        _widthInches=size.WidthInches;_heightInches=size.HeightInches;
+        ValidatePreview();
+        await LargeLabelChanged.InvokeAsync(large);
+    }
+    string BuildZpl(ShippingLabel label)=>ShippingLabelZpl.Build(label,new(LabelDpi,_widthInches,_heightInches),_large,
+        value=>RadzenQREncoder.EncodeUtf8(value,RadzenQREcc.Low));
     [Parameter] public RenderFragment? BrowserPreview {get;set;}
     const int LabelDpi=203;
     List<Printer> _printers = [];
@@ -148,8 +169,9 @@
                     var settings=string.IsNullOrWhiteSpace(json)?null:JsonSerializer.Deserialize<PrinterSettings>(json);
                     if(settings is not null)
                     {
-                        _=new CompactQrLabelLayout(LabelDpi,settings.WidthInches,settings.HeightInches);
-                        _widthInches=settings.WidthInches;_heightInches=settings.HeightInches;
+                        _=new UnitItemQrLayout(LabelDpi,settings.WidthInches,settings.HeightInches);
+                        _standardSettings=settings;
+                        if(!_large){_widthInches=settings.WidthInches;_heightInches=settings.HeightInches;}
                     }
                 }
                 catch(Exception ex) when(ex is JsonException or ArgumentOutOfRangeException){ }
@@ -182,8 +204,8 @@
         _layoutError="";
         try
         {
-            _=new CompactQrLabelLayout(LabelDpi,_widthInches,_heightInches);
-            foreach(var label in _previewLabels)_=ShippingLabelZpl.Build(label,LabelDpi,_widthInches,_heightInches);
+            _=new UnitItemQrLayout(LabelDpi,_widthInches,_heightInches);
+            foreach(var label in _previewLabels)_=BuildZpl(label);
         }
         catch(ArgumentException ex){_layoutError=ex.Message;}
     }
@@ -192,7 +214,10 @@
         ValidatePreview();
         if(_layoutError.Length>0)return;
 
-        try{await JS.InvokeVoidAsync("amesLabelPref.set",SettingsKey,JsonSerializer.Serialize(new PrinterSettings(_widthInches,_heightInches)));}
+        var size=new PrinterSettings(_widthInches,_heightInches);
+        if(_large){_largeSettings=size;return;}
+        _standardSettings=size;
+        try{await JS.InvokeVoidAsync("amesLabelPref.set",SettingsKey,JsonSerializer.Serialize(size));}
         catch(JSException ex){_error=ex.Message;}
     }
     async Task FindPrinters(bool force=false)
@@ -272,7 +297,7 @@
             {
                 _previewLabels=labels;ValidatePreview();_error=L["SCM.Label.PreviewChanged"];return;
             }
-            var zpl = string.Concat(labels.Select(label => ShippingLabelZpl.Build(label, LabelDpi, _widthInches, _heightInches)));
+            var zpl = string.Concat(labels.Select(BuildZpl));
             var result = await JS.InvokeAsync<Result>("amesZebraWrite", _printer, zpl, true);
             if (!result.Ok) {_bluetoothStatus="";_error = PrinterError(result.Code,result.Error);}
             else _open=false;

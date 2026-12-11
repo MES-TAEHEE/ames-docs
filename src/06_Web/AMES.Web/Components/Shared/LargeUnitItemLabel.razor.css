@@ -1,0 +1,32 @@
+.unit-item-qr-label {
+    position: relative;
+    box-sizing: border-box;
+    width: var(--label-width);
+    height: var(--label-height);
+    margin: auto;
+    background: white;
+    color: black;
+    font-family: Arial, sans-serif;
+    text-align: left;
+    overflow: hidden;
+}
+.unit-item-qr {
+    position: absolute;
+    top: var(--qr-center-y);
+    left: var(--qr-center-x);
+    width: var(--qr-side);
+    height: var(--qr-side);
+    transform: translate(-50%, -50%);
+}
+.unit-item-qr ::deep svg { display: block; width: 100%; height: 100%; shape-rendering: crispEdges; }
+.unit-item-qr-label-large { text-align: center; }
+.unit-item-qr-text {
+    position: absolute;
+    left: var(--label-text-left);
+    width: var(--label-text-width);
+    top: var(--line-top);
+    font-size: var(--line-font);
+    font-weight: bold;
+    line-height: 1;
+    white-space: nowrap;
+}

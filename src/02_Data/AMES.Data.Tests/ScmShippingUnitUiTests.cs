@@ -49,14 +49,15 @@ public sealed class ScmShippingUnitUiTests
     {
         var page=Read("src/06_Web/AMES.Web/Components/Shared/BoxLabelSheet.razor");
         Assert.Contains(">@b.VendorName</strong>",page);
-        Assert.Contains("<small>FIFO</small><strong>@LabelDate(b.ProductionDate)</strong>",page);
-        Assert.Contains("<small>Lot No</small><strong>@b.VendorLotNo</strong>",page);
+        Assert.Contains("<dt>FIFO</dt><dd>@LabelDate(b.ProductionDate)</dd>",page);
+        Assert.Contains("@b.VendorLotNo</dd>",page);
         Assert.Contains("@QuantityText(b.Quantity,b.Unit)",page);
         Assert.Contains("@b.Sequence / @b.BoxCount",page);
         Assert.Contains("readonly DateTime _printedAt=DbClock.Now",page);
-        Assert.True(page.IndexOf("class=\"part-barcode\"",StringComparison.Ordinal)>page.IndexOf("class=\"label-details\"",StringComparison.Ordinal));
-        Assert.Contains("<Code128Barcode Value=\"@b.Number\"",page);
-        Assert.Contains("<Code128Barcode Value=\"@b.Item\"",page);
+        Assert.Contains("<RadzenQRCode Value=\"@b.Number\"",page);
+        Assert.DoesNotContain("<Code128Barcode Value=\"@b.Number\"",page);
+        Assert.Contains("<RadzenQRCode Value=\"@b.Item\"",page);
+        Assert.Contains("<LargeUnitItemLabel Label=\"label\"",page);
         Assert.Contains("Boxes.Chunk(3)",page);
     }
 
@@ -76,7 +77,7 @@ public sealed class ScmShippingUnitUiTests
         Assert.Contains("SCM.Preview.Print.BoxBarcode", preview);
         var childLabel = Read("src/06_Web/AMES.Web/Components/Shared/BoxLabelSheet.razor");
         Assert.Contains("UNIT ITEM (UIT)", childLabel);
-        Assert.Contains("<Code128Barcode Value=\"@b.Number\"", childLabel);
+        Assert.Contains("<RadzenQRCode Value=\"@b.Number\"", childLabel);
         Assert.DoesNotContain("StartsWith(\"PT-\"", childLabel);
         Assert.DoesNotContain("\"BOX\"", childLabel);
         Assert.Contains("Unit Items</th>", Read("src/06_Web/AMES.Web/Components/Shared/DeliveryNoteDocument.razor"));

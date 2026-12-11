@@ -37,8 +37,8 @@
             <div class="box-toolbar-actions">
                 <RadzenButton Text='@L["Portal.Text.SelectAll"]' Click="SelectAll" Disabled="@(_boxes.Count==0)" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" class="ames-rz-btn" />
                 <RadzenButton Text='@L["Portal.Text.ClearSelection"]' Click="()=>_selected.Clear()" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" class="ames-rz-btn" />
-                <ShippingLabelPrint LoadLabels="ReloadSelectedLabels" BrowserPrint="PrintBrowser" AllowZebra="true" Disabled="@(_selected.Count==0)">
-                    <BrowserPreview><BoxLabelSheet Boxes="_printBoxes" QuantityText="EnglishPrint.ShippingNumber" /></BrowserPreview>
+                <ShippingLabelPrint @ref="_labelPrinter" LoadLabels="ReloadSelectedLabels" BrowserPrint="PrintBrowser" AllowZebra="true" LargeLabelChanged="@(large=>_largeLabels=large)" Disabled="@(_selected.Count==0)">
+                    <BrowserPreview><BoxLabelSheet Boxes="_printBoxes" QuantityText="EnglishPrint.ShippingNumber" Large="_largeLabels" /></BrowserPreview>
                 </ShippingLabelPrint>
             </div>
         </div>
@@ -57,6 +57,8 @@
     </div>
 </div>
 @code {
+    bool _largeLabels;
+    ShippingLabelPrint _labelPrinter=default!;
     void BackToDeliveries() => Nav.NavigateTo("/portal/deliveries");
     [Parameter] public bool Embedded {get;set;}
     [Parameter, SupplyParameterFromQuery] public string? Number {get;set;}
@@ -96,7 +98,7 @@
     }
     void Toggle(long id,bool selected){if(selected)_selected.Add(id);else _selected.Remove(id);}
     void SelectAll()=>_selected=_boxes.Select(b=>b.Id).ToHashSet();
-    Task PrintBrowser()=>JS.InvokeVoidAsync("amesPrintLabels",".shipping-browser-preview .box-labels","Letter portrait",true).AsTask();
+    Task PrintBrowser()=>JS.InvokeVoidAsync("amesPrintLabels",_labelPrinter.Element,"Letter portrait",true,".box-labels").AsTask();
     async Task<IReadOnlyList<ShippingLabel>> ReloadSelectedLabels()
     {
         var user=(await Authentication.GetAuthenticationStateAsync()).User;

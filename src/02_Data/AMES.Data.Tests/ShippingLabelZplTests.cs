@@ -1,4 +1,5 @@
-using AMES.Data.Repositories;
+using System.Text;
+using System.Text.RegularExpressions;
 using AMES.Web.Services;
 using Xunit;
 
@@ -6,19 +7,68 @@ namespace AMES.Data.Tests;
 
 public sealed class ShippingLabelZplTests
 {
+    static readonly ShippingLabel Example=new("UIT-V0001-20261211-0001","UIT","Daeha America","12490-04101",
+        "T/SCREW-FLANGE HEAD","10 EA","",Fifo:"12/11/2026",Lot:"20261211");
+
     [Theory]
-    [InlineData(203,1015,609)]
-    [InlineData(300,1500,900)]
-    public void Zebra_box_labels_default_to_five_by_three_inches_and_two_copies(int dpi, int width, int height)
+    [InlineData(203,5,3,false)]
+    [InlineData(300,5,3,false)]
+    [InlineData(203,4,2,false)]
+    [InlineData(203,8.5,11,true)]
+    [InlineData(203,5,3,true)]
+    public void Zebra_QR_and_text_fit_the_selected_label_layout(int dpi,decimal width,decimal height,bool large)
     {
-        var zpl = ShippingLabelZpl.Build(new("UIT-1","UNIT ITEM (UIT)","Vendor ^XZ","PART-1","RESIN","0.1 kg","LOT 123"),dpi);
-        Assert.Contains($"^PW{width}\n^LL{height}",zpl);
+        var layout=new UnitItemQrLayout(dpi,width,height);
+        var inputs=new List<string>();
+        var main=Matrix(25);
+        var zpl=ShippingLabelZpl.Build(Example,layout,large,value=>
+        {
+            inputs.Add(value);
+            return main;
+        });
+
+        Assert.Equal(Example.Barcode,Assert.Single(inputs));
+        Assert.Contains($"^PW{(int)Math.Round(width*dpi)}\n^LL{(int)Math.Round(height*dpi)}",zpl);
         Assert.Contains("^PQ2\n^XZ",zpl);
-        Assert.Equal(1,zpl.Split("^XA").Length-1);
-        Assert.Equal(1,zpl.Split("^XZ").Length-1);
-        Assert.Contains("_55_49_54_2D_31",zpl);
-        Assert.Contains("_50_41_52_54_2D_31",zpl);
-        Assert.DoesNotContain("Vendor ^XZ",zpl);
+        var runs=Regex.Matches(zpl,@"\^FO(\d+),(\d+)\^GB(\d+),(\d+),(\d+)\^FS")
+            .Select(m=>m.Groups.Cast<Group>().Skip(1).Select(g=>int.Parse(g.Value)).ToArray()).ToArray();
+        AssertMatrix(main,runs,layout,large);
+        var textFields=Regex.Matches(zpl,@"\^FO(\d+),(\d+)\^A0N,(\d+),\d+\^FB(\d+),1,0,([CL])");
+        Assert.Equal(large?4:6,textFields.Count);
+        foreach(Match field in textFields)
+        {
+            var x=int.Parse(field.Groups[1].Value);
+            var y=int.Parse(field.Groups[2].Value);
+            var font=int.Parse(field.Groups[3].Value);
+            var textWidth=int.Parse(field.Groups[4].Value);
+            Assert.Equal(large?"C":"L",field.Groups[5].Value);
+            Assert.InRange(x+textWidth,0,layout.Dots(layout.WidthMm));
+            Assert.InRange(y+font,0,layout.Dots(layout.HeightMm));
+            if(large)
+            {
+                Assert.InRange(Math.Abs(x+textWidth/2-layout.Dots(layout.WidthMm/2)),0,1);
+                Assert.True(y>layout.Dots(layout.QrCenterYMm(large)+layout.QrSideMm(large)/2));
+            }
+            else
+                Assert.True(x>layout.Dots(layout.QrCenterXMm(large)+layout.QrSideMm(large)/2));
+        }
+        if(large)Assert.Equal(layout.WidthMm/2,layout.QrCenterXMm(large));
+        Assert.DoesNotContain(TextHex(Example.Fifo),zpl);
+        if(!large && width==5 && height==3)Assert.True(layout.QrSideMm(large)>=48m);
+    }
+
+    [Fact]
+    public void Large_print_shows_only_vendor_part_name_lot_and_quantity()
+    {
+        var label=Example with{Vendor="Daeha ^XZ"};
+        var zpl=ShippingLabelZpl.Build(label,new(203,8.5m,11m),true,_=>Matrix(21));
+        Assert.Equal(new[]{"Daeha ^XZ","T/SCREW-FLANGE HEAD","LOT 20261211","QUANTITY 10 EA"},
+            UnitItemQrLayout.TextLines(label,true));
+        Assert.Equal(4,Regex.Matches(zpl,@"\^A0N,").Count);
+        Assert.DoesNotContain(TextHex(label.Barcode),zpl);
+        Assert.DoesNotContain(TextHex(label.Fifo),zpl);
+        Assert.Contains(TextHex(label.Vendor),zpl);
+        Assert.DoesNotContain(label.Vendor,zpl);
     }
 
     [Theory]
@@ -26,75 +76,18 @@ public sealed class ShippingLabelZplTests
     [InlineData("invalid\nbarcode")]
     [InlineData("with space")]
     public void Invalid_scan_values_are_rejected_before_printing(string barcode)
-        => Assert.Throws<ArgumentException>(()=>ShippingLabelZpl.Build(new(barcode,"UIT","Vendor","","","","")));
-
-    [Theory]
-    [InlineData("UNIT ITEM (UIT)","UIT-LP-DAEHA-20261021-0010","21358G2-PIDHA",203,1)]
-    [InlineData("UNIT ITEM (UIT)","UIT-LP-DAEHA-20261021-0010","21358G2-PIDHA",300,1)]
-    public void Unit_item_uses_one_QR_with_only_its_original_scan_value(string kind,string barcode,string part,int dpi,int barcodeCount)
-    {
-        var layout=new CompactQrLabelLayout(dpi);
-        var zpl=ShippingLabelZpl.Build(new(barcode,kind,"Vendor",part,"Resin","100 G","LOT 1"),dpi);
-        Assert.DoesNotContain("^BC",zpl);
-        Assert.Equal(barcodeCount,zpl.Split("^BQN").Length-1);
-        var encoded=string.Concat(System.Text.Encoding.UTF8.GetBytes(barcode).Select(b=>$"_{b:X2}"));
-        Assert.Contains($"^FH^FDLM,B{barcode.Length:D4}{encoded}^FS",zpl);
-        Assert.InRange(layout.QrSideMm(barcode),1m,layout.QrLimitMm);
-        Assert.True(layout.QrLeftMm(barcode)>0);
-        Assert.True(layout.QrLeftMm(barcode)+layout.QrSideMm(barcode)<layout.TextLeftMm);
-        Assert.Contains($"^FO{layout.QrX(barcode)},{layout.QrY(barcode)}^BQN",zpl);
-    }
+        => Assert.Throws<ArgumentException>(()=>ShippingLabelZpl.Build(Example with{Barcode=barcode},new(),false,_=>Matrix(21)));
 
     [Theory]
     [InlineData("DELIVERY NOTE",1)]
     [InlineData("SHIPPING UNIT (SHU)",1)]
-    [InlineData("SHU",1)]
     [InlineData("UNIT ITEM (UIT)",2)]
-    [InlineData("UIT",2)]
-    public void Copy_count_changes_only_for_unit_item_labels(string kind,int copies)
+    public void Only_unit_item_labels_can_be_sent_to_Zebra(string kind,int copies)
     {
-        var label=new ShippingLabel("LABEL-1",kind,"Vendor","PART-1","Resin","100 G","");
+        var label=Example with{Kind=kind};
         Assert.Equal(copies,label.Copies);
-        if(label.IsUnitItem)Assert.Contains($"^PQ{copies}\n^XZ",ShippingLabelZpl.Build(label));
-        else Assert.Throws<ArgumentException>(()=>ShippingLabelZpl.Build(label));
-    }
-
-    [Fact]
-    public void Text_that_would_overflow_is_rejected_instead_of_clipped()
-    {
-        var label=new ShippingLabel("UIT-1","UIT","Vendor","PART-1","Resin","100 G","",Lot:new string('W',80));
-        Assert.Throws<ArgumentException>(()=>ShippingLabelZpl.Build(label,203));
-        Assert.Throws<ArgumentException>(()=>ShippingLabelZpl.Build(label,300));
-        var layout=new CompactQrLabelLayout();
-        Assert.InRange(layout.QrSideMm(new string('A',80)),1m,layout.QrLimitMm);
-    }
-
-    [Theory]
-    [InlineData(203,4,2)]
-    [InlineData(300,5,3)]
-    [InlineData(203,6.5,4.25)]
-    public void Custom_dimensions_resize_the_ZPL_QR_and_text_without_overlap(int dpi,decimal width,decimal height)
-    {
-        var label=new ShippingLabel("UIT-LP-DAEHA-20261021-0010","UIT","V-1","PART-1","Resin","100 G","",Lot:"LOT-1",Fifo:"11/25/2026");
-        var layout=new CompactQrLabelLayout(dpi,width,height);
-        var zpl=ShippingLabelZpl.Build(label,dpi,width,height);
-        Assert.Contains($"^PW{(int)Math.Round(width*dpi)}\n^LL{(int)Math.Round(height*dpi)}",zpl);
-        Assert.Contains($"^FO{layout.QrX(label.Barcode)},{layout.QrY(label.Barcode)}^BQN,2,{layout.QrMagnification(label.Barcode)}",zpl);
-        Assert.True(layout.QrLeftMm(label.Barcode)>0);
-        Assert.True(layout.QrTopMm(label.Barcode)>0);
-        Assert.True(layout.QrLeftMm(label.Barcode)+layout.QrSideMm(label.Barcode)<layout.TextLeftMm);
-        Assert.True(layout.TextLeftMm+layout.TextWidthMm<layout.WidthMm);
-        Assert.True(layout.NumberTopMm+layout.FontMm(label.Barcode,2.8m)<layout.KindTopMm);
-        Assert.True(layout.KindTopMm+layout.CaptionFontMm<layout.FieldsTopMm);
-        var fields=CompactQrLabelLayout.Fields(label);
-        for(var i=0;i<fields.Count;i++)
-        {
-            var y=layout.FieldsTopMm+i*layout.FieldRowMm;
-            Assert.Contains($"^FO{layout.Dots(layout.TextLeftMm)},{layout.Dots(y+layout.ValueOffsetMm)}",zpl);
-            Assert.True(layout.CaptionFontMm<layout.ValueOffsetMm);
-            Assert.True(layout.ValueOffsetMm+layout.FontMm(fields[i].Value)<layout.FieldRowMm);
-            Assert.True(y+layout.ValueOffsetMm+layout.FontMm(fields[i].Value)<layout.HeightMm);
-        }
+        if(label.IsUnitItem)Assert.Contains($"^PQ{copies}",ShippingLabelZpl.Build(label,new(),false,_=>Matrix(21)));
+        else Assert.Throws<ArgumentException>(()=>ShippingLabelZpl.Build(label,new(),false,_=>Matrix(21)));
     }
 
     [Theory]
@@ -102,20 +95,36 @@ public sealed class ShippingLabelZplTests
     [InlineData(13,3)]
     [InlineData(5,0)]
     [InlineData(5,13)]
-    public void Invalid_label_sizes_cannot_be_sent_to_a_printer(decimal width,decimal height)
-        => Assert.Throws<ArgumentOutOfRangeException>(()=>ShippingLabelZpl.Build(new("UIT-1","UIT","","P-1","","1 EA",""),203,width,height));
+    public void Invalid_label_sizes_are_rejected(decimal width,decimal height)
+        => Assert.Throws<ArgumentOutOfRangeException>(()=>new UnitItemQrLayout(203,width,height));
 
-    [Fact]
-    public void Taller_labels_keep_compact_field_spacing_and_center_the_text_block()
+    static bool[,] Matrix(int size)
     {
-        var twoInches=new CompactQrLabelLayout(203,5m,2m);
-        var threeInches=new CompactQrLabelLayout(203,5m,3m);
-        Assert.Equal(twoInches.FieldRowMm,threeInches.FieldRowMm);
-        Assert.Equal(twoInches.ValueOffsetMm,threeInches.ValueOffsetMm);
-        Assert.Equal(twoInches.CaptionFontMm,threeInches.CaptionFontMm);
-        Assert.Equal(7.62m,threeInches.FieldRowMm);
-        Assert.Equal(12.7m,threeInches.NumberTopMm-twoInches.NumberTopMm);
-        Assert.Equal(12.7m,threeInches.FieldsTopMm-twoInches.FieldsTopMm);
+        var matrix=new bool[size,size];
+        for(var y=0;y<size;y++)
+            for(var x=0;x<size;x++)
+                matrix[y,x]=(x+y)%3==0;
+        return matrix;
     }
 
+    static void AssertMatrix(bool[,] expected,IEnumerable<int[]> runs,UnitItemQrLayout layout,bool large)
+    {
+        var size=expected.GetLength(0);
+        var scale=layout.Dots(layout.QrSideMm(large))/(size+8);
+        var left=layout.Dots(layout.QrCenterXMm(large))-size*scale/2;
+        var top=layout.Dots(layout.QrCenterYMm(large))-size*scale/2;
+        var actual=new bool[size,size];
+        foreach(var run in runs)
+        {
+            Assert.Equal(scale,run[3]);
+            Assert.Equal(scale,run[4]);
+            Assert.Equal(0,(run[0]-left)%scale);
+            Assert.Equal(0,(run[1]-top)%scale);
+            for(var x=0;x<run[2]/scale;x++)
+                actual[(run[1]-top)/scale,(run[0]-left)/scale+x]=true;
+        }
+        Assert.Equal(expected.Cast<bool>(),actual.Cast<bool>());
+    }
+
+    static string TextHex(string value)=>string.Concat(Encoding.UTF8.GetBytes(value).Select(b=>$"_{b:X2}"));
 }

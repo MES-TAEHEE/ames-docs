@@ -55,11 +55,7 @@ public sealed class EnglishPrintTests
         Assert.Equal("LOT-1",bundle.ItemLabels[0].Lot);
         Assert.Equal("PO-1",bundle.ItemLabels[0].Order);
         Assert.Equal("1/2",bundle.ItemLabels[0].Sequence);
-        Assert.Equal(new[]{"SUPPLIER","DELIVER TO","DELIVERY DATE"},CompactQrLabelLayout.Fields(bundle.AllLabels[0]).Select(f=>f.Caption));
-        Assert.Equal(new[]{"V-1","Warehouse","11/16/2026"},CompactQrLabelLayout.Fields(bundle.AllLabels[0]).Select(f=>f.Value));
-        Assert.Equal(new[]{"DLN-1","1"},CompactQrLabelLayout.Fields(bundle.UnitLabels[0]).Select(f=>f.Value));
-        Assert.Equal(new[]{"PART NO.","QUANTITY","LOT NO.","FIFO / PRODUCTION DATE"},CompactQrLabelLayout.Fields(bundle.ItemLabels[0]).Select(f=>f.Caption));
-        var zpl=string.Concat(bundle.ItemLabels.Select(l=>ShippingLabelZpl.Build(l)));
+        var zpl=string.Concat(bundle.ItemLabels.Select(l=>ShippingLabelZpl.Build(l,new(),false,_=>new bool[21,21])));
         Assert.DoesNotContain("^PQ1",zpl);
         Assert.Equal(2,zpl.Split("^PQ2").Length-1);
         Assert.Equal(6,bundle.AllLabels.Sum(label=>label.Copies));
@@ -121,7 +117,7 @@ public sealed class EnglishPrintTests
         Assert.Contains("<AmesTabs ActiveIndexChanged=\"PrinterTabChanged\"",chooser);
         Assert.DoesNotContain("Print.SelectPrinter",chooser);
         Assert.Contains("async Task SelectZebra()",chooser);
-        Assert.Contains("<CompactQrLabelSheet Label=\"label\" Dpi=\"LabelDpi\"",chooser);
+        Assert.Contains("<LargeUnitItemLabel Label=\"label\" Large=\"_large\" Dpi=\"LabelDpi\"",chooser);
         Assert.Contains("labels.SequenceEqual(_previewLabels)",chooser);
         Assert.Contains("await BrowserPrint.InvokeAsync();",chooser);
         Assert.True(chooser.IndexOf("Print.GeneralPrinter",StringComparison.Ordinal)<chooser.IndexOf("Print.ZebraPrinter",StringComparison.Ordinal));

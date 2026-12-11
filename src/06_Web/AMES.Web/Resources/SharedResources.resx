@@ -17044,4 +17044,6 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="MD.Attend.Map.PeriodNoData" xml:space="preserve">
     <value>이 기간에 집계할 교대가 없습니다(시작 전이거나 교대 시간이 없음).</value>
   </data>
+  <data name="SCM.Label.LargeQr" xml:space="preserve"><value>Large QR (one per Letter sheet)</value></data>
+  <data name="SCM.Label.LargeMedia" xml:space="preserve"><value>Use 8.5 × 11 in media with a compatible printhead, or set the actual media dimensions below.</value></data>
 </root>

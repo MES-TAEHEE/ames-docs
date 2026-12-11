@@ -17044,4 +17044,6 @@ Corrija esas filas en el archivo Excel (entrega igual o posterior al inicio) y v
   <data name="MD.Attend.Map.PeriodNoData" xml:space="preserve">
     <value>No hay turnos para totalizar en este periodo (sin iniciar o sin horario de turno).</value>
   </data>
+  <data name="SCM.Label.LargeQr" xml:space="preserve"><value>QR grande (uno por hoja Carta)</value></data>
+  <data name="SCM.Label.LargeMedia" xml:space="preserve"><value>Use papel de 8.5 × 11 pulgadas con un cabezal compatible o indique las dimensiones reales del papel.</value></data>
 </root>

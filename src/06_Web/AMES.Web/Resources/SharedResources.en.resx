@@ -17044,4 +17044,6 @@ Fix those rows in the Excel file (due date on or after the start date) and uploa
   <data name="MD.Attend.Map.PeriodNoData" xml:space="preserve">
     <value>No shifts to total in this period (not started or no shift hours).</value>
   </data>
+  <data name="SCM.Label.LargeQr" xml:space="preserve"><value>Large QR (one per Letter sheet)</value></data>
+  <data name="SCM.Label.LargeMedia" xml:space="preserve"><value>Use 8.5 × 11 in media with a compatible printhead, or set the actual media dimensions below.</value></data>
 </root>
