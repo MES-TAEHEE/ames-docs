@@ -7,7 +7,7 @@
 
 <div class="pda-shell wh wh02-shell fg-defect-shell">
     <div class="pda-tbar">
-        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo("/qc"))' Icon="chevron_left" aria-label="Back" />
+        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateToPda("/qc"))' Icon="chevron_left" aria-label="Back" />
         <span class="pda-tbar-brand">Defect Registration</span>
     </div>
     <div class="pda-bd wh02-body">
@@ -343,7 +343,7 @@
     private void OpenLocation()
     {
         if (_registeredLot is { } lot)
-            Nav.NavigateTo($"/qc/location/{lot.DefectId}?lot={Uri.EscapeDataString(lot.LotNo)}");
+            Nav.NavigateToPda($"/qc/location/{lot.DefectId}?lot={Uri.EscapeDataString(lot.LotNo)}");
     }
 
     private void Clear()

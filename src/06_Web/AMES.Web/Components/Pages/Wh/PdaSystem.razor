@@ -1,0 +1,28 @@
+@page "/wh/pda-system"
+@page "/fg/pda-system"
+@rendermode AmesRender.Server
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inject AuthenticationStateProvider Authentication
+@inject PermissionService Permissions
+@inject NavigationManager Nav
+
+<PageTitle>PDA System · AMES</PageTitle>
+<AmesPageHeader Code="@(Section == "fg" ? "FG-06" : "WH-07")" TitleKey="PDA.System.Title" />
+
+@if (_allowed)
+{
+    <iframe @key="Section" class="pda-system-frame" title="PDA System" allow="camera; serial; bluetooth"
+            src="@($"/pda-system/client/{Section}?section={Section}")"></iframe>
+}
+
+@code {
+    private string Section => Nav.ToBaseRelativePath(Nav.Uri).StartsWith("fg/", StringComparison.OrdinalIgnoreCase) ? "fg" : "wh";
+    private bool _allowed;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Permissions.EnsureAsync(Authentication);
+        _allowed = Permissions.IsVisible($"{Section}/pda-system");
+        if (!_allowed) Nav.NavigateTo("/unauthorized");
+    }
+}

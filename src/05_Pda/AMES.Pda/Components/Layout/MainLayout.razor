@@ -100,7 +100,7 @@
     private void ConfirmExpiry()
     {
         _expiryAlert = false;
-        if (Auth.Session is null) Nav.NavigateTo("/login", replace: true);
+        if (Auth.Session is null) Nav.NavigateToPda("/login", replace: true);
     }
 
     private void ExpiryKeyDown(KeyboardEventArgs e)
@@ -140,7 +140,7 @@
                 StateHasChanged();
                 return;
             }
-            if (Auth.Session is null) Nav.NavigateTo("/login", replace: true);
+            if (Auth.Session is null) Nav.NavigateToPda("/login", replace: true);
         });
     }
 

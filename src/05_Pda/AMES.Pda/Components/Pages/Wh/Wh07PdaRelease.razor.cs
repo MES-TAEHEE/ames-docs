@@ -63,7 +63,7 @@ public partial class Wh07PdaRelease
     {
         if (!IsPptTestMode || _isBusy) return;
         await EnsurePptData();
-        if (command == "HISTORY") { Nav.NavigateTo("/wh/08"); return; }
+        if (command == "HISTORY") { Nav.NavigateToPda("/wh/08"); return; }
         if (command == "DIRECT") { ClearRelease(); await ProcessBarcodeAsync("5011LL260908810004"); return; }
         if (command is "SLIP" or "FIFO")
         {

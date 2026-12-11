@@ -1,0 +1,135 @@
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.JSInterop
+@using Radzen
+@using Radzen.Blazor
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<RadzenButton Icon="photo_camera" Text="@PhotoText" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small"
+              class="ames-rz-btn" Click="Open" Disabled="Disabled" />
+
+@if (_open)
+{
+    <div class="ames-photo-backdrop" @onclick="Close">
+        <section class="ames-photo-dialog" role="dialog" aria-modal="true" aria-label="@PhotoText"
+                 @ref="_dialog" @onclick:stopPropagation @onkeydown="KeyDown" tabindex="-1">
+            <header>
+                <strong>@PhotoText</strong>
+                <RadzenButton Icon="close" aria-label="@CloseText" Click="Close" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" />
+            </header>
+            <div class="ames-photo-body" @ref="_root">
+                <label class="ames-photo-file">@ChooseText <input type="file" accept="image/*" capture="environment" data-photo-file disabled /></label>
+                <button type="button" data-photo-camera hidden>@CameraText</button>
+                @if (CapturePhoto is not null)
+                {
+                    <RadzenButton Icon="photo_camera" Text="@CaptureText" Click="CaptureFromPda" Disabled="_capturing"
+                                  Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" />
+                }
+                <video data-photo-video playsinline muted hidden></video>
+                <button type="button" data-photo-capture hidden>@CaptureText</button>
+                <p role="status" aria-live="polite">@_status</p>
+                <div class="ames-photo-picture" data-photo-picture hidden>
+                    <img data-photo-image alt="@PhotoText" />
+                    <div data-photo-blocks></div>
+                </div>
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter] public EventCallback<string> Search { get; set; }
+    [Parameter] public Func<Task<byte[]?>>? CapturePhoto { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string PhotoText { get; set; } = "Search by photo";
+    [Parameter] public string CloseText { get; set; } = "Close";
+    [Parameter] public string ChooseText { get; set; } = "Choose photo";
+    [Parameter] public string CameraText { get; set; } = "Use camera";
+    [Parameter] public string CaptureText { get; set; } = "Take photo";
+    [Parameter] public string ReadingText { get; set; } = "Reading text…";
+    [Parameter] public string PickText { get; set; } = "Select a text block to search for a part.";
+    [Parameter] public string EmptyText { get; set; } = "No text found. Try a clearer photo.";
+    [Parameter] public string ErrorText { get; set; } = "Could not read the photo. Try another image.";
+    [Parameter] public string CameraErrorText { get; set; } = "Could not open the camera. Choose a photo instead.";
+    [Parameter] public string ModulePath { get; set; } = "./js/part-photo-search.js";
+
+    private bool _open, _attach, _capturing;
+    private string? _status;
+    private ElementReference _dialog, _root;
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<PartPhotoSearch>? _reference;
+
+    private void Open() { _open = _attach = true; _status = null; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_attach || !_open) return;
+        _attach = false;
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", ModulePath);
+            if (!_open) return;
+            _reference ??= DotNetObjectReference.Create(this);
+            await _module.InvokeVoidAsync("attach", _root, _reference, CapturePhoto is null);
+            await _dialog.FocusAsync();
+        }
+        catch (JSException) { _status = ErrorText; StateHasChanged(); }
+    }
+
+    private async Task CaptureFromPda()
+    {
+        if (_capturing || CapturePhoto is null || _module is null) return;
+        _capturing = true;
+        try
+        {
+            var bytes = await CapturePhoto();
+            if (_open && bytes is { Length: > 0 })
+                await _module.InvokeVoidAsync("readBytes", _root, bytes);
+        }
+        catch (Exception) { if (_open) _status = CameraErrorText; }
+        finally { _capturing = false; }
+    }
+
+    [JSInvokable]
+    public Task PhotoStatus(string status) => InvokeAsync(() =>
+    {
+        if (!_open) return;
+        _status = status switch
+        {
+            "reading" => ReadingText, "ready" => PickText, "empty" => EmptyText,
+            "camera" => CameraErrorText, _ => ErrorText
+        };
+        StateHasChanged();
+    });
+
+    [JSInvokable]
+    public async Task SearchText(string value)
+    {
+        if (!_open || string.IsNullOrWhiteSpace(value) || value.Length > 100) return;
+        await Close();
+        await Search.InvokeAsync(value.Trim());
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task KeyDown(KeyboardEventArgs args) { if (args.Key == "Escape") await Close(); }
+
+    private async Task Close()
+    {
+        _open = _attach = false;
+        if (_module is not null)
+        {
+            try { await _module.InvokeVoidAsync("detach", _root); }
+            catch (JSDisconnectedException) { }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await Close();
+        if (_module is not null)
+        {
+            try { await _module.DisposeAsync(); } catch (JSDisconnectedException) { }
+        }
+        _reference?.Dispose();
+    }
+}

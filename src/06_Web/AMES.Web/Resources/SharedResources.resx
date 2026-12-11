@@ -16953,7 +16953,17 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.Plan.CheckSupplierItems" xml:space="preserve"><value>Check supplier and item mapping for {0}.</value></data>
   <data name="SCM.Label.LargeQr" xml:space="preserve"><value>Large QR</value></data>
   <data name="SCM.Label.LargeMedia" xml:space="preserve"><value>Default label size: 8.5 × 5.4 in. Set the dimensions of the media loaded in your Zebra printer.</value></data>
+  <data name="PDA.System.Title" xml:space="preserve"><value>PDA System</value></data>
   <data name="FG.FactoryMap.ResizeHint" xml:space="preserve"><value>Drag a corner to resize the region, or draw a new rectangle. Select Save to apply.</value></data>
+  <data name="WH.LocalLabel.Photo" xml:space="preserve"><value>Search by photo</value></data>
+  <data name="WH.LocalLabel.PhotoChoose" xml:space="preserve"><value>Choose photo</value></data>
+  <data name="WH.LocalLabel.PhotoCamera" xml:space="preserve"><value>Use camera</value></data>
+  <data name="WH.LocalLabel.PhotoCapture" xml:space="preserve"><value>Take photo</value></data>
+  <data name="WH.LocalLabel.PhotoReading" xml:space="preserve"><value>Reading text…</value></data>
+  <data name="WH.LocalLabel.PhotoPick" xml:space="preserve"><value>Select a text block to search for a part.</value></data>
+  <data name="WH.LocalLabel.PhotoEmpty" xml:space="preserve"><value>No text found. Try a clearer photo.</value></data>
+  <data name="WH.LocalLabel.PhotoError" xml:space="preserve"><value>Could not read the photo. Try another image.</value></data>
+  <data name="WH.LocalLabel.PhotoCameraError" xml:space="preserve"><value>Could not open the camera. Choose a photo instead.</value></data>
   <data name="FG.FactoryMap.Resize.nw" xml:space="preserve"><value>Resize top-left corner</value></data>
   <data name="FG.FactoryMap.Resize.ne" xml:space="preserve"><value>Resize top-right corner</value></data>
   <data name="FG.FactoryMap.Resize.sw" xml:space="preserve"><value>Resize bottom-left corner</value></data>

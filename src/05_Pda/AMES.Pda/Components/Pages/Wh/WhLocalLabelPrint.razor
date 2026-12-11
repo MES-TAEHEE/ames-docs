@@ -7,9 +7,9 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-<div class="pda-shell wh wh-local-label">
+<div class="pda-shell wh wh-local-label" @ref="_printPage">
     <div class="pda-tbar">
-        <button class="pda-tbar-back" @onclick='() => Nav.NavigateTo("/wh")' disabled="@_busy" aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
+        <button class="pda-tbar-back" @onclick='() => Nav.NavigateToPda("/wh")' disabled="@_busy" aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
         <span class="pda-tbar-brand">Local Label Print</span>
     </div>
     <div class="pda-bd pda-local-label-body">
@@ -71,6 +71,8 @@
                         </span>
                         <RadzenIcon Icon="chevron_right" />
                     </RadzenButton>
+                    <PartPhotoSearch Search="SearchPhotoPart" Disabled="_busy" ModulePath="@PdaRuntime.PartPhotoModule"
+                                     CapturePhoto="@PdaRuntime.PartPhotoCapture" />
                 </div>
                 <div class="pda-fld">
                     <label>Vendor</label>
@@ -135,7 +137,7 @@
                     @for (var index = 0; index < labels.Count; index++)
                     {
                         var label = labels[index];
-                        <div class="pda-local-label-preview" @key="(label?.Barcode, index)">
+                        <div class="pda-local-label-preview" @key="(label?.Barcode, index)" data-local-label-preview>
                             <LocalUnitLabel Barcode="@label?.Barcode" PartNo="@(label?.PartNo ?? _partNo ?? "-")"
                                             Vendor="@(label?.VendorName ?? Vendor?.VendorName ?? "-")"
                                             Quantity="@QuantityText(label?.Quantity ?? _quantity, label?.Unit ?? Part?.Unit)"
@@ -160,6 +162,22 @@
                 }
                 @if (PrintLabelCount > 0)
                 {
+                    @if (PdaRuntime.IsBrowser)
+                    {
+                        <div class="pda-fld">
+                            <RadzenButton Icon="bluetooth" Text="@BrowserPrinterText" Disabled="@(_busy || _findingBrowserPrinter)"
+                                          data-local-label-find="true" class="pda-label-picker-trigger" />
+                        </div>
+                        <RadzenButton Icon="print" Text="General Printer" Click="() => PrintInBrowser(false)" class="pda-label-primary"
+                                      Disabled="@(_busy || _findingBrowserPrinter)" />
+                        @if (_browserPrinter)
+                        {
+                            <RadzenButton Icon="print" Text="@PrintButtonText" Click="() => PrintInBrowser(true)" class="pda-label-primary"
+                                          Disabled="@(_busy || _findingBrowserPrinter || PendingLabels == 0)" />
+                        }
+                    }
+                    else
+                    {
                     <div class="pda-fld">
                         <label>Bluetooth Printer</label>
                         <RadzenButton class="pda-label-picker-trigger" Click="FindPrinter" Disabled="_busy"
@@ -170,6 +188,7 @@
                     </div>
                     <RadzenButton Icon="print" Text="@PrintButtonText" Click="Print" class="pda-label-primary"
                                   Disabled="@(_busy || SelectedPrinter is null || PendingLabels == 0)" />
+                    }
                     @if (_message is not null)
                     {
                         <div class="pda-status @(_error ? "fail" : _busy ? "dim" : "ok")" role="status">@_message</div>
@@ -189,7 +208,7 @@
                 <RadzenProgressBar Value="@SentLabelCount" Max="@PrintLabelCount" ShowValue="false" aria-label="Labels sent to printer" />
                 <strong>@SentLabelCount / @PrintLabelCount labels sent</strong>
                 <div class="wh-modal-actions">
-                    <RadzenButton class="wh-modal-btn secondary" Icon="stop" Text="Stop" Click="StopPrint"
+                    <RadzenButton class="wh-modal-btn secondary" Icon="stop" Text="Stop" Click="StopCurrentPrint"
                                   Disabled="@(!CanStopPrint)" />
                 </div>
             </section>
@@ -264,7 +283,9 @@
     private List<LocalLabelIssued> _created = [];
     private LocalLabelIssued? _reprintLabel;
     private List<SparePartPrinter.Device> _printers = [];
-    private ElementReference _preview, _printDialog;
+    private ElementReference _preview, _printDialog, _printPage;
+    private DotNetObjectReference<WhLocalLabelPrint>? _browserPrintRef;
+    private bool _browserPrinter, _findingBrowserPrinter, _browserStopping;
     private string? _partNo, _vendorId, _address, _message;
     private string? _printStage;
     private CancellationTokenSource? _printCancellation;
@@ -296,7 +317,8 @@
     private int PrintLabelCount => _reprintMode ? (_reprintLabel is null ? 0 : 1) : _created.Count;
     private int SentLabelCount => _reprintMode ? (_reprintSent ? 1 : 0) : _sent;
     private int PendingLabels => PrintLabelCount - SentLabelCount;
-    private bool CanStopPrint => PendingLabels > 0 && _printCancellation is { IsCancellationRequested: false };
+    private bool CanStopPrint => PendingLabels > 0 && (PdaRuntime.IsBrowser ? !_browserStopping : _printCancellation is { IsCancellationRequested: false });
+    private string BrowserPrinterText => _findingBrowserPrinter ? "Finding printer…" : _browserPrinter ? "Bluetooth printer selected" : "Find Bluetooth Printer";
     private string PrintButtonText => _reprintMode ? "Print Label" : PendingLabels > 1 ? $"Print {PendingLabels} Labels" : "Print Label";
 
     private enum Picker { None, Part, Vendor, Printer }
@@ -325,6 +347,11 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender && PdaRuntime.IsBrowser)
+        {
+            _browserPrintRef = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("amesLocalLabel.attach", _printPage, _browserPrintRef);
+        }
         if (_reprintMode && _scannerRef is null)
         {
             _scannerRef = DotNetObjectReference.Create(this);
@@ -345,7 +372,11 @@
         await _pickerDialog.FocusAsync(preventScroll: true);
     }
 
-    private void OpenPicker(Picker picker)
+    private void OpenPicker(Picker picker) => OpenPicker(picker, "");
+
+    private void SearchPhotoPart(string text) => OpenPicker(Picker.Part, text);
+
+    private void OpenPicker(Picker picker, string search)
     {
         if (_busy || (_options is null && picker != Picker.Printer)) return;
         _allChoices = picker switch
@@ -361,8 +392,8 @@
             Picker.Vendor => Preferences.Default.Get(RecentVendorKey, ""),
             _ => ""
         };
-        _recentChoice = _allChoices.Find(choice => choice.Code == recentCode);
-        FilterChoices("");
+        _recentChoice = search.Length == 0 ? _allChoices.Find(choice => choice.Code == recentCode) : null;
+        FilterChoices(search);
         _focusPicker = true;
     }
 
@@ -401,7 +432,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (Auth.Session is null) { Nav.NavigateTo("/login"); return; }
+        if (Auth.Session is null) { Nav.NavigateToPda("/login"); return; }
         await Task.WhenAll(LoadOptions(), RestorePrinter());
     }
 
@@ -531,9 +562,77 @@
     {
         _disposed = true;
         StopPrint();
+        if (_browserPrintRef is not null)
+        {
+            try { await JS.InvokeVoidAsync("amesLocalLabel.detach", _printPage); }
+            catch (JSDisconnectedException) { }
+            _browserPrintRef.Dispose();
+        }
         CancelLotSearch();
         if (_scannerRef is not null) await StopScanner();
     }
+
+    [JSInvokable]
+    public Task PrinterSelection(bool finding, bool selected, string? error, bool _) => InvokeAsync(() =>
+    {
+        _findingBrowserPrinter = finding;
+        _browserPrinter = selected;
+        if (error is not null) SetError(error == "unsupported" ? "Bluetooth printing requires a browser with Web Serial." : error);
+        else { _message = null; _error = false; }
+        StateHasChanged();
+    });
+
+    [JSInvokable]
+    public Task UpdateSent(int sent) => InvokeAsync(() =>
+    {
+        if (_busy && sent > SentLabelCount && sent <= PrintLabelCount)
+        {
+            if (_reprintMode) _reprintSent = true;
+            else _sent = sent;
+            _printStage = $"Printing labels… {sent} / {PrintLabelCount}";
+            StateHasChanged();
+        }
+    });
+
+    private async Task StopCurrentPrint()
+    {
+        if (!PdaRuntime.IsBrowser) { StopPrint(); return; }
+        if (!CanStopPrint) return;
+        _browserStopping = true;
+        await JS.InvokeVoidAsync("amesLocalLabel.stop");
+    }
+
+    private async Task PrintInBrowser(bool bluetooth)
+    {
+        if (_busy || PrintLabelCount == 0 || (bluetooth && (!_browserPrinter || PendingLabels == 0))) return;
+        _busy = true;
+        _message = null;
+        _error = false;
+        try
+        {
+            if (!bluetooth)
+            {
+                if (!await JS.InvokeAsync<bool>("amesLocalLabel.printGeneral", _preview, 0))
+                    SetError("Could not open the print dialog.");
+                return;
+            }
+
+            _printStage = "Connecting to printer…";
+            _focusPrintDialog = true;
+            StateHasChanged();
+            var result = await JS.InvokeAsync<BrowserPrintResult>("amesLocalLabel.send", TimeSpan.FromMinutes(12),
+                _preview, SentLabelCount, PrintLabelCount, _browserPrintRef);
+            if (_reprintMode) _reprintSent = result.Sent != 0;
+            else _sent = result.Sent;
+            if (result.Error is not null && !result.Stopped) SetError(result.Error);
+            else _message = result.Stopped ? $"Print stopped. {SentLabelCount} / {PrintLabelCount} labels sent."
+                : $"{SentLabelCount} / {PrintLabelCount} labels sent.";
+        }
+        catch (JSException ex) { SetError(ex.Message); }
+        finally { _busy = _browserStopping = false; _printStage = null; }
+    }
+
+    private sealed record BrowserPrintResult(int Sent, bool Stopped, string? Error);
 
     private async Task CreateLabels()
     {

@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <RootNamespace>AMES.Pda</RootNamespace>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <DefineConstants>$(DefineConstants);PDA_BROWSER</DefineConstants>
+        <StaticWebAssetBasePath>pda-system/client</StaticWebAssetBasePath>
+        <PdaSource>../AMES.Pda</PdaSource>
+    </PropertyGroup>
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+        <Using Include="AMES.Contracts.Dto" />
+        <PackageReference Include="Radzen.Blazor" Version="12.1.2" />
+        <ProjectReference Include="../../01_Shared/AMES.Contracts/AMES.Contracts.csproj" />
+        <ProjectReference Include="../../01_Shared/AMES.Devices/AMES.Devices.csproj" />
+        <ProjectReference Include="../../01_Shared/AMES.Labels/AMES.Labels.csproj" />
+        <RazorComponent Include="$(PdaSource)/Components/**/*.razor"
+                        Exclude="$(PdaSource)/Components/Routes.razor;$(PdaSource)/Components/Pages/Qc/**/*.razor;$(PdaSource)/Components/Pages/Sp/**/*.razor;$(PdaSource)/Components/Pages/Maintenance*.razor;$(PdaSource)/Components/Pages/Fg/FgDefect.razor"
+                        Link="Components/%(RecursiveDir)%(Filename)%(Extension)" />
+        <Content Include="$(PdaSource)/Components/**/*.razor.css"
+                 Exclude="$(PdaSource)/Components/Pages/Qc/**/*.razor.css;$(PdaSource)/Components/Pages/Sp/**/*.razor.css;$(PdaSource)/Components/Pages/Maintenance*.razor.css;$(PdaSource)/Components/Pages/Fg/FgDefect.razor.css"
+                 Link="Components/%(RecursiveDir)%(Filename)%(Extension)" />
+        <Compile Include="$(PdaSource)/Components/**/*.cs" Link="Components/%(RecursiveDir)%(Filename)%(Extension)" />
+        <Compile Include="$(PdaSource)/Services/*.cs"
+                 Exclude="$(PdaSource)/Services/PdaDefectPhoto.cs;$(PdaSource)/Services/PdaScannerIntegration.cs"
+                 Link="Services/%(Filename)%(Extension)" />
+        <Compile Include="$(PdaSource)/PdaRuntime.cs" Link="PdaRuntime.cs" />
+        <RazorComponent Include="../../06_Web/AMES.Web/Components/Shared/PartPhotoSearch.razor"
+                        Link="Components/Shared/%(Filename)%(Extension)" />
+        <Content Include="../../06_Web/AMES.Web/Components/Shared/PartPhotoSearch.razor.css" Link="Components/Shared/PartPhotoSearch.razor.css" />
+        <Content Include="$(PdaSource)/wwwroot/**/*" Exclude="$(PdaSource)/wwwroot/index.html" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+    </ItemGroup>
+</Project>

@@ -94,7 +94,7 @@ public sealed class InventoryLotViewTests
         Assert.Contains("IsFinishedGoods => FinishedGoodsOnly", inventory);
         var catalog = Read("src/06_Web/AMES.Web/Services/MenuCatalog.cs");
         foreach(var (route,code) in new[]{("fg/inventory","FG-01"),("fg/stock-count","FG-02"),
-            ("fg/lot-tracking","FG-03"),("fg/customer-returns","FG-05"),("fg/history","FG-06")})
+            ("fg/lot-tracking","FG-03"),("fg/customer-returns","FG-05"),("fg/pda-system","FG-06"),("fg/history","FG-07")})
             Assert.Contains($"\"{route}\" => \"{code}\"", catalog);
         Assert.Contains("\"fg/shipping-orders\" or \"fg/shipment-plan\" or \"fg/shipments\" => \"FG-04\"", catalog);
         Assert.DoesNotContain("path.Equals(\"fg/inventory\"", catalog);

@@ -2,10 +2,11 @@
 @inject WarehouseApi Api
 @inject NavigationManager Nav
 @inject AuthState Auth
+@inject IJSRuntime JS
 
 <div class="pda-shell wh wh-adjust-box-label">
     <div class="pda-tbar">
-        <button class="pda-tbar-back" @onclick='() => Nav.NavigateTo("/wh/03?tab=adjust")' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
+        <button class="pda-tbar-back" @onclick='() => Nav.NavigateToPda("/wh/03?tab=adjust")' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
         <span class="pda-tbar-brand">Reprint</span>
     </div>
     <div class="pda-bd label-master-body">
@@ -13,7 +14,18 @@
         {
             <div class="pda-status @(_error ? "fail" : "ok")" role="status">@_message</div>
         }
-        @if (_row is not null && _png is not null)
+        @if (_row is { } box && PdaRuntime.IsBrowser)
+        {
+            <div class="label-preview" @ref="_browserPreview" style="background:#fff;color:#000;padding:12px;max-width:70mm">
+                <RadzenQRCode Value="@box.BoxNo" Size="100%" Foreground="#000" Background="#fff" />
+                <div class="label-fields">
+                    <strong>@box.BoxNo</strong><strong>@box.PartNo</strong><strong>@box.PartName</strong>
+                    <strong>@box.Qty.ToString("0.######") @box.Unit</strong><strong>@box.VendorName</strong>
+                </div>
+            </div>
+            <button class="label-action" @onclick="BrowserPrint">PRINT LABEL</button>
+        }
+        else if (_row is not null && _png is not null)
         {
             <div class="label-list-count">70 × 80 mm · ROTATED 90° · @_row.BoxNo</div>
             <div style="background:white;padding:10px;border-radius:8px;">
@@ -47,20 +59,31 @@
     private string _address = "";
     private string _message = "", _preview = "";
     private bool _error, _busy;
+    private ElementReference _browserPreview;
     private string Preview => _preview;
 
     protected override async Task OnInitializedAsync()
     {
-        if (Auth.Session is null) { Nav.NavigateTo("/login"); return; }
+        if (Auth.Session is null) { Nav.NavigateToPda("/login"); return; }
         if (string.IsNullOrWhiteSpace(Lot)) { _message = "No box was selected."; _error = true; return; }
         try
         {
             _row = await Api.WhBoxReprintAsync(Lot);
+            if (PdaRuntime.IsBrowser) return;
             _png = _m220.Render(_row);
             _preview = $"data:image/png;base64,{Convert.ToBase64String(_png)}";
             await LoadPrinters();
         }
         catch (Exception ex) { _message = ex.Message; _error = true; }
+    }
+
+    private async Task BrowserPrint()
+    {
+        if (!await JS.InvokeAsync<bool>("amesPrintLabels", _browserPreview, "70mm 80mm", true))
+        {
+            _message = "Could not open the print dialog.";
+            _error = true;
+        }
     }
 
     private async Task LoadPrinters()

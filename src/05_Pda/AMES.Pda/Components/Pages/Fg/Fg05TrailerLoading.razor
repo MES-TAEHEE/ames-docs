@@ -6,7 +6,7 @@
 @implements IAsyncDisposable
 
 <div class="pda-shell wh wh02-shell loading-shell">
-    <div class="pda-tbar"><button class="pda-tbar-back" @onclick='@(()=>Nav.NavigateTo("/fg"))' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button><span class="pda-tbar-brand">Trailer Loading</span></div>
+    <div class="pda-tbar"><button class="pda-tbar-back" @onclick='@(()=>Nav.NavigateToPda("/fg"))' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button><span class="pda-tbar-brand">Trailer Loading</span></div>
     <div class="pda-bd wh02-body">
         <RadzenCard class="wh02-panel hardware-scan-panel"><div class="pda-fld">
             <label>@(_delivery is null?"DCR BARCODE":_removing?"REMOVE BARCODE":"INVENTORY BARCODE")</label>

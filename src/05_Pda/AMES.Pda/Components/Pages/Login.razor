@@ -68,13 +68,15 @@
                 <strong>TAP TO SCAN BADGE</strong>
             </button>
         }
-        else
+        else if (!PdaRuntime.IsBrowser)
         {
             <div class="pda-login-scan-state">
                 <RadzenIcon Icon="barcode_scanner" />
                 <strong>OR SCAN BADGE TO SIGN IN</strong>
             </div>
         }
+        @if (!PdaRuntime.IsBrowser)
+        {
         <div class="pda-login-build">
             <span>Version @InstalledVersion</span>
             @if (_latestBuild is { } latest)
@@ -83,6 +85,7 @@
                               ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="@OpenPdaManagementAsync" />
             }
         </div>
+        }
     </div>
 
     @if (_employeeListOpen)
@@ -124,7 +127,7 @@
     private bool _submitting;
     private bool _cameraBusy;
     private ApiToast? _apiToast;
-    private static string InstalledVersion => Microsoft.Maui.ApplicationModel.AppInfo.Current.VersionString;
+    private static string InstalledVersion => PdaRuntime.Version;
     private PdaBuildVersionDto? _latestBuild;
     private int _buildCheckVersion;
 
@@ -261,7 +264,7 @@
             if (Endpoint.PdaManagementUri is null) return;
             var latest = await Api.LatestPdaBuildAsync();
             if (!_disposed && check == _buildCheckVersion && latest is not null
-                && int.TryParse(Microsoft.Maui.ApplicationModel.AppInfo.Current.BuildString, out var installed)
+                && int.TryParse(PdaRuntime.Build, out var installed)
                 && latest.VersionCode > installed)
                 _latestBuild = latest;
         }
@@ -280,7 +283,7 @@
         if (uri is null) return;
         try
         {
-            if (!await Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync(uri))
+            if (!await PdaRuntime.OpenExternalAsync(uri))
                 Set("Could not open PDA Management.", "fail");
         }
 #if ANDROID
@@ -289,7 +292,7 @@
             Set("No browser is available to open PDA Management.", "fail");
         }
 #endif
-        catch (Microsoft.Maui.ApplicationModel.FeatureNotSupportedException)
+        catch (NotSupportedException)
         {
             Set("Could not open PDA Management.", "fail");
         }
@@ -412,7 +415,7 @@
         }
 
         Auth.SignIn(result.Value.Token, result.Value.Session);
-        Nav.NavigateTo("/home", replace: true);
+        if (!PdaRuntime.IsBrowser) Nav.NavigateToPda("/home", replace: true);
         return true;
     }
 

@@ -62,7 +62,8 @@ public sealed class MenuCatalog
         new("wh", "wh/picking-orders",   "WH-04", "피킹 오더", "Picking Orders"),
         new("wh", "wh/inbound-tracking", "WH-05", "입고 추적", "Inbound Tracking"),
         new("wh", "wh/local-label-print","WH-06", "로컬 라벨 인쇄", "Local Label Print"),
-        new("wh", "wh/log-history",      "WH-07", "이력", "History"),
+        new("wh", "wh/pda-system",      "WH-07", "PDA 시스템", "PDA System"),
+        new("wh", "wh/log-history",      "WH-08", "이력", "History"),
         new("wh", "wh/location-map",    "WH-003", "로케이션 맵", "Location Map"),
 
         // -- FG --
@@ -71,7 +72,8 @@ public sealed class MenuCatalog
         new("fg", "fg/lot-tracking",    "FG-03", "완반제품 LOT 추적", "FG Lot Tracking"),
         new("fg", "fg/shipping-orders",  "FG-04", "출하", "Shipments"),
         new("fg", "fg/customer-returns", "FG-05", "고객사 리턴", "Customer Returns"),
-        new("fg", "fg/history",          "FG-06", "이력", "History"),
+        new("fg", "fg/pda-system",       "FG-06", "PDA 시스템", "PDA System"),
+        new("fg", "fg/history",          "FG-07", "이력", "History"),
 
         // ── PP ──
         new("pp", "pp/forecast",         "PP-001", "수요 예측",        "Forecast"),
@@ -193,7 +195,8 @@ public sealed class MenuCatalog
         "wh/picking-orders" => "WH-04",
         "wh/inbound-tracking" => "WH-05",
         "wh/local-label-print" => "WH-06",
-        "wh/log-history" => "WH-07",
+        "wh/pda-system" => "WH-07",
+        "wh/log-history" => "WH-08",
         PdaBuildDownload.ManagementPath => "SYS-011",
         "sys/label-printers" => "SYS-012",
         "fg/inventory" => "FG-01",
@@ -201,7 +204,8 @@ public sealed class MenuCatalog
         "fg/lot-tracking" => "FG-03",
         "fg/shipping-orders" or "fg/shipment-plan" or "fg/shipments" => "FG-04",
         "fg/customer-returns" => "FG-05",
-        "fg/history" => "FG-06",
+        "fg/pda-system" => "FG-06",
+        "fg/history" => "FG-07",
         "portal/orders" or "portal/due-orders" => "PORTAL-001",
         "portal/deliveries" => "PORTAL-002",
         "portal/packing-quantities" => "PORTAL-003",
@@ -296,6 +300,13 @@ public sealed class MenuCatalog
 
             if (rows.Count > 0)
             {
+                foreach (var shortcut in FallbackItems.Where(static item => item.Href.EndsWith("/pda-system", StringComparison.Ordinal)))
+                {
+                    var position = rows.FindIndex(row => row.Section == shortcut.Section &&
+                        row.Href is "wh/log-history" or "fg/history");
+                    if (!rows.Any(row => row.Href == shortcut.Href))
+                        rows.Insert(position < 0 ? rows.FindLastIndex(row => row.Section == shortcut.Section) + 1 : position, shortcut);
+                }
                 Items = rows;
                 UsingFallback = false;
                 try { SubprocessItems = _md.ListCodeItems("SUBPROCESS"); }
@@ -398,6 +409,7 @@ public sealed class MenuCatalog
         ["wh/picking-orders"] = "Órdenes de Picking",
         ["wh/picking-requests"] = "Solicitud de picking",
         ["wh/log-history"] = "Historial",
+        ["wh/pda-system"] = "Sistema PDA",
         ["wh/local-label-print"] = "Impresión de etiquetas locales",
         ["wh/inbound-tracking"] = "Seguimiento de recepciones",
         ["wh/lot-tracking"] = "Rastreo de lotes de almacén",
@@ -407,6 +419,7 @@ public sealed class MenuCatalog
         ["fg/shipment-plan"] = "Plan de Envíos",
         ["fg/shipments"] = "Embarques",
         ["fg/history"] = "Historial",
+        ["fg/pda-system"] = "Sistema PDA",
         // PP
         ["pp/forecast"] = "Pronóstico",
         ["pp/supply-plan-import"] = "Importar Plan de Suministro",

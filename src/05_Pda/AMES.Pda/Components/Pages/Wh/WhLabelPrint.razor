@@ -1,4 +1,5 @@
 @page "/wh/label-print"
+@page "/fg/label-print"
 @inject WarehouseApi Api
 @inject FinishedGoodsApi FgApi
 @inject AuthState Auth
@@ -8,7 +9,7 @@
 
 <div class="pda-shell wh wh-label-print">
     <div class="pda-tbar">
-        <button class="pda-tbar-back" disabled="@_busy" @onclick='() => Nav.NavigateTo(IsFinishedGoods ? "/fg" : "/wh")' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
+        <button class="pda-tbar-back" disabled="@_busy" @onclick='() => Nav.NavigateToPda(IsFinishedGoods ? "/fg" : "/wh")' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
         <span class="pda-tbar-brand">Label Print</span>
     </div>
     <div class="pda-bd label-master-body">
@@ -41,7 +42,7 @@
             <section class="label-dialog" role="dialog" aria-modal="true" aria-label="Warehouse lot label" @onclick:stopPropagation="true">
                 <header><strong>PRINT LABEL</strong><button class="label-action" @onclick="Close" disabled="@_busy" aria-label="Close">×</button></header>
                 <div class="label-content">
-                    <div class="label-preview">
+                    <div class="label-preview" @ref="_browserPreview">
                         <RadzenQRCode Value="@_selected.LotNo" Size="100%" Foreground="#000000" Background="#ffffff" Ecc="RadzenQREcc.Low" />
                         <div class="label-fields">
                             <strong>@_selected.LotNo</strong>
@@ -51,6 +52,8 @@
                         </div>
                     </div>
                     <div class="label-list-count">100 × 50 mm · QR: @_selected.LotNo</div>
+                    @if (!PdaRuntime.IsBrowser)
+                    {
                     <label for="warehouse-printer-dpi">PRINTER RESOLUTION</label>
                     <select id="warehouse-printer-dpi" class="pda-input" @bind="_dpi" @bind:after="SaveDpi" disabled="@_busy">
                         <option value="203">203 DPI</option>
@@ -96,6 +99,7 @@
                         </div>
                     }
                     <small>@(string.IsNullOrWhiteSpace(_bluetooth) ? "No fixed printer. Tap FIND or REGISTER." : "This printer is used without searching again.") @_dpi dpi · 1 label.</small>
+                    }
                     @if (!string.IsNullOrWhiteSpace(_printMessage))
                     {
                         <div class="pda-status @(_printError ? "fail" : "ok")" role="status">@_printMessage</div>
@@ -103,7 +107,7 @@
                 </div>
                 <footer>
                     <button class="label-action" disabled="@_busy" @onclick="Close">CANCEL</button>
-                    <button class="label-action print" disabled="@(!CanPrint)" @onclick="Print">@(_busy ? "PLEASE WAIT" : "PRINT")</button>
+                    <button class="label-action print" disabled="@(!CanPrint)" @onclick="PrintLabel">@(_busy ? "PLEASE WAIT" : "PRINT")</button>
                 </footer>
             </section>
         </div>
@@ -129,12 +133,24 @@
     private int _dpi = Preferences.Default.Get("WhPrinter.Dpi", 203) == 300 ? 300 : 203;
     private bool _busy, _error, _printError, _searching, _manualPrinter;
     private DotNetObjectReference<WhLabelPrint>? _scannerRef;
-    private bool CanPrint => !_busy && _selected is not null && !string.IsNullOrWhiteSpace(_bluetooth);
-    private bool IsFinishedGoods => string.Equals(Source, "fg", StringComparison.OrdinalIgnoreCase);
+    private ElementReference _browserPreview;
+    private bool CanPrint => !_busy && _selected is not null && (PdaRuntime.IsBrowser || !string.IsNullOrWhiteSpace(_bluetooth));
+    private bool IsFinishedGoods => Nav.PdaPath().StartsWith("/fg/", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(Source, "fg", StringComparison.OrdinalIgnoreCase);
+
+    private async Task PrintLabel()
+    {
+        if (!PdaRuntime.IsBrowser) { await Print(); return; }
+        if (!await JS.InvokeAsync<bool>("amesPrintLabels", _browserPreview, "100mm 50mm", true))
+        {
+            _printMessage = "Could not open the print dialog.";
+            _printError = true;
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
-        if (Auth.Session is null) { Nav.NavigateTo("/login"); return; }
+        if (Auth.Session is null) { Nav.NavigateToPda("/login"); return; }
         _search = Lot?.Trim() ?? "";
         await Reload();
         var selected = _rows.FirstOrDefault(row => string.Equals(row.LotNo, Lot, StringComparison.OrdinalIgnoreCase));
@@ -191,7 +207,7 @@
     {
         if (_busy) return;
         _selected = row; _printMessage = ""; _printError = false;
-        _printMessage = string.IsNullOrWhiteSpace(_bluetooth)
+        _printMessage = PdaRuntime.IsBrowser ? "" : string.IsNullOrWhiteSpace(_bluetooth)
             ? "No fixed printer. Tap FIND or REGISTER."
             : $"Using fixed printer: {_printerName}.";
     }
