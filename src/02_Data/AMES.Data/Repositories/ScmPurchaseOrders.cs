@@ -54,10 +54,19 @@ public sealed partial class ScmRepository
 
     public record PurchaseOrderFilter(string Search = "", string Vendor = "", string Creator = "", DateTime? From = null, DateTime? To = null, bool ByOrderDate = false);
 
-    public List<PurchaseOrder> ListPurchaseOrders(bool portal = false, string? portalUserId = null, bool confirmedOnly = false, bool packableOnly = false, PurchaseOrderFilter? filter = null)
+    public List<PurchaseOrder> ListPurchaseOrders(bool portal = false, string? portalUserId = null, bool confirmedOnly = false, bool packableOnly = false, PurchaseOrderFilter? filter = null, bool hideConfiguredPortalOrders = false)
     {
         using var conn = factory.OpenConnection();
-        using var cmd = new SqlCommand("""
+        var portalVisibility = portal && hideConfiguredPortalOrders
+            ? """
+              AND NOT EXISTS (
+                  SELECT 1 FROM dbo.SYS_Config c
+                  CROSS APPLY STRING_SPLIT(c.ConfigValue, ',') hidden
+                  WHERE c.ConfigKey=CONCAT('PORTAL_HIDE_PO_',p.VendorID)
+                    AND c.IsActive=1 AND TRIM(hidden.value)=p.PoNumber)
+              """
+            : "";
+        using var cmd = new SqlCommand($"""
             SELECT p.PoID,p.PoNumber,p.PoLineNo,p.VendorID,p.ItemNo,i.ItemName,p.UnitCode,
                    p.OrderQty,p.UnitPrice,p.ReceivedQty,p.OrderDate,p.DueDate,p.Status,
                    p.Currency,p.DeliveryDestination,p.ScmRowVersion,v.VendorName,p.SupplierConfirmedAt,p.SupplierConfirmedBy,
@@ -97,6 +106,7 @@ public sealed partial class ScmRepository
               AND (@Portal=0 OR (
                   p.Status IN ('Open','Partial','Complete','Received','Cancelled')
                   AND NOT EXISTS (SELECT 1 FROM dbo.WH_PurchaseOrder d WHERE d.PoNumber=p.PoNumber AND (d.Status='Draft' OR d.Status IS NULL))
+                  {portalVisibility}
                   AND ((
                       ISNULL(v.ActiveFlag,1)=1 AND EXISTS (
                           SELECT 1 FROM dbo.SCM_PortalVendorUser u
