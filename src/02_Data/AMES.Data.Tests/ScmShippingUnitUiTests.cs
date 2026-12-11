@@ -27,21 +27,18 @@ public sealed class ScmShippingUnitUiTests
     private static string Read(string path) => File.ReadAllText(Path.Combine(Root(), path));
 
     [Fact]
-    public void Creation_has_one_group_action_and_preserves_quantity_and_destination_checks()
+    public void Creation_issues_selected_unit_items_without_a_shipping_unit()
     {
-        var page = Read("src/06_Web/AMES.Web/Components/Pages/Portal/DeliveryCases.razor");
-        Assert.Contains("Click=\"AddShippingUnit\"", page);
-        foreach (var removed in new[] { "Portal.Create.AddBox", "Portal.Create.AddPart", "_editingKind", "LooseDraft", "_loose", "KindLabel" })
-            Assert.DoesNotContain(removed, page);
-        Assert.Contains("var completed=_draft.Where(b=>b.Selected).ToList();_draftCases=[.._draftCases,completed]", page);
-        Assert.Contains("row.Part.PackingQty", page);
-        Assert.Contains("row.Part.Issue.Length==0", page);
-        Assert.Contains("p.Quantity<=Available(p)", page);
-        Assert.Contains("first.Vendor==order.Vendor && first.Destination==order.Destination", page);
-        Assert.Contains("Scm.CreateDeliveryNoteFromDraftCases(cases,date,_user,_actor)", page);
-        Assert.Contains("_draftCases.SelectMany(c=>c)", page);
-        Assert.Contains(">1000", page);
-        Assert.Contains("data-no-busy", page);
+        var page=Read("src/06_Web/AMES.Web/Components/Pages/Portal/DeliveryCases.razor");
+        Assert.DoesNotContain("AddShippingUnit",page);
+        Assert.DoesNotContain("CaseDraftInput",page);
+        Assert.Contains("new ScmRepository.LooseItemInput(",page);
+        Assert.Contains("Scm.CreateDeliveryNoteFromDraftCases([],date,_user,_actor,items)",page);
+        Assert.Contains("row.Part.PackingQty",page);
+        Assert.Contains("p.Quantity<=Available(p)",page);
+        Assert.Contains("AllowedPoIds.Contains(i.PoID)",page);
+        Assert.Contains(">1000",page);
+        Assert.Contains("data-no-busy",page);
     }
 
     [Fact]
@@ -62,25 +59,14 @@ public sealed class ScmShippingUnitUiTests
     }
 
     [Fact]
-    public void Print_keeps_group_and_child_barcode_paths_with_shipping_unit_labels()
+    public void Portal_prints_delivery_notes_and_unit_items()
     {
-        var label = Read("src/06_Web/AMES.Web/Components/Pages/Portal/CaseLabel.razor");
-        Assert.Contains("SHIPPING UNIT (SHU)", label);
-        Assert.DoesNotContain("<strong>PALLET</strong>", label);
-        Assert.Contains("<Code128Barcode Value=\"@_case.Number\"", label);
-        Assert.Contains("Scm.GetDeliveryCase(Number, id)", label);
-        Assert.Contains("<DeliveryNoteDocument", Read("src/06_Web/AMES.Web/Components/Pages/Portal/DeliveryNote.razor"));
-        Assert.Contains("SHIPPING UNITS", Read("src/06_Web/AMES.Web/Components/Shared/DeliveryNoteDocument.razor"));
-        var preview = Read("src/06_Web/AMES.Web/Components/Shared/ScmPreview.razor");
-        Assert.Contains("OpenCasePreview(item.Number)", preview);
-        Assert.Contains("Pages.Portal.DeliveryBoxes", preview);
-        Assert.Contains("SCM.Preview.Print.BoxBarcode", preview);
-        var childLabel = Read("src/06_Web/AMES.Web/Components/Shared/BoxLabelSheet.razor");
-        Assert.Contains("UNIT ITEM (UIT)", childLabel);
-        Assert.Contains("<RadzenQRCode Value=\"@b.Number\"", childLabel);
-        Assert.DoesNotContain("StartsWith(\"PT-\"", childLabel);
-        Assert.DoesNotContain("\"BOX\"", childLabel);
-        Assert.Contains("Unit Items</th>", Read("src/06_Web/AMES.Web/Components/Shared/DeliveryNoteDocument.razor"));
+        Assert.False(File.Exists(Path.Combine(Root(),"src/06_Web/AMES.Web/Components/Pages/Portal/CaseLabel.razor")));
+        Assert.Contains("<DeliveryNoteDocument",Read("src/06_Web/AMES.Web/Components/Pages/Portal/DeliveryNote.razor"));
+        var preview=Read("src/06_Web/AMES.Web/Components/Shared/ScmPreview.razor");
+        Assert.DoesNotContain("OpenCasePreview",preview);
+        Assert.Contains("Pages.Portal.DeliveryBoxes",preview);
+        Assert.Contains("RowDoubleClick=\"e=>DoubleClickOrderRow(e.Data)\"",preview);
     }
 
     [Fact]
@@ -93,7 +79,8 @@ public sealed class ScmShippingUnitUiTests
         Assert.Contains("_from=DbClock.Today.AddDays(-1),_to=DbClock.Today.AddDays(1)",progress);
         Assert.DoesNotContain("_from = _to = null", page);
         // Clearing either bound must still permit a user-selected wider range.
-        Assert.Contains("(!_from.HasValue || o.Due >= _from) && (!_to.HasValue || o.Due <= _to)", page);
+        Assert.Contains("(!_from.HasValue || (IsInternalOrder?o.Ordered.Date:o.Due.Date) >= _from)", page);
+        Assert.Contains("(!_to.HasValue || (IsInternalOrder?o.Ordered.Date:o.Due.Date) <= _to)", page);
         foreach (var path in new[] { "Scm/PurchaseOrders", "Portal/Orders", "Portal/DueOrders", "Portal/Deliveries" })
             Assert.Contains("<ScmPreview", Read("src/06_Web/AMES.Web/Components/Pages/" + path + ".razor"));
         Assert.Contains("NavigateTo(\"/scm/purchase-orders\",replace:true)",Read("src/06_Web/AMES.Web/Components/Pages/Scm/OrderProgress.razor"));

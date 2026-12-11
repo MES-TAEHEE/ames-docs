@@ -11943,7 +11943,7 @@
     <value>Check the parts to add to this delivery.</value>
   </data>
   <data name="Portal.Create.Step2Hint.Boxes" xml:space="preserve">
-    <value>Check the unit items to include in this Shipping Unit.</value>
+    <value>Select the unit items to include in the delivery note.</value>
   </data>
   <data name="Portal.Create.Step2Empty.Parts" xml:space="preserve">
     <value>Enter a quantity in step 1 to see parts here.</value>

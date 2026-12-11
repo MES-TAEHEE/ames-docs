@@ -11943,7 +11943,7 @@
     <value>Marque las piezas que desea añadir a esta entrega.</value>
   </data>
   <data name="Portal.Create.Step2Hint.Boxes" xml:space="preserve">
-    <value>Seleccione las unit items que se incluirán en este Shipping Unit.</value>
+    <value>Seleccione las unidades que se incluirán en la nota de entrega.</value>
   </data>
   <data name="Portal.Create.Step2Empty.Parts" xml:space="preserve">
     <value>Introduzca una cantidad en el paso 1 para ver las piezas aquí.</value>

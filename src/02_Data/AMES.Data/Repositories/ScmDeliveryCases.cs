@@ -212,7 +212,8 @@ public sealed partial class ScmRepository
         if(numbers.Count+looseItems.Count is <1 or >1000 || numbers.Any(n=>string.IsNullOrWhiteSpace(n)||n.Length>50)
             || numbers.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=numbers.Count)
             throw new ArgumentException("Select 1 to 1,000 different pallets, boxes or parts.");
-        var selected=ReadDeliveryCases(c,tx,null,null,userId,null,null).Where(k=>numbers.Contains(k.Number,StringComparer.OrdinalIgnoreCase)).ToList();
+        List<DeliveryCase> selected=numbers.Count==0 ? [] :
+            ReadDeliveryCases(c,tx,null,null,userId,null,null).Where(k=>numbers.Contains(k.Number,StringComparer.OrdinalIgnoreCase)).ToList();
         if(selected.Count!=numbers.Count)throw new InvalidOperationException("A pallet is unavailable or access was denied. Refresh the list.");
         // Exact retries return the issued note, without generating new deliveries or labels.
         var notes=selected.Select(c=>c.NoteNumber).Distinct().ToArray();
@@ -233,7 +234,7 @@ public sealed partial class ScmRepository
         {
             var parts=ReadCaseParts(c,tx,group.Key,userId).ToDictionary(p=>p.PoID);
             foreach(var item in group)
-                if(!parts.TryGetValue(item.PoID,out var part) || item.Quantity<=0 || decimal.Truncate(item.Quantity)!=item.Quantity
+                if(!parts.TryGetValue(item.PoID,out var part) || item.Quantity<=0 || decimal.Round(item.Quantity,3)!=item.Quantity
                     || part.Issue.Length>0 && !(item.IsPart && part.Issue=="Packing quantity missing")
                     || item.IsPart && (item.Quantity!=1 || part.Unit!="EA")
                     || !item.IsPart && (part.PackingQty<=0 || item.Quantity>part.PackingQty))
