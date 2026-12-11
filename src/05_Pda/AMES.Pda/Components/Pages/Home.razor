@@ -30,41 +30,58 @@ else
             <div class="pda-greet-sub">@Auth.Session.TerminalId</div>
 
             <div class="pda-tiles">
+                @if (PdaSection is null)
+                {
                 <button class="pda-tile maintenance" @onclick='@(() => Nav.NavigateTo("/mnt"))'>
                     <span class="pda-tile-ic" aria-hidden="true"><RadzenIcon Icon="build" /></span>
                     <span class="pda-tile-cap">Maintenance</span>
                 </button>
-                <button class="pda-tile wh" @onclick='@(() => Nav.NavigateTo("/wh"))'>
+                }
+                @if (PdaSection is null or "wh")
+                {
+                <button class="pda-tile wh" @onclick='@(() => Nav.NavigateToPda("/wh"))'>
                     <span class="pda-tile-ic" aria-hidden="true"><RadzenIcon Icon="warehouse" /></span>
                     <span class="pda-tile-cap">Warehouse</span>
                 </button>
+                }
+                @if (PdaSection is null)
+                {
                 <button class="pda-tile sp" @onclick='@(() => Nav.NavigateTo("/sp"))'>
                     <span class="pda-tile-ic" aria-hidden="true"><RadzenIcon Icon="settings" /></span>
                     <span class="pda-tile-cap">Spare Parts</span>
                 </button>
-                <button class="pda-tile fg" @onclick='@(() => Nav.NavigateTo("/fg"))'>
+                }
+                @if (PdaSection is null or "fg")
+                {
+                <button class="pda-tile fg" @onclick='@(() => Nav.NavigateToPda("/fg"))'>
                     <span class="pda-tile-ic" aria-hidden="true"><RadzenIcon Icon="local_shipping" /></span>
                     <span class="pda-tile-cap">Finished Goods</span>
                 </button>
+                }
+                @if (PdaSection is null)
+                {
                 <button class="pda-tile qc" @onclick='@(() => Nav.NavigateTo("/qc"))'>
                     <span class="pda-tile-ic" aria-hidden="true"><RadzenIcon Icon="fact_check" /></span>
                     <span class="pda-tile-cap">QC</span>
                 </button>
+                }
             </div>
         </div>
     </div>
 }
 
 @code {
+    [CascadingParameter(Name = "PdaSection")] public string? PdaSection { get; set; }
+
     protected override void OnInitialized()
     {
-        if (Auth.Session is null) Nav.NavigateTo("/login", replace: true);
+        if (Auth.Session is null) Nav.NavigateToPda("/login", replace: true);
     }
 
     private async Task Logout()
     {
         try { await Api.LogoutAsync(); } catch { }
-        Nav.NavigateTo("/login", replace: true);
+        Nav.NavigateToPda("/login", replace: true);
         Auth.SignOut();
     }
 }

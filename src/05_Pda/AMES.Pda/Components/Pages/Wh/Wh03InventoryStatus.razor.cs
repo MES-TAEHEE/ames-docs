@@ -132,7 +132,7 @@ public partial class Wh03InventoryStatus
     {
         if (!IsPptTestMode || InventoryBusy || _isLoading) return;
         await EnsurePptData();
-        if (command == "HISTORY") { Nav.NavigateTo(IsFinishedGoodsAdjust ? "/fg/history" : "/wh/08"); return; }
+        if (command == "HISTORY") { Nav.NavigateToPda(IsFinishedGoodsAdjust ? "/fg/history" : "/wh/08"); return; }
         if (command == "WH_LOT" && IsFinishedGoodsAdjust)
         {
             ClearInventoryWork();

@@ -8,7 +8,7 @@
 
 <div class="pda-shell wh wh08-shell supplier-deliveries-shell">
     <div class="pda-tbar">
-        <RadzenButton class="pda-tbar-back" Icon="chevron_left" aria-label="Back" Click='@(() => Nav.NavigateTo("/wh"))' />
+        <RadzenButton class="pda-tbar-back" Icon="chevron_left" aria-label="Back" Click='@(() => Nav.NavigateToPda("/wh"))' />
         <span class="pda-tbar-brand">Supplier Delivery Check</span>
         <div class="wh08-tbar-actions">
             <RadzenButton class="wh08-refresh" Text="REFRESH" Click="Load" Disabled="@_busy" />

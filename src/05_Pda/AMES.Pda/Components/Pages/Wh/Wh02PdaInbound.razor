@@ -8,7 +8,7 @@
 
 <div class="pda-shell wh wh02-shell">
     <div class="pda-tbar">
-        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo(ModuleHome))' Icon="chevron_left" aria-label="Back" />
+        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateToPda(ModuleHome))' Icon="chevron_left" aria-label="Back" />
         <span class="pda-tbar-brand">Inbound</span>
         @if (IsTestMode)
         {
@@ -383,7 +383,7 @@
     private bool _testPanelOpen;
     private bool _simulateReceiveApiFailure;
 
-    private bool IsSpareParts => Nav.ToAbsoluteUri(Nav.Uri).AbsolutePath.StartsWith("/sp/", StringComparison.OrdinalIgnoreCase);
+    private bool IsSpareParts => Nav.PdaPath().StartsWith("/sp/", StringComparison.OrdinalIgnoreCase);
     private string ModuleHome => IsSpareParts ? "/sp" : "/wh";
     private string? AreaScope => IsSpareParts ? PdaApi.SparePartsAreaCode : null;
     private bool IsSimpleTestMode => !IsSpareParts && PdaScenarioUsers.IsSimple(Auth?.Session?.EmployeeNo);
@@ -398,7 +398,7 @@
     private void OpenScenarioPage(string route)
     {
         CloseTestPanel();
-        Nav.NavigateTo(route);
+        Nav.NavigateToPda(route);
     }
     private void ToggleReceiveApiFailure() => _simulateReceiveApiFailure = !_simulateReceiveApiFailure;
 

@@ -9,6 +9,8 @@ namespace AMES.Web.Components.Shared;
 
 public partial class FactoryLayoutMap
 {
+    [Parameter] public bool FinishedGoods { get; set; } = true;
+    private string ScreenCode => FinishedGoods ? "FG-01" : "WH-01";
     private ElementReference _root, _viewport, _canvas;
     private IJSObjectReference? _module;
     private DotNetObjectReference<FactoryLayoutMap>? _reference;
@@ -27,6 +29,8 @@ public partial class FactoryLayoutMap
     private FactoryMapZone? _draft;
     private bool _detailLoading;
     private List<LocationMapStock> _detailStock = [];
+    private HashSet<string> _printLocations = new(StringComparer.OrdinalIgnoreCase);
+    private string? _barcodeLocation;
     private int _detailRequest;
     private IEnumerable<LocationMapStock> FilteredStock => _detailStock.Where(x => string.IsNullOrWhiteSpace(_stockSearch)
         || new[] {x.LocationNo, x.LotNo, x.PartNo, x.PartName, x.VendorCode}.Any(s => s?.Contains(_stockSearch.Trim(), StringComparison.OrdinalIgnoreCase) == true));
@@ -77,7 +81,7 @@ public partial class FactoryLayoutMap
     {
         var data = await Task.Run(() =>
         {
-            var map = LocationMapDatabase.Load(MD, Warehouse, finishedGoods: true);
+            var map = LocationMapDatabase.Load(MD, Warehouse, finishedGoods: false);
             return (map, rows: MD.ListLocations());
         });
         (_areas, _, _stock) = data.map;
@@ -90,7 +94,7 @@ public partial class FactoryLayoutMap
         // Separate parent grids: identical X/Y coordinates in different parents must never overlap.
         var parents = _registered.Where(x => x.ActiveFlag && x.LocationLevel == MasterDataRepository.LocationLevelPrimary)
             .ToDictionary(x => x.LocationID, StringComparer.OrdinalIgnoreCase);
-        return _registered.Where(x => x.ActiveFlag && x.LocationLevel == MasterDataRepository.LocationLevelDetail && Same(x.LocationType, "FG"))
+        return _registered.Where(FactoryMapView.IsMapLocation)
             .GroupBy(x => (x.WhCode, x.AreaCode, x.ParentLocationID))
             .Where(g => g.Key.ParentLocationID is null || parents.ContainsKey(g.Key.ParentLocationID))
             .Select(g =>
@@ -157,9 +161,10 @@ public partial class FactoryLayoutMap
     public Task CloseOverlay() => InvokeAsync(() =>
     {
         if (_saving) return;
-        if (_editorOpen) CloseEditor();
+        if (_barcodeLocation is not null) CloseLocationBarcode();
+        else if (_editorOpen) CloseEditor();
         else if (_selected is not null) CloseDetail();
-        else if (_redrawing) { _redrawing = false; _draft = null; }
+        else if (_redrawing) CancelRedraw();
         StateHasChanged();
     });
 
@@ -207,8 +212,11 @@ public partial class FactoryLayoutMap
         {
             if (reload && !_exampleMode) await ReadMapData();
             if (request != _detailRequest) return;
+            _printLocations = FactoryMapView.Locations(_registered, selected).Select(x => x.LocationID)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (_exampleMode)
-                _detailStock = FactoryMapView.Examples(selected, _stock, AMES.Data.Services.DbClock.Today);
+                _detailStock = FactoryMapView.Examples(selected, _stock, AMES.Data.Services.DbClock.Today,
+                    _printLocations);
             else
             {
                 if (!_targets.Any(t => Same(t.Key, TargetKey(selected.Zone))))
@@ -220,7 +228,13 @@ public partial class FactoryLayoutMap
         finally { if (request == _detailRequest) _detailLoading = false; }
     }
 
-    private void CloseDetail() { _selected = null; _detailRequest++; }
+    private void CloseDetail() { _selected = null; CloseLocationBarcode(); _detailRequest++; }
+    private void OpenLocationBarcode(string code)
+    {
+        if (_selected is not null && !_loading && !_detailLoading && _printLocations.Contains(code))
+            _barcodeLocation = code;
+    }
+    private void CloseLocationBarcode() => _barcodeLocation = null;
     private async Task ChangeExample(bool value) { _exampleMode = value; await RefreshDetail(); }
     private void SeparateCode() => _code = "";
     private void CloseEditor()
@@ -231,6 +245,7 @@ public partial class FactoryLayoutMap
         _original = null;
     }
     private void Redraw() { _editorOpen = false; _redrawing = true; _confirmDelete = false; }
+    private void CancelRedraw() { _redrawing = false; _editorOpen = true; }
 
     private async Task<bool> CanSave()
     {
@@ -259,7 +274,7 @@ public partial class FactoryLayoutMap
             var actor = ActorCode.Of((await Authentication.GetAuthenticationStateAsync()).User, "system");
             var original = _original;
             var id = await Task.Run(() => Warehouse.SaveFactoryMapRegion(_name, zone, actor, original));
-            Audit.Log("FG-01", original is null ? "CREATE" : "UPDATE", "SYS_Config", id, original, new { Name = _name, Zone = zone });
+            Audit.Log(ScreenCode, original is null ? "CREATE" : "UPDATE", "SYS_Config", id, original, new { Name = _name, Zone = zone });
             _editorOpen = false;
             _draft = null;
             _original = null;
@@ -282,7 +297,7 @@ public partial class FactoryLayoutMap
             if (!await CanSave()) return;
             var original = _original;
             await Task.Run(() => Warehouse.DeleteFactoryMapRegion(original));
-            Audit.Deleted("FG-01", "SYS_Config", original.Id, original);
+            Audit.Deleted(ScreenCode, "SYS_Config", original.Id, original);
             _editorOpen = false;
             _draft = null;
             _original = null;

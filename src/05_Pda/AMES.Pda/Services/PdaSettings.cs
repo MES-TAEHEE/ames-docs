@@ -4,6 +4,7 @@ namespace AMES.Pda.Services;
 
 public sealed record PdaSettings(string ApiBaseUrl, string TerminalId, IReadOnlyList<PdaApiServer> ApiServers)
 {
+#if !PDA_BROWSER
     public static PdaSettings Load()
     {
         using var stream = FileSystem.OpenAppPackageFileAsync("pda-settings.json").GetAwaiter().GetResult();
@@ -34,4 +35,5 @@ public sealed record PdaSettings(string ApiBaseUrl, string TerminalId, IReadOnly
     }
 
     private sealed record ConnectionSettings(string ApiBaseUrl, List<PdaApiServer>? ApiServers);
+#endif
 }

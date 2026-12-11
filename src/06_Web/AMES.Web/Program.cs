@@ -277,6 +277,7 @@ builder.Services.AddSingleton<AMES.Web.Services.SapInClient>();   // SYS-006 SAP
 // LANGUAGE_DEFAULT(SYS_Config) 캐시 — 컬처 강제/언어 스위처 판정
 builder.Services.AddSingleton<AMES.Web.Services.AppLanguageState>();
 
+AMES.Pda.BrowserPda.AddBrowserPda(builder.Services, builder.Configuration);
 var app = builder.Build();
 
 // 저장 전 컬럼 검사(ColumnParams) 실패 문구 — 화면은 ex.Message 를 그대로 보이므로 여기서 회로의 UI 언어로 만든다
@@ -557,6 +558,20 @@ app.MapBlazorHub(AMES.Web.Services.PortalAuth.HubPath);
 // Add additional endpoints required by the Identity /Account Razor components.
 app.MapAdditionalIdentityEndpoints();
 app.MapPdaBuildDownload();
+app.MapBlazorHub("/pda-system/client/_blazor").RequireAuthorization();
+app.MapGet("/pda-system/client/{**page}", async (HttpContext ctx, string? section, PermissionService permissions) =>
+{
+    var module = section switch
+    {
+        "wh" or "fg" => section,
+        _ => ctx.Request.Path.Value?.StartsWith("/pda-system/client/fg", StringComparison.OrdinalIgnoreCase) == true ? "fg" : "wh"
+    };
+    await permissions.EnsureAsync(Task.FromResult(new Microsoft.AspNetCore.Components.Authorization.AuthenticationState(ctx.User)));
+    if (!permissions.IsVisible($"{module}/pda-system")) return Results.Forbid();
+    ctx.Response.Headers.ContentSecurityPolicy = "frame-ancestors 'self'";
+    ctx.Response.Headers.CacheControl = "no-store";
+    return new Microsoft.AspNetCore.Http.HttpResults.RazorComponentResult<AMES.Web.Components.Shared.PdaBrowserDocument>(new { Section = module });
+}).RequireAuthorization();
 
 app.MapGet("/api/health", () => Results.Ok(new
     {

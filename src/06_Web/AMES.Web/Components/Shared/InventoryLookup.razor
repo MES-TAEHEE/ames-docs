@@ -6,14 +6,14 @@
 @inject IJSRuntime JS
 
 <div class="inventory-lookup ames-page-fill">
-    @if (IsFinishedGoods && !IsStockCount)
+    @if (!IsStockCount)
     {
         <AmesTabs>
             <AmesTab Title="@L[InventoryTitleKey]">
                 @InventoryPanel
             </AmesTab>
             <AmesTab Title="@L["FG.FactoryMap.Title"]">
-                <FactoryLayoutMap />
+                <FactoryLayoutMap FinishedGoods="@IsFinishedGoods" />
             </AmesTab>
         </AmesTabs>
     }

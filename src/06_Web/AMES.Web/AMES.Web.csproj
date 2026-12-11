@@ -23,7 +23,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\01_Shared\AMES.Contracts\AMES.Contracts.csproj" />
     <ProjectReference Include="..\..\02_Data\AMES.Data\AMES.Data.csproj" />
+    <ProjectReference Include="..\..\05_Pda\AMES.Pda.Browser\AMES.Pda.Browser.csproj" />
     <ProjectReference Include="..\..\01_Shared\AMES.Devices\AMES.Devices.csproj" />
+    <ProjectReference Include="..\..\01_Shared\AMES.Labels\AMES.Labels.csproj" />
   </ItemGroup>
 
 

@@ -1,0 +1,10 @@
+.pda-system-frame {
+    display:block;
+    width:min(100%, 480px);
+    height:min(800px, max(440px, calc(100dvh - 120px)));
+    margin:12px auto;
+    border:1px solid var(--ames-bd-white-a08);
+    border-radius:16px;
+    background:var(--ames-sf-0d1a2e);
+    box-shadow:0 12px 32px rgb(0 0 0 / 16%);
+}

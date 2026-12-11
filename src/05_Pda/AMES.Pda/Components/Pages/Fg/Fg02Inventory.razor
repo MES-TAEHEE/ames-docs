@@ -8,7 +8,7 @@
 
 <div class="pda-shell wh wh03-shell wh03-map-only fg03-shell inventory-browser-shell">
     <div class="pda-tbar">
-        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateTo("/fg"))' Icon="chevron_left" aria-label="Back" />
+        <RadzenButton class="pda-tbar-back" Click='@(() => Nav.NavigateToPda("/fg"))' Icon="chevron_left" aria-label="Back" />
         <div class="wh03-tbar-title"><span class="pda-tbar-brand">Inventory</span></div>
         <div class="wh03-tbar-actions"><RadzenButton class="wh03-refresh" Click="LoadInventory" Disabled="@_isLoading" Text="REFRESH" /></div>
         @if (IsPptTestMode)
@@ -152,7 +152,7 @@
         .Select(group => new FgPartSummary(group.Key.ItemNo, group.Key.ItemName, _selectedLocation.Location, group.Sum(row => row.Qty), group.Key.Unit))
         .OrderBy(row => row.PartNo, StringComparer.OrdinalIgnoreCase).ToList();
 
-    protected override void OnInitialized() => Nav.NavigateTo("/wh/03?stock=FG", replace: true);
+    protected override void OnInitialized() => Nav.NavigateToPda("/wh/03?stock=FG", replace: true);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

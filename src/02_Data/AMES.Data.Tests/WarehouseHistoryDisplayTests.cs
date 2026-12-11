@@ -178,7 +178,7 @@ public sealed class WarehouseHistoryDisplayTests
         Assert.DoesNotContain("FinishedGoods=\"true\"",wh);
         var catalog=Read("src/06_Web/AMES.Web/Services/MenuCatalog.cs");
         Assert.DoesNotContain("path.Equals(\"fg/history\", StringComparison.OrdinalIgnoreCase)",catalog);
-        Assert.Contains("\"fg/history\" => \"FG-06\"",catalog);
+        Assert.Contains("\"fg/history\" => \"FG-07\"",catalog);
         var migration=Read("dist/migrate_split_history_screens.sql");
         Assert.Contains("SET LidLabel='FG-06',SortOrder=6,IsVisible=1",migration);
         Assert.DoesNotContain("SYS_RolePermission",migration);
@@ -382,8 +382,8 @@ public sealed class WarehouseHistoryDisplayTests
         Assert.Contains("N'History','WH-03',3,1",sql);
         Assert.Contains("N'Location Map','WH-MAP',99,0",sql);
         foreach(var (path, code) in new[]{("wh/inventory","WH-01"),("wh/stock-count","WH-02"),("wh/lot-tracking","WH-03"),
-            ("wh/picking-orders","WH-04"),("wh/inbound-tracking","WH-05"),("wh/local-label-print","WH-06"),("wh/log-history","WH-07"),
-            ("fg/stock-count","FG-02"),("fg/history","FG-06")})
+            ("wh/picking-orders","WH-04"),("wh/inbound-tracking","WH-05"),("wh/local-label-print","WH-06"),("wh/pda-system","WH-07"),("wh/log-history","WH-08"),
+            ("fg/stock-count","FG-02"),("fg/pda-system","FG-06"),("fg/history","FG-07")})
             Assert.Contains($"\"{path}\" => \"{code}\"",catalog);
         Assert.Contains("DisplayCode(s.HRef!)",catalog);
         Assert.Contains("MenuCatalog.DisplayCode(href)",Read("src/06_Web/AMES.Web/Components/Layout/AmesPageHeader.razor"));

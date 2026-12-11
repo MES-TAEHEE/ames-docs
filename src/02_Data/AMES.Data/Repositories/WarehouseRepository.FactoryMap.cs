@@ -27,8 +27,8 @@ public sealed partial class WarehouseRepository
     public static string NormalizeFactoryMapCode(string? code)
     {
         var value = code?.Trim().ToUpperInvariant() ?? "";
-        if (value.Length > 3 || value.Any(c => c is < 'A' or > 'Z'))
-            throw new ArgumentException("Use up to three letters for the region code.");
+        if (value.Length > 3 || value.Any(c => !char.IsAsciiLetterOrDigit(c)))
+            throw new ArgumentException("Use up to three letters or numbers for the region code.");
         return value;
     }
 
@@ -37,7 +37,7 @@ public sealed partial class WarehouseRepository
         using var conn = _factory.OpenConnection();
         using var cmd = new SqlCommand("""
             SELECT ConfigID, CodeName, ConfigValue FROM dbo.SYS_Config
-            WHERE ConfigType='FG_MAP' AND Category='FG_LAYOUT' AND IsActive=1
+            WHERE ConfigType='FG_MAP' AND Category IN ('FG_LAYOUT','WH_LAYOUT') AND IsActive=1
             ORDER BY ConfigID;
             """, conn);
         using var reader = cmd.ExecuteReader();
@@ -78,14 +78,18 @@ public sealed partial class WarehouseRepository
             ColumnParams.Add(target, "@Area", "MD_Location.AreaCode", zone.Area);
             ColumnParams.Add(target, "@Parent", "MD_Location.ParentLocationID", (object?)zone.Parent ?? DBNull.Value);
             if (target.ExecuteScalar() is null)
-                throw new InvalidOperationException("The FG location group changed. Refresh the map.");
+                throw new InvalidOperationException("The location group changed. Refresh the map.");
         }
         using var cmd = new SqlCommand(original is null ? FactoryMapInsertSql : FactoryMapUpdateSql, conn, tx);
         ColumnParams.Add(cmd, "@Name", "SYS_Config.CodeName", name.Trim());
         ColumnParams.Add(cmd, "@Value", "SYS_Config.ConfigValue", value);
         ColumnParams.Add(cmd, "@Actor", "SYS_Config.CreatedBy", actor);
         if (original is null)
+        {
             ColumnParams.Add(cmd, "@Key", "SYS_Config.ConfigKey", "FG_MAP_" + Guid.NewGuid().ToString("N"));
+            ColumnParams.Add(cmd, "@Category", "SYS_Config.Category",
+                zone.Area.Equals("FG_AREA", StringComparison.OrdinalIgnoreCase) ? "FG_LAYOUT" : "WH_LAYOUT");
+        }
         else AddFactoryMapOriginal(cmd, original);
         var result = cmd.ExecuteScalar();
         if (result is null) throw new DBConcurrencyException("The map region changed. Refresh and retry.");
@@ -95,7 +99,7 @@ public sealed partial class WarehouseRepository
 
     internal const string FactoryMapTargetSql = """
             SELECT TOP(1) 1 FROM dbo.MD_Location L WITH(HOLDLOCK)
-            WHERE L.ActiveFlag=1 AND L.LocationLevel=2 AND L.LocationType='FG'
+            WHERE L.ActiveFlag=1 AND L.LocationLevel=2 AND COALESCE(L.LocationType,'')<>'QUARANTINE'
               AND L.WhCode=@Wh AND L.AreaCode=@Area
               AND ((@Parent IS NULL AND L.ParentLocationID IS NULL) OR L.ParentLocationID=@Parent)
               AND (@Parent IS NULL OR EXISTS(SELECT 1 FROM dbo.MD_Location P WITH(HOLDLOCK)
@@ -105,7 +109,7 @@ public sealed partial class WarehouseRepository
 
     internal const string FactoryMapUniqueCodeSql = """
         SELECT TOP(1) ConfigID FROM dbo.SYS_Config WITH(UPDLOCK,HOLDLOCK)
-        WHERE ConfigType='FG_MAP' AND Category='FG_LAYOUT' AND IsActive=1 AND ConfigID<>@Id
+        WHERE ConfigType='FG_MAP' AND Category IN ('FG_LAYOUT','WH_LAYOUT') AND IsActive=1 AND ConfigID<>@Id
           AND UPPER(LTRIM(RTRIM(COALESCE(JSON_VALUE(CASE WHEN ISJSON(ConfigValue)=1 THEN ConfigValue ELSE N'{}' END,'$.Code'),
               CASE WHEN LEN(LTRIM(RTRIM(CodeName))) BETWEEN 1 AND 3
                 AND UPPER(LTRIM(RTRIM(CodeName))) COLLATE Latin1_General_100_BIN2 NOT LIKE N'%[^A-Z]%'
@@ -116,13 +120,13 @@ public sealed partial class WarehouseRepository
             SET QUOTED_IDENTIFIER ON; SET XACT_ABORT ON;
             INSERT dbo.SYS_Config(ConfigKey,ConfigType,Category,CodeName,ConfigValue,IsActive,CreatedBy)
             OUTPUT INSERTED.ConfigID
-            VALUES(@Key,'FG_MAP','FG_LAYOUT',@Name,@Value,1,@Actor);
+            VALUES(@Key,'FG_MAP',@Category,@Name,@Value,1,@Actor);
             """;
     internal const string FactoryMapUpdateSql = """
             SET QUOTED_IDENTIFIER ON; SET XACT_ABORT ON;
             UPDATE dbo.SYS_Config SET CodeName=@Name,ConfigValue=@Value,ModifiedBy=@Actor,ModifiedTS=SYSDATETIME()
             OUTPUT INSERTED.ConfigID
-            WHERE ConfigID=@Id AND ConfigType='FG_MAP' AND Category='FG_LAYOUT' AND IsActive=1
+            WHERE ConfigID=@Id AND ConfigType='FG_MAP' AND Category IN ('FG_LAYOUT','WH_LAYOUT') AND IsActive=1
               AND ConfigValue=@Original AND CodeName=@OriginalName;
             """;
 
@@ -137,7 +141,7 @@ public sealed partial class WarehouseRepository
     internal const string FactoryMapDeleteSql = """
             SET QUOTED_IDENTIFIER ON;
             DELETE dbo.SYS_Config OUTPUT DELETED.ConfigID
-            WHERE ConfigID=@Id AND ConfigType='FG_MAP' AND Category='FG_LAYOUT' AND IsActive=1
+            WHERE ConfigID=@Id AND ConfigType='FG_MAP' AND Category IN ('FG_LAYOUT','WH_LAYOUT') AND IsActive=1
               AND ConfigValue=@Original AND CodeName=@OriginalName;
             """;
 

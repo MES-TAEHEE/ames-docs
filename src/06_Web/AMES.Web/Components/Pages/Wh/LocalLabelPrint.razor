@@ -30,6 +30,12 @@
                     <RadzenButton Name="LocalLabelPart" Text='@(Part?.Text ?? L["Opt.SelectItem"].Value)' Icon="expand_more"
                                   ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" class="ames-rz-btn local-label-choice"
                                   Click="() => OpenPicker(Picker.Part)" Disabled="_busy" />
+                    <PartPhotoSearch Search="SearchPhotoPart" Disabled="_busy"
+                                     PhotoText='@L["WH.LocalLabel.Photo"]' CloseText='@L["Btn.Close"]'
+                                     ChooseText='@L["WH.LocalLabel.PhotoChoose"]' CameraText='@L["WH.LocalLabel.PhotoCamera"]'
+                                     CaptureText='@L["WH.LocalLabel.PhotoCapture"]' ReadingText='@L["WH.LocalLabel.PhotoReading"]'
+                                     PickText='@L["WH.LocalLabel.PhotoPick"]' EmptyText='@L["WH.LocalLabel.PhotoEmpty"]'
+                                     ErrorText='@L["WH.LocalLabel.PhotoError"]' CameraErrorText='@L["WH.LocalLabel.PhotoCameraError"]' />
                 </div>
                 <div>
                     <RadzenLabel Component="LocalLabelVendor" Text='@(L["Col.Vendor"])' />
@@ -342,10 +348,14 @@
         }
     }
 
-    private async Task OpenPicker(Picker picker)
+    private Task OpenPicker(Picker picker) => OpenPicker(picker, "");
+
+    private Task SearchPhotoPart(string text) => OpenPicker(Picker.Part, text);
+
+    private async Task OpenPicker(Picker picker, string search)
     {
         _picker = picker;
-        _search = "";
+        _search = search;
         _focusSearch = true;
         await SearchChoices();
     }

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <base href="/pda-system/client/" />
+    <title>EOS PDA</title>
+    <script src="js/pda-theme.js"></script>
+    <link rel="stylesheet" href="/_content/Radzen.Blazor/css/material-base.css" />
+    <link rel="stylesheet" href="css/pda.css" />
+    <link rel="stylesheet" href="AMES.Pda.Browser.bundle.scp.css" />
+    <link rel="stylesheet" href="css/pda-theme.css" />
+    <link rel="icon" href="brand/eos_mark.png" />
+</head>
+<body>
+    <div id="app">
+        <PdaBrowserRoutes Section="@Section" @rendermode="@(new InteractiveServerRenderMode(prerender: false))" />
+    </div>
+    <script src="/_content/Radzen.Blazor/Radzen.Blazor.js"></script>
+    <script src="js/pda-scan.js"></script>
+    <script src="/js/label-print.js"></script>
+    <script src="/js/local-label-print.js"></script>
+    <script src="/_framework/blazor.web.js" autostart="false"></script>
+    <script>
+        pdaScan.setManualInput(true);
+        window.pdaAfterPaint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        Blazor.start();
+    </script>
+</body>
+</html>
+
+@code {
+    [Parameter, EditorRequired] public string Section { get; set; } = "wh";
+}

@@ -130,3 +130,12 @@ test('editing still draws a bounded rectangle without panning', () => {
     assert.equal(viewport.hasPointerCapture(1), false);
     map.dispose(root);
 });
+
+test('resize keeps the opposite corner fixed and stays inside the map', () => {
+    assert.deepEqual(map.resizeRectangle({ x:20,y:30 }, 'se', { x:60,y:70 }),
+        { x:20,y:30,width:40,height:40 });
+    assert.deepEqual(map.resizeRectangle({ x:20,y:30 }, 'se', { x:12,y:22 }),
+        { x:20,y:30,width:.25,height:.25 });
+    assert.deepEqual(map.resizeRectangle({ x:80,y:70 }, 'nw', { x:-5,y:-5 }),
+        { x:0,y:0,width:80,height:70 });
+});

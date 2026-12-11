@@ -216,7 +216,7 @@
 
     private void Back()
     {
-        if (_selected is null) Nav.NavigateTo(ModuleHome);
+        if (_selected is null) Nav.NavigateToPda(ModuleHome);
         else if (!_busy) { _selected = null; _error = null; }
     }
 

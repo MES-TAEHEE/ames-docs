@@ -1,0 +1,70 @@
+@using AMES.Pda.Components.Pages
+@using AMES.Pda.Components.Pages.Wh
+@using AMES.Pda.Components.Pages.Fg
+@using PdaLayout = AMES.Pda.Components.Layout.MainLayout
+@implements IDisposable
+@inject AMES.Pda.Services.AuthState PdaAuth
+@inject AuthenticationStateProvider WebAuth
+@inject PermissionService Permissions
+@inject NavigationManager Nav
+
+@if (_allowed)
+{
+    <CascadingValue Name="PdaSection" Value="@Section" IsFixed="true">
+    <Router AppAssembly="@typeof(WhHome).Assembly" OnNavigateAsync="@(async _ => await CheckAccess())">
+        <Found Context="route">
+            @if (!_allowed)
+            {
+                <p role="alert">Access denied.</p>
+            }
+            else if (PdaAuth.Session is null)
+            {
+                <RouteView RouteData="@LoginRoute" DefaultLayout="@typeof(PdaLayout)" />
+            }
+            else if (AllowedPage(route))
+            {
+                <RouteView RouteData="@route" DefaultLayout="@typeof(PdaLayout)" />
+            }
+            else
+            {
+                <RouteView RouteData="@HomeRoute" DefaultLayout="@typeof(PdaLayout)" />
+            }
+        </Found>
+        <NotFound>
+            <RouteView RouteData="@(PdaAuth.Session is null ? LoginRoute : HomeRoute)" DefaultLayout="@typeof(PdaLayout)" />
+        </NotFound>
+    </Router>
+    </CascadingValue>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Section { get; set; } = "wh";
+    private static readonly RouteData LoginRoute = new(typeof(Login), new Dictionary<string, object?>());
+    private RouteData HomeRoute => new(Section == "fg" ? typeof(FgHome) : typeof(WhHome), new Dictionary<string, object?>());
+    private bool _allowed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        PdaAuth.OnChange += PdaAuthChanged;
+        await CheckAccess();
+    }
+
+    private async Task CheckAccess()
+    {
+        await Permissions.EnsureAsync(WebAuth);
+        _allowed = (Section is "wh" or "fg") && (await WebAuth.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated == true
+            && Permissions.IsVisible($"{Section}/pda-system");
+    }
+
+    private bool AllowedPage(RouteData route)
+    {
+        var path = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].TrimEnd('/');
+        return path == "home" || path.Equals(Section, StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith(Section + "/", StringComparison.OrdinalIgnoreCase)
+                && route.PageType != typeof(WhPickingRequest)
+                && route.PageType != typeof(FgPalletReturn);
+    }
+
+    private void PdaAuthChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => PdaAuth.OnChange -= PdaAuthChanged;
+}
