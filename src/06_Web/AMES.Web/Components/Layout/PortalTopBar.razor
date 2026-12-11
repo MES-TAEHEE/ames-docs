@@ -12,6 +12,8 @@
     내부 셸처럼 대화형 컴포넌트로 분리했다. 외부 화면은 외부 사용자만 열 수 있다 — 협력업체와 로그아웃만 보인다. *@
 
 <header class="ames-topbar portal-top">
+    <button type="button" class="ames-m-btn ames-m-menu" data-nav-toggle aria-expanded="false" title="@L["TopBar.Menu"]" aria-label="@L["TopBar.Menu"]"><RadzenIcon Icon="menu" /></button>
+
     <div class="ames-brand">
         <div class="ames-brand-row">
             <a class="ames-brand-home" href="@PortalAuth.HomePath.TrimStart('/')" title="@L["Portal.Nav.Home"]"><img class="ames-brand-mark" src="brand/eos-logo.png" alt="EOS" /></a>
@@ -35,6 +37,10 @@
 
     <div class="ames-topbar-spacer"></div>
 
+    <button type="button" class="ames-m-btn" data-tools-toggle aria-expanded="false" title="@L["TopBar.Account"]" aria-label="@L["TopBar.Account"]"><RadzenIcon Icon="account_circle" /></button>
+
+    @* 데스크톱에서는 상단바에 그대로 놓이고(display:contents), 휴대폰에서는 위 버튼으로 펼치는 상자가 된다(mobile.css) *@
+    <div class="ames-top-tools">
     <button class="ames-theme-toggle" @onclick="ToggleTheme"
             title="@(_theme == "light" ? L["TopBar.Theme.Dark"] : L["TopBar.Theme.Light"])"
             aria-label="@L["TopBar.Theme.Toggle"]">@(_theme == "light" ? "🌙" : "☀")</button>
@@ -55,6 +61,7 @@
             <button type="button" class="ames-user-cred" title="@L["Portal.Cred.Button"]" aria-label="@L["Portal.Cred.Button"]" @onclick="() => _cred = true"><RadzenIcon Icon="key" /></button>
         }
         <form action="/portal/logout" method="post" style="display:inline"><AntiforgeryToken /><button type="submit" class="ames-user-out" title="@L["Portal.Logout"]">⏻</button></form>
+    </div>
     </div>
 </header>
 

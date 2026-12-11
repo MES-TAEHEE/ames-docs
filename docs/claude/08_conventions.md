@@ -38,3 +38,10 @@
 ## 라인 이름 표시 (12-04)
 
 `MD_Line` 의 라인 이름은 `LineName`(한글)·`LineNameEn`(영문) 두 칸이다. 화면에 낼 때는 `MasterDataRepository.LocalName(LineName, LineNameEn)` 을 쓴다(한국어 UI = 한글, 그 외 = 영문, 비면 다른 쪽). `LineName` 만 SELECT 하면 영어 화면에 한글이 나온다. 저장돼 남는 알림 본문(안돈 `Line:`)은 영문 우선.
+
+
+## 휴대폰 화면 (mobile.css, 12-11)
+
+- 휴대폰 조건 = 폭 767px 이하, 또는 폭 1023px 이하이면서 높이 500px 이하(가로). 공통 규칙은 `wwwroot/mobile.css` 한 곳(왼쪽 메뉴 서랍 `js/mobile-nav.js`, 상단바 「내 정보」 상자, KPI·탭·조회 줄 줄바꿈, 표 안 가로 스크롤·고정 열 해제, 팝업 전체 화면). 데스크톱(1024px 이상)은 바뀌지 않는다.
+- 조건을 바꾸면 `mobile.css`·`mobile-nav.js`·`modal-drag.js`·`app.css` 의 접힌 메뉴 media query(반대 조건)를 함께 바꾼다.
+- 새 화면은 인라인 `min-width`·고정 폭 2단 배치를 피하고 공용 클래스를 쓴다. 표는 `.ames-rz-grid` 또는 `.ames-table`.

@@ -14,6 +14,8 @@
     <link rel="stylesheet" href="@Assets["AMES.Web.styles.css"]" />
     @* 홈 화면 스타일 5종(개인 설정) — 홈 타일과 개인 설정 미리보기. 장면 그림(home/iso)은 고른 스타일·테마 것만 받는다 *@
     <link rel="stylesheet" href="@Assets["home/home.css"]" />
+    @* 휴대폰 공통 규칙 — 위 스타일을 덮어야 하므로 맨 뒤 *@
+    <link rel="stylesheet" href="@Assets["mobile.css"]" />
     <ImportMap />
     @* 파비콘은 브라우저가 URL 단위로 오래 캐시한다 — 이미지를 바꾸면 ?v= 값을 올려 다시 받게 한다 (2026-09-15 회사 CI 체브런) *@
     <link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=eos1" />
@@ -38,7 +40,7 @@
     <script src='@Assets["js/local-label-print.js"]' defer></script>
     <script src='js/item-peek.js?v=20261207'></script>
     <script src='js/copy-text.js?v=20261208'></script>
-    <script src='js/modal-drag.js?v=20261117b'></script>
+    <script src='js/modal-drag.js?v=20261211'></script>
     <script src='js/frozen-columns.js'></script>
     <script src='js/table-col-resize.js?v=20261105'></script>
     <script src='js/nav-progress.js?v=20261123'></script>
@@ -49,6 +51,7 @@
     <script src='js/nav-keepalive.js?v=20261119'></script>
     <script src='js/shipment-quantity-input.js?v=20261117'></script>
     <script src='js/theme.js?v=20261203'></script>
+    <script src='js/mobile-nav.js?v=20261211'></script>
     <script src='js/location-map-scroll.js?v=20260903'></script>
     @if (_portal)
     {

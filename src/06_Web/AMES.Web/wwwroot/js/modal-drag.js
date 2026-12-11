@@ -34,6 +34,8 @@ window.amesOverText = (root, x, y) => {
 
     window.addEventListener('pointerdown', e => {
         if (e.button !== 0) return;
+        // 휴대폰은 팝업이 화면을 거의 다 쓰므로 끌지 않는다(머리를 밀면 스크롤) — mobile.css 와 같은 조건
+        if (window.matchMedia('(max-width: 767.98px), (max-width: 1023.98px) and (max-height: 500px)').matches) return;
         const head = e.target.closest ? e.target.closest(HEAD) : null;
         // 머리 안의 버튼·링크·입력은 끌기로 보지 않는다
         if (!head || e.target.closest('button, a, input, select, textarea, .rz-dialog-titlebar-close')) return;

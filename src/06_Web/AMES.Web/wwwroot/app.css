@@ -538,6 +538,8 @@ a:hover { color: var(--ames-tx-c4dafe); }
 }
 .ames-side-toggle:hover { background: rgba(255,255,255,.14); color: var(--ames-tx-white); }
 
+/* 접힌 메뉴는 휴대폰에서 쓰지 않는다(서랍으로 연다) — mobile.css 의 휴대폰 조건과 반대 */
+@media print, screen and (min-width: 1024px), screen and (min-width: 768px) and (min-height: 501px) {
 /* ── Collapsed state (76px — just wide enough for .lid badges) */
 .ames-side--collapsed { flex-basis: 76px; }
 
@@ -568,6 +570,7 @@ a:hover { color: var(--ames-tx-c4dafe); }
     justify-content: center; padding: 5px 4px;
 }
 .ames-side--collapsed .ames-nav-link > span:not(.lid) { display: none; }
+}
 
 .ames-brand {
     flex: 0 0 330px;   /* 좌측 메뉴(.ames-side)와 같은 폭 — 내용이 넘쳐도 늘어나지 않게 min-width/overflow 고정 */
@@ -881,6 +884,8 @@ html[data-theme="light"] .ames-user-av--none  { --av-bg: rgba(100,116,139,.10); 
 .ames-nav-fav .ames-nav-section-n { background: rgba(251,191,36,.14); color: var(--ames-tx-amber-400); }
 .ames-nav-fav:hover { color: var(--ames-tx-amber-300); }
 
+/* 접힌 메뉴는 휴대폰에서 쓰지 않는다(서랍으로 연다) — mobile.css 의 휴대폰 조건과 반대 */
+@media print, screen and (min-width: 1024px), screen and (min-width: 768px) and (min-height: 501px) {
 /* ── Collapsed state: hide search / star / favorites text ──── */
 .ames-side--collapsed .ames-nav-search,
 .ames-side--collapsed .ames-nav-star { display: none; }
@@ -888,6 +893,7 @@ html[data-theme="light"] .ames-user-av--none  { --av-bg: rgba(100,116,139,.10); 
 .ames-side--collapsed .ames-nav-fav .ames-nav-section-t,
 .ames-side--collapsed .ames-nav-fav .ames-nav-section-n { display: none; }
 .ames-side--collapsed .ames-nav-row .ames-nav-link { justify-content: center; }
+}
 
 /* ── Main content ─────────────────────────────────────────── */
 .ames-main { flex: 1; min-width: 0; overflow-y: auto; }

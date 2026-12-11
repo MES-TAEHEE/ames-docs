@@ -12397,6 +12397,12 @@
   <data name="TopBar.Theme.Light" xml:space="preserve">
     <value>Tema claro</value>
   </data>
+  <data name="TopBar.Menu" xml:space="preserve">
+    <value>Menú</value>
+  </data>
+  <data name="TopBar.Account" xml:space="preserve">
+    <value>Cuenta y ajustes</value>
+  </data>
   <data name="TopBar.Theme.Toggle" xml:space="preserve">
     <value>Cambiar tema</value>
   </data>

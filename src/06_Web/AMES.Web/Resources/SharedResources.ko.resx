@@ -12397,6 +12397,12 @@
   <data name="TopBar.Theme.Light" xml:space="preserve">
     <value>라이트 테마</value>
   </data>
+  <data name="TopBar.Menu" xml:space="preserve">
+    <value>메뉴</value>
+  </data>
+  <data name="TopBar.Account" xml:space="preserve">
+    <value>내 정보·설정</value>
+  </data>
   <data name="TopBar.Theme.Toggle" xml:space="preserve">
     <value>테마 전환</value>
   </data>

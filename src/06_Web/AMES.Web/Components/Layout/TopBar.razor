@@ -10,6 +10,8 @@
 @using System.Security.Claims
 
 <header class="ames-topbar">
+    <button type="button" class="ames-m-btn ames-m-menu" data-nav-toggle aria-expanded="false" title="@L["TopBar.Menu"]" aria-label="@L["TopBar.Menu"]"><RadzenIcon Icon="menu" /></button>
+
     <div class="ames-brand">
         <div class="ames-brand-row">
             @* 회사 CI(EOS) — 흰 배경을 지운 PNG. 파비콘은 같은 CI 의 체브런만 잘라 wwwroot/favicon.png 로 둔다 *@
@@ -34,6 +36,10 @@
 
     <div class="ames-topbar-spacer"></div>
 
+    <button type="button" class="ames-m-btn" data-tools-toggle aria-expanded="false" title="@L["TopBar.Account"]" aria-label="@L["TopBar.Account"]"><RadzenIcon Icon="account_circle" /></button>
+
+    @* 데스크톱에서는 상단바에 그대로 놓이고(display:contents), 휴대폰에서는 위 버튼으로 펼치는 상자가 된다(mobile.css) *@
+    <div class="ames-top-tools">
     <button class="ames-theme-toggle" @onclick="ToggleTheme"
             title="@(_theme == "light" ? L["TopBar.Theme.Dark"] : L["TopBar.Theme.Light"])"
             aria-label="@L["TopBar.Theme.Toggle"]">@(_theme == "light" ? "🌙" : "☀")</button>
@@ -71,6 +77,7 @@
             </div>
         </NotAuthorized>
     </AuthorizeView>
+    </div>
 </header>
 
 @* 헤더 밖에 둔다 — .ames-topbar 의 backdrop-filter 가 고정 위치(fixed) 대화상자를 헤더 안에 가둔다 *@
