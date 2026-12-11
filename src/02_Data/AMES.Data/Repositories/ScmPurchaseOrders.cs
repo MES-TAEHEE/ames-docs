@@ -54,18 +54,18 @@ public sealed partial class ScmRepository
 
     public record PurchaseOrderFilter(string Search = "", string Vendor = "", string Creator = "", DateTime? From = null, DateTime? To = null, bool ByOrderDate = false);
 
+    const string VisiblePortalOrder = """
+        AND NOT EXISTS (
+            SELECT 1 FROM dbo.SYS_Config c
+            CROSS APPLY STRING_SPLIT(c.ConfigValue, ',') hidden
+            WHERE c.ConfigKey=CONCAT('PORTAL_HIDE_PO_',p.VendorID)
+              AND c.IsActive=1 AND TRIM(hidden.value)=p.PoNumber)
+        """;
+
     public List<PurchaseOrder> ListPurchaseOrders(bool portal = false, string? portalUserId = null, bool confirmedOnly = false, bool packableOnly = false, PurchaseOrderFilter? filter = null, bool hideConfiguredPortalOrders = false)
     {
         using var conn = factory.OpenConnection();
-        var portalVisibility = portal && hideConfiguredPortalOrders
-            ? """
-              AND NOT EXISTS (
-                  SELECT 1 FROM dbo.SYS_Config c
-                  CROSS APPLY STRING_SPLIT(c.ConfigValue, ',') hidden
-                  WHERE c.ConfigKey=CONCAT('PORTAL_HIDE_PO_',p.VendorID)
-                    AND c.IsActive=1 AND TRIM(hidden.value)=p.PoNumber)
-              """
-            : "";
+        var portalVisibility = portal && hideConfiguredPortalOrders ? VisiblePortalOrder : "";
         using var cmd = new SqlCommand($"""
             SELECT p.PoID,p.PoNumber,p.PoLineNo,p.VendorID,p.ItemNo,i.ItemName,p.UnitCode,
                    p.OrderQty,p.UnitPrice,p.ReceivedQty,p.OrderDate,p.DueDate,p.Status,

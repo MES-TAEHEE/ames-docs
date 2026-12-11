@@ -22,9 +22,24 @@ public sealed partial class ScmRepository
         )
         """;
 
-    public List<PackingQuantityRow> ListPortalPackingQuantities(string userId, bool forCreate = false)
+    public List<PackingQuantityRow> ListPortalPackingQuantities(string userId, bool forCreate = false,
+        bool hideConfiguredItems = false)
     {
         using var c = factory.OpenConnection();
+        var visibility = hideConfiguredItems
+            ? $"""
+               AND (NOT EXISTS (
+                   SELECT 1 FROM dbo.SYS_Config c
+                   CROSS APPLY STRING_SPLIT(c.ConfigValue, ',') hidden
+                   WHERE c.ConfigKey=CONCAT('PORTAL_HIDE_PACKING_',m.VendorID)
+                     AND c.IsActive=1 AND TRIM(hidden.value)=m.ItemNo)
+               OR EXISTS (
+                   SELECT 1 FROM dbo.WH_PurchaseOrder p
+                   WHERE p.VendorID=m.VendorID AND p.ItemNo=m.ItemNo
+                     AND p.Status IN ('Open','Partial') AND p.OrderQty>COALESCE(p.ReceivedQty,0)
+                   {VisiblePortalOrder}))
+               """
+            : "";
         using var cmd = new SqlCommand($"""
             {PackingItems}
             SELECT m.ItemNo,COALESCE(i.ItemName,m.ItemNo),ISNULL(i.DefaultUOM,''),m.VendorID,v.VendorName,link.PackingQty,
@@ -41,6 +56,7 @@ public sealed partial class ScmRepository
             WHERE ISNULL(v.ActiveFlag,1)=1
                 AND UPPER(LTRIM(RTRIM(COALESCE(i.DefaultUOM,'')))) NOT IN ('BOX','PLT','PALLET') AND {PackingAccess}
                 AND (@Create=0 OR COALESCE(link.PackingQty,0)<=0)
+                {visibility}
             ORDER BY link.CreatedTS,m.VendorID,m.ItemNo;
             """, c);
         Filter(cmd, ("@U", "SCM_PortalVendorUser.UserID", userId), ("@Create", null, forCreate));

@@ -1336,7 +1336,8 @@
     (List<ScmRepository.PurchaseOrder> Orders,List<ScmRepository.SupplierDelivery> Deliveries,Dictionary<int,decimal> Prepared) ReadOrderData(ScmRepository.PurchaseOrderFilter? filter=null)
     {
         var orders=Scm.ListPurchaseOrders(IsPortal,_portalUserId,filter:filter,hideConfiguredPortalOrders:IsPortal && Mode=="Orders");
-        var deliveries=Scm.ListSupplierDeliveries(IsPortal,_portalUserId,orders.SelectMany(o=>o.Lines).Select(l=>l.PoID).ToArray());
+        var deliveries=Scm.ListSupplierDeliveries(IsPortal,_portalUserId,orders.SelectMany(o=>o.Lines).Select(l=>l.PoID).ToArray(),
+            hideConfiguredDeliveries:IsPortal && Mode=="Deliveries");
         var prepared=IsPortal && Mode=="Due" && _isExternalPortalUser
             ? Scm.ListDeliveryCases(null,_portalUserId!).Where(c=>c.Status=="Prepared" && c.NoteNumber.Length==0 && c.Delivery is null)
                 .SelectMany(c=>c.Boxes).GroupBy(b=>b.PoID).ToDictionary(g=>g.Key,g=>g.Sum(b=>b.Quantity))

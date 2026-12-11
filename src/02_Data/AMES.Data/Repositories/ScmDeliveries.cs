@@ -10,10 +10,20 @@ public sealed partial class ScmRepository
     public record SupplierDelivery(string Number, string OrderNumber, int PoID, int LineId,
         string Item, string Unit, DateTime Date, decimal Quantity, decimal Received, string Status, string Version, DateTime? ShipDate, DateTime? ShippedAt, string? ShippedBy, string VendorLotNo, DateTime ProductionDate, DateTime? LastReceivedAt = null);
 
-    public List<SupplierDelivery> ListSupplierDeliveries(bool portal, string? userId, IReadOnlyCollection<int>? poIds = null)
+    public List<SupplierDelivery> ListSupplierDeliveries(bool portal, string? userId, IReadOnlyCollection<int>? poIds = null,
+        bool hideConfiguredDeliveries = false)
     {
         using var conn=factory.OpenConnection();
-        using var cmd=new SqlCommand("""
+        var visibility = portal && hideConfiguredDeliveries
+            ? """
+              AND NOT EXISTS (
+                  SELECT 1 FROM dbo.SYS_Config c
+                  CROSS APPLY STRING_SPLIT(c.ConfigValue, ',') hidden
+                  WHERE c.ConfigKey=CONCAT('PORTAL_HIDE_DELIVERY_',d.VendorID)
+                    AND c.IsActive=1 AND TRIM(hidden.value)=d.DeliveryNumber)
+              """
+            : "";
+        using var cmd=new SqlCommand($"""
             SELECT d.DeliveryNumber,d.PoNumber,p.PoID,ISNULL(p.PoLineNo,p.PoID),p.ItemNo,ISNULL(p.UnitCode,''),
                 d.DeliveryDate,l.Quantity,l.ReceivedQty,d.Status,d.Version,d.ShipDate,d.ShippedAt,d.ShippedBy,
                 COALESCE(l.VendorLotNo,CONVERT(char(8),d.DeliveryDate,112)),COALESCE(l.ProductionDate,d.DeliveryDate),receipt.LastReceivedAt
@@ -25,6 +35,7 @@ public sealed partial class ScmRepository
             AND (@Portal=0 OR EXISTS(
                 SELECT 1 FROM dbo.SCM_PortalVendorUser m JOIN dbo.MD_Vendor v ON v.VendorID=m.VendorID
                 WHERE m.UserID=@User AND m.VendorID=d.VendorID AND m.ActiveFlag=1 AND m.LockedFlag=0 AND ISNULL(v.ActiveFlag,1)=1))
+            {visibility}
             ORDER BY d.DeliveryID DESC,l.DeliveryLineID
             """,conn);
         Filter(cmd,("@Portal", null,portal),("@User", "SCM_PortalVendorUser.UserID",userId??""));
