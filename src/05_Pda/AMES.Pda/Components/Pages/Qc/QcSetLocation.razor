@@ -87,7 +87,7 @@
     {
         if (Auth.Session is null)
         {
-            Nav.NavigateTo("/login", replace: true);
+            Nav.NavigateToPda("/login", replace: true);
             return;
         }
         Reset();
@@ -188,7 +188,7 @@
         _clearing = _initialPlacement = false;
     }
 
-    private void Back() => Nav.NavigateTo("/qc", replace: true);
+    private void Back() => Nav.NavigateToPda("/qc", replace: true);
 
     public async ValueTask DisposeAsync()
     {

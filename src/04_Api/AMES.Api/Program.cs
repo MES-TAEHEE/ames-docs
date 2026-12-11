@@ -1,4 +1,5 @@
 using AMES.Api.Auth;
+using AMES.Data.Security;
 using AMES.Api.Endpoints;
 using AMES.Api.Workers.DemandPlanSync;
 using AMES.Api.Workers.Notify;

@@ -263,6 +263,9 @@ builder.Services.AddScoped(sp => new WarehouseRepository(factory, () =>
 builder.Services.AddSingleton(sp => new FinishedGoodsRepository(factory));
 builder.Services.AddSingleton(sp => new SysRepository(factory));
 builder.Services.AddSingleton(sp => new AuthRepository(factory));
+builder.Services.AddSingleton(sp => new PopSessionRepository(factory));
+builder.Services.AddSingleton(sp => new AMES.Data.Security.SqlTokenPersistence(factory));
+builder.Services.AddScoped<WebPdaSession>();
 builder.Services.AddSingleton(sp => new WorkerRepository(factory));
 builder.Services.AddSingleton(sp => new LaborRepository(factory));   // MD-036·037 인력 포지션·운영계획(11-30)
 builder.Services.AddSingleton(sp => new LineSupervisorRepository(factory));
@@ -558,18 +561,13 @@ app.MapBlazorHub(AMES.Web.Services.PortalAuth.HubPath);
 app.MapAdditionalIdentityEndpoints();
 app.MapPdaBuildDownload();
 app.MapBlazorHub("/pda-system/client/_blazor").RequireAuthorization();
-app.MapGet("/pda-system/client/{**page}", async (HttpContext ctx, string? section, PermissionService permissions) =>
+app.MapGet("/pda-system/client/{**page}", async (HttpContext ctx, PermissionService permissions) =>
 {
-    var module = section switch
-    {
-        "wh" or "fg" => section,
-        _ => ctx.Request.Path.Value?.StartsWith("/pda-system/client/fg", StringComparison.OrdinalIgnoreCase) == true ? "fg" : "wh"
-    };
     await permissions.EnsureAsync(Task.FromResult(new Microsoft.AspNetCore.Components.Authorization.AuthenticationState(ctx.User)));
-    if (!permissions.IsVisible($"{module}/pda-system")) return Results.Forbid();
+    if (!PortalAuth.IsInternalUser(ctx.User) || !permissions.CanUsePdaSystem()) return Results.Forbid();
     ctx.Response.Headers.ContentSecurityPolicy = "frame-ancestors 'self'";
     ctx.Response.Headers.CacheControl = "no-store";
-    return new Microsoft.AspNetCore.Http.HttpResults.RazorComponentResult<AMES.Web.Components.Shared.PdaBrowserDocument>(new { Section = module });
+    return new Microsoft.AspNetCore.Http.HttpResults.RazorComponentResult<AMES.Web.Components.Shared.PdaBrowserDocument>();
 }).RequireAuthorization();
 
 app.MapGet("/api/health", () => Results.Ok(new

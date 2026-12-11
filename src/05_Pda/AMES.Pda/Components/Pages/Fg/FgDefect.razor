@@ -1,3 +1,4 @@
+@using Microsoft.AspNetCore.Components.Forms
 @page "/qc/defect"
 @page "/fg/defect"
 @inject FinishedGoodsApi Api
@@ -76,8 +77,22 @@
                             <span aria-live="polite">@_photos.Count / @_maxPhotos</span>
                         </div>
                         <div class="defect-photo-actions">
-                            <RadzenButton Icon="photo_camera" Text="Take Photo" Click="@(() => PickPhoto(true))" Disabled="@(!CanAddPhoto)" class="wh02-clear-btn" />
-                            <RadzenButton Icon="photo_library" Text="Select Photo" Click="@(() => PickPhoto(false))" Disabled="@(!CanAddPhoto)" class="wh02-clear-btn" />
+                            @if (PdaRuntime.IsBrowser)
+                            {
+                                <label class="defect-browser-photo">
+                                    <RadzenIcon Icon="photo_camera" /> Take Photo
+                                    <InputFile OnChange="PickBrowserPhotos" accept="image/jpeg,image/png" capture="environment" disabled="@(!CanAddPhoto)" />
+                                </label>
+                                <label class="defect-browser-photo">
+                                    <RadzenIcon Icon="photo_library" /> Select Photo
+                                    <InputFile OnChange="PickBrowserPhotos" accept="image/jpeg,image/png" multiple disabled="@(!CanAddPhoto)" />
+                                </label>
+                            }
+                            else
+                            {
+                                <RadzenButton Icon="photo_camera" Text="Take Photo" Click="@(() => PickPhoto(true))" Disabled="@(!CanAddPhoto)" class="wh02-clear-btn" />
+                                <RadzenButton Icon="photo_library" Text="Select Photo" Click="@(() => PickPhoto(false))" Disabled="@(!CanAddPhoto)" class="wh02-clear-btn" />
+                            }
                         </div>
                         @if (_photos.Count > 0)
                         {
@@ -257,6 +272,41 @@
             _requestId = Guid.NewGuid();
         }
         catch (Exception ex) { Show("Photo Unavailable", ex.Message, "warn"); }
+        finally { _busy = false; _progress = null; }
+    }
+
+    private async Task PickBrowserPhotos(InputFileChangeEventArgs args)
+    {
+        if (!CanAddPhoto || _lot is null || _lot.DefectId.HasValue) return;
+        _busy = true;
+        try
+        {
+            var remaining = _maxPhotos - _photos.Count;
+            if (args.FileCount > remaining)
+            {
+                Show("Photo Limit", $"Select up to {remaining} more photos.", "warn");
+                return;
+            }
+            await ShowPhotoProgress("Preparing photo previews?");
+            var selected = new List<PdaDefectPhoto>(args.FileCount);
+            foreach (var file in args.GetMultipleFiles(remaining))
+            {
+                await using var input = file.OpenReadStream(PdaFgDefectPhoto.MaxBytes);
+                using var output = new MemoryStream();
+                await input.CopyToAsync(output);
+                var bytes = output.ToArray();
+                var contentType = bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) ? "image/png"
+                    : bytes.AsSpan().StartsWith(new byte[] { 255, 216, 255 }) ? "image/jpeg" : null;
+                if (contentType is null) throw new InvalidOperationException("Select a JPEG or PNG defect photo.");
+                selected.Add(new(bytes, contentType));
+            }
+            _photos.AddRange(selected);
+            _requestId = Guid.NewGuid();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
+            Show("Photo Unavailable", ex.Message, "warn");
+        }
         finally { _busy = false; _progress = null; }
     }
 

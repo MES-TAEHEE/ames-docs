@@ -230,7 +230,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (Auth.Session is null) { Nav.NavigateTo("/login", replace: true); return; }
+        if (Auth.Session is null) { Nav.NavigateToPda("/login", replace: true); return; }
         await Load();
     }
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -274,7 +274,7 @@
     private async Task Back()
     {
         if (busy) return;
-        if (detail is null) Nav.NavigateTo("/mnt");
+        if (detail is null) Nav.NavigateToPda("/mnt");
         else { detail = null; current = null; error = null; await Load(); }
     }
     private Task OpenWork(int id, bool showNotice = true) => Run(async () =>

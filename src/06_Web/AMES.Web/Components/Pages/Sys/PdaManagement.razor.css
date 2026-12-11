@@ -1,0 +1,73 @@
+.pda-management-tabs ::deep .pda-system-panel {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.pda-system-stage {
+    display: grid;
+    place-items: center;
+    min-height: calc(100dvh - 140px);
+    min-height: max(300px, calc(100dvh - 140px));
+    padding: 12px 0;
+}
+
+.pda-system-viewport {
+    position: relative;
+    z-index: 0;
+    width: min(100%, 480px);
+    height: clamp(276px, calc(100dvh - 164px), 800px);
+    isolation: isolate;
+}
+
+.pda-system-frame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 12px;
+}
+
+.pda-system-fullscreen {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    display: none;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--ames-bd-white-a08);
+    border-radius: 10px;
+    background: var(--pda-viewport-control-bg, #26334e);
+    color: var(--pda-viewport-control-text, #eff4ff);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+    cursor: pointer;
+}
+
+@media (hover: none) and (pointer: coarse) {
+    .pda-system-fullscreen { display: grid; }
+}
+
+.pda-system-fullscreen[aria-pressed="true"] { display: grid; }
+
+.pda-system-fullscreen:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.pda-system-viewport:fullscreen,
+.pda-system-viewport.pda-viewport-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    width: 100%;
+    height: 100dvh;
+    background: var(--pda-viewport-control-bg, #26334e);
+}
+
+.pda-system-viewport:fullscreen .pda-system-frame,
+.pda-system-viewport.pda-viewport-fullscreen .pda-system-frame {
+    border-radius: 0;
+}

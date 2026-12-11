@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using AMES.Contracts.Dto;
+using AMES.Data.Security;
 
 namespace AMES.Api.Auth;
 

@@ -17,12 +17,15 @@ else
             <span class="pda-tbar-brand">EOS PDA</span>
             <span class="pda-tbar-emp">@Auth.Session.EmployeeNo</span>
             <PdaThemeButton />
+            @if (!PdaRuntime.IsBrowser)
+            {
             <button type="button" class="pda-tbar-out" @onclick="Logout" aria-label="Sign out" title="Sign out">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
                     <path d="M18.36 6.64a9 9 0 1 1-12.72 0" />
                     <line x1="12" y1="2" x2="12" y2="12" />
                 </svg>
             </button>
+            }
         </div>
 
         <div class="pda-bd">
@@ -30,37 +33,37 @@ else
             <div class="pda-greet-sub">@Auth.Session.TerminalId</div>
 
             <div class="pda-tiles">
-                @if (PdaSection is null)
+                @if (CanOpen("mnt"))
                 {
-                <button class="pda-tile maintenance" @onclick='@(() => Nav.NavigateTo("/mnt"))'>
+                <button class="pda-tile maintenance" @onclick='@(() => Nav.NavigateToPda("/mnt"))'>
                     <span class="pda-tile-ic" aria-hidden="true"><RadzenIcon Icon="build" /></span>
                     <span class="pda-tile-cap">Maintenance</span>
                 </button>
                 }
-                @if (PdaSection is null or "wh")
+                @if (CanOpen("wh"))
                 {
                 <button class="pda-tile wh" @onclick='@(() => Nav.NavigateToPda("/wh"))'>
                     <span class="pda-tile-ic" aria-hidden="true"><RadzenIcon Icon="warehouse" /></span>
                     <span class="pda-tile-cap">Warehouse</span>
                 </button>
                 }
-                @if (PdaSection is null)
+                @if (CanOpen("sp"))
                 {
-                <button class="pda-tile sp" @onclick='@(() => Nav.NavigateTo("/sp"))'>
+                <button class="pda-tile sp" @onclick='@(() => Nav.NavigateToPda("/sp"))'>
                     <span class="pda-tile-ic" aria-hidden="true"><RadzenIcon Icon="settings" /></span>
                     <span class="pda-tile-cap">Spare Parts</span>
                 </button>
                 }
-                @if (PdaSection is null or "fg")
+                @if (CanOpen("fg"))
                 {
                 <button class="pda-tile fg" @onclick='@(() => Nav.NavigateToPda("/fg"))'>
                     <span class="pda-tile-ic" aria-hidden="true"><RadzenIcon Icon="local_shipping" /></span>
                     <span class="pda-tile-cap">Finished Goods</span>
                 </button>
                 }
-                @if (PdaSection is null)
+                @if (CanOpen("qc"))
                 {
-                <button class="pda-tile qc" @onclick='@(() => Nav.NavigateTo("/qc"))'>
+                <button class="pda-tile qc" @onclick='@(() => Nav.NavigateToPda("/qc"))'>
                     <span class="pda-tile-ic" aria-hidden="true"><RadzenIcon Icon="fact_check" /></span>
                     <span class="pda-tile-cap">QC</span>
                 </button>
@@ -71,7 +74,9 @@ else
 }
 
 @code {
-    [CascadingParameter(Name = "PdaSection")] public string? PdaSection { get; set; }
+    [CascadingParameter(Name = "PdaModules")] public IReadOnlySet<string>? PdaModules { get; set; }
+
+    private bool CanOpen(string module) => PdaModules?.Contains(module) ?? true;
 
     protected override void OnInitialized()
     {

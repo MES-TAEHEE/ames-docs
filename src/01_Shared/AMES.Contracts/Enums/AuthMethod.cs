@@ -10,4 +10,6 @@ public enum AuthMethod
     Badge,
     /// <summary>4-digit PIN typed on the on-screen keypad. Backup path.</summary>
     Pin,
+    /// <summary>Authenticated Office Web employee using the browser PDA.</summary>
+    Web,
 }

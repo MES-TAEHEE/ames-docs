@@ -23,7 +23,7 @@ public static class PdaBuildDownload
         PdaBuildRepository builds, int versionCode, CancellationToken ct)
     {
         await permissions.EnsureAsync(Task.FromResult(new AuthenticationState(context.User)));
-        if (!permissions.IsVisible(ManagementPath)) return Results.Forbid();
+        if (!permissions.CanViewPdaBuilds()) return Results.Forbid();
         if (versionCode <= 0) return Results.NotFound();
 
         var response = context.Response;

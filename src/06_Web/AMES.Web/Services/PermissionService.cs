@@ -191,11 +191,24 @@ public sealed class PermissionService
 
     /// 메뉴/화면 표시 여부 — R 포함 시 표시
     public bool IsVisible(string href) => GetLevel(href).Contains('R')
-        || Key(href) == "wh/pda-system" && GetLevel("wh/inventory").Contains('R')
-        || Key(href) == "fg/pda-system" && GetLevel("fg/inventory").Contains('R')
         || Key(href)=="scm/purchase-orders" && GetLevel("scm/order-progress").Contains('R')
         || Key(href) == PdaBuildDownload.ManagementPath
-            && (GetLevel("wh/inventory").Contains('R') || GetLevel(PdaBuildDownload.ManagementPath).Contains('R'));
+            && (CanViewPdaBuilds() || CanUsePdaSystem());
+
+    public bool CanViewPdaBuilds() =>
+        GetLevel(PdaBuildDownload.ManagementPath).Contains('R') || GetLevel("wh/inventory").Contains('R');
+
+    public bool CanUsePdaSystem() => CanViewPdaBuilds()
+        || new[] { "wh", "fg", "mnt", "sp", "qc" }.Any(CanUsePdaModule);
+
+    public bool CanUsePdaModule(string module) => module switch
+    {
+        "wh" or "fg" => IsVisible($"{module}/inventory") || IsVisible($"{module}/pda-system"),
+        "mnt" => IsVisible("mnt/pm-schedule") || IsVisible("mnt/maint-pm-schedule") || IsVisible("mnt/work-order"),
+        "sp" => IsVisible("mnt/spare-parts"),
+        "qc" => IsVisible("fg/inventory"),
+        _ => false
+    };
 
     /// 등록·수정·삭제 버튼 활성화 — E 포함 시 활성
     public bool CanEdit(string href) => GetLevel(href).Contains('E');

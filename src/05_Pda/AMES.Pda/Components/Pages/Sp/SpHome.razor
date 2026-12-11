@@ -4,7 +4,7 @@
 
 <div class="pda-shell wh wh-home-shell">
     <div class="pda-tbar">
-        <button class="pda-tbar-back" @onclick='@(() => Nav.NavigateTo("/home"))' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
+        <button class="pda-tbar-back" @onclick='@(() => Nav.NavigateToPda("/home"))' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
         <div class="wh-home-title">
             <span class="pda-tbar-brand">Spare Parts</span>
             <span>@Auth.Session?.EmployeeNo</span>
@@ -12,35 +12,35 @@
     </div>
     <div class="pda-bd">
         <div class="pda-tile-grid wh-home-grid">
-            <button class="pda-tile sm wh-home-tile inventory" @onclick='@(() => Nav.NavigateTo("/sp/master"))'>
+            <button class="pda-tile sm wh-home-tile inventory" @onclick='@(() => Nav.NavigateToPda("/sp/master"))'>
                 <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="print" /></span>
                 <div class="wh-home-tile-copy"><div class="pda-tile-cap">Label Print</div></div>
                 <span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
             </button>
-            <button class="pda-tile sm wh-home-tile inbound" @onclick='@(() => Nav.NavigateTo("/sp/02"))'>
+            <button class="pda-tile sm wh-home-tile inbound" @onclick='@(() => Nav.NavigateToPda("/sp/02"))'>
                 <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="qr_code_scanner" /></span>
                 <div class="wh-home-tile-copy"><div class="pda-tile-cap">Inbound</div></div>
                 <span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
             </button>
-            <button class="pda-tile sm wh-home-tile release" @onclick='@(() => Nav.NavigateTo("/sp/07"))'>
+            <button class="pda-tile sm wh-home-tile release" @onclick='@(() => Nav.NavigateToPda("/sp/07"))'>
                 <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="outbox" /></span>
                 <div class="wh-home-tile-copy"><div class="pda-tile-cap">Release</div></div>
                 <span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
             </button>
-            <button class="pda-tile sm wh-home-tile inventory" @onclick='@(() => Nav.NavigateTo("/sp/inventory"))'>
+            <button class="pda-tile sm wh-home-tile inventory" @onclick='@(() => Nav.NavigateToPda("/sp/inventory"))'>
                 <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="inventory_2" /></span>
                 <div class="wh-home-tile-copy"><div class="pda-tile-cap">Inventory</div></div>
                 <span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
             </button>
             @if (Auth.Session?.IsAdmin == true)
             {
-                <button class="pda-tile sm wh-home-tile adjust" @onclick='@(() => Nav.NavigateTo("/sp/03?tab=adjust"))'>
+                <button class="pda-tile sm wh-home-tile adjust" @onclick='@(() => Nav.NavigateToPda("/sp/03?tab=adjust"))'>
                     <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="tune" /></span>
                     <div class="wh-home-tile-copy"><div class="pda-tile-cap">Adjust</div></div>
                     <span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
                 </button>
             }
-            <button class="pda-tile sm wh-home-tile transactions" @onclick='@(() => Nav.NavigateTo("/sp/08"))'>
+            <button class="pda-tile sm wh-home-tile transactions" @onclick='@(() => Nav.NavigateToPda("/sp/08"))'>
                 <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="history" /></span>
                 <div class="wh-home-tile-copy"><div class="pda-tile-cap">Transactions</div></div>
                 <span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
