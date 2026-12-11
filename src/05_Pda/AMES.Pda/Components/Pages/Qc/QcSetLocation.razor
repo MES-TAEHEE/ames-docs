@@ -1,0 +1,200 @@
+@page "/qc/location"
+@page "/qc/location/{DefectId:int}"
+@inject AuthState Auth
+@inject FinishedGoodsApi Api
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="pda-shell wh wh02-shell">
+    <div class="pda-tbar">
+        <RadzenButton class="pda-tbar-back" Icon="chevron_left" Click="Back" aria-label="Back" />
+        <span class="pda-tbar-brand">Move QC LOT</span>
+    </div>
+    <div class="pda-bd wh02-body">
+        <RadzenCard class="wh02-panel">
+            <div class="pda-fld">
+                <label>LOT Barcode</label>
+                <RadzenTextBox class="pda-input pda-scan-input pda-barcode-input" @bind-Value="_barcode" Immediate="true"
+                               @onkeydown="LotKey" Placeholder="Scan Barcode" Disabled="@(_busy || _lot is not null)" />
+            </div>
+        </RadzenCard>
+        @if (_progress is not null)
+        {
+            <PdaPageLoading Text="@_progress" />
+        }
+        @if (_error is not null)
+        {
+            <div class="pda-status error" role="alert">@_error</div>
+        }
+        @if (_message is not null)
+        {
+            <div class="pda-status ok" role="status">@_message</div>
+        }
+        @if (_lot is { } lot)
+        {
+            <RadzenCard class="wh02-panel">
+                <div class="pda-fld"><label>Part No</label><strong>@lot.PartNo @lot.PartName</strong></div>
+                <div class="pda-fld"><label>Status</label><span>@(lot.Disposition ?? "Registered")</span></div>
+                <div class="pda-fld"><label>Defect Location</label><span>@(lot.DefectLocationNo ?? "Unassigned")</span></div>
+            </RadzenCard>
+            <RadzenCard class="wh02-panel">
+                <div class="pda-fld">
+                    <label>@(lot.NeedsNormalLocation ? "Normal Location Barcode" : "Defect Location Barcode")</label>
+                    <RadzenTextBox class="pda-input pda-scan-input pda-barcode-input" @bind-Value="_location"
+                                   Immediate="true" @onkeydown="LocationKey" Placeholder="Scan Barcode" Disabled="_busy" />
+                </div>
+                @if (_validated == _location && _validated is not null)
+                {
+                    <div class="pda-status ok">Location verified</div>
+                }
+            </RadzenCard>
+            @if (_clearing)
+            {
+                <RadzenCard class="wh02-panel">
+                    <p>Remove this LOT from its defect location?</p>
+                    <RadzenButton Text="Cancel" Disabled="_busy" Click="@(() => _clearing = false)" ButtonStyle="ButtonStyle.Secondary" />
+                    <RadzenButton Text="Confirm" Disabled="_busy" Click="@(() => Save(clear: true))" ButtonStyle="ButtonStyle.Danger" />
+                </RadzenCard>
+            }
+            else
+            {
+                @if (lot.CanSetDefectLocation && lot.DefectLocationNo is not null)
+                {
+                    <RadzenButton Text="Clear Location" Disabled="_busy" Click="@(() => _clearing = true)" class="wh02-clear-btn" />
+                }
+                <div class="wh02-action-bar has-reset">
+                    <RadzenButton Text="Clear" Disabled="_busy" Click="Reset" class="wh02-clear-btn" />
+                    <RadzenButton Text="Confirm" Icon="place" Click="@(() => Save(clear: false))" Disabled="@(_busy || _validated is null || _validated != _location)"
+                                  class="pda-btn-pri wh02-receive-btn" />
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public int? DefectId { get; set; }
+    [SupplyParameterFromQuery(Name = "lot")] public string? LotNo { get; set; }
+
+    private PdaQcLot? _lot;
+    private string _barcode = "", _location = "";
+    private string? _validated, _error, _progress, _message;
+    private bool _busy, _clearing, _initialPlacement;
+    private DotNetObjectReference<QcSetLocation>? _scanner;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Auth.Session is null)
+        {
+            Nav.NavigateTo("/login", replace: true);
+            return;
+        }
+        Reset();
+        if (DefectId is int id && !string.IsNullOrWhiteSpace(LotNo))
+            await ScanLot(LotNo, id);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _scanner = DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("pdaScan.register", _scanner, new { developerMode = MauiProgram.IsDeveloperMode });
+        PdaBarcodeHub.Scanned += NativeScan;
+    }
+
+    private void NativeScan(string barcode) => _ = OnHardwareScanAsync(barcode);
+
+    [JSInvokable]
+    public Task OnHardwareScanAsync(string barcode) => InvokeAsync(async () =>
+    {
+        if (_busy || _clearing) return;
+        if (_lot is null) await ScanLot(barcode);
+        else await CheckLocation(barcode);
+        StateHasChanged();
+    });
+
+    private Task LotKey(KeyboardEventArgs e) => e.Key == "Enter" ? ScanLot(_barcode) : Task.CompletedTask;
+    private Task LocationKey(KeyboardEventArgs e) => e.Key == "Enter" ? CheckLocation(_location) : Task.CompletedTask;
+
+    private async Task ScanLot(string barcode, int? expectedId = null)
+    {
+        if (_busy || string.IsNullOrWhiteSpace(barcode)) return;
+        _busy = true;
+        _error = _message = null;
+        _barcode = barcode.Trim();
+        _progress = "Checking LOT status…";
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            var page = await Api.QcLotsAsync(PdaQcView.Status, PdaQcFilter.All, _barcode, exact: true);
+            var lot = page.Lots.FirstOrDefault();
+            if (lot is null)
+                throw new InvalidOperationException("This LOT has no defect registration.");
+            if (expectedId is int id && lot.DefectId != id)
+                throw new InvalidOperationException("This LOT changed. Scan it again.");
+            if (lot.ReworkRequested)
+                throw new InvalidOperationException("This LOT is awaiting rework. Complete rework before moving it.");
+            _initialPlacement = expectedId is not null && lot.IsPending;
+            if (!lot.CanMoveAfterDisposition && !(_initialPlacement && lot.CanSetDefectLocation))
+                throw new InvalidOperationException(lot.IsPending ? "Complete the quality decision before moving this LOT."
+                    : "This LOT already returned to stock or has no QC move available.");
+            _lot = lot;
+            _barcode = lot.LotNo;
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; _progress = null; }
+    }
+
+    private async Task CheckLocation(string barcode)
+    {
+        if (_busy || _lot is not { } lot || string.IsNullOrWhiteSpace(barcode)) return;
+        _busy = true;
+        _error = _validated = null;
+        _location = barcode.Trim();
+        _progress = "Checking location…";
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            await Api.SaveQcLocationAsync(lot.DefectId, new(lot.LotNo, lot.Disposition, _location, _initialPlacement), checkOnly: true);
+            _validated = _location;
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; _progress = null; }
+    }
+
+    private async Task Save(bool clear)
+    {
+        if (_busy || _lot is not { } lot || !clear && (_validated is null || _validated != _location)) return;
+        _busy = true;
+        _error = null;
+        _progress = "Saving location…";
+        try
+        {
+            await Api.SaveQcLocationAsync(lot.DefectId, new(lot.LotNo, lot.Disposition, clear ? null : _location, _initialPlacement));
+            var destination = _location;
+            Reset();
+            _message = clear ? $"{lot.LotNo} removed from its defect location." : $"{lot.LotNo} moved to {destination}.";
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; _progress = null; }
+    }
+
+    private void Reset()
+    {
+        _lot = null;
+        _barcode = _location = "";
+        _validated = _error = _message = null;
+        _clearing = _initialPlacement = false;
+    }
+
+    private void Back() => Nav.NavigateTo("/qc", replace: true);
+
+    public async ValueTask DisposeAsync()
+    {
+        PdaBarcodeHub.Scanned -= NativeScan;
+        if (_scanner is null) return;
+        try { await JS.InvokeVoidAsync("pdaScan.unregister"); } catch (JSException) { }
+        _scanner.Dispose();
+    }
+}

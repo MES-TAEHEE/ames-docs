@@ -14461,6 +14461,9 @@ Tardío = no enviado y con fecha vencida
   <data name="MD.Location.Grid.Material" xml:space="preserve">
     <value>Ubicación de materiales</value>
   </data>
+  <data name="MD.Location.Grid.Defect" xml:space="preserve">
+    <value>Defectos</value>
+  </data>
   <data name="MD.Location.Grid.Finished" xml:space="preserve">
     <value>Ubicación de producto terminado/semiterminado (FG)</value>
   </data>

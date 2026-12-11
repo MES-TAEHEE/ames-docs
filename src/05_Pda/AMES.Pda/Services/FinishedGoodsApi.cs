@@ -2,15 +2,58 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using AMES.Contracts.Dto;
 
 namespace AMES.Pda.Services;
 
 public sealed class FinishedGoodsApi(HttpClient http, AuthState auth) : PdaApi(http, auth)
 {
-    public Task<System.Text.Json.JsonElement> FgDefectAccessAsync()
-        => GetRequiredAsync<System.Text.Json.JsonElement>("/api/fg/defects/access", "Defect registration service is unavailable.");
+    public async Task CheckQcAccessAsync()
+    {
+        Authorize();
+        using var response = await _http.GetAsync("/api/fg/defects/qc-access");
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException(await ReadServiceErrorAsync(response, "QC service is unavailable."));
+    }
+
+    public Task<PdaQcPage> QcLotsAsync(PdaQcView view, PdaQcFilter filter, string search, int? before = null, bool exact = false)
+    {
+        var url = $"/api/fg/defects/quality?view={view}&filter={filter}&search={Uri.EscapeDataString(search.Trim())}";
+        if (before is int id) url += $"&before={id.ToString(CultureInfo.InvariantCulture)}";
+        if (exact) url += "&exact=true";
+        return GetRequiredAsync<PdaQcPage>(url, "QC LOTs could not be loaded.");
+    }
+
+    public Task<PdaQcReworkOptions> QcReworkOptionsAsync()
+        => GetRequiredAsync<PdaQcReworkOptions>("/api/fg/defects/rework-options", "Rework options could not be loaded.");
+
+    internal static string QcCauseLabel(DefectCauseDto cause)
+        => !string.IsNullOrWhiteSpace(cause.CauseNameEn) ? cause.CauseNameEn
+            : cause.CauseName.Trim() == "금형 마모" ? "Mold Wear" : cause.CauseName;
+
+    public async Task SaveQcLocationAsync(int defectId, PdaQcLocationRequest request, bool checkOnly = false)
+    {
+        Authorize();
+        var path = $"/api/fg/defects/{defectId}/location" + (checkOnly ? "/scan" : "");
+        using var response = await _http.PostAsJsonAsync(path, request);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException(await ReadServiceErrorAsync(response, "The defect location could not be saved."));
+    }
+
+    public async Task SaveQcDecisionAsync(int defectId, PdaQcDecision decision)
+    {
+        Authorize();
+        using var response = await _http.PostAsJsonAsync($"/api/fg/defects/{defectId}/decision", decision);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException(await ReadServiceErrorAsync(response, "The LOT decision could not be saved."));
+    }
+
+    public Task<AMES.Contracts.Dto.PdaFgDefectAccess> FgDefectAccessAsync()
+        => GetRequiredAsync<AMES.Contracts.Dto.PdaFgDefectAccess>("/api/fg/defects/access", "Defect registration service is unavailable.");
     public Task<AMES.Contracts.Dto.PdaFgDefectLot> FgDefectScanAsync(string barcode)
         => GetRequiredAsync<AMES.Contracts.Dto.PdaFgDefectLot>($"/api/fg/defects/scan?barcode={Uri.EscapeDataString(barcode)}", "Defect registration service is unavailable.");
+    public Task<List<AMES.Contracts.Dto.PdaFgDefectPhoto>> FgDefectPhotosAsync(int id)
+        => GetRequiredAsync<List<AMES.Contracts.Dto.PdaFgDefectPhoto>>($"/api/fg/defects/{id}/photos", "Defect photos could not be loaded.");
     public async Task<string?> FgDefectPhotoAsync(int id)
     {
         Authorize();

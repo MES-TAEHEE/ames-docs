@@ -1,3 +1,4 @@
+using AMES.Contracts.Dto;
 using Microsoft.Maui.Media;
 using Microsoft.Maui.Storage;
 using Microsoft.Maui.ApplicationModel;
@@ -6,26 +7,54 @@ namespace AMES.Pda.Services;
 
 internal sealed record PdaDefectPhoto(byte[] Bytes, string ContentType)
 {
-    public string Preview => $"data:{ContentType};base64,{Convert.ToBase64String(Bytes)}";
-    public static async Task<PdaDefectPhoto?> PickAsync(bool capture)
+    public string Preview { get; } = $"data:{ContentType};base64,{Convert.ToBase64String(Bytes)}";
+
+    public static async Task<IReadOnlyList<PdaDefectPhoto>> PickAsync(bool capture, int remaining, Func<Task> onPreparing)
     {
-        if (capture && !MediaPicker.Default.IsCaptureSupported)
-            throw new InvalidOperationException("No camera is available. Use SELECT PHOTO instead.");
-        var file = await MainThread.InvokeOnMainThreadAsync(() => capture
-            ? MediaPicker.Default.CapturePhotoAsync(new MediaPickerOptions
-            {
-                MaximumWidth = 1600, MaximumHeight = 1600, CompressionQuality = 80,
-                RotateImage = true, PreserveMetaData = false
-            })
-            : FilePicker.Default.PickAsync(new PickOptions { FileTypes = FilePickerFileType.Images, PickerTitle = "Select defect photo" }));
-        if (file is null) return null;
+        if (remaining <= 0) return [];
+        if (capture)
+        {
+            if (!MediaPicker.Default.IsCaptureSupported)
+                throw new InvalidOperationException("No camera is available. Use Select Photo instead.");
+            var file = await MainThread.InvokeOnMainThreadAsync(() =>
+                MediaPicker.Default.CapturePhotoAsync(new MediaPickerOptions
+                {
+                    MaximumWidth = 1600, MaximumHeight = 1600, CompressionQuality = 80,
+                    RotateImage = true, PreserveMetaData = false
+                }));
+            if (file is null) return [];
+            await onPreparing();
+            return [await ReadAsync(file)];
+        }
+
+        var options = new PickOptions { FileTypes = FilePickerFileType.Images, PickerTitle = "Select defect photos" };
+        if (remaining == 1)
+        {
+            var file = await MainThread.InvokeOnMainThreadAsync(() => FilePicker.Default.PickAsync(options));
+            if (file is null) return [];
+            await onPreparing();
+            return [await ReadAsync(file)];
+        }
+        var files = await MainThread.InvokeOnMainThreadAsync(() => FilePicker.Default.PickMultipleAsync(options));
+        var selected = files?.OfType<FileResult>().Take(remaining + 1).ToArray() ?? [];
+        if (selected.Length > remaining)
+            throw new InvalidOperationException($"Select up to {remaining} more photos.");
+        if (selected.Length == 0) return [];
+        await onPreparing();
+        var photos = new List<PdaDefectPhoto>(selected.Length);
+        foreach (var file in selected) photos.Add(await ReadAsync(file));
+        return photos;
+    }
+
+    private static async Task<PdaDefectPhoto> ReadAsync(FileResult file)
+    {
         await using var input = await file.OpenReadAsync();
         using var output = new MemoryStream();
         var buffer = new byte[81920];
         int count;
         while ((count = await input.ReadAsync(buffer)) > 0)
         {
-            if (output.Length + count > 3 * 1024 * 1024)
+            if (output.Length + count > PdaFgDefectPhoto.MaxBytes)
                 throw new InvalidOperationException("Photo is larger than 3 MB. Take a new photo or select a smaller JPEG/PNG image.");
             output.Write(buffer, 0, count);
         }

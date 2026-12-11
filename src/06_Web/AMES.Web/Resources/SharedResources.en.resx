@@ -14461,6 +14461,9 @@ Late = not shipped and past the requested date
   <data name="MD.Location.Grid.Material" xml:space="preserve">
     <value>Material Location</value>
   </data>
+  <data name="MD.Location.Grid.Defect" xml:space="preserve">
+    <value>Defect</value>
+  </data>
   <data name="MD.Location.Grid.Finished" xml:space="preserve">
     <value>Finished/Semi-finished Location (FG)</value>
   </data>

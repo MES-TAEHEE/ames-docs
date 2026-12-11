@@ -178,13 +178,16 @@ public sealed class PalletStockRepository
         SET QUOTED_IDENTIFIER ON;
         SET ANSI_NULLS ON;
         SET NOCOUNT ON;
-        IF NOT EXISTS(SELECT 1 FROM dbo.MD_Item WHERE ItemNo=@I AND ItemType='ASSY' AND ISNULL(ActiveFlag,1)=1)
+        IF NOT EXISTS(SELECT 1 FROM dbo.MD_Item WHERE ItemNo=@I AND ISNULL(ActiveFlag,1)=1
+            AND (ItemType='ASSY' OR (ItemType='SUB' AND (@RestoreSub=1 OR EXISTS(
+                SELECT 1 FROM dbo.WH_InventoryTransaction
+                WHERE LotNo=@L AND SourceType='FG_DEFECT_REG' AND QtyChange<0)))))
         BEGIN SELECT 0; RETURN; END;
         DECLARE @Before decimal(18,3),@Part varchar(20),@Unit varchar(10);
         SELECT @Before=Qty,@Part=PartNo,@Unit=UnitType
         FROM dbo.WH_Inventory WITH(UPDLOCK,HOLDLOCK) WHERE LotNo=@L;
         IF @Before IS NOT NULL AND (ISNULL(@Part,'')<>@I OR ISNULL(@Unit,'')<>'PART' OR @Before<0 OR @Before>1)
-            THROW 52730,'Reworked ASSY inventory does not match this LOT. Review its stock before completing rework.',1;
+            THROW 52730,'Reworked inventory does not match this LOT. Review its stock before completing rework.',1;
         IF @Before>0 BEGIN SELECT 0; RETURN; END;
         IF @Before IS NULL
             INSERT dbo.WH_Inventory(LotNo,UnitType,PartNo,PartName,Qty,ReceivedAt,CreatedAt,UpdatedAt)
@@ -199,14 +202,15 @@ public sealed class PalletStockRepository
         """;
 
     internal static void RestoreReworkedAssy(SqlConnection conn, SqlTransaction tx, int lotId, string lotCode,
-        string itemNo, string operatorId, string employeeNo)
+        string itemNo, string operatorId, string employeeNo, bool restoreSemiFinished = false, bool passedInspection = false)
     {
         using var cmd = new SqlCommand(RestoreReworkedAssySql, conn, tx);
+        cmd.Parameters.Add("@RestoreSub", System.Data.SqlDbType.Bit).Value = restoreSemiFinished;
         ColumnParams.Add(cmd, "@L", "WH_Inventory.LotNo", lotCode);
         ColumnParams.Add(cmd, "@I", "WH_Inventory.PartNo", itemNo);
         if (Convert.ToInt32(cmd.ExecuteScalar()) == 0) return;
-        WriteTxn(conn, tx, "IN", ReworkSourceType, lotId, lotCode, itemNo, 0m, 1m, 1m,
-            $"{lotCode} {itemNo} REWORKED", operatorId, employeeNo);
+        WriteTxn(conn, tx, "IN", passedInspection ? "PROD_QC_PASS" : ReworkSourceType, lotId, lotCode, itemNo, 0m, 1m, 1m,
+            $"{lotCode} {itemNo} {(passedInspection ? "PASSED" : "REWORKED")}", operatorId, employeeNo);
     }
 
     /// <summary>

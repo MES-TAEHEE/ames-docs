@@ -1,0 +1,439 @@
+@page "/qc/{Section}"
+@inject AuthState Auth
+@inject FinishedGoodsApi Api
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="@($"pda-shell wh wh02-shell qc-lots {(_view == PdaQcView.Inventory ? "pda-part-inventory" : "")}")">
+    <div class="pda-tbar">
+        <button class="pda-tbar-back" @onclick='@(() => Nav.NavigateTo("/qc"))' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
+        <span class="pda-tbar-brand">@Title</span>
+        <button type="button" class="qc-refresh" @onclick="Refresh" disabled="@_loading" aria-label="Refresh"><RadzenIcon Icon="refresh" /></button>
+    </div>
+    <div class="pda-bd wh02-body">
+        <form class="qc-filters" @onsubmit="Search" @onsubmit:preventDefault>
+            <RadzenTextBox Value="@_search" @oninput="@(e => _search = e.Value?.ToString() ?? "")"
+                           Placeholder="@(_view == PdaQcView.Rework ? "Scan Barcode" : "Scan or search")"
+                           aria-label="Search LOT, Part or Location" Disabled="_loading"
+                           MaxLength="60" class="pda-input pda-scan-input pda-barcode-input" />
+            <button type="submit" class="qc-icon-button" disabled="@_loading" aria-label="Search"><RadzenIcon Icon="search" /></button>
+            @if (_view != PdaQcView.Rework)
+            {
+                <select class="pda-input qc-filter" aria-label="Defect status" value="@_filter" @onchange="FilterChanged" disabled="@_loading">
+                    @foreach (var filter in Filters)
+                    {
+                        <option value="@filter">@FilterLabel(filter)</option>
+                    }
+                </select>
+            }
+        </form>
+        @if (_message is not null)
+        {
+            <div class="qc-notice success" role="status"><RadzenIcon Icon="check_circle" /> @_message</div>
+            @if (_processedLot is { } processed)
+            {
+                <RadzenButton Text="Set Defect Location" Icon="place" Click="() => SetLocation(processed)" class="qc-place-action" />
+            }
+        }
+        @if (_error is not null)
+        {
+            <div class="qc-notice danger" role="alert">@_error</div>
+        }
+        @if (_loading && _lots.Count == 0)
+        {
+            <div class="pda-empty qc-empty" role="status">Loading LOTs…</div>
+        }
+        else if (_lots.Count == 0 && _error is null)
+        {
+            <div class="pda-empty qc-empty">@EmptyText</div>
+        }
+        <div class="@(_view == PdaQcView.Inventory ? "inventory-part-list" : "qc-list")">
+            @foreach (var lot in _lots)
+            {
+                @if (_view == PdaQcView.Inventory)
+                {
+                    <button type="button" class="inventory-part-row" @key="lot.DefectId" @onclick="@(() => Open(lot))" disabled="@_loading">
+                        <span class="inventory-part-icon" aria-hidden="true"><RadzenIcon Icon="qr_code_2" /></span>
+                        <span class="inventory-part-name">
+                            <strong>@lot.LotNo</strong>
+                            <small>@lot.PartNo @lot.PartName</small>
+                            <small class="inventory-lot-location"><RadzenIcon Icon="place" /> @lot.DefectLocationNo</small>
+                        </span>
+                        @if (lot.DefectQty is int qty)
+                        {
+                            <PdaStockQuantity Quantity="@qty" Unit="EA" />
+                        }
+                        else
+                        {
+                            <span></span>
+                        }
+                        <span class="inventory-part-go"><RadzenIcon Icon="chevron_right" /></span>
+                    </button>
+                    continue;
+                }
+                <button type="button" class="qc-row" @key="lot.DefectId" @onclick="@(() => Open(lot))" disabled="@_loading">
+                    <span class="qc-row-details">
+                        <strong>@lot.LotNo</strong>
+                        <span class="qc-part">@lot.PartNo @lot.PartName</span>
+                        <small>@DateText(lot.DetectedAt)</small>
+                        <span class="qc-badges">
+                            <span class="@($"qc-badge {BadgeColor(lot)}")">@LotStatus(lot)</span>
+                            @if (lot.ReworkCount >= 2)
+                            {
+                                <span class="qc-badge warning">Reworked @lot.ReworkCount×</span>
+                            }
+                            @if (lot.IsOverdue)
+                            {
+                                <span class="qc-badge danger">Over 2 days</span>
+                            }
+                        </span>
+                    </span>
+                    <RadzenIcon Icon="chevron_right" />
+                </button>
+            }
+        </div>
+        @if (_nextBefore is not null)
+        {
+            <RadzenButton Text="@(_loading ? "Loading…" : "Load More")" Click="LoadMore" Disabled="_loading" class="qc-load-more" />
+        }
+    </div>
+
+    @if (_selected is { } selected)
+    {
+        <div class="wh-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qc-detail-title">
+            <section class="qc-detail">
+                <div class="qc-detail-header">
+                    <div>
+                        <h2 id="qc-detail-title">@selected.LotNo</h2>
+                        <span class="qc-part">@selected.PartNo @selected.PartName</span>
+                    </div>
+                    <button type="button" class="qc-icon-button" @onclick="Close" disabled="@_saving" aria-label="Close"><RadzenIcon Icon="close" /></button>
+                </div>
+
+                <dl class="qc-facts">
+                    <dt>Status</dt><dd>@LotStatus(selected)</dd>
+                    <dt>Defect Location</dt><dd>@ValueText(selected.DefectLocationNo)</dd>
+                    <dt>Product Type</dt><dd>@(selected.ItemType == "ASSY" ? "Finished Goods" : "Semi-Finished Goods")</dd>
+                    <dt>Defect</dt><dd>@ValueText(selected.Issue)</dd>
+                    @if (selected.DefectQty is int qty)
+                    {
+                        <dt>Defect Qty</dt><dd>@qty</dd>
+                    }
+                    <dt>Reason</dt><dd>@ValueText(selected.Reason)</dd>
+                    <dt>Registered At</dt><dd>@DateText(selected.DetectedAt)</dd>
+                    <dt>Registered By</dt><dd>@ValueText(selected.RegisteredBy)</dd>
+                    <dt>Rework Count</dt><dd>@selected.ReworkCount</dd>
+                    @if (!string.IsNullOrWhiteSpace(selected.LineId))
+                    {
+                        <dt>Line</dt><dd>@selected.LineId</dd>
+                    }
+                    @if (!selected.IsPending)
+                    {
+                        <dt>Processed At</dt><dd>@DateText(selected.DispositionAt)</dd>
+                        <dt>Processed By</dt><dd>@ValueText(selected.DispositionBy)</dd>
+                        <dt>Cause</dt><dd>@ValueText(selected.CauseCode)</dd>
+                        <dt>Note</dt><dd>@ValueText(selected.CorrectiveAction)</dd>
+                        @if (selected.NeedsNormalLocation)
+                        {
+                            <dt>Stock Location</dt><dd>@(selected.AwaitingLocation ? "Unassigned" : ValueText(selected.LocationNo))</dd>
+                        }
+                    }
+                </dl>
+                @if (_photos.Count > 0)
+                {
+                    <div class="qc-photos" aria-label="Defect photos">
+                        @foreach (var photo in _photos)
+                        {
+                            <img src="@photo" alt="Defect photo" />
+                        }
+                    </div>
+                }
+                @if (_photoError is not null)
+                {
+                    <div class="qc-notice danger" role="alert">@_photoError</div>
+                }
+                @if (_detailError is not null)
+                {
+                    <div class="qc-notice danger" role="alert">@_detailError</div>
+                }
+                @if (_detailLoading)
+                {
+                    <div class="qc-detail-loading" role="status">Loading details…</div>
+                }
+                @if (_view == PdaQcView.Rework && selected.IsPending && _options is { } options)
+                {
+                    @if (_confirmScrap is bool scrap)
+                    {
+                        <p class="qc-confirm" role="status">@(scrap ? "Scrap this LOT?" : "Complete rework for this LOT?")</p>
+                        <div class="qc-actions">
+                            <RadzenButton Text="Cancel" Disabled="_saving" Click="@(() => _confirmScrap = null)" ButtonStyle="ButtonStyle.Secondary" />
+                            <RadzenButton Text="@(_saving ? "Saving…" : "Confirm")" Disabled="_saving" Click="Save" ButtonStyle="@(scrap ? ButtonStyle.Danger : ButtonStyle.Primary)" />
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="pda-fld">
+                            <label for="qc-cause">Cause</label>
+                            <select id="qc-cause" class="pda-input" @bind="_cause">
+                                <option value="">Select cause</option>
+                                @foreach (var cause in options.Causes.OrderByDescending(c => c.ProcessCode == selected.ProcessCode || string.IsNullOrEmpty(c.ProcessCode)))
+                                {
+                                    <option value="@cause.CauseCode">@FinishedGoodsApi.QcCauseLabel(cause)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="pda-fld">
+                            <label for="qc-note">Note</label>
+                            <textarea id="qc-note" class="pda-input" rows="2" maxlength="500" placeholder="Enter note" @bind="_note"></textarea>
+                        </div>
+                        <div class="qc-actions">
+                            @if (options.CanScrap)
+                            {
+                                <RadzenButton Text="Scrap" ButtonStyle="ButtonStyle.Danger" Click="@(() => Confirm(true))" />
+                            }
+                            <RadzenButton Text="Rework Complete" Click="@(() => Confirm(false))" />
+                        </div>
+                    }
+                }
+                else if ((selected.CanSetDefectLocation || selected.CanMoveAfterDisposition) && (!_detailLoading || _view != PdaQcView.Rework))
+                {
+                    <div class="qc-actions">
+                        <RadzenButton Text="Set Location" Icon="place" Click="() => SetLocation(selected)" />
+                    </div>
+                }
+            </section>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Section { get; set; } = "";
+    private PdaQcView _view;
+    private PdaQcFilter _filter;
+    private List<PdaQcLot> _lots = [];
+    private IReadOnlyList<string> _photos = [];
+    private PdaQcLot? _selected, _processedLot;
+    private PdaQcReworkOptions? _options;
+    private string _search = "", _query = "", _cause = "", _note = "";
+    private string? _error, _detailError, _photoError, _message;
+    private int? _nextBefore;
+    private bool _loading, _detailLoading, _saving;
+    private bool? _confirmScrap;
+    private DotNetObjectReference<QcLots>? _scanner;
+
+    private static readonly PdaQcFilter[] InventoryFilters = [PdaQcFilter.All, PdaQcFilter.Registered, PdaQcFilter.Reworked, PdaQcFilter.Scrapped];
+    private static readonly PdaQcFilter[] StatusFilters = [.. InventoryFilters, PdaQcFilter.Passed, PdaQcFilter.Processed, PdaQcFilter.ReworkedTwice, PdaQcFilter.Overdue];
+
+    private string Title => _view switch { PdaQcView.Inventory => "Defect Inventory", PdaQcView.Status => "Defect Status", _ => "Rework" };
+    private string EmptyText => !string.IsNullOrWhiteSpace(_query) || _filter != PdaQcFilter.All ? "No matching LOTs." : _view switch
+    {
+        PdaQcView.Rework => "No LOTs awaiting rework.",
+        PdaQcView.Inventory => "No LOTs in defect locations.",
+        _ => "No defects registered."
+    };
+    private PdaQcFilter[] Filters => _view == PdaQcView.Inventory ? InventoryFilters : StatusFilters;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Auth.Session is null)
+        {
+            Nav.NavigateTo("/login", replace: true);
+            return;
+        }
+        if (Section is not ("rework" or "inventory" or "status"))
+        {
+            Nav.NavigateTo("/qc", replace: true);
+            return;
+        }
+
+        _view = Section switch { "inventory" => PdaQcView.Inventory, "status" => PdaQcView.Status, _ => PdaQcView.Rework };
+        _search = _query = "";
+        _message = null;
+        _processedLot = null;
+        _filter = PdaQcFilter.All;
+        _options = null;
+        Close();
+        await Refresh();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        PdaBarcodeHub.Scanned += NativeScan;
+        _scanner = DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("pdaScan.register", _scanner, new { minLength = 3, developerMode = MauiProgram.IsDeveloperMode });
+    }
+
+    private void NativeScan(string barcode) => _ = InvokeAsync(() => OnHardwareScanAsync(barcode));
+
+    [JSInvokable]
+    public async Task OnHardwareScanAsync(string barcode)
+    {
+        if (_loading || _selected is not null || string.IsNullOrWhiteSpace(barcode)) return;
+        _error = _message = null;
+        _processedLot = null;
+        _loading = true;
+        PdaQcLot? matched = null;
+        try
+        {
+            var page = await Api.QcLotsAsync(_view, PdaQcFilter.All, barcode, exact: true);
+            matched = page.Lots.FirstOrDefault();
+            if (matched is null)
+                _error = _view == PdaQcView.Rework ? "This LOT is not awaiting rework." : "No matching LOT.";
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _loading = false; }
+
+        if (matched is not null) await Open(matched);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private Task Refresh() => Load(clear: true);
+    private Task LoadMore() => Load(clear: false);
+
+    private async Task Search()
+    {
+        _query = _search.Trim();
+        await Refresh();
+    }
+
+    private async Task FilterChanged(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<PdaQcFilter>(e.Value?.ToString(), out var filter))
+        {
+            _filter = filter;
+            await Search();
+        }
+    }
+
+    private async Task Load(bool clear)
+    {
+        if (_loading) return;
+        _loading = true;
+        _error = null;
+        if (clear)
+        {
+            _lots.Clear();
+            _nextBefore = null;
+        }
+
+        try
+        {
+            var page = await Api.QcLotsAsync(_view, _filter, _query, _nextBefore);
+            _lots.AddRange(page.Lots);
+            _nextBefore = page.NextBefore;
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _loading = false; }
+    }
+
+    private async Task Open(PdaQcLot lot)
+    {
+        if (_selected is not null) return;
+        _selected = lot;
+        _detailLoading = true;
+        try
+        {
+            if (_view == PdaQcView.Rework && _options is null)
+                _options = await Api.QcReworkOptionsAsync();
+        }
+        catch (Exception ex)
+        {
+            if (ReferenceEquals(_selected, lot)) _detailError = ex.Message;
+        }
+
+        if (!ReferenceEquals(_selected, lot)) return;
+        if (lot.HasPhotos)
+        {
+            try
+            {
+                var photos = await Api.FgDefectPhotosAsync(lot.DefectId);
+                if (ReferenceEquals(_selected, lot))
+                    _photos = photos.Select(p => new PdaDefectPhoto(p.Bytes, p.ContentType).Preview).ToArray();
+            }
+            catch (Exception ex)
+            {
+                if (ReferenceEquals(_selected, lot)) _photoError = ex.Message;
+            }
+        }
+        if (ReferenceEquals(_selected, lot)) _detailLoading = false;
+    }
+
+    private void Confirm(bool scrap)
+    {
+        _detailError = null;
+        if (string.IsNullOrEmpty(_cause))
+        {
+            _detailError = "Select a cause.";
+            return;
+        }
+        _confirmScrap = scrap;
+    }
+
+    private async Task Save()
+    {
+        if (_saving || _selected is not { } lot || _confirmScrap is not bool scrap) return;
+        _saving = true;
+        _detailError = null;
+        try
+        {
+            await Api.SaveQcDecisionAsync(lot.DefectId, new(lot.LotNo, scrap ? PdaQcAction.Scrap : PdaQcAction.CompleteRework, _cause, _note));
+            Close();
+            _message = scrap ? "LOT scrapped." : "Rework complete.";
+            _processedLot = lot;
+            await Refresh();
+        }
+        catch (Exception ex) { _detailError = ex.Message; }
+        finally { _saving = false; }
+    }
+
+    private void SetLocation(PdaQcLot lot)
+        => Nav.NavigateTo($"/qc/location/{lot.DefectId}?lot={Uri.EscapeDataString(lot.LotNo)}");
+
+    private void Close()
+    {
+        _selected = null;
+        _photos = [];
+        _detailLoading = false;
+        _detailError = _photoError = null;
+        _cause = _note = "";
+        _confirmScrap = null;
+    }
+
+    private static string FilterLabel(PdaQcFilter filter) => filter switch
+    {
+        PdaQcFilter.ReworkedTwice => "Reworked 2+ times",
+        PdaQcFilter.Overdue => "Over 2 days",
+        _ => filter.ToString()
+    };
+
+    private static string LotStatus(PdaQcLot lot) => lot.Disposition switch
+    {
+        "REWORKED" when lot.AwaitingLocation && lot.DefectLocationNo is null => "Reworked · Awaiting Location",
+        "REWORKED" => "Reworked",
+        "PASSED" => "Passed",
+        null when lot.ReworkRequested => "Sent to Rework",
+        "SCRAPPED" => "Scrapped",
+        null => "Registered",
+        _ => "Processed"
+    };
+
+    private static string BadgeColor(PdaQcLot lot) => lot.Disposition switch
+    {
+        "REWORKED" when lot.AwaitingLocation && lot.DefectLocationNo is null => "warning",
+        "REWORKED" or "PASSED" => "success",
+        "SCRAPPED" => "danger",
+        _ => ""
+    };
+
+    private static string ValueText(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
+    private static string DateText(DateTime? value) => value?.ToString("MM/dd/yyyy HH:mm") ?? "—";
+
+    public async ValueTask DisposeAsync()
+    {
+        PdaBarcodeHub.Scanned -= NativeScan;
+        try { await JS.InvokeVoidAsync("pdaScan.unregister"); } catch (JSException) { }
+        _scanner?.Dispose();
+    }
+}

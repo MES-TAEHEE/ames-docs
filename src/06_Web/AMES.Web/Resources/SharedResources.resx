@@ -14461,6 +14461,9 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="MD.Location.Grid.Material" xml:space="preserve">
     <value>자재 위치</value>
   </data>
+  <data name="MD.Location.Grid.Defect" xml:space="preserve">
+    <value>Defect</value>
+  </data>
   <data name="MD.Location.Grid.Finished" xml:space="preserve">
     <value>완반제품 위치 (FG)</value>
   </data>

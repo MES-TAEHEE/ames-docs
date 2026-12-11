@@ -199,6 +199,7 @@ DROP TABLE IF EXISTS [dbo].[AspNetUserTokens];
 DROP TABLE IF EXISTS [dbo].[FG_CustomerReturn];
 DROP TABLE IF EXISTS [dbo].[FG_Delivery];
 DROP TABLE IF EXISTS [dbo].[FG_DeliveryLoad];
+DROP TABLE IF EXISTS [dbo].[FG_DefectPhotoAttachment];
 DROP TABLE IF EXISTS [dbo].[FG_DefectPhoto];
 DROP TABLE IF EXISTS [dbo].[FG_Shipment];
 DROP TABLE IF EXISTS [dbo].[FG_ShippingOrder];
@@ -6055,6 +6056,9 @@ CREATE TABLE [dbo].[PR_DefectDetail](
 	[PriorStatus] [varchar](16) COLLATE DATABASE_DEFAULT NULL,
 	[ReversalResultID] [int] NULL,
 	[StationCode] [varchar](20) COLLATE DATABASE_DEFAULT NULL,
+	[QcLocationID] [varchar](20) COLLATE DATABASE_DEFAULT NULL,
+	[QcPlacedAt] [datetime2](7) NULL,
+	[QcReworkRequestedAt] [datetime2](7) NULL,
 	[CreatedBy] [varchar](20) COLLATE DATABASE_DEFAULT NOT NULL,
 	[CreatedTS] [datetime2](7) NULL,
 	[ModifiedBy] [varchar](20) COLLATE DATABASE_DEFAULT NULL,
@@ -15349,6 +15353,24 @@ BEGIN
         ModifiedTS datetime2 NULL,
         CONSTRAINT CK_FG_DefectPhoto_Type CHECK(ContentType IN('image/jpeg','image/png')),
         CONSTRAINT CK_FG_DefectPhoto_Size CHECK(DATALENGTH(Photo) BETWEEN 20 AND 3145728)
+    );
+END;
+
+IF OBJECT_ID(N'dbo.FG_DefectPhotoAttachment',N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.FG_DefectPhotoAttachment(
+        DefectID int NOT NULL,
+        PhotoNo tinyint NOT NULL,
+        ContentType varchar(20) COLLATE DATABASE_DEFAULT NOT NULL,
+        Photo varbinary(max) NOT NULL,
+        CreatedBy varchar(20) COLLATE DATABASE_DEFAULT NOT NULL,
+        CreatedTS datetime2 NOT NULL CONSTRAINT DF_FG_DefectPhotoAttachment_CreatedTS DEFAULT SYSDATETIME(),
+        ModifiedBy varchar(20) COLLATE DATABASE_DEFAULT NULL,
+        ModifiedTS datetime2 NULL,
+        CONSTRAINT PK_FG_DefectPhotoAttachment PRIMARY KEY(DefectID,PhotoNo),
+        CONSTRAINT CK_FG_DefectPhotoAttachment_Number CHECK(PhotoNo BETWEEN 2 AND 5),
+        CONSTRAINT CK_FG_DefectPhotoAttachment_Type CHECK(ContentType IN('image/jpeg','image/png')),
+        CONSTRAINT CK_FG_DefectPhotoAttachment_Size CHECK(DATALENGTH(Photo) BETWEEN 20 AND 3145728)
     );
 END;
 GO

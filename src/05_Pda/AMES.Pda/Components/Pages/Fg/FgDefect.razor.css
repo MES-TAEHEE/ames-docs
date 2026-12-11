@@ -1,4 +1,104 @@
-.defect-photo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; }
-.defect-photo-actions ::deep button { display: flex; align-items: center; justify-content: center; min-height: 48px; }
-.defect-photo { display: block; width: 100%; max-height: 260px; object-fit: contain; margin: 12px 0; border: 1px solid var(--wh-line, #334155); border-radius: 4px; }
-::deep .defect-reason { width: 100%; min-height: 100px; }
+.defect-product-head,
+.defect-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--pda-text);
+}
+
+.defect-product-head {
+    align-items: flex-start;
+    padding: 12px;
+}
+
+.defect-product-id {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.defect-product-id > span,
+.defect-product-id > div,
+.defect-lot-grid dt,
+.defect-section-head > span:not(.rz-badge) {
+    color: var(--pda-muted);
+    font-size: .8rem;
+}
+
+.defect-product-id strong { font-size: 1rem; line-height: 1.25; }
+.defect-lot-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0 12px 12px;
+}
+
+.defect-lot-grid > div {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--pda-card-line, var(--pda-border));
+    border-radius: 8px;
+    background: var(--pda-surface);
+}
+
+.defect-lot-grid dd {
+    margin: 0;
+    color: var(--pda-text);
+    font-size: .84rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.defect-section-head ::deep label { margin: 0; }
+.defect-section-head > span { white-space: nowrap; }
+.defect-photo-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-block: 8px; }
+.defect-photo-actions ::deep button { display: flex; align-items: center; justify-content: center; min-height: 46px; }
+.defect-photo-strip {
+    display: flex;
+    gap: 10px;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    padding-block: 4px 8px;
+    scroll-snap-type: x proximity;
+}
+
+.defect-photo-tile {
+    flex: 0 0 min(72%, 12rem);
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+    border: 1px solid var(--pda-border);
+    border-radius: 8px;
+    background: var(--pda-surface);
+    scroll-snap-align: start;
+}
+
+.defect-photo-tile img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.defect-photo-tile ::deep .defect-photo-remove {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 1px solid var(--pda-border);
+    background: var(--pda-surface);
+    color: var(--pda-text);
+}
+
+::deep textarea.pda-input.defect-reason {
+    width: 100%;
+    min-height: 100px;
+    padding: 10px 12px;
+    text-align: left;
+    letter-spacing: normal;
+    resize: none;
+}
