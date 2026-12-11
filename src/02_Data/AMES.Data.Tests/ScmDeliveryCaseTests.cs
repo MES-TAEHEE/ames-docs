@@ -76,6 +76,7 @@ public sealed class ScmDeliveryCaseTests
                 CREATE TABLE SCM_ItemVendor(ItemNo varchar(20),VendorID varchar(20),PackingQty decimal(18,3),ActiveFlag bit,
                     CreatedBy varchar(20),CreatedTS datetime2 DEFAULT SYSDATETIME(),ModifiedBy varchar(20),ModifiedTS datetime2,PRIMARY KEY(ItemNo,VendorID));
                 CREATE TABLE SCM_PortalVendorUser(UserID nvarchar(450),VendorID varchar(20),ActiveFlag bit,LockedFlag bit);
+                CREATE TABLE SYS_Config(ConfigKey varchar(60) PRIMARY KEY,ConfigValue nvarchar(500),IsActive bit);
                 CREATE TABLE WH_PurchaseOrder(PoID int PRIMARY KEY,PoNumber varchar(30),PoLineNo int,VendorID varchar(20),ItemNo varchar(20),UnitCode varchar(20),
                     ReceivedQty decimal(18,3),OrderQty decimal(18,3),Status varchar(20),OrderDate date,DueDate date,SupplierConfirmedAt datetime2,CreatedBy varchar(20),
                     SupplierConfirmedBy varchar(20),SupplierConfirmedUserID nvarchar(450),DeliveryDestination varchar(50),UnitPrice decimal(18,3),Currency varchar(3),
@@ -124,6 +125,13 @@ public sealed class ScmDeliveryCaseTests
                     if(!string.IsNullOrWhiteSpace(batch))Sql(batch);
 
             Assert.Equal(2,repo.ListPurchaseOrders(true,"case-user",confirmedOnly:true).Count);
+            Sql("""
+                INSERT SYS_Config VALUES('PORTAL_HIDE_PACKING_V1','PART-1, PART-2, PART-3',1),
+                    ('PORTAL_HIDE_PO_V1','PO-CASE-1',1);
+                """);
+            Assert.Equal("PART-2",Assert.Single(repo.ListPortalPackingQuantities("case-user",hideConfiguredItems:true)).ItemNo);
+            Assert.Equal("PART-3",Assert.Single(repo.ListPortalPackingQuantities("other-user",hideConfiguredItems:true)).ItemNo);
+            Assert.Equal(2,repo.ListPortalPackingQuantities("case-user").Count);
             Sql("""
                 INSERT MD_Item(ItemNo,ItemName,ItemType,DefaultUOM,ActiveFlag) VALUES('PART-4','Part Four','MATERIAL','EA',1);
                 INSERT WH_PurchaseOrder(PoID,PoNumber,PoLineNo,VendorID,ItemNo,UnitCode,ReceivedQty,OrderQty,Status)
@@ -547,6 +555,18 @@ public sealed class ScmDeliveryCaseTests
                 [new("PO-LOOSE",7,2,false),new("PO-LOOSE",7,1,false)]);
             Assert.Equal(3m,Assert.Single(unitOnly.Lines).Quantity);
             var unitDelivery=Assert.Single(repo.ListNoteDeliveries("case-user"),d=>d.NoteNumber==unitOnly.Number);
+            using(var configConnection=factory.OpenConnection())
+            using(var config=configConnection.CreateCommand())
+            {
+                config.CommandText="INSERT dbo.SYS_Config VALUES('PORTAL_HIDE_DELIVERY_V1',@Delivery,1)";
+                config.Parameters.Add("@Delivery",SqlDbType.NVarChar,30).Value=unitDelivery.Number;
+                config.ExecuteNonQuery();
+            }
+            var visibleDeliveries=repo.ListSupplierDeliveries(true,"case-user",hideConfiguredDeliveries:true);
+            Assert.DoesNotContain(visibleDeliveries,d=>d.Number==unitDelivery.Number);
+            Assert.Contains(visibleDeliveries,d=>d.Number==looseDeliveries[0].Number);
+            Assert.Contains(repo.ListSupplierDeliveries(true,"case-user"),d=>d.Number==unitDelivery.Number);
+            Assert.Contains(repo.ListSupplierDeliveries(false,null,hideConfiguredDeliveries:true),d=>d.Number==unitDelivery.Number);
             var unitLabels=repo.ListDeliveryBoxes(unitDelivery.Number,"case-user");
             Assert.Equal(2,unitLabels.Select(b=>b.Number).Distinct().Count());
             Assert.All(unitLabels,b=>Assert.StartsWith("UIT-",b.Number));

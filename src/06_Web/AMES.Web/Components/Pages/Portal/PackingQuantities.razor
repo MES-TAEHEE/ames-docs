@@ -112,7 +112,7 @@
     {
         _rows=[];_message="";_error=false;
         if(!_allowed||_user.Length==0){_error=true;_message=L["Portal.Text.YouDoNotHavePermissionToViewThisPage"];return;}
-        try{_rows=(await Task.Run(()=>Scm.ListPortalPackingQuantities(_user))).Select(r=>new EditRow(QtyFormat.ForDisplay(r),r.Unit,r.PackingQty)).ToList();}
+        try{_rows=(await Task.Run(()=>Scm.ListPortalPackingQuantities(_user,hideConfiguredItems:true))).Select(r=>new EditRow(QtyFormat.ForDisplay(r),r.Unit,r.PackingQty)).ToList();}
         catch(Exception ex){Logger.LogError(ex,"Packing quantity load failed");_error=true;_message=L["Portal.Text.UnableToLoadDataPleaseRetry"];}
     }
     async Task Save(EditRow row)
