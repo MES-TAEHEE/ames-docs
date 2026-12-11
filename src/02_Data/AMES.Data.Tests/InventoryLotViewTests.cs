@@ -90,7 +90,7 @@ public sealed class InventoryLotViewTests
         var inventory = Read("src/06_Web/AMES.Web/Components/Shared/InventoryLookup.razor");
         Assert.Contains("Click=\"ToggleStockView\"", inventory);
         Assert.Contains("@(_stockView ? StockGrid : LotGrid)", inventory);
-        Assert.Contains("<FactoryLayoutMap />", inventory);
+        Assert.Contains("<FactoryLayoutMap FinishedGoods=\"@IsFinishedGoods\" />", inventory);
         Assert.Contains("IsFinishedGoods => FinishedGoodsOnly", inventory);
         var catalog = Read("src/06_Web/AMES.Web/Services/MenuCatalog.cs");
         foreach(var (route,code) in new[]{("fg/inventory","FG-01"),("fg/stock-count","FG-02"),

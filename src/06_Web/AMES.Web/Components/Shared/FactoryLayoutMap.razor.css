@@ -32,6 +32,12 @@
 .factory-map-inventory-header > div { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
 .factory-map-code-tag { display:inline-grid; place-items:center; min-width:32px; height:32px; padding:0 6px; border-radius:6px; background:var(--region-color); color:#fff; font:800 16px var(--ames-font-mono); }
 .factory-map-inventory-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:8px; padding:10px 12px; margin:0; }
+.factory-map-location-cell { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+.factory-map-location-cell ::deep .factory-map-row-print {
+    display:inline-grid; place-items:center; width:22px; height:22px; min-width:22px; min-height:22px;
+    padding:0; border-radius:50%;
+}
+.factory-map-location-cell ::deep .factory-map-row-print .rzi { font-size:14px; }
 .factory-map-example-note { padding:7px 12px; color:var(--ames-tx-orange-400); background:var(--ames-bg-amber-a08); font-size:.85rem; }
 .factory-map-stock-grid { min-height:0; overflow:auto; flex:1; }
 .factory-map-stock-grid ::deep .rz-data-grid { height:100%; border:0; }
@@ -40,6 +46,13 @@
 @keyframes factory-inventory-enter { from { transform:translateX(100%); opacity:0; } to { transform:translateX(0); opacity:1; } }
 @media(prefers-reduced-motion:reduce) { .factory-map-inventory { animation:none; } }
 .factory-map-draft { position: absolute; border: 2px dashed #0b65bf; background: rgb(31 130 226 / 30%); pointer-events: none; z-index: 10; }
+.factory-map-resize { position:absolute; z-index:11; border:2px solid #0b65bf; background:rgb(31 130 226 / 25%); pointer-events:none; box-sizing:border-box; }
+.factory-map-resize-handle { position:absolute; padding:0; width:14px; height:14px; border:2px solid #0b65bf; border-radius:50%; background:#fff; transform:translate(-50%, -50%); pointer-events:auto; touch-action:none; }
+.factory-map-resize-handle:focus-visible { outline:2px solid #0b65bf; outline-offset:2px; }
+.factory-map-resize-handle[data-corner="nw"] { inset:0 auto auto 0; cursor:nwse-resize; }
+.factory-map-resize-handle[data-corner="ne"] { inset:0 auto auto 100%; cursor:nesw-resize; }
+.factory-map-resize-handle[data-corner="sw"] { inset:100% auto auto 0; cursor:nesw-resize; }
+.factory-map-resize-handle[data-corner="se"] { inset:100% auto auto 100%; cursor:nwse-resize; }
 .factory-map-editor { width: min(560px, 94vw); }
 .factory-map-editor ::deep .rz-label { display: block; margin: 12px 0 5px; }
 .factory-map .ames-modal-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

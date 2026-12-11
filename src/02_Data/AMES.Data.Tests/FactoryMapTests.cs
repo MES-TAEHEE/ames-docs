@@ -59,6 +59,7 @@ public sealed class FactoryMapTests
         using (insert)
         {
             insert.Parameters.Add("@Key", SqlDbType.VarChar, 60).Value = "FG_MAP_TEST";
+            insert.Parameters.Add("@Category", SqlDbType.VarChar, 30).Value = "WH_LAYOUT";
             AddValues(insert, "완제품 구역", "{\"X\":10}");
             Assert.Equal(2, insert.ExecuteScalar());
         }
@@ -95,9 +96,11 @@ public sealed class FactoryMapTests
     [InlineData("EOS", "FG", null, true)]
     [InlineData("OTHER", "FG", "P1", false)]
     [InlineData("EOS", "FG", "INACTIVE", false)]
-    [InlineData("EOS", "MATERIAL", null, false)]
     [InlineData("EOS", "ONLY_PARENTED", null, false)]
-    public void Only_active_matching_FG_groups_can_be_linked(string wh, string area, string? parent, bool allowed)
+    [InlineData("EOS", "MATERIAL", null, true)]
+    [InlineData("EOS", "LINE", null, true)]
+    [InlineData("EOS", "QC", null, false)]
+    public void Only_active_matching_inventory_groups_can_be_linked(string wh, string area, string? parent, bool allowed)
     {
         Skip.If(string.IsNullOrWhiteSpace(AmesDevDb.Conn), "Set AMES_TEST_CONN for temporary-table SQL checks.");
         using var conn = new SqlConnection(AmesDevDb.Conn);
@@ -108,7 +111,8 @@ public sealed class FactoryMapTests
             INSERT #Locations VALUES('P1','EOS','FG',NULL,'FG',1,1),('C1','EOS','FG','P1','FG',1,2),
                 ('U1','EOS','FG',NULL,'FG',1,2),('INACTIVE','EOS','FG',NULL,'FG',0,1),
                 ('C2','EOS','FG','INACTIVE','FG',1,2),('M1','EOS','MATERIAL',NULL,'RACK',1,2),
-                ('C3','EOS','ONLY_PARENTED','P1','FG',1,2);
+                ('C3','EOS','ONLY_PARENTED','P1','FG',1,2),('L1','EOS','LINE',NULL,'LINE',1,2),
+                ('Q1','EOS','QC',NULL,'QUARANTINE',1,2);
             """, conn)) setup.ExecuteNonQuery();
         using var cmd = new SqlCommand(FactoryMapTargetSql.Replace("dbo.MD_Location", "#Locations"), conn);
         cmd.Parameters.Add("@Wh", SqlDbType.VarChar, 20).Value = wh;

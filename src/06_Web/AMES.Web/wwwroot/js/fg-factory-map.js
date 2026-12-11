@@ -7,6 +7,27 @@ export function rectangle(a, b) {
     return { x, y, width: clamp(Math.max(clamp(a.x), clamp(b.x)) - x), height: clamp(Math.max(clamp(a.y), clamp(b.y)) - y) };
 }
 
+export function resizeRectangle(anchor, corner, cursor) {
+    const x = corner.endsWith("w") ? Math.min(cursor.x, anchor.x - .25) : Math.max(cursor.x, anchor.x + .25);
+    const y = corner.startsWith("n") ? Math.min(cursor.y, anchor.y - .25) : Math.max(cursor.y, anchor.y + .25);
+    return rectangle(anchor, { x, y });
+}
+
+function showBounds(element, r) {
+    Object.assign(element.style, { left: `${r.x}%`, top: `${r.y}%`, width: `${r.width}%`, height: `${r.height}%` });
+}
+
+function resizeHandles(element, corner) {
+    const bounds = { x:parseFloat(element.style.left), y:parseFloat(element.style.top),
+        width:parseFloat(element.style.width), height:parseFloat(element.style.height) };
+    const left = corner.endsWith("w"), top = corner.startsWith("n");
+    return {
+        bounds,
+        anchor: { x:bounds.x + (left ? bounds.width : 0), y:bounds.y + (top ? bounds.height : 0) },
+        start: { x:bounds.x + (left ? 0 : bounds.width), y:bounds.y + (top ? 0 : bounds.height) }
+    };
+}
+
 export function retryImage(root) {
     const state = maps.get(root);
     if (!state) return false;
@@ -74,21 +95,31 @@ export function initialize(root, viewport, canvas, dotnet) {
         e.stopImmediatePropagation();
     }, { ...options, capture: true });
     canvas.addEventListener('pointerdown', e => {
-        if (!state.editing || !state.ready || e.button !== 0 || e.target.closest('button')) return;
+        const handle = e.target.closest('.factory-map-resize-handle');
+        if (!state.editing || !state.ready || state.start || e.button !== 0 || (!handle && e.target.closest('button'))) return;
         e.preventDefault();
         canvas.setPointerCapture(e.pointerId);
-        state.start = point(e);
-        draft.hidden = false;
-        Object.assign(draft.style, { left: `${state.start.x}%`, top: `${state.start.y}%`, width: '0', height: '0' });
+        const element = handle?.parentElement ?? draft;
+        const cursor = point(e);
+        const corner = handle?.dataset.corner;
+        if (corner) {
+            const { bounds, anchor, start } = resizeHandles(element, corner);
+            state.start = { id: e.pointerId, cursor, element, bounds, getBounds: p =>
+                resizeRectangle(anchor, corner, { x: start.x + p.x - cursor.x, y: start.y + p.y - cursor.y }) };
+        } else {
+            state.start = { id: e.pointerId, cursor, element, getBounds: p => rectangle(cursor, p) };
+            draft.hidden = false;
+            showBounds(draft, rectangle(cursor, cursor));
+        }
     }, options);
     canvas.addEventListener('pointermove', e => {
-        if (!state.start) return;
-        const r = rectangle(state.start, point(e));
-        Object.assign(draft.style, { left: `${r.x}%`, top: `${r.y}%`, width: `${r.width}%`, height: `${r.height}%` });
+        const start = state.start;
+        if (start?.id === e.pointerId) showBounds(start.element, start.getBounds(point(e)));
     }, options);
     canvas.addEventListener('pointerup', e => {
-        if (!state.start) return;
-        const r = rectangle(state.start, point(e));
+        const start = state.start;
+        if (start?.id !== e.pointerId) return;
+        const r = start.getBounds(point(e));
         state.start = null;
         draft.hidden = true;
         if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
@@ -97,9 +128,32 @@ export function initialize(root, viewport, canvas, dotnet) {
             invoke('RectangleDrawn', r.x, r.y, r.width, r.height);
         }
     }, options);
-    canvas.addEventListener('pointercancel', () => { state.start = null; draft.hidden = true; }, options);
+    const cancelDraw = () => {
+        const start = state.start;
+        if (start?.bounds) showBounds(start.element, start.bounds);
+        state.start = null;
+        draft.hidden = true;
+    };
+    canvas.addEventListener('pointercancel', cancelDraw, options);
+    canvas.addEventListener('keydown', e => {
+        const handle = e.target.closest('.factory-map-resize-handle');
+        if (!handle || !state.editing) return;
+        const step = e.shiftKey ? 2 : .25;
+        const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0],
+            ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+        if (!delta && e.key !== 'Enter') return;
+        e.preventDefault();
+        const element = handle.parentElement;
+        const corner = handle.dataset.corner;
+        const { bounds, anchor, start } = resizeHandles(element, corner);
+        if (delta) showBounds(element, resizeRectangle(anchor, corner, { x:start.x + delta[0], y:start.y + delta[1] }));
+        else {
+            state.editing = false;
+            invoke('RectangleDrawn', bounds.x, bounds.y, bounds.width, bounds.height);
+        }
+    }, options);
     root.addEventListener('keydown', e => {
-        if (e.key === 'Escape') { state.start = null; draft.hidden = true; invoke('CloseOverlay'); }
+        if (e.key === 'Escape') { cancelDraw(); invoke('CloseOverlay'); }
     }, options);
     document.addEventListener('fullscreenchange', () => {
         if (!document.fullscreenElement) root.classList.remove('factory-map-expanded');

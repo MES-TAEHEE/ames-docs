@@ -14585,7 +14585,7 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="RPT.Inventory.ChangeBasis" xml:space="preserve">
     <value>선택 기간 시작 전 재고 대비 증감</value>
   </data>
-  <data name="FG.FactoryMap.Title" xml:space="preserve"><value>공장 지도</value></data>
+  <data name="FG.FactoryMap.Title" xml:space="preserve"><value>Map</value></data>
   <data name="FG.FactoryMap.RegionCount" xml:space="preserve"><value>구역 {0}개</value></data>
   <data name="FG.FactoryMap.Edit" xml:space="preserve"><value>구역 편집</value></data>
   <data name="FG.FactoryMap.Region" xml:space="preserve"><value>지도 구역</value></data>
@@ -14597,14 +14597,14 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="FG.FactoryMap.DrawHint" xml:space="preserve"><value>지도에서 드래그하여 구역을 추가하세요. 기존 구역을 누르면 수정할 수 있습니다.</value></data>
   <data name="FG.FactoryMap.ImageAlt" xml:space="preserve"><value>EOS 공장 전체 배치도, 2026년 10월 29일</value></data>
   <data name="FG.FactoryMap.LocationGroup" xml:space="preserve"><value>완제품 로케이션 구역</value></data>
-  <data name="FG.FactoryMap.NoTargets" xml:space="preserve"><value>먼저 로케이션 마스터에 FG 위치를 등록하세요.</value></data>
+  <data name="FG.FactoryMap.NoTargets" xml:space="preserve"><value>?? ???? ???? ??? ?????.</value></data>
   <data name="FG.FactoryMap.DeleteQuestion" xml:space="preserve"><value>이 지도 구역을 삭제하시겠습니까?</value></data>
   <data name="FG.FactoryMap.Redraw" xml:space="preserve"><value>구역 다시 지정</value></data>
   <data name="FG.FactoryMap.MapError" xml:space="preserve"><value>지도를 열 수 없습니다. 새로고침 후 다시 시도하세요.</value></data>
   <data name="FG.FactoryMap.TargetChanged" xml:space="preserve"><value>연결된 로케이션 구역이 변경되었습니다. 새로고침 후 다시 선택하세요.</value></data>
   <data name="FG.FactoryMap.SelectTarget" xml:space="preserve"><value>완제품 로케이션 구역을 선택하세요.</value></data>
   <data name="FG.FactoryMap.Changed" xml:space="preserve"><value>다른 사용자가 구역을 변경했습니다. 새로고침 후 다시 시도하세요.</value></data>
-  <data name="FG.FactoryMap.Code" xml:space="preserve"><value>구역 알파벳</value></data>
+  <data name="FG.FactoryMap.Code" xml:space="preserve"><value>?? ??</value></data>
   <data name="FG.FactoryMap.Inventory" xml:space="preserve"><value>재고 목록</value></data>
   <data name="FG.FactoryMap.Examples" xml:space="preserve"><value>예시 데이터</value></data>
   <data name="FG.FactoryMap.ExampleNote" xml:space="preserve"><value>예시 데이터 · 실제 재고가 아닙니다</value></data>
@@ -16953,4 +16953,9 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="SCM.Plan.CheckSupplierItems" xml:space="preserve"><value>{0}의 공급사 연결을 확인하세요.</value></data>
   <data name="SCM.Label.LargeQr" xml:space="preserve"><value>대형 QR</value></data>
   <data name="SCM.Label.LargeMedia" xml:space="preserve"><value>기본 라벨 크기는 8.5 × 5.4인치입니다. Zebra 프린터에 장착한 용지 크기를 입력하세요.</value></data>
+  <data name="FG.FactoryMap.ResizeHint" xml:space="preserve"><value>모서리를 끌어 구역 크기를 바꾸거나 새 사각형을 그리세요. 저장을 눌러 적용하세요.</value></data>
+  <data name="FG.FactoryMap.Resize.nw" xml:space="preserve"><value>왼쪽 위 모서리 크기 조절</value></data>
+  <data name="FG.FactoryMap.Resize.ne" xml:space="preserve"><value>오른쪽 위 모서리 크기 조절</value></data>
+  <data name="FG.FactoryMap.Resize.sw" xml:space="preserve"><value>왼쪽 아래 모서리 크기 조절</value></data>
+  <data name="FG.FactoryMap.Resize.se" xml:space="preserve"><value>오른쪽 아래 모서리 크기 조절</value></data>
 </root>
