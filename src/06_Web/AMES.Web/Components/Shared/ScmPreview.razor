@@ -563,15 +563,15 @@
                 <RadzenRow Gap="8px">
                     <RadzenColumn Size="4">
                         <RadzenLabel Text='@L["Scm.Text.Supplier"]' />
-                        <RadzenDropDown Name="ScmEditDropDownVendor" @bind-Value="_edit.Vendor" @bind-Value:after="ChangeVendor" Data="@VendorEditOptions" TextProperty="Text" ValueProperty="Value" Placeholder='@L["Scm.Text.SelectVendor"]' AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+                        <RadzenDropDown Name="ScmEditDropDownVendor" @bind-Value="_edit.Vendor" @bind-Value:after="ChangeVendor" Data="@VendorEditOptions" TextProperty="Text" ValueProperty="Value" Placeholder='@L["Scm.Text.SelectVendor"]' AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" InputSize="InputSize.Small" class="@ManualField(string.IsNullOrWhiteSpace(_edit.Vendor))" Style="width:100%;" />
                     </RadzenColumn>
                     <RadzenColumn Size="3">
                         <RadzenLabel Text='@L["Scm.Text.DueDate"]' />
-                        <RadzenDatePicker NavigationMode="DatePickerNavigationMode.DropDown" TValue="DateTime" @bind-Value="_edit.Due" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+                        <RadzenDatePicker NavigationMode="DatePickerNavigationMode.DropDown" TValue="DateTime" @bind-Value="_edit.Due" DateFormat="@DateFmt.Date" InputSize="InputSize.Small" class="@ManualField(_edit.Due.Date<_edit.Ordered.Date)" Style="width:100%;" />
                     </RadzenColumn>
                     <RadzenColumn Size="5">
                         <RadzenLabel Text='@L["Scm.Text.Destination"]' />
-                        <RadzenTextBox @bind-Value="_edit.Destination" MaxLength="200" InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+                        <RadzenTextBox @bind-Value="_edit.Destination" MaxLength="200" InputSize="InputSize.Small" class="@ManualField(string.IsNullOrWhiteSpace(_edit.Destination))" Style="width:100%;" />
                     </RadzenColumn>
                 </RadzenRow>
                 <div class="scm-dsub scm-line-toolbar">
@@ -598,14 +598,14 @@
                                         Data="@_materialOptions" TextProperty="Text" ValueProperty="Value" AllowFiltering="true" AllowVirtualization="true" Disabled="@(_materials.Count == 0)"
                                         FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" AllowClear="true"
                                         Placeholder='@L["SCM.Preview.Ph.ItemSearch"]'
-                                        InputSize="InputSize.Small" class="ames-rz-input" Style="width:100%;" />
+                                        InputSize="InputSize.Small" class="@ManualField(string.IsNullOrWhiteSpace(line.Item))" Style="width:100%;" />
                                     <div class="dim">@line.Name</div>
                                 </td>
                                 <td class="scm-unit" data-label='@L["Scm.Text.Unit"]'>@UomFmt.Sym(line.Unit)</td>
                                 @{ var moq = LineMoq(line); var low = moq > 0 && line.Quantity > 0 && decimal.Round(line.Quantity / line.OperFactor, 6) < MaterialMoq(line.Item); }
                                 <td class="num scm-moq @(moq > 0 ? "" : "dim")" data-label='@L["SCM.Plan.Minimum"]'>@(moq > 0 ? UomFormat.Plain(moq) : "—")</td>
-                                <td title="@(low ? string.Format(L["PP.Mrp.Po.BelowMoq"].Value, UomFormat.Plain(moq)) : null)"><RadzenNumeric TValue="decimal" @bind-Value="line.Quantity" Min="0.001m" Step="1" aria-label='@($"{L["Col.Quantity"]} {line.Id}")' InputSize="InputSize.Small" class='@($"ames-rz-input {(low ? "scm-qty-low" : "")}")' Style="width:100px;" /></td>
-                                <td><RadzenNumeric TValue="decimal" @bind-Value="line.Price" Min="0" Step="0.01" Format="#,##0.00##" aria-label='@($"{L["Scm.Text.UnitPrice"]} {line.Id}")' InputSize="InputSize.Small" class="ames-rz-input" Style="width:100px;" /></td>
+                                <td title="@(low ? string.Format(L["PP.Mrp.Po.BelowMoq"].Value, UomFormat.Plain(moq)) : null)"><RadzenNumeric TValue="decimal" @bind-Value="line.Quantity" Min="0.001m" Step="1" aria-label='@($"{L["Col.Quantity"]} {line.Id}")' InputSize="InputSize.Small" class='@($"{ManualField(line.Quantity<=0)} {(low ? "scm-qty-low" : "")}")' Style="width:100px;" /></td>
+                                <td><RadzenNumeric TValue="decimal" @bind-Value="line.Price" Min="0" Step="0.01" Format="#,##0.00##" aria-label='@($"{L["Scm.Text.UnitPrice"]} {line.Id}")' InputSize="InputSize.Small" class="@ManualField(line.Price<0)" Style="width:100px;" /></td>
                                 <td class="num">@line.Amount.ToString("N2")</td>
                                 <td><RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Text" Size="ButtonSize.Small" Click="@(() => RemoveLine(line))" Disabled="@(_edit.Lines.Count == 1)" title='@L["Scm.Text.Remove"]' class="ames-rz-btn" /></td>
                             </tr>
@@ -1147,6 +1147,8 @@
         if (string.IsNullOrWhiteSpace(order.Vendor)) { _error = L["Scm.Text.SelectAVendorFirst"]; return false; }
         if (!_vendors.Any(v => v.VendorID == order.Vendor && v.ActiveFlag))
         {
+            if(line.Quantity<=0){_error=L["SCM.Plan.CheckOrderQty",line.Item];return false;}
+            if(line.Price<0){_error=L["SCM.Plan.CheckPrice",line.Item];return false;}
             _error = L["Scm.Text.SelectAnActiveVendor"];
             return false;
         }
@@ -1158,9 +1160,9 @@
         foreach (var line in order.Lines)
         {
             var item = _materials.Find(x => x.ItemNo == line.Item);
-            if (item is null || !item.ActiveFlag || line.Quantity <= 0 || line.Price < 0)
+            if (item is null || !item.ActiveFlag)
             {
-                _error = $"{order.Lines.IndexOf(line) + 1}: " + L["Scm.Text.CheckVendorLinkedMATERIALItemPositiveQuantityAndNon"];
+                _error = $"{order.Lines.IndexOf(line) + 1}: " + L["Scm.Text.OrderItemMATERIAL"];
                 return false;
             }
             var dbUnit=string.IsNullOrEmpty(line.BaseUnit)?line.Unit:line.BaseUnit;
@@ -1171,8 +1173,8 @@
         return true;
     }
     void NewOrder() { if (!CanEdit || IsPortal || _orderBusy) return; _selected=null;_purchasePlanOpened=true;_showPurchasePlan=true; }
-    async Task ManualOrder() { if (!CanEdit || IsPortal || _orderBusy) return; _showPurchasePlan=false;_edit = new() { Vendor = "" }; _materials.Clear(); _materialOptions.Clear(); _error=L["Scm.Text.SelectAVendorFirst"]; await Task.Run(LoadVendors); }
-    async Task EditOrder() { if (!CanEdit || IsPortal || _selected?.Status != "Draft" || _selected.DataIssue is not null || _orderBusy) return; _edit = _selected.Copy(); _error=""; await LoadEditorMaterials(); }
+    async Task ManualOrder() { if (!CanEdit || IsPortal || _orderBusy) return; _showPurchasePlan=false;_edit = new() { Vendor = "" }; _validateManual=false; _materials.Clear(); _materialOptions.Clear(); _error=L["Scm.Text.SelectAVendorFirst"]; await Task.Run(LoadVendors); }
+    async Task EditOrder() { if (!CanEdit || IsPortal || _selected?.Status != "Draft" || _selected.DataIssue is not null || _orderBusy) return; _edit = _selected.Copy(); _validateManual=false; _error=""; await LoadEditorMaterials(); }
     async Task ChangeVendor()
     {
         if (_edit is null) return;
@@ -1215,7 +1217,8 @@
         _deliveryQuantity = line is null ? 0 : Store.Remaining(_selected!, line);
     }
     readonly HashSet<ScmPreviewStore.OrderLine> _priceLoading=[];
-    bool _orderBusy, _materialLoading;
+    bool _orderBusy, _materialLoading, _validateManual;
+    string ManualField(bool invalid)=>invalid && _validateManual?"ames-rz-input scm-field-invalid":"ames-rz-input";
     async Task SaveOrder()
     {
         if (_orderBusy || _materialLoading || _priceLoading.Count>0) return;
@@ -1227,8 +1230,12 @@
     {
         if (!await Permissions.RecheckEditAsync(Authentication,Href) || IsPortal || _edit is null) return;
         _error = "";
-        if (string.IsNullOrWhiteSpace(_edit.Destination) || _edit.Due.Date < _edit.Ordered.Date)
-        { _error = L["Scm.Text.CheckItemDestinationQuantityPriceAndDueDate"]; return; }
+        _validateManual=true;
+        var missing=new List<string>();
+        if(string.IsNullOrWhiteSpace(_edit.Vendor))missing.Add(L["Scm.Text.SelectAVendorFirst"]);
+        if(string.IsNullOrWhiteSpace(_edit.Destination))missing.Add(L["SCM.Plan.EnterDestination"]);
+        if(_edit.Due.Date<_edit.Ordered.Date)missing.Add(L["SCM.Plan.CheckDueDate"]);
+        if(missing.Count>0){_error=string.Join(" · ",missing);return;}
         string number;
         var previous = _selected?.Copy();
         try

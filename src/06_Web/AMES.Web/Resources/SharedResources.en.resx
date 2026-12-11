@@ -16937,6 +16937,20 @@ Late = not shipped and past the requested date
   <data name="WH.LocalLabel.PreviousPreview" xml:space="preserve"><value>Previous label</value></data>
   <data name="WH.LocalLabel.NextPreview" xml:space="preserve"><value>Next label</value></data>
   <data name="WH.LocalLabel.Creating" xml:space="preserve"><value>Creating labels…</value></data>
+  <data name="SCM.Plan.SaveDraft" xml:space="preserve"><value>Save Draft</value></data>
+  <data name="SCM.Plan.SavedDrafts" xml:space="preserve"><value>Saved Drafts</value></data>
+  <data name="SCM.Plan.SavedAt" xml:space="preserve"><value>Saved at</value></data>
+  <data name="SCM.Plan.ResumeDraft" xml:space="preserve"><value>Resume</value></data>
+  <data name="SCM.Plan.DraftSaved" xml:space="preserve"><value>Draft saved.</value></data>
+  <data name="SCM.Plan.DraftStorageError" xml:space="preserve"><value>Could not access drafts in this browser.</value></data>
+  <data name="SCM.Plan.DraftItemsChanged" xml:space="preserve"><value>Check items with a changed unit or availability: {0}</value></data>
+  <data name="SCM.Plan.IssuedDraftCleanupFailed" xml:space="preserve"><value>Order issued. The saved draft could not be removed.</value></data>
+  <data name="SCM.Plan.CheckDueDate" xml:space="preserve"><value>Choose a due date of today or later.</value></data>
+  <data name="SCM.Plan.EnterDestination" xml:space="preserve"><value>Enter a destination.</value></data>
+  <data name="SCM.Plan.EnterOrderQty" xml:space="preserve"><value>Enter an order quantity for at least one item.</value></data>
+  <data name="SCM.Plan.CheckOrderQty" xml:space="preserve"><value>Check order quantity for {0}.</value></data>
+  <data name="SCM.Plan.CheckPrice" xml:space="preserve"><value>Check unit price for {0}.</value></data>
+  <data name="SCM.Plan.CheckSupplierItems" xml:space="preserve"><value>Check supplier and item mapping for {0}.</value></data>
   <data name="SCM.Label.LargeQr" xml:space="preserve"><value>Large QR (one per Letter sheet)</value></data>
   <data name="SCM.Label.LargeMedia" xml:space="preserve"><value>Use 8.5 × 11 in media with a compatible printhead, or set the actual media dimensions below.</value></data>
 </root>

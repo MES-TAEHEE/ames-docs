@@ -113,3 +113,18 @@
 .purchase-plan-body ::deep .purchase-plan-materials .rz-grid-table { overflow-anchor:none; }
 
 .purchase-plan-window-updating:not(.purchase-plan-changing) .purchase-plan-view-loading { display:flex; inset:8px 12px auto auto; padding:6px 10px; border-radius:6px; pointer-events:none; font-size:11px; }
+
+.purchase-plan-modal ::deep .purchase-plan-invalid,
+.purchase-plan-modal ::deep .purchase-plan-invalid input {
+    border-color: var(--ames-tx-red-500, #cf3333);
+    box-shadow: 0 0 0 1px var(--ames-tx-red-500, #cf3333);
+}
+
+.purchase-draft-list ::deep table { table-layout: fixed; width: 100%; min-width: 0; }
+.purchase-draft-list ::deep td .rz-cell-data { white-space: normal; overflow-wrap: anywhere; }
+.purchase-draft-line { display: flex; flex-wrap: nowrap; gap: .35rem; min-width: 0; line-height: 1.45; white-space: nowrap; }
+.purchase-draft-line span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.purchase-draft-line span:last-child { flex-shrink: 0; max-width: 55%; }
+@media (max-width: 620px) {
+    .purchase-draft-list ::deep .purchase-draft-resume-label { display: none; }
+}

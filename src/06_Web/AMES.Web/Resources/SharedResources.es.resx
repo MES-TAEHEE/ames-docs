@@ -16937,6 +16937,20 @@ Tardío = no enviado y con fecha vencida
   <data name="WH.LocalLabel.PreviousPreview" xml:space="preserve"><value>Etiqueta anterior</value></data>
   <data name="WH.LocalLabel.NextPreview" xml:space="preserve"><value>Etiqueta siguiente</value></data>
   <data name="WH.LocalLabel.Creating" xml:space="preserve"><value>Creando etiquetas…</value></data>
+  <data name="SCM.Plan.SaveDraft" xml:space="preserve"><value>Guardar borrador</value></data>
+  <data name="SCM.Plan.SavedDrafts" xml:space="preserve"><value>Borradores guardados</value></data>
+  <data name="SCM.Plan.SavedAt" xml:space="preserve"><value>Guardado el</value></data>
+  <data name="SCM.Plan.ResumeDraft" xml:space="preserve"><value>Continuar</value></data>
+  <data name="SCM.Plan.DraftSaved" xml:space="preserve"><value>Borrador guardado.</value></data>
+  <data name="SCM.Plan.DraftStorageError" xml:space="preserve"><value>No se pudo acceder a los borradores en este navegador.</value></data>
+  <data name="SCM.Plan.DraftItemsChanged" xml:space="preserve"><value>Revise los artículos cuya unidad o disponibilidad cambió: {0}</value></data>
+  <data name="SCM.Plan.IssuedDraftCleanupFailed" xml:space="preserve"><value>Orden emitida. No se pudo eliminar el borrador.</value></data>
+  <data name="SCM.Plan.CheckDueDate" xml:space="preserve"><value>Seleccione una fecha de entrega de hoy o posterior.</value></data>
+  <data name="SCM.Plan.EnterDestination" xml:space="preserve"><value>Ingrese un destino.</value></data>
+  <data name="SCM.Plan.EnterOrderQty" xml:space="preserve"><value>Ingrese la cantidad a pedir de al menos un artículo.</value></data>
+  <data name="SCM.Plan.CheckOrderQty" xml:space="preserve"><value>Revise la cantidad a pedir de {0}.</value></data>
+  <data name="SCM.Plan.CheckPrice" xml:space="preserve"><value>Revise el precio unitario de {0}.</value></data>
+  <data name="SCM.Plan.CheckSupplierItems" xml:space="preserve"><value>Revise la asignación de proveedor y artículo para {0}.</value></data>
   <data name="SCM.Label.LargeQr" xml:space="preserve"><value>QR grande (uno por hoja Carta)</value></data>
   <data name="SCM.Label.LargeMedia" xml:space="preserve"><value>Use papel de 8.5 × 11 pulgadas con un cabezal compatible o indique las dimensiones reales del papel.</value></data>
 </root>
