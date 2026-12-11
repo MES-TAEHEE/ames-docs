@@ -97,7 +97,7 @@
     [Parameter] public EventCallback<bool> LargeLabelChanged {get;set;}
     bool _large;
     PrinterSettings _standardSettings=new();
-    PrinterSettings _largeSettings=new(8.5m,11m);
+    PrinterSettings _largeSettings=new(UnitItemQrLayout.LetterLabelWidthInches,UnitItemQrLayout.LetterLabelHeightInches);
     async Task ChangeLabelSize(bool large)
     {
         _large=large;

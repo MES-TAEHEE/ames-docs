@@ -17061,6 +17061,6 @@ Corrija esas filas en el archivo Excel (entrega igual o posterior al inicio) y v
   <data name="SCM.Plan.CheckOrderQty" xml:space="preserve"><value>Revise la cantidad a pedir de {0}.</value></data>
   <data name="SCM.Plan.CheckPrice" xml:space="preserve"><value>Revise el precio unitario de {0}.</value></data>
   <data name="SCM.Plan.CheckSupplierItems" xml:space="preserve"><value>Revise la asignación de proveedor y artículo para {0}.</value></data>
-  <data name="SCM.Label.LargeQr" xml:space="preserve"><value>QR grande (uno por hoja Carta)</value></data>
-  <data name="SCM.Label.LargeMedia" xml:space="preserve"><value>Use papel de 8.5 × 11 pulgadas con un cabezal compatible o indique las dimensiones reales del papel.</value></data>
+  <data name="SCM.Label.LargeQr" xml:space="preserve"><value>QR grande</value></data>
+  <data name="SCM.Label.LargeMedia" xml:space="preserve"><value>Tamaño de etiqueta predeterminado: 8.5 × 5.4 pulgadas. Indique las dimensiones del papel cargado en la impresora Zebra.</value></data>
 </root>

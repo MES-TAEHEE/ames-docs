@@ -3,32 +3,22 @@
 .label-page:last-child { break-after:auto; }
 .label-instructions { display:flex; align-items:center; height:6mm; margin:0; padding:0 2mm; font-size:9pt; line-height:1.1; }
 .label-pair { display:grid; grid-template-columns:1fr 1fr; break-inside:avoid; }
-.box-label { box-sizing:border-box; display:grid; grid-template-rows:5mm 38mm minmax(0,1fr) 12mm 3mm; height:85mm; padding:2.5mm 3mm; border:.25mm dashed #333; background:white; color:black; overflow:hidden; }
+.box-label { position:relative; box-sizing:border-box; display:grid; grid-template-rows:51.75mm auto minmax(0,1fr); gap:.5mm; height:85mm; padding:2mm 3mm; border:.25mm dashed #333; background:white; color:black; overflow:hidden; }
 .box-label * { box-sizing:border-box; min-width:0; }
-.label-header { display:flex; justify-content:space-between; align-items:center; gap:2mm; border-bottom:.3mm solid #000; }
-.label-header strong { font-size:9pt; line-height:1.05; overflow-wrap:anywhere; }
-.label-header strong.compact { font-size:7pt; }
-.label-header span { flex:none; font-size:8pt; white-space:nowrap; }
-.box-code-row { display:grid; grid-template-columns:53% 47%; border-bottom:.25mm solid #000; }
-.box-code { display:grid; align-content:center; justify-items:center; gap:.25mm; text-align:center; }
-.box-code ::deep svg { display:block; width:34.5mm; height:34.5mm; shape-rendering:crispEdges; }
-.box-code strong { font-size:8pt; line-height:1.05; max-width:100%; overflow-wrap:anywhere; }
-.box-product { display:grid; align-content:center; gap:1mm; padding:1mm 2mm; border-left:.25mm solid #000; }
-.box-product span { font-size:6.5pt; line-height:1; }
-.box-product strong { font-size:11pt; line-height:1.12; overflow-wrap:anywhere; }
-.box-product strong.long { font-size:8pt; }
-.box-label-fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:repeat(3,minmax(0,1fr)); margin:0; }
-.box-label-fields > div { display:grid; grid-template-columns:9mm minmax(0,1fr); align-items:center; gap:.7mm; padding:.35mm 1mm; min-height:0; border-bottom:.25mm solid #484848; }
-.box-label-fields > div:nth-child(odd) { border-right:.25mm solid #484848; }
-.box-label-fields dt { font-size:6.3pt; line-height:1; }
-.box-label-fields dd { margin:0; font-size:8pt; font-weight:bold; line-height:1.06; overflow-wrap:anywhere; }
-.box-label-fields dd.long { font-size:6.3pt; }
-.box-part-barcode { display:flex; justify-content:space-between; align-items:center; padding:0 2mm 0 1mm; border-bottom:.25mm solid #000; font-size:6.5pt; }
-.box-part-qr { width:11mm; height:11mm; flex:none; }
+.box-code-lot { justify-self:center; width:51.75mm; height:100%; }
+.box-code-lot ::deep svg { display:block; width:100%; height:100%; shape-rendering:crispEdges; }
+.box-label-fields { display:grid; grid-template-columns:auto auto; justify-content:center; gap:.8mm 6mm; margin:0; text-align:center; }
+.box-label-fields > div { display:flex; justify-content:center; align-items:baseline; gap:1.25mm; }
+.box-lot-number { grid-column:1 / -1; }
+.box-label-fields dt { font-size:8pt; line-height:1.1; white-space:nowrap; }
+.box-label-fields dd { margin:0; font-size:10pt; font-weight:bold; line-height:1.1; overflow-wrap:anywhere; }
+.box-label-fields dd.long { font-size:8pt; }
+.box-product { display:grid; align-content:center; gap:.6mm; margin-inline:12mm; text-align:center; overflow-wrap:anywhere; line-height:1.1; }
+.box-product strong { font-size:12pt; }
+.box-product span { font-size:8pt; }
+.box-product span.long { font-size:7pt; }
+.box-part-qr { position:absolute; right:3mm; bottom:2mm; width:11mm; height:11mm; }
 .box-part-qr ::deep svg { display:block; width:100%; height:100%; shape-rendering:crispEdges; }
-.label-footer { display:flex; justify-content:space-between; align-items:center; gap:1mm; font-size:5.5pt; line-height:1; }
-.label-footer span:first-child { overflow-wrap:anywhere; }
-.label-footer span:last-child { flex:none; white-space:nowrap; }
 @media print {
     @page scm-box-labels { size:Letter portrait; margin:5mm 3mm; }
     .box-labels { page:scm-box-labels; visibility:visible!important; width:210mm!important; margin:0!important; padding:0!important; }
@@ -37,17 +27,24 @@
 }
 
 .box-labels-large { width: 8.5in; }
-.letter-unit-label {
-    width: 8.5in;
-    height: 11in;
+.letter-label-page {
     box-sizing: border-box;
+    padding-block: .08in;
     break-inside: avoid;
     break-after: page;
 }
-.letter-unit-label:last-child { break-after: auto; }
-@media screen {
-    .letter-unit-label + .letter-unit-label { border-top: 1px solid #64748b; }
+.letter-label-page:last-child { break-after: auto; }
+.letter-unit-label { position: relative; }
+.letter-unit-label::after {
+    content: "";
+    position: absolute;
+    inset: 0 3mm;
+    border: .25mm dashed #333;
+    pointer-events: none;
 }
+.letter-unit-label:first-child::after { top: 2mm; }
+.letter-unit-label:last-child::after { bottom: 2mm; }
+.letter-unit-label + .letter-unit-label::after { border-top: 0; }
 @media print {
     @page scm-large-unit { size: Letter portrait; margin: 0; }
     .box-labels.box-labels-large { page: scm-large-unit; width: 8.5in !important; }

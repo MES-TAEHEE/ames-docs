@@ -4,10 +4,12 @@
         @foreach(var box in Boxes)
         {
             var label=EnglishPrint.UnitItem(box);
-            for(var copy=0;copy<label.Copies;copy++)
-            {
-                <section class="letter-unit-label"><LargeUnitItemLabel Label="label" /></section>
-            }
+            <div class="letter-label-page">
+                @for(var copy=0;copy<label.Copies;copy++)
+                {
+                    <section class="letter-unit-label"><LargeUnitItemLabel Label="label" /></section>
+                }
+            </div>
         }
     </article>
 }
@@ -24,34 +26,21 @@ else
         @for(var copy=0;copy<2;copy++)
         {
             <section class="box-label">
-                <header class="label-header"><strong class="@(b.VendorName.Length>40 ? "compact" : "")">@b.VendorName</strong><span>@LabelDate(b.ProductionDate) · @b.Sequence</span></header>
-                <div class="box-code-row">
-                    <div class="box-code box-code-lot">
-                        <RadzenQRCode Value="@b.Number" Size="100%" QuietZone="4" Ecc="RadzenQREcc.Low" Foreground="#000" Background="#fff" />
-                        <strong>@b.Number</strong>
-                    </div>
-                    <div class="box-product">
-                        <span>Part No</span>
-                        <strong>@b.Item</strong>
-                        <span>Part Name</span>
-                        <strong class="@(b.Name.Length>90?"long":"")">@b.Name</strong>
-                    </div>
+                <div class="box-code-lot">
+                    <RadzenQRCode Value="@b.Number" Size="100%" QuietZone="4" Ecc="RadzenQREcc.Low" Foreground="#000" Background="#fff" />
                 </div>
                 <dl class="box-label-fields">
-                    <div><dt>PO No</dt><dd class="@(b.Order.Length>19?"long":"")">@b.Order</dd></div>
-                    <div><dt>Lot No</dt><dd class="@(b.VendorLotNo.Length>19?"long":"")">@b.VendorLotNo</dd></div>
+                    <div class="box-lot-number"><dt>LOT No</dt><dd class="@(b.Number.Length>35?"long":"")">@b.Number</dd></div>
                     <div><dt>Quantity</dt><dd>@QuantityText(b.Quantity,b.Unit) @b.Unit.ToUpperInvariant()</dd></div>
-                    <div><dt>Item Cnt.</dt><dd>@b.Sequence / @b.BoxCount</dd></div>
-                    <div><dt>FIFO</dt><dd>@LabelDate(b.ProductionDate)</dd></div>
-                    <div><dt>Delivery</dt><dd class="@(b.Destination.Length>19?"long":"")">@b.Destination</dd></div>
+                    <div><dt>Item Count</dt><dd>@b.Sequence / @b.BoxCount</dd></div>
                 </dl>
-                <div class="box-part-barcode">
-                    <span>Part No</span>
-                    <div class="box-part-qr">
-                        <RadzenQRCode Value="@b.Item" Size="100%" QuietZone="4" Ecc="RadzenQREcc.Low" Foreground="#000" Background="#fff" />
-                    </div>
+                <div class="box-product">
+                    <strong>@b.Item</strong>
+                    <span class="@(b.Name.Length>50?"long":"")">@b.Name</span>
                 </div>
-                <footer class="label-footer"><span>UNIT ITEM (UIT) · @b.Delivery</span><span>@_printedAt.ToString("MM/dd/yyyy HH:mm",System.Globalization.CultureInfo.InvariantCulture)</span></footer>
+                <div class="box-part-qr">
+                    <RadzenQRCode Value="@b.Item" Size="100%" QuietZone="4" Ecc="RadzenQREcc.Low" Foreground="#000" Background="#fff" />
+                </div>
             </section>
         }
         </div>
@@ -64,6 +53,4 @@ else
     [Parameter] public bool Large {get;set;}
     [Parameter] public IReadOnlyList<ScmRepository.DeliveryBox> Boxes {get;set;}=[];
     [Parameter] public Func<decimal,string,string> QuantityText {get;set;}=(q,u)=>q.ToString("0.###");
-    readonly DateTime _printedAt=DbClock.Now;
-    static string LabelDate(DateTime date)=>date.ToString("MM/dd/yyyy",System.Globalization.CultureInfo.InvariantCulture);
 }

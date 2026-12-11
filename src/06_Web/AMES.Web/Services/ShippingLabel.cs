@@ -12,13 +12,15 @@ public sealed record ShippingLabel(string Barcode,string Kind,string Vendor,stri
 
 public sealed class UnitItemQrLayout
 {
+    public const decimal LetterLabelWidthInches=8.5m;
+    public const decimal LetterLabelHeightInches=5.4m;
     public decimal WidthInches {get;}
     public decimal HeightInches {get;}
     public decimal WidthMm=>WidthInches*25.4m;
     public decimal HeightMm=>HeightInches*25.4m;
     public decimal QrCenterXMm(bool large)=>WidthMm*(large?.5m:.27m);
-    public decimal QrCenterYMm(bool large)=>large ? HeightMm*.07m+QrSideMm(large)/2m : HeightMm/2m;
-    public decimal QrSideMm(bool large)=>large ? Math.Min(WidthMm*.84m,HeightMm*.58m) : Math.Min(WidthMm*.47m,HeightMm*.88m);
+    public decimal QrCenterYMm(bool large)=>large ? HeightMm*.035m+QrSideMm(large)/2m : HeightMm/2m;
+    public decimal QrSideMm(bool large)=>large ? Math.Min(WidthMm*.92m,HeightMm*.72m) : Math.Min(WidthMm*.47m,HeightMm*.88m);
     public decimal TextLeftMm(bool large)=>WidthMm*(large?.05m:.54m);
     public decimal TextWidthMm(bool large)=>WidthMm*(large?.90m:.42m);
     public int Dpi {get;}
@@ -35,15 +37,15 @@ public sealed class UnitItemQrLayout
     public int Dots(decimal mm)=>(int)Math.Round(mm*Dpi/25.4m);
 
     public static string[] TextLines(ShippingLabel label,bool large) => large
-        ? [Clean(label.Vendor),Clean(label.PartName),$"LOT {Clean(label.Lot)}",$"QUANTITY {Clean(label.Quantity)}"]
-        : [Clean(label.Vendor),Clean(label.PartNo),Clean(label.PartName),$"LOT {Clean(label.Lot)}",
-           $"QUANTITY {Clean(label.Quantity)}",Clean(label.Barcode)];
+        ? [Clean(label.Vendor),Clean(label.PartName),$"LOT {Clean(label.Barcode)}",$"QUANTITY {Clean(label.Quantity)}"]
+        : [Clean(label.Vendor),Clean(label.PartNo),Clean(label.PartName),$"LOT {Clean(label.Barcode)}",
+           $"QUANTITY {Clean(label.Quantity)}"];
 
     public decimal TextTopMm(int index,int lineCount,bool large)
-        => HeightMm*(large ? .70m+.065m*index : .5m+.12m*(index-(lineCount-1)/2m)-.027m);
+        => HeightMm*(large ? .775m+.050m*index : .5m+.12m*(index-(lineCount-1)/2m)-.027m);
 
     public decimal TextFontMm(string text,int index,bool large)
-        => Math.Min(HeightMm*(index==0?.060m:.054m),TextWidthMm(large)/Math.Max(1,text.Length));
+        => Math.Min(HeightMm*(large?.044m:index==0?.060m:.054m),TextWidthMm(large)/Math.Max(1,text.Length));
 
     static string Clean(string? value)=>string.IsNullOrWhiteSpace(value)?"-":value.Replace('\r',' ').Replace('\n',' ').Trim();
 

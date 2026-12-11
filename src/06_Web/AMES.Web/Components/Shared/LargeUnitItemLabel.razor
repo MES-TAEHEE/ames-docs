@@ -13,8 +13,8 @@
     [Parameter, EditorRequired] public ShippingLabel Label {get;set;}=default!;
     [Parameter] public bool Large {get;set;}=true;
     [Parameter] public int Dpi {get;set;}=203;
-    [Parameter] public decimal WidthInches {get;set;}=8.5m;
-    [Parameter] public decimal HeightInches {get;set;}=11m;
+    [Parameter] public decimal WidthInches {get;set;}=UnitItemQrLayout.LetterLabelWidthInches;
+    [Parameter] public decimal HeightInches {get;set;}=UnitItemQrLayout.LetterLabelHeightInches;
     UnitItemQrLayout Layout=>new(Dpi,WidthInches,HeightInches);
     string Dimensions=>FormattableString.Invariant($"--label-width:{Layout.WidthMm}mm;--label-height:{Layout.HeightMm}mm;--qr-center-x:{Layout.QrCenterXMm(Large)}mm;--qr-center-y:{Layout.QrCenterYMm(Large)}mm;--qr-side:{Layout.QrSideMm(Large)}mm;--label-text-left:{Layout.TextLeftMm(Large)}mm;--label-text-width:{Layout.TextWidthMm(Large)}mm;");
     string TextStyle(string value,int index,int lineCount)=>
