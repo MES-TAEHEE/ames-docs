@@ -35,9 +35,9 @@ public sealed class UnitItemQrLayout
     public int Dots(decimal mm)=>(int)Math.Round(mm*Dpi/25.4m);
 
     public static string[] TextLines(ShippingLabel label,bool large) => large
-        ? [Clean(label.Vendor),Clean(label.PartName),$"LOT {Clean(label.Lot)}",$"QUANTITY {Clean(label.Quantity)}"]
-        : [Clean(label.Vendor),Clean(label.PartNo),Clean(label.PartName),$"LOT {Clean(label.Lot)}",
-           $"QUANTITY {Clean(label.Quantity)}",Clean(label.Barcode)];
+        ? [Clean(label.Vendor),Clean(label.PartName),$"LOT {Clean(label.Barcode)}",$"QUANTITY {Clean(label.Quantity)}"]
+        : [Clean(label.Vendor),Clean(label.PartNo),Clean(label.PartName),$"LOT {Clean(label.Barcode)}",
+           $"QUANTITY {Clean(label.Quantity)}"];
 
     public decimal TextTopMm(int index,int lineCount,bool large)
         => HeightMm*(large ? .70m+.065m*index : .5m+.12m*(index-(lineCount-1)/2m)-.027m);

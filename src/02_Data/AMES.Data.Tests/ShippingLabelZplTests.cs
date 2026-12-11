@@ -34,7 +34,7 @@ public sealed class ShippingLabelZplTests
             .Select(m=>m.Groups.Cast<Group>().Skip(1).Select(g=>int.Parse(g.Value)).ToArray()).ToArray();
         AssertMatrix(main,runs,layout,large);
         var textFields=Regex.Matches(zpl,@"\^FO(\d+),(\d+)\^A0N,(\d+),\d+\^FB(\d+),1,0,([CL])");
-        Assert.Equal(large?4:6,textFields.Count);
+        Assert.Equal(large?4:5,textFields.Count);
         foreach(Match field in textFields)
         {
             var x=int.Parse(field.Groups[1].Value);
@@ -54,18 +54,21 @@ public sealed class ShippingLabelZplTests
         }
         if(large)Assert.Equal(layout.WidthMm/2,layout.QrCenterXMm(large));
         Assert.DoesNotContain(TextHex(Example.Fifo),zpl);
+        Assert.Contains($"^FD{TextHex("LOT "+Example.Barcode)}^FS",zpl);
+        Assert.DoesNotContain($"^FD{TextHex("LOT "+Example.Lot)}^FS",zpl);
         if(!large && width==5 && height==3)Assert.True(layout.QrSideMm(large)>=48m);
     }
 
     [Fact]
     public void Large_print_shows_only_vendor_part_name_lot_and_quantity()
     {
-        var label=Example with{Vendor="Daeha ^XZ"};
+        var label=Example with{Barcode="UIT-V1007-20261208-0001",Vendor="Daeha ^XZ",Lot="20261208"};
         var zpl=ShippingLabelZpl.Build(label,new(203,8.5m,11m),true,_=>Matrix(21));
-        Assert.Equal(new[]{"Daeha ^XZ","T/SCREW-FLANGE HEAD","LOT 20261211","QUANTITY 10 EA"},
+        Assert.Equal(new[]{"Daeha ^XZ","T/SCREW-FLANGE HEAD","LOT UIT-V1007-20261208-0001","QUANTITY 10 EA"},
             UnitItemQrLayout.TextLines(label,true));
         Assert.Equal(4,Regex.Matches(zpl,@"\^A0N,").Count);
-        Assert.DoesNotContain(TextHex(label.Barcode),zpl);
+        Assert.Contains($"^FD{TextHex("LOT "+label.Barcode)}^FS",zpl);
+        Assert.DoesNotContain($"^FD{TextHex("LOT "+label.Lot)}^FS",zpl);
         Assert.DoesNotContain(TextHex(label.Fifo),zpl);
         Assert.Contains(TextHex(label.Vendor),zpl);
         Assert.DoesNotContain(label.Vendor,zpl);
