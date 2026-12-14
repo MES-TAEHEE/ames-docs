@@ -16971,8 +16971,8 @@ OEE(설비종합효율) = 가용률 × 성능 × 양품률</value>
   <data name="WH.InboundReceive.PendingLocation" xml:space="preserve"><value>Location pending</value></data>
   <data name="WH.InboundReceive.SetLocation" xml:space="preserve"><value>Set Location</value></data>
   <data name="WH.InboundReceive.LocationSaved" xml:space="preserve"><value>Set location for {0} unit item(s) on {1}.</value></data>
-  <data name="StockCount.MaterialTitle" xml:space="preserve"><value>Material Stock Count</value></data>
-  <data name="StockCount.FgTitle" xml:space="preserve"><value>FG Stock Count</value></data>
+  <data name="StockCount.MaterialTitle" xml:space="preserve"><value>Material Stock Check</value></data>
+  <data name="StockCount.FgTitle" xml:space="preserve"><value>FG Stock Check</value></data>
   <data name="StockCount.LastScan" xml:space="preserve"><value>Last scanned at</value></data>
   <data name="StockCount.ScannedBy" xml:space="preserve"><value>Scanned by</value></data>
   <data name="StockCount.HideZero" xml:space="preserve"><value>Hide zero quantity</value></data>
