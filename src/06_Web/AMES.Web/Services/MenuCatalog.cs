@@ -57,7 +57,7 @@ public sealed class MenuCatalog
         new("portal", "portal/packing-quantities", "PORTAL-003", "적입량 관리", "Packing Quantities"),
         // -- WH --
         new("wh", "wh/inventory",       "WH-01", "자재 재고조회",   "Material Inventory Search"),
-        new("wh", "wh/stock-count",      "WH-02", "자재 재고 실사", "Material Stock Count"),
+        new("wh", "wh/stock-count",      "WH-02", "자재 재고 실사", "Material Stock Check"),
         new("wh", "wh/lot-tracking",    "WH-03", "창고 LOT 추적", "Warehouse LOT Tracking"),
         new("wh", "wh/picking-orders",   "WH-04", "피킹 오더", "Picking Orders"),
         new("wh", "wh/inbound-tracking", "WH-05", "입고 추적", "Inbound Tracking"),
@@ -67,7 +67,7 @@ public sealed class MenuCatalog
 
         // -- FG --
         new("fg", "fg/inventory",       "FG-01", "완반제품 재고조회", "FG Inventory Search"),
-        new("fg", "fg/stock-count",      "FG-02", "완반제품 재고 실사", "FG Stock Count"),
+        new("fg", "fg/stock-count",      "FG-02", "완반제품 재고 실사", "FG Stock Check"),
         new("fg", "fg/lot-tracking",    "FG-03", "완반제품 LOT 추적", "FG Lot Tracking"),
         new("fg", "fg/shipping-orders",  "FG-04", "출하", "Shipments"),
         new("fg", "fg/customer-returns", "FG-05", "고객사 리턴", "Customer Returns"),
@@ -288,6 +288,8 @@ public sealed class MenuCatalog
                         {
                             "rpt/dashboard" => "Dashboard",
                             "portal/orders" => "Orders",
+                            "wh/stock-count" => "Material Stock Check",
+                            "fg/stock-count" => "FG Stock Check",
                             "fg/shipping-orders" => "Shipments",
                             _ => s.ScreenNameEn ?? s.ScreenName
                         },

@@ -968,7 +968,7 @@
 
     private List<PdaApi.CodeOption> AdjustReasons = [];
 
-    private string PageTitle => IsStockCount ? IsFgCountRoute ? "FG Stock Count" : "Material Stock Count" : IsAdjustTab ? "Adjust" : "Inventory";
+    private string PageTitle => IsStockCount ? IsFgCountRoute ? "FG Stock Check" : "Material Stock Check" : IsAdjustTab ? "Adjust" : "Inventory";
     private bool IsSpareParts => Nav.PdaPath().StartsWith("/sp/", StringComparison.OrdinalIgnoreCase);
     private string ModuleHome => IsSpareParts ? "/sp" : IsFgCountRoute ? "/fg" : "/wh";
     private string _stockKind = "ALL";

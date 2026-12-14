@@ -52,8 +52,10 @@
         if (!string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(Suffix)) name = $"{name} {Suffix}";
         var href = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0];
         var displayCode = MenuCatalog.DisplayCode(href);
-        if (MenuCatalog.CanonicalPath(href) == "rpt/dashboard") name = L["RPT.Dashboard.Title"];
-        if (MenuCatalog.CanonicalPath(href) == "fg/shipping-orders") name = L["FG.Shipments.Title"];
+        var path = MenuCatalog.CanonicalPath(href);
+        if (path == "rpt/dashboard") name = L["RPT.Dashboard.Title"];
+        if (path == "fg/shipping-orders") name = L["FG.Shipments.Title"];
+        if (path is "wh/stock-count" or "fg/stock-count") name = fallback ?? name;
         State.Set(displayCode ?? screen?.LidLabel ?? screen?.ScreenCode ?? Code, name);
     }
 

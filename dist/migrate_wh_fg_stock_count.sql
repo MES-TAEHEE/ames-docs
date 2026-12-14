@@ -21,8 +21,8 @@ END;
 DECLARE @Screens TABLE(ScreenCode varchar(20),ProcessCode varchar(10),Href varchar(100),
     LidLabel varchar(10),SortOrder int,ScreenName nvarchar(120),ScreenNameEn nvarchar(120));
 INSERT @Screens VALUES
-    ('WH-COUNT','WH','wh/stock-count','WH-02',2,N'자재 재고 실사',N'Material Stock Count'),
-    ('FG-COUNT','FG','fg/stock-count','FG-02',2,N'완반제품 재고 실사',N'FG Stock Count');
+    ('WH-COUNT','WH','wh/stock-count','WH-02',2,N'자재 재고 실사',N'Material Stock Check'),
+    ('FG-COUNT','FG','fg/stock-count','FG-02',2,N'완반제품 재고 실사',N'FG Stock Check');
 
 IF EXISTS(SELECT 1 FROM dbo.SYS_Screen s WITH(UPDLOCK,HOLDLOCK) JOIN @Screens v
     ON s.ScreenCode=v.ScreenCode OR (s.ModuleCode='WEB' AND TRIM('/' FROM s.HRef)=v.Href)
