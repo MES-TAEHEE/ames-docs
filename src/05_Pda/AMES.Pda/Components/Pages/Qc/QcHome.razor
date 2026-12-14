@@ -5,7 +5,7 @@
 
 <div class="pda-shell wh wh-home-shell">
     <div class="pda-tbar">
-        <button class="pda-tbar-back" @onclick='@(() => Nav.NavigateTo("/home"))' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
+        <button class="pda-tbar-back" @onclick='@(() => Nav.NavigateToPda("/home"))' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
         <div class="wh-home-title">
             <span class="pda-tbar-brand">QC</span>
             <span>@Auth.Session?.EmployeeNo</span>
@@ -25,7 +25,7 @@
             <div class="pda-tile-grid wh-home-grid">
                 @foreach (var (path, title, icon, color) in Menus)
                 {
-                    <button class="@($"pda-tile sm wh-home-tile {color}")" @onclick="@(() => Nav.NavigateTo(path))">
+                    <button class="@($"pda-tile sm wh-home-tile {color}")" @onclick="@(() => Nav.NavigateToPda(path))">
                         <span class="wh-home-tile-ic" aria-hidden="true"><RadzenIcon Icon="@icon" /></span>
                         <span class="wh-home-tile-copy"><span class="pda-tile-cap">@title</span></span>
                         <span class="wh-home-tile-go" aria-hidden="true"><RadzenIcon Icon="chevron_right" /></span>
@@ -53,7 +53,7 @@
     {
         if (Auth.Session is null)
         {
-            Nav.NavigateTo("/login", replace: true);
+            Nav.NavigateToPda("/login", replace: true);
             return;
         }
 

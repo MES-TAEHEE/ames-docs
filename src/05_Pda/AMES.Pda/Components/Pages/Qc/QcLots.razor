@@ -7,7 +7,7 @@
 
 <div class="@($"pda-shell wh wh02-shell qc-lots {(_view == PdaQcView.Inventory ? "pda-part-inventory" : "")}")">
     <div class="pda-tbar">
-        <button class="pda-tbar-back" @onclick='@(() => Nav.NavigateTo("/qc"))' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
+        <button class="pda-tbar-back" @onclick='@(() => Nav.NavigateToPda("/qc"))' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
         <span class="pda-tbar-brand">@Title</span>
         <button type="button" class="qc-refresh" @onclick="Refresh" disabled="@_loading" aria-label="Refresh"><RadzenIcon Icon="refresh" /></button>
     </div>
@@ -238,12 +238,12 @@
     {
         if (Auth.Session is null)
         {
-            Nav.NavigateTo("/login", replace: true);
+            Nav.NavigateToPda("/login", replace: true);
             return;
         }
         if (Section is not ("rework" or "inventory" or "status"))
         {
-            Nav.NavigateTo("/qc", replace: true);
+            Nav.NavigateToPda("/qc", replace: true);
             return;
         }
 
@@ -389,7 +389,7 @@
     }
 
     private void SetLocation(PdaQcLot lot)
-        => Nav.NavigateTo($"/qc/location/{lot.DefectId}?lot={Uri.EscapeDataString(lot.LotNo)}");
+        => Nav.NavigateToPda($"/qc/location/{lot.DefectId}?lot={Uri.EscapeDataString(lot.LotNo)}");
 
     private void Close()
     {

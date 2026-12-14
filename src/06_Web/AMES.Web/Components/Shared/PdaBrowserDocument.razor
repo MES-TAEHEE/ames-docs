@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <base href="/pda-system/client/" />
     <title>EOS PDA</title>
-    <script src="js/pda-theme.js"></script>
+    <script src="/js/pda-browser-theme.js"></script>
     <link rel="stylesheet" href="/_content/Radzen.Blazor/css/material-base.css" />
     <link rel="stylesheet" href="css/pda.css" />
     <link rel="stylesheet" href="AMES.Pda.Browser.bundle.scp.css" />
@@ -14,7 +14,7 @@
 </head>
 <body>
     <div id="app">
-        <PdaBrowserRoutes Section="@Section" @rendermode="@(new InteractiveServerRenderMode(prerender: false))" />
+        <PdaBrowserRoutes @rendermode="@(new InteractiveServerRenderMode(prerender: false))" />
     </div>
     <script src="/_content/Radzen.Blazor/Radzen.Blazor.js"></script>
     <script src="js/pda-scan.js"></script>
@@ -28,7 +28,3 @@
     </script>
 </body>
 </html>
-
-@code {
-    [Parameter, EditorRequired] public string Section { get; set; } = "wh";
-}

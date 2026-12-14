@@ -30,6 +30,7 @@ public static class BrowserPda
         services.AddScoped(CreateApi<WarehouseApi>);
         services.AddScoped(CreateApi<FinishedGoodsApi>);
         services.AddScoped(CreateApi<SparePartsApi>);
+        services.AddScoped(CreateApi<MaintenanceApi>);
         services.AddScoped<PdaUomFormat>();
         services.AddScoped<ApiEndpoint>();
         return services;

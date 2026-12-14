@@ -6,7 +6,7 @@ using AMES.Contracts.Dto;
 using AMES.Data.Connection;
 using Microsoft.Data.SqlClient;
 
-namespace AMES.Api.Auth;
+namespace AMES.Data.Security;
 
 public sealed class SqlTokenPersistence(AmesConnectionFactory factory)
 {

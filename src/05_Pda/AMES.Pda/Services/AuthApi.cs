@@ -125,6 +125,17 @@ public sealed class AuthApi(HttpClient http, AuthState auth, PdaSettings setting
         await _http.PostAsync("/api/auth/logout", null);
     }
 
+    public async Task<PopSessionDto?> VerifySessionAsync(string token)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var response = await _http.SendAsync(request, timeout.Token);
+        return response.IsSuccessStatusCode
+            ? await response.Content.ReadFromJsonAsync<PopSessionDto>(cancellationToken: timeout.Token)
+            : null;
+    }
+
     public async Task<PopSessionDto?> MeAsync()
     {
         Authorize();

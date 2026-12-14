@@ -4746,29 +4746,29 @@ html[data-theme="light"] .wh-location-directory-card:hover { background: rgba(37
 .pda-download-stats strong { color: var(--rz-primary); }
 
 @media (max-width: 900px) {
-    .ames-shell:has(.pda-build-management) { height: 100dvh; }
-    .ames-shell:has(.pda-build-management) .ames-side,
-    .ames-shell:has(.pda-build-management) .ames-loc-code,
-    .ames-shell:has(.pda-build-management) .ames-user > :not(form),
+    .ames-shell:has(.pda-management-tabs) { height: 100dvh; }
+    .ames-shell:has(.pda-management-tabs) .ames-side,
+    .ames-shell:has(.pda-management-tabs) .ames-loc-code,
+    .ames-shell:has(.pda-management-tabs) .ames-user > :not(form),
     .pda-build-management .pda-build-desktop { display: none; }
 
-    .ames-shell:has(.pda-build-management) .ames-brand-row > div,
-    .ames-shell:has(.pda-build-management) .culture-switcher { display: none !important; }
+    .ames-shell:has(.pda-management-tabs) .ames-brand-row > div,
+    .ames-shell:has(.pda-management-tabs) .culture-switcher { display: none !important; }
 
-    .ames-shell:has(.pda-build-management) .ames-brand {
+    .ames-shell:has(.pda-management-tabs) .ames-brand {
         flex: 0 0 auto;
         padding-inline: 12px;
     }
-    .ames-shell:has(.pda-build-management) .ames-brand-mark { height: 18px; }
-    .ames-shell:has(.pda-build-management) .ames-topbar-loc { padding-inline: 10px; }
-    .ames-shell:has(.pda-build-management) .ames-user { padding: 4px; }
-    .ames-shell:has(.pda-build-management) .ames-user-out { font-size: 0; }
-    .ames-shell:has(.pda-build-management) .ames-user-out::before {
+    .ames-shell:has(.pda-management-tabs) .ames-brand-mark { height: 18px; }
+    .ames-shell:has(.pda-management-tabs) .ames-topbar-loc { padding-inline: 10px; }
+    .ames-shell:has(.pda-management-tabs) .ames-user { padding: 4px; }
+    .ames-shell:has(.pda-management-tabs) .ames-user-out { font-size: 0; }
+    .ames-shell:has(.pda-management-tabs) .ames-user-out::before {
         content: "logout";
         font: 18px/1 var(--rz-icon-font-family);
         font-feature-settings: "liga";
     }
-    .ames-shell:has(.pda-build-management) .ames-content { padding: 12px; }
+    .ames-shell:has(.pda-management-tabs) .ames-content { padding: 12px; }
 
     .pda-build-management .master-list-toolbar > span { white-space: normal; }
     .pda-build-mobile { display: block; }

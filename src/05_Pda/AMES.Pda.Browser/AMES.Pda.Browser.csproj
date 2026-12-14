@@ -16,10 +16,9 @@
         <ProjectReference Include="../../01_Shared/AMES.Devices/AMES.Devices.csproj" />
         <ProjectReference Include="../../01_Shared/AMES.Labels/AMES.Labels.csproj" />
         <RazorComponent Include="$(PdaSource)/Components/**/*.razor"
-                        Exclude="$(PdaSource)/Components/Routes.razor;$(PdaSource)/Components/Pages/Qc/**/*.razor;$(PdaSource)/Components/Pages/Sp/**/*.razor;$(PdaSource)/Components/Pages/Maintenance*.razor;$(PdaSource)/Components/Pages/Fg/FgDefect.razor"
+                        Exclude="$(PdaSource)/Components/Routes.razor"
                         Link="Components/%(RecursiveDir)%(Filename)%(Extension)" />
         <Content Include="$(PdaSource)/Components/**/*.razor.css"
-                 Exclude="$(PdaSource)/Components/Pages/Qc/**/*.razor.css;$(PdaSource)/Components/Pages/Sp/**/*.razor.css;$(PdaSource)/Components/Pages/Maintenance*.razor.css;$(PdaSource)/Components/Pages/Fg/FgDefect.razor.css"
                  Link="Components/%(RecursiveDir)%(Filename)%(Extension)" />
         <Compile Include="$(PdaSource)/Components/**/*.cs" Link="Components/%(RecursiveDir)%(Filename)%(Extension)" />
         <Compile Include="$(PdaSource)/Services/*.cs"

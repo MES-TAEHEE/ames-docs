@@ -102,3 +102,29 @@
     letter-spacing: normal;
     resize: none;
 }
+
+.defect-browser-photo {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4rem;
+    min-height: 36px;
+    padding: 0 .65rem;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.defect-browser-photo ::deep input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.defect-browser-photo:focus-within {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}

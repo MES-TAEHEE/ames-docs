@@ -8,7 +8,7 @@
 
 <div class="pda-shell wh sp-master">
     <div class="pda-tbar">
-        <button class="pda-tbar-back" disabled="@_busy" @onclick='() => Nav.NavigateTo(_fromTransactions ? "/sp/08" : "/sp")' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
+        <button class="pda-tbar-back" disabled="@_busy" @onclick='() => Nav.NavigateToPda(_fromTransactions ? "/sp/08" : "/sp")' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
         <span class="pda-tbar-brand">Label Print</span>
     </div>
     <div class="pda-bd master-body @(_selected is not null ? "hidden" : "")">
@@ -218,7 +218,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (Auth.Session is null) { Nav.NavigateTo("/login"); return; }
+        if (Auth.Session is null) { Nav.NavigateToPda("/login"); return; }
         var query = Nav.ToAbsoluteUri(Nav.Uri).Query;
         var serial = query.StartsWith("?serial=", StringComparison.OrdinalIgnoreCase)
             ? Uri.UnescapeDataString(query[8..].Split('&', 2)[0])

@@ -15,6 +15,14 @@
 <PageTitle>SYS-011 @L["SYS.PdaBuild.Title"] · AMES</PageTitle>
 <AmesPageHeader Code="SYS-011" TitleKey="SYS.PdaBuild.Title" />
 
+@if (_canViewBuilds || _canUsePda)
+{
+<div class="pda-management-tabs">
+<AmesTabs ActiveIndexChanged="@(index => _activeTab = index)"
+          PanelClass="@(_canUsePda && (!_canViewBuilds || _activeTab == 1) ? "pda-system-panel" : null)">
+@if (_canViewBuilds)
+{
+<AmesTab Title="@L["SYS.PdaBuild.List"]">
 @if (_message is not null)
 {
     <RadzenAlert AlertStyle="@(_error ? AlertStyle.Danger : AlertStyle.Success)" Variant="Variant.Flat" AllowClose="false">
@@ -179,17 +187,41 @@
     </div>
 }
 
+</AmesTab>
+}
+@if (_canUsePda)
+{
+    <AmesTab Title="@L["PDA.System.Title"]">
+        <div class="pda-system-stage">
+            <div class="pda-system-viewport" data-pda-viewport>
+                <iframe class="pda-system-frame" title="@L["PDA.System.Title"]"
+                        allow="camera; serial; bluetooth" src="/pda-system/client/"></iframe>
+                <button type="button" class="pda-system-fullscreen" data-pda-fullscreen data-no-busy
+                        aria-label="Full screen" title="Full screen" aria-pressed="false">
+                    <RadzenIcon Icon="fullscreen" />
+                </button>
+            </div>
+        </div>
+    </AmesTab>
+}
+</AmesTabs>
+</div>
+}
+
 @code {
     private List<Build> _builds = [];
     private int? _mobileBuildCode;
     private ElementReference _mobileBuildCard;
-    private bool _canEdit, _uploadOpen, _busy, _error;
+    private int _activeTab;
+    private bool _canViewBuilds, _canUsePda, _canEdit, _uploadOpen, _busy, _error;
     private string? _message, _uploadError;
 
     protected override async Task OnInitializedAsync()
     {
         await Permissions.EnsureAsync(Authentication);
-        if (!Permissions.IsVisible(PdaBuildDownload.ManagementPath)) return;
+        _canUsePda = Permissions.CanUsePdaSystem();
+        _canViewBuilds = Permissions.CanViewPdaBuilds();
+        if (!_canViewBuilds) return;
         _canEdit = Permissions.CanEdit(PdaBuildDownload.ManagementPath);
         await ReloadAsync();
     }

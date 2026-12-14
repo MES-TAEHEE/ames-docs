@@ -33,6 +33,8 @@ public sealed class PopAuthService
     public LoginOutcome Login(LoginRequest req)
     {
         ArgumentNullException.ThrowIfNull(req);
+        if (req.Method is not (AuthMethod.Badge or AuthMethod.Pin))
+            return LoginOutcome.Failure(AuthResult.BadCredentials, "Invalid authentication method.");
         if (PdaScenarioUsers.IsTestAccount(req.AttemptedId) && !_allowTestAccounts)
             return LoginOutcome.Failure(AuthResult.InactiveAccount, "Test accounts are disabled outside Development.");
 

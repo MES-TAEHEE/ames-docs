@@ -1,3 +1,4 @@
+@using System.Security.Claims
 @using AMES.Pda.Components.Pages
 @using AMES.Pda.Components.Pages.Wh
 @using AMES.Pda.Components.Pages.Fg
@@ -6,65 +7,141 @@
 @inject AMES.Pda.Services.AuthState PdaAuth
 @inject AuthenticationStateProvider WebAuth
 @inject PermissionService Permissions
+@inject WebPdaSession WebSession
 @inject NavigationManager Nav
+@inject ILogger<PdaBrowserRoutes> Logger
 
-@if (_allowed)
+@if (_loading)
 {
-    <CascadingValue Name="PdaSection" Value="@Section" IsFixed="true">
-    <Router AppAssembly="@typeof(WhHome).Assembly" OnNavigateAsync="@(async _ => await CheckAccess())">
-        <Found Context="route">
-            @if (!_allowed)
-            {
-                <p role="alert">Access denied.</p>
-            }
-            else if (PdaAuth.Session is null)
-            {
-                <RouteView RouteData="@LoginRoute" DefaultLayout="@typeof(PdaLayout)" />
-            }
-            else if (AllowedPage(route))
-            {
-                <RouteView RouteData="@route" DefaultLayout="@typeof(PdaLayout)" />
-            }
-            else
-            {
-                <RouteView RouteData="@HomeRoute" DefaultLayout="@typeof(PdaLayout)" />
-            }
-        </Found>
-        <NotFound>
-            <RouteView RouteData="@(PdaAuth.Session is null ? LoginRoute : HomeRoute)" DefaultLayout="@typeof(PdaLayout)" />
-        </NotFound>
-    </Router>
+    <div class="pda-session-cover" role="status"><div class="pda-session-message">Opening PDA?</div></div>
+}
+else if (PdaAuth.Session is null)
+{
+    <div class="pda-session-cover"><div class="pda-session-message">
+        <p role="alert">@_error</p>
+        <button type="button" @onclick="ConnectAsync">Retry</button>
+    </div></div>
+}
+else
+{
+    <CascadingValue Name="PdaModules" Value="@_modules">
+        <Router AppAssembly="@typeof(Home).Assembly" OnNavigateAsync="@(async _ => await CheckAccessAsync())">
+            <Found Context="route">
+                @if (AllowedPage(route))
+                {
+                    <RouteView RouteData="@route" DefaultLayout="@typeof(PdaLayout)" />
+                }
+                else
+                {
+                    <RouteView RouteData="@HomeRoute" DefaultLayout="@typeof(PdaLayout)" />
+                }
+            </Found>
+            <NotFound><RouteView RouteData="@HomeRoute" DefaultLayout="@typeof(PdaLayout)" /></NotFound>
+        </Router>
     </CascadingValue>
 }
 
 @code {
-    [Parameter, EditorRequired] public string Section { get; set; } = "wh";
-    private static readonly RouteData LoginRoute = new(typeof(Login), new Dictionary<string, object?>());
-    private RouteData HomeRoute => new(Section == "fg" ? typeof(FgHome) : typeof(WhHome), new Dictionary<string, object?>());
-    private bool _allowed;
+    private static readonly string[] Modules = ["wh", "fg", "mnt", "sp", "qc"];
+    private static readonly RouteData HomeRoute = new(typeof(Home), new Dictionary<string, object?>());
+    private IReadOnlySet<string> _modules = new HashSet<string>();
+    private AMES.Contracts.Dto.PopSessionDto? _browserSession;
+    private string? _userId, _error;
+    private bool _loading, _disposed;
 
     protected override async Task OnInitializedAsync()
     {
         PdaAuth.OnChange += PdaAuthChanged;
-        await CheckAccess();
+        WebAuth.AuthenticationStateChanged += WebAuthChanged;
+        await ConnectAsync();
     }
 
-    private async Task CheckAccess()
+    private async Task ConnectAsync()
+    {
+        if (_loading) return;
+        _loading = true;
+        _error = null;
+        CloseSession();
+        try
+        {
+            var state = await WebAuth.GetAuthenticationStateAsync();
+            await Permissions.EnsureAsync(WebAuth);
+            var login = Permissions.CanUsePdaSystem() ? await WebSession.OpenAsync(state.User) : null;
+            if (login is not { } connected)
+            {
+                _error = "PDA access requires an active employee linked to your web account.";
+                return;
+            }
+            if (_disposed)
+            {
+                WebSession.Close(connected.Session);
+                return;
+            }
+            _browserSession = connected.Session;
+            _userId = state.User.FindFirstValue(ClaimTypes.NameIdentifier);
+            UpdateModules();
+            PdaAuth.SignIn(connected.Token, connected.Session);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException
+                                   or InvalidOperationException or System.Data.Common.DbException)
+        {
+            Logger.LogWarning(ex, "Unable to open browser PDA session");
+            _error = "Could not connect your web account to the PDA service.";
+        }
+        finally { _loading = false; }
+    }
+
+    private async Task CheckAccessAsync()
     {
         await Permissions.EnsureAsync(WebAuth);
-        _allowed = (Section is "wh" or "fg") && (await WebAuth.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated == true
-            && Permissions.IsVisible($"{Section}/pda-system");
+        var user = (await WebAuth.GetAuthenticationStateAsync()).User;
+        if (!PortalAuth.IsInternalUser(user) || user.Identity?.IsAuthenticated != true
+            || user.FindFirstValue(ClaimTypes.NameIdentifier) != _userId || !Permissions.CanUsePdaSystem())
+        {
+            _error = "Your web session has ended or PDA access has changed.";
+            CloseSession();
+            return;
+        }
+        UpdateModules();
     }
+
+    private void UpdateModules() => _modules = Modules
+        .Where(module => _browserSession?.IsAdmin == true || Permissions.CanUsePdaModule(module))
+        .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     private bool AllowedPage(RouteData route)
     {
-        var path = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].TrimEnd('/');
-        return path == "home" || path.Equals(Section, StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith(Section + "/", StringComparison.OrdinalIgnoreCase)
-                && route.PageType != typeof(WhPickingRequest)
-                && route.PageType != typeof(FgPalletReturn);
+        if (route.PageType == typeof(Home)) return true;
+        var module = Nav.ToBaseRelativePath(Nav.Uri).Split('/', '?', '#')[0];
+        return _modules.Contains(module) && route.PageType != typeof(WhPickingRequest)
+            && route.PageType != typeof(FgPalletReturn);
     }
 
-    private void PdaAuthChanged() => _ = InvokeAsync(StateHasChanged);
-    public void Dispose() => PdaAuth.OnChange -= PdaAuthChanged;
+    private void PdaAuthChanged() => _ = InvokeAsync(() =>
+    {
+        if (!_loading && PdaAuth.Session is null) _error ??= "The PDA session has ended.";
+        StateHasChanged();
+    });
+
+    private void WebAuthChanged(Task<AuthenticationState> state) => _ = InvokeAsync(async () =>
+    {
+        await CheckAccessAsync();
+        StateHasChanged();
+    });
+
+    private void CloseSession()
+    {
+        if (_browserSession is not { } session) return;
+        _browserSession = null;
+        PdaAuth.SignOut();
+        WebSession.Close(session);
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        WebAuth.AuthenticationStateChanged -= WebAuthChanged;
+        PdaAuth.OnChange -= PdaAuthChanged;
+        CloseSession();
+    }
 }
