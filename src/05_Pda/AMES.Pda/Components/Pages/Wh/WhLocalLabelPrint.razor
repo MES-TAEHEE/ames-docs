@@ -14,7 +14,7 @@
     </div>
     <div class="pda-bd pda-local-label-body">
         <RadzenButton Icon="@(_reprintMode ? "qr_code_2" : "replay")" Text="@(_reprintMode ? "Create Labels" : "Reprint")"
-                      Click="SwitchMode" Disabled="_busy" ButtonStyle="ButtonStyle.Secondary" class="pda-label-primary" />
+                      Click="SwitchMode" Disabled="_busy" ButtonStyle="ButtonStyle.Secondary" class="pda-label-primary pda-label-mode" />
         @if (_message is not null && PrintLabelCount == 0)
         {
             <div class="pda-status @(_error ? "fail" : _busy ? "dim" : "ok")" role="status">@_message</div>

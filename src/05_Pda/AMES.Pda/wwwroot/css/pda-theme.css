@@ -1139,8 +1139,11 @@ html[data-pda-theme] body #app .wh07-release-shell .wh07-order-head button {
     border-color: var(--pda-accent) !important;
 }
 
-html[data-pda-theme="light"] body #app .wh-local-label .pda-photo-control:not(:disabled) {
+html[data-pda-theme="light"] body #app .wh-local-label :is(.pda-photo-control, .pda-label-mode):not(:disabled) {
     color: var(--pda-text) !important;
     background: var(--pda-surface) !important;
     border-color: var(--pda-border) !important;
+}
+html[data-pda-theme="light"] body #app .wh-local-label :is(.pda-photo-control, .pda-label-mode):not(:disabled) :is(.rz-button-text, .rzi) {
+    color: inherit !important;
 }
