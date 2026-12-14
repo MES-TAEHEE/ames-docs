@@ -36,7 +36,10 @@ public class MainActivity : MauiAppCompatActivity
     {
         base.OnCreate(savedInstanceState);
         Window?.SetSoftInputMode(SoftInput.StateAlwaysHidden | SoftInput.AdjustPan);
-        PdaCameraScan.Scanner = HasHoneywellScanner() ? null : CameraScanPage.ScanAsync;
+        PdaCameraScan.Scanner = PackageManager?.HasSystemFeature(Android.Content.PM.PackageManager.FeatureCameraAny) == true
+            ? CameraScanPage.ScanAsync
+            : null;
+        PdaRuntime.AllowsManualScanInput = !HasHoneywellScanner();
         Log.Debug(LogTag, $"MainActivity created. camera={PdaCameraScan.IsAvailable}");
     }
 

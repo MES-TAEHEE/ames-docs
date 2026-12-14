@@ -853,7 +853,7 @@ body { font-family: var(--pda-font); background: #0c1320; color: #e8eef7; font-s
 .wh02-location-list {
     display: flex;
     flex-direction: column;
-    gap: 0;
+    gap: 4px;
     margin-top: 10px;
     border-top: 1px solid rgba(255,255,255,.07);
 }
@@ -864,7 +864,7 @@ body { font-family: var(--pda-font); background: #0c1320; color: #e8eef7; font-s
     grid-template-columns: 96px minmax(0, 1fr);
     align-items: start;
     gap: 10px;
-    padding: 8px 0;
+    padding: 8px 12px;
     border-bottom: 1px solid rgba(255,255,255,.06);
 }
 
@@ -10743,7 +10743,7 @@ html body .rz-popup .rz-state-highlight span {
 .pda-shell.wh.wh02-shell .wh02-info-grid {
     display: flex;
     flex-direction: column;
-    gap: 0;
+    gap: 4px;
 }
 
 .pda-shell.wh.wh02-shell .wh02-info {
@@ -10751,7 +10751,7 @@ html body .rz-popup .rz-state-highlight span {
     grid-template-columns: 108px minmax(0, 1fr);
     align-items: center;
     gap: 10px;
-    padding: 7px 0;
+    padding: 8px 12px;
 }
 
 .pda-shell.wh.wh02-shell .wh02-info span,
@@ -10836,7 +10836,7 @@ html body .rz-popup .rz-state-highlight span {
 .pda-shell.wh.wh02-shell .wh02-shipping-unit-head {padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.10);}
 
 .pda-shell.wh.wh02-shell .wh02-document-part {
-    padding: 7px 0 9px;
+    padding: 8px;
     border-bottom: 1px solid rgba(255, 255, 255, .10);
 }
 
@@ -10845,7 +10845,7 @@ html body .rz-popup .rz-state-highlight span {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 10px;
-    padding: 5px 0 7px;
+    padding: 6px 8px;
 }
 
 .pda-shell.wh.wh02-shell .wh02-document-line strong,
@@ -11057,18 +11057,16 @@ html body .rz-popup .rz-state-highlight span {
     align-items: center;
     gap: 8px;
     min-height: 31px;
-    padding: 6px 8px;
+    padding: 8px 10px;
     border: 1px solid rgba(255, 255, 255, .08);
     background: #050a13;
 }
 
 .pda-shell.wh.wh02-shell .wh02-box-row span {
-    overflow: hidden;
     color: rgba(255, 255, 255, .68);
     font-family: var(--pda-font);
     font-size: 10px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .pda-shell.wh.wh02-shell .wh02-box-row strong {
@@ -12570,7 +12568,7 @@ body:has(.wh01-shell, .wh08-shell) .rz-datepicker-calendar :is(button, select, i
   gap: 6px;
   align-items: center;
   min-height: 32px;
-  padding: 3px 8px;
+  padding: 6px 12px;
   border-bottom: 1px solid var(--wh-line);
 }
 

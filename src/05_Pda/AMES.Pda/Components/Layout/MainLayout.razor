@@ -84,7 +84,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && PdaCameraScan.IsAvailable)
+        if (firstRender && PdaRuntime.AllowsManualScanInput)
         {
             try { await JS.InvokeVoidAsync("pdaScan.setManualInput", true); }
             catch { /* Scan script not loaded yet; inputs stay scan-only. */ }

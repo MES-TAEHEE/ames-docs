@@ -23,6 +23,8 @@ internal static class PdaRuntime
     }
 #endif
 
+    public static bool AllowsManualScanInput { get; set; }
+
     public static Func<IReadOnlyList<LocalLabelPart>, Task<string?>>? PartTextRecognition
     {
         get
