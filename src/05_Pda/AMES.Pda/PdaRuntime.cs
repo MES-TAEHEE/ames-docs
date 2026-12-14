@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using AMES.Contracts.Dto;
 
 namespace AMES.Pda;
 
@@ -22,13 +23,12 @@ internal static class PdaRuntime
     }
 #endif
 
-    public static Func<Task<byte[]?>>? PartPhotoCapture
+    public static Func<IReadOnlyList<LocalLabelPart>, Task<string?>>? PartTextRecognition
     {
         get
         {
 #if ANDROID
-            return async () => (await Services.PdaDefectPhoto.PickAsync(true, 1, () => Task.CompletedTask))
-                .FirstOrDefault()?.Bytes;
+            return LabelPhotoCameraPage.OpenAsync;
 #else
             return null;
 #endif

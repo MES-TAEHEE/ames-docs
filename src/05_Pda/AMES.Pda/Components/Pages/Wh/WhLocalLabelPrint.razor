@@ -71,8 +71,15 @@
                         </span>
                         <RadzenIcon Icon="chevron_right" />
                     </RadzenButton>
-                    <PartPhotoSearch Search="SearchPhotoPart" Disabled="_busy" ModulePath="@PdaRuntime.PartPhotoModule"
-                                     CapturePhoto="@PdaRuntime.PartPhotoCapture" />
+                    @if (PdaRuntime.PartTextRecognition is not null)
+                    {
+                        <RadzenButton Icon="photo_camera" Text="Recognize Text" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small"
+                                      class="ames-rz-btn pda-photo-control" Click="SearchRecognizedPart" Disabled="@(_busy || _recognizingText)" />
+                    }
+                    else if (!PdaRuntime.IsBrowser)
+                    {
+                        <PartPhotoSearch FindParts="FindPhotoParts" ApplyPart="ApplyPart" Disabled="_busy" ModulePath="@PdaRuntime.PartPhotoModule" />
+                    }
                 </div>
                 <div class="pda-fld">
                     <label>Vendor</label>
@@ -329,6 +336,7 @@
     private List<PickerOption> _allChoices = [], _choices = [];
     private ElementReference _pickerDialog;
     private bool _focusPicker, _focusPrintDialog;
+    private bool _recognizingText;
     private SparePartPrinter.Device? SelectedPrinter => _printers.FirstOrDefault(printer => printer.Address == _address);
     private string? SelectedCode => _picker switch
     {
@@ -372,11 +380,58 @@
         await _pickerDialog.FocusAsync(preventScroll: true);
     }
 
-    private void OpenPicker(Picker picker) => OpenPicker(picker, "");
+    private async Task SearchRecognizedPart()
+    {
+        if (_busy || _recognizingText || _options is null || PdaRuntime.PartTextRecognition is not { } recognize) return;
+        _recognizingText = true;
+        try
+        {
+            var partNo = await recognize(_options.Parts);
+            if (!_disposed && partNo is not null) ApplyPart(partNo);
+        }
+        catch (Exception ex) { if (!_disposed) SetError(ex.Message); }
+        finally { _recognizingText = false; }
+    }
 
-    private void SearchPhotoPart(string text) => OpenPicker(Picker.Part, text);
+    private IReadOnlyList<LocalLabelPart> FindPhotoParts(string text)
+    {
+        if (_options is null) return [];
+        var parts = _options.Parts;
+        var value = PdaPartText.Normalize(text);
+        if (value.Length == 0) return [];
+        var exact = parts.Where(part => PdaPartText.Normalize(part.PartNo) == value).Take(12).ToList();
+        if (exact.Count > 0) return exact;
 
-    private void OpenPicker(Picker picker, string search)
+        // Labels can put a field name and split part number in the same text block.
+        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var fragments = new HashSet<string>(StringComparer.Ordinal);
+        for (var start = 0; start < words.Length; start++)
+        {
+            var fragment = "";
+            for (var end = start; end < words.Length; end++)
+            {
+                fragment += PdaPartText.Normalize(words[end]);
+                if (fragment.Length >= 4) fragments.Add(fragment);
+            }
+        }
+        var embedded = parts.Where(part => fragments.Contains(PdaPartText.Normalize(part.PartNo))).Take(12).ToList();
+        if (embedded.Count > 0) return embedded;
+
+        return parts.Where(part => PdaPartText.Normalize(part.PartNo).Contains(value, StringComparison.Ordinal)
+            || part.PartName.Contains(text, StringComparison.OrdinalIgnoreCase)).Take(12).ToList();
+    }
+
+    private void ApplyPart(string code)
+    {
+        if (_busy || _options?.Parts.Any(part => part.PartNo == code) != true) return;
+        Preferences.Default.Set(RecentPartKey, code);
+        if (_partNo == code) return;
+        _partNo = code;
+        _quantity = null;
+        ClearLabel();
+    }
+
+    private void OpenPicker(Picker picker)
     {
         if (_busy || (_options is null && picker != Picker.Printer)) return;
         _allChoices = picker switch
@@ -392,8 +447,8 @@
             Picker.Vendor => Preferences.Default.Get(RecentVendorKey, ""),
             _ => ""
         };
-        _recentChoice = search.Length == 0 ? _allChoices.Find(choice => choice.Code == recentCode) : null;
-        FilterChoices(search);
+        _recentChoice = _allChoices.Find(choice => choice.Code == recentCode);
+        FilterChoices("");
         _focusPicker = true;
     }
 
@@ -414,8 +469,7 @@
         switch (_picker)
         {
             case Picker.Part:
-                Preferences.Default.Set(RecentPartKey, code);
-                if (_partNo != code) { _partNo = code; _quantity = null; ClearLabel(); }
+                ApplyPart(code);
                 break;
             case Picker.Vendor:
                 Preferences.Default.Set(RecentVendorKey, code);

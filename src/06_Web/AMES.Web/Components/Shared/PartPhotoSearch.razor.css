@@ -2,11 +2,16 @@
 .ames-photo-dialog { width:min(760px, 100%); max-height:94dvh; overflow:auto; padding:14px; border-radius:14px; background:var(--ames-sf-0d1a2e, var(--pda-surface, #202737)); color:var(--ames-tx-e7f0ff, var(--pda-text, #fafafa)); box-shadow:0 12px 40px #0005; }
 .ames-photo-dialog header { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
 .ames-photo-body button, .ames-photo-file { display:inline-block; padding:6px 10px; margin:0 6px 4px 0; border:1px solid currentColor; border-radius:6px; background:transparent; color:inherit; cursor:pointer; }
-.ames-photo-body button[hidden], .ames-photo-body video[hidden] { display:none; }
 .ames-photo-file input { position:absolute; width:1px; height:1px; opacity:0; }
 .ames-photo-file:focus-within { outline:2px solid currentColor; }
-.ames-photo-body video { display:block; width:100%; max-height:45dvh; margin-block:8px; }
 .ames-photo-picture { position:relative; width:fit-content; margin-inline:auto; }
 .ames-photo-picture img { display:block; max-width:100%; max-height:60dvh; object-fit:contain; }
 .ames-photo-picture ::deep button { position:absolute; min-height:0; min-width:0; padding:0; margin:0; border:1px solid #047eee; border-radius:2px; color:transparent; background:#1385ff35; }
 .ames-photo-picture ::deep button:hover, .ames-photo-picture ::deep button:focus-visible { outline:2px solid #0759b0; background:#1385ff60; }
+
+.ames-photo-picture ::deep button[aria-pressed="true"] { border:2px solid #54d98d; background:#3ed98255; }
+.ames-photo-selection { display:grid; gap:6px; overflow-wrap:anywhere; margin-top:12px; }
+.ames-photo-selection ::deep .rz-button { text-align:start; white-space:normal; }
+
+.ames-photo-query { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:6px; align-items:center; }
+.ames-photo-query ::deep input { min-width:0; width:100%; }
