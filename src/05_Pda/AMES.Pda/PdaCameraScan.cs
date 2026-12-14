@@ -1,6 +1,6 @@
 namespace AMES.Pda;
 
-// Phones without a Honeywell imager scan through the camera; the result joins the same hub as hardware scans.
+// Camera and hardware scans use the same barcode hub.
 public static class PdaCameraScan
 {
     public static Func<Task<string?>>? Scanner { get; set; }
