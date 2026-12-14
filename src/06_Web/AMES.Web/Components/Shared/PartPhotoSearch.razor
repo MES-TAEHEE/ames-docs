@@ -1,3 +1,4 @@
+@using AMES.Contracts.Dto
 @using Microsoft.AspNetCore.Components.Web
 @using Microsoft.JSInterop
 @using Radzen
@@ -6,7 +7,7 @@
 @implements IAsyncDisposable
 
 <RadzenButton Icon="photo_camera" Text="@PhotoText" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small"
-              class="ames-rz-btn" Click="Open" Disabled="Disabled" />
+              class="ames-rz-btn pda-photo-control" Click="Open" Disabled="Disabled" />
 
 @if (_open)
 {
@@ -15,51 +16,80 @@
                  @ref="_dialog" @onclick:stopPropagation @onkeydown="KeyDown" tabindex="-1">
             <header>
                 <strong>@PhotoText</strong>
-                <RadzenButton Icon="close" aria-label="@CloseText" Click="Close" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" />
+                <RadzenButton Icon="close" class="pda-photo-control" aria-label="@CloseText" Click="Close" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" />
             </header>
             <div class="ames-photo-body" @ref="_root">
-                <label class="ames-photo-file">@ChooseText <input type="file" accept="image/*" capture="environment" data-photo-file disabled /></label>
-                <button type="button" data-photo-camera hidden>@CameraText</button>
-                @if (CapturePhoto is not null)
-                {
-                    <RadzenButton Icon="photo_camera" Text="@CaptureText" Click="CaptureFromPda" Disabled="_capturing"
-                                  Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" />
-                }
-                <video data-photo-video playsinline muted hidden></video>
-                <button type="button" data-photo-capture hidden>@CaptureText</button>
+                <label class="ames-photo-file">@ChooseText <input type="file" accept="image/*" data-photo-file disabled /></label>
                 <p role="status" aria-live="polite">@_status</p>
                 <div class="ames-photo-picture" data-photo-picture hidden>
                     <img data-photo-image alt="@PhotoText" />
                     <div data-photo-blocks></div>
                 </div>
+                @if (_selectedText is not null)
+                {
+                    <div class="ames-photo-selection" aria-live="polite">
+                        <div class="ames-photo-query">
+                            <RadzenTextBox @bind-Value="_selectedText" aria-label="Recognized text"
+                                           Immediate="true" class="pda-input" @onkeydown="SearchKeyDown" />
+                            <RadzenButton Text="Search" class="pda-photo-control" Click="SearchEditedText" Size="ButtonSize.Small" />
+                        </div>
+                        @if (_selectedPart is { } applied)
+                        {
+                            <span>Applied: @applied.PartNo ? @applied.PartName</span>
+                        }
+                        else if (_matches.Count == 0)
+                        {
+                            <span>No matching part.</span>
+                        }
+                        else
+                        {
+                            @foreach (var part in _matches)
+                            {
+                                <RadzenButton Text="@($"{part.PartNo} ? {part.PartName}")" class="pda-photo-control" Click="() => ApplyAsync(part)"
+                                              Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Base" />
+                            }
+                        }
+                    </div>
+                }
             </div>
         </section>
     </div>
 }
 
 @code {
-    [Parameter] public EventCallback<string> Search { get; set; }
-    [Parameter] public Func<Task<byte[]?>>? CapturePhoto { get; set; }
+    [Parameter, EditorRequired] public Func<string, IReadOnlyList<LocalLabelPart>> FindParts { get; set; } = _ => [];
+    [Parameter, EditorRequired] public EventCallback<string> ApplyPart { get; set; }
     [Parameter] public bool Disabled { get; set; }
-    [Parameter] public string PhotoText { get; set; } = "Search by photo";
+    [Parameter] public string PhotoText { get; set; } = "Recognize Text";
     [Parameter] public string CloseText { get; set; } = "Close";
     [Parameter] public string ChooseText { get; set; } = "Choose photo";
-    [Parameter] public string CameraText { get; set; } = "Use camera";
-    [Parameter] public string CaptureText { get; set; } = "Take photo";
     [Parameter] public string ReadingText { get; set; } = "Reading text…";
-    [Parameter] public string PickText { get; set; } = "Select a text block to search for a part.";
+    [Parameter] public string PickText { get; set; } = "Tap a text block to select a part.";
     [Parameter] public string EmptyText { get; set; } = "No text found. Try a clearer photo.";
     [Parameter] public string ErrorText { get; set; } = "Could not read the photo. Try another image.";
-    [Parameter] public string CameraErrorText { get; set; } = "Could not open the camera. Choose a photo instead.";
     [Parameter] public string ModulePath { get; set; } = "./js/part-photo-search.js";
 
-    private bool _open, _attach, _capturing;
-    private string? _status;
+    private bool _open, _attach, _reading;
+    private string? _status, _selectedText;
+    private IReadOnlyList<LocalLabelPart> _matches = [];
+    private LocalLabelPart? _selectedPart;
     private ElementReference _dialog, _root;
     private IJSObjectReference? _module;
     private DotNetObjectReference<PartPhotoSearch>? _reference;
 
-    private void Open() { _open = _attach = true; _status = null; }
+    private void Open()
+    {
+        _open = _attach = true;
+        _status = null;
+        ResetSelection();
+    }
+
+    private void ResetSelection()
+    {
+        _selectedText = null;
+        _selectedPart = null;
+        _matches = [];
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -70,34 +100,27 @@
             _module ??= await JS.InvokeAsync<IJSObjectReference>("import", ModulePath);
             if (!_open) return;
             _reference ??= DotNetObjectReference.Create(this);
-            await _module.InvokeVoidAsync("attach", _root, _reference, CapturePhoto is null);
+            await _module.InvokeVoidAsync("attach", _root, _reference);
             await _dialog.FocusAsync();
         }
-        catch (JSException) { _status = ErrorText; StateHasChanged(); }
-    }
-
-    private async Task CaptureFromPda()
-    {
-        if (_capturing || CapturePhoto is null || _module is null) return;
-        _capturing = true;
-        try
+        catch (JSException)
         {
-            var bytes = await CapturePhoto();
-            if (_open && bytes is { Length: > 0 })
-                await _module.InvokeVoidAsync("readBytes", _root, bytes);
+            if (!_open) return;
+            _reading = false;
+            _status = ErrorText;
+            StateHasChanged();
         }
-        catch (Exception) { if (_open) _status = CameraErrorText; }
-        finally { _capturing = false; }
     }
 
     [JSInvokable]
     public Task PhotoStatus(string status) => InvokeAsync(() =>
     {
         if (!_open) return;
+        _reading = status == "reading";
+        if (_reading) ResetSelection();
         _status = status switch
         {
-            "reading" => ReadingText, "ready" => PickText, "empty" => EmptyText,
-            "camera" => CameraErrorText, _ => ErrorText
+            "reading" => ReadingText, "ready" => PickText, "empty" => EmptyText, _ => ErrorText
         };
         StateHasChanged();
     });
@@ -105,17 +128,32 @@
     [JSInvokable]
     public async Task SearchText(string value)
     {
-        if (!_open || string.IsNullOrWhiteSpace(value) || value.Length > 100) return;
-        await Close();
-        await Search.InvokeAsync(value.Trim());
+        if (!_open || _reading || string.IsNullOrWhiteSpace(value) || value.Length > 100) return;
+        _selectedText = value.Trim();
+        _selectedPart = null;
+        _matches = FindParts(_selectedText);
+        if (_matches.Count == 1) await ApplyAsync(_matches[0]);
         await InvokeAsync(StateHasChanged);
+    }
+
+    private Task SearchEditedText() => SearchText(_selectedText ?? "");
+
+    private async Task SearchKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") await SearchEditedText();
+    }
+
+    private async Task ApplyAsync(LocalLabelPart part)
+    {
+        await ApplyPart.InvokeAsync(part.PartNo);
+        _selectedPart = part;
     }
 
     private async Task KeyDown(KeyboardEventArgs args) { if (args.Key == "Escape") await Close(); }
 
     private async Task Close()
     {
-        _open = _attach = false;
+        _open = _attach = _reading = false;
         if (_module is not null)
         {
             try { await _module.InvokeVoidAsync("detach", _root); }

@@ -247,6 +247,23 @@ internal sealed class CameraScanPage : ContentPage
         return (_camera.Width * density * _aim.X, _camera.Height * density * _aim.Y, _camera.Width * density * BeamHalf);
     }
 
+    internal const float AimTick = 22f;
+
+    internal static void DrawCrosshair(ICanvas canvas, float cx, float cy, float beam)
+    {
+        canvas.StrokeLineCap = LineCap.Round;
+        void DrawBeam(Color color, float size)
+        {
+            canvas.StrokeColor = color;
+            canvas.StrokeSize = size;
+            canvas.DrawLine(cx - beam, cy, cx + beam, cy);
+            canvas.DrawLine(cx, cy - AimTick, cx, cy + AimTick);
+        }
+        DrawBeam(Color.FromArgb("#40ff0000"), 10);
+        DrawBeam(Color.FromArgb("#90ff1a1a"), 5);
+        DrawBeam(Color.FromArgb("#ff3b3b"), 2);
+    }
+
     // Laser-style red crosshair: a long horizontal beam like a Zebra imager, with a short vertical tick.
     private sealed class AimDrawable : IDrawable
     {
@@ -259,19 +276,7 @@ internal sealed class CameraScanPage : ContentPage
         {
             if (!Visible) return;
             float cx = (float)(rect.Width * X), cy = (float)(rect.Height * Y);
-            float beam = (float)(rect.Width * BeamHalf), tick = 22f;
-
-            canvas.StrokeLineCap = LineCap.Round;
-            void Beam(Color color, float size)
-            {
-                canvas.StrokeColor = color;
-                canvas.StrokeSize = size;
-                canvas.DrawLine(cx - beam, cy, cx + beam, cy);
-                canvas.DrawLine(cx, cy - tick, cx, cy + tick);
-            }
-            Beam(Color.FromArgb("#40ff0000"), 10);
-            Beam(Color.FromArgb("#90ff1a1a"), 5);
-            Beam(Color.FromArgb("#ff3b3b"), 2);
+            DrawCrosshair(canvas, cx, cy, (float)(rect.Width * BeamHalf));
 
             if (Editing)
             {
