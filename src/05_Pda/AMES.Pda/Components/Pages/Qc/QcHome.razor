@@ -7,14 +7,14 @@
     <div class="pda-tbar">
         <button class="pda-tbar-back" @onclick='@(() => Nav.NavigateToPda("/home"))' aria-label="Back"><RadzenIcon Icon="chevron_left" /></button>
         <div class="wh-home-title">
-            <span class="pda-tbar-brand">QC</span>
+            <span class="pda-tbar-brand">QM</span>
             <span>@Auth.Session?.EmployeeNo</span>
         </div>
     </div>
     <div class="pda-bd">
         @if (_loading)
         {
-            <div class="pda-empty" role="status">Loading QC…</div>
+            <div class="pda-empty" role="status">Loading QM…</div>
         }
         else if (_error is not null)
         {
